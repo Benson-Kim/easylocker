@@ -2,7 +2,6 @@ import { ALGORITHMS, fromHex, isPublicKeyText, signerFrom, verifierOf } from "./
 import { OfflineError } from "./errors";
 import {
   createLog,
-  type Discard,
   DISCARD_NOTHING,
   readLogOwner,
   readQueue,
@@ -180,13 +179,8 @@ async function requireWorkingKey(key: SigningKey): Promise<void> {
   );
 }
 
-async function replacementOf(
-  store: DurableStore,
-  previous: DeviceKey,
-  discard: Discard,
-): Promise<Replacement> {
+async function replacementOf(store: DurableStore, previous: DeviceKey): Promise<Replacement> {
   return store.transaction(async (tx) => {
-    await requireDiscardable(tx, discard);
     const isItsLog = (await readLogOwner(tx))?.deviceId === previous.deviceId;
     const lastSequence = isItsLog ? (await readQueue(tx)).lastSequence : null;
     return { ...previous, reason: "KEY_LOST", lastSequence };
@@ -195,15 +189,12 @@ async function replacementOf(
 
 /**
  * Create the signing key, or find the one an interrupted pairing left. After a loss the key is
- * always a new one, and nothing starts while the old device's events are unsent.
+ * always a new one, and the request says how far the old device's log went.
  */
-export async function beginPairing(
-  parts: PairingParts,
-  discard = DISCARD_NOTHING,
-): Promise<PairingRequest> {
+export async function beginPairing(parts: PairingParts): Promise<PairingRequest> {
   const { store, signingKeys } = parts;
   const previous = requireUnpaired(await readPairing(parts));
-  const replaces = previous && (await replacementOf(store, previous, discard));
+  const replaces = previous && (await replacementOf(store, previous));
   const key = (await findNewKey(signingKeys, previous)) ?? (await signingKeys.create());
   await requireWorkingKey(key);
   const { alg, publicKey, protection } = key;
@@ -217,7 +208,6 @@ export async function beginPairing(
 export async function completePairing(
   parts: PairingParts,
   registration: Registration,
-  discard = DISCARD_NOTHING,
 ): Promise<void> {
   const { keys, marker, store, clock } = parts;
   const previous = requireUnpaired(await readPairing(parts));
@@ -237,7 +227,7 @@ export async function completePairing(
     claimedProtection: protection,
     pairedAtMs: clock.nowMs(),
   };
-  await store.transaction((tx) => createLog(tx, { deviceId, publicKey }, discard));
+  await store.transaction((tx) => createLog(tx, { deviceId, publicKey }));
   await keys.write(PAIRING, JSON.stringify({ registration, device } satisfies StoredPairing));
   await writeMarker(marker, device);
 }

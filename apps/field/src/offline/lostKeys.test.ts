@@ -1,15 +1,28 @@
 import { expect, test, vi } from "vitest";
 
+import { signerOf, verifierOf } from "./crypto";
 import { beginPairing, completePairing, readPairing, unpair } from "./pairing";
 import type { KeyProtection } from "./ports";
 import { type FieldStart, startField } from "./startField";
+import { ScriptedTransport, seedOf } from "./testing/fakes";
 import { FakeHardwareKeys } from "./testing/hardwareKeys";
-import { DEVICE_ID, REGISTRATION, TestPhone, transfer } from "./testing/phone";
+import {
+  DEVICE_ID,
+  GRANT_ID,
+  REGISTRATION,
+  RIGHT_CODE,
+  TestPhone,
+  transfer,
+} from "./testing/phone";
 import { FakeServer } from "./testing/server";
+import { isEventSignedBy } from "./wire/deviceEvent";
+import { signGrantBatch } from "./wire/grantBatch";
 
 vi.mock("@noble/curves/ed25519.js", () => import("./testing/nativeEd25519"));
 
 const NEW_DEVICE = { ...REGISTRATION, deviceId: "22222222-2222-4222-8222-222222222222" };
+
+const THIRD_DEVICE = "33333333-3333-4333-8333-333333333333";
 
 async function phoneWith(count: number): Promise<TestPhone> {
   const phone = await TestPhone.paired();
@@ -85,20 +98,12 @@ test("a secret store that cannot answer is an error, not a loss", async () => {
   await expect(phone.start()).rejects.toThrow("not now");
 });
 
-test("after a loss: send what is signed, pair with a new key, name the old device", async () => {
+test("after a loss the phone pairs with a new key, and what was not sent stays beside the new log", async () => {
   const phone = await phoneWith(3);
   const oldKey = await phone.signingKeys.find();
   phone.keys.values.clear();
-  const server = new FakeServer();
-  phone.transport = server;
-
-  const { outbox, pairing } = requirePairAgain(await phone.start());
-  await expect(beginPairing(pairing)).rejects.toMatchObject({ code: "UNSENT_EVENTS" });
-  expect(phone.keys.values.size).toBe(0);
-
-  expect((await outbox?.send())?.outcome).toBe("IN_SYNC");
-  expect([...server.events.keys()]).toEqual([1, 2, 3]);
-  expect(server.batches[0]?.device_id).toBe(DEVICE_ID);
+  const { pairing, unsentEvents } = requirePairAgain(await phone.start());
+  expect(unsentEvents).toBe(3);
 
   const request = await beginPairing(pairing);
   expect(request.key.publicKey).not.toBe(oldKey?.publicKey);
@@ -113,6 +118,76 @@ test("after a loss: send what is signed, pair with a new key, name the old devic
   const event = await core.record(transfer("after"));
   expect(event).toMatchObject({ sequence: 1, device_id: NEW_DEVICE.deviceId });
   expect(phone.marker.text).toContain(NEW_DEVICE.deviceId);
+
+  const verifier = verifierOf({ alg: "ed25519", publicKey: oldKey?.publicKey ?? "" });
+  const part = await core.left.next(50);
+  expect(part?.leftBy).toBe(DEVICE_ID);
+  expect(part?.events.map(({ sequence }) => sequence)).toEqual([1, 2, 3]);
+  expect(part?.events.every((one) => isEventSignedBy(one, verifier))).toBe(true);
+});
+
+test("only what the server lacked is set aside, and it goes part by part, never before its answer", async () => {
+  const phone = await phoneWith(2);
+  phone.transport = new FakeServer();
+  await (await phone.open()).sync();
+  phone.transport = new ScriptedTransport();
+  const core = await phone.open();
+  for (const name of ["c", "d", "e"]) await core.record(transfer(name));
+  phone.keys.values.clear();
+  await beginPairing(phone.parts);
+  await completePairing(phone.parts, NEW_DEVICE);
+
+  const { left, status } = await phone.open();
+  const count = async () => (await status.refresh(), status.getSnapshot().leftCount);
+  const first = await left.next(2);
+  expect(first?.events.map(({ sequence }) => sequence)).toEqual([3, 4]);
+  if (first === null) return;
+  expect(await left.accepted(first, 0)).toBe(false);
+  expect(await count()).toBe(3);
+  expect(await left.accepted(first, 99)).toBe(true);
+  expect(await count()).toBe(1);
+  const second = await left.next(2);
+  expect(second?.events.map(({ sequence }) => sequence)).toEqual([5]);
+  if (second === null) return;
+  await left.accepted(second, 5);
+  expect(await left.next(2)).toBeNull();
+  expect(await count()).toBe(0);
+});
+
+test("a second loss keeps what both devices left, and unpairing names the whole number", async () => {
+  const phone = await phoneWith(2);
+  phone.keys.values.clear();
+  await beginPairing(phone.parts);
+  await completePairing(phone.parts, NEW_DEVICE);
+  await (await phone.open()).record(transfer("more"));
+  phone.keys.values.clear();
+  expect(requirePairAgain(await phone.start()).unsentEvents).toBe(3);
+  await beginPairing(phone.parts);
+  await completePairing(phone.parts, { ...NEW_DEVICE, deviceId: THIRD_DEVICE });
+  const core = await phone.open();
+  expect(core.status.getSnapshot().leftCount).toBe(3);
+  await expect(unpair(phone.parts, { unsentEvents: 1 })).rejects.toMatchObject({
+    code: "UNSENT_EVENTS",
+  });
+  await unpair(phone.parts, { unsentEvents: 3 });
+  expect(phone.disk.records.size).toBe(0);
+});
+
+test("a code that was used before the loss stays used after it", async () => {
+  const phone = await phoneWith(0);
+  const core = await phone.open();
+  const grant = await phone.grant({ grantId: GRANT_ID });
+  await core.grants.accept(await phone.grantBatch([grant]));
+  const check = { grantId: GRANT_ID, entry: RIGHT_CODE };
+  expect((await core.checkCode({ ...check, idempotencyKey: "one" })).outcome).toBe("ACCEPTED");
+  phone.keys.values.clear();
+  await beginPairing(phone.parts);
+  await completePairing(phone.parts, NEW_DEVICE);
+  const again = await phone.open();
+  expect(await again.grants.armed()).toEqual([]);
+  const batch = { device_id: NEW_DEVICE.deviceId, batch_sequence: 1, arm: [grant], revoke: [] };
+  await again.grants.accept(await signGrantBatch(batch, signerOf("ed25519", seedOf(8))));
+  expect((await again.checkCode({ ...check, idempotencyKey: "two" })).outcome).toBe("ALREADY_USED");
 });
 
 test("a lost pairing never brings the old key back, even when that key survived", async () => {
@@ -130,27 +205,10 @@ test("a lost pairing never brings the old key back, even when that key survived"
   });
 });
 
-test("events that the server will not take block pairing until their number is accepted", async () => {
-  const phone = await phoneWith(2);
-  phone.keys.values.clear();
-  const { pairing } = requirePairAgain(await phone.start());
-  await expect(beginPairing(pairing, { unsentEvents: 1 })).rejects.toMatchObject({
-    code: "UNSENT_EVENTS",
-  });
-  const discard = { unsentEvents: 2 };
-  await beginPairing(pairing, discard);
-  expect(requirePairAgain(await phone.start()).unsentEvents).toBe(2);
-  await expect(completePairing(pairing, NEW_DEVICE)).rejects.toMatchObject({
-    code: "UNSENT_EVENTS",
-  });
-  await completePairing(pairing, NEW_DEVICE, discard);
-  expect((await phone.start()).state).toBe("READY");
-});
-
 test.each(["key", "disk", "marker"])(
   "pairing again can be interrupted at any %s write and then finished",
   async (place) => {
-    const origin = await phoneWith(0);
+    const origin = await phoneWith(3);
     origin.keys.values.clear();
     for (let step = 1; ; step += 1) {
       expect(step).toBeLessThan(100);
@@ -178,6 +236,7 @@ test.each(["key", "disk", "marker"])(
       }
       const core = await phone.open();
       expect(core.log.health.state).toBe("SOUND");
+      expect((await core.left.next(9))?.events).toHaveLength(3);
       expect((await core.record(transfer("x"))).device_id).toBe(NEW_DEVICE.deviceId);
     }
   },
@@ -203,18 +262,16 @@ test.each<KeyProtection>(["STRONGBOX", "TEE", "KEYSTORE_SOFTWARE"])(
   },
 );
 
-test("the events of a lost hardware key are still checked and sent", async () => {
+test("the events of a lost hardware key are kept as they were signed", async () => {
   const phone = new TestPhone();
   phone.signingKeys = new FakeHardwareKeys("TEE");
   await beginPairing(phone.parts);
   await completePairing(phone.parts, REGISTRATION);
   const event = await (await phone.open()).record(transfer("one"));
   await phone.signingKeys.remove();
-  const server = new FakeServer();
-  phone.transport = server;
-  const { outbox } = requirePairAgain(await phone.start());
-  expect((await outbox?.send())?.outcome).toBe("IN_SYNC");
-  expect(server.events.get(1)).toEqual(event);
+  await beginPairing(phone.parts);
+  await completePairing(phone.parts, NEW_DEVICE);
+  expect(await (await phone.open()).left.next(9)).toEqual({ leftBy: DEVICE_ID, events: [event] });
 });
 
 test("a locked store stops the app and names the device from the marker", async () => {

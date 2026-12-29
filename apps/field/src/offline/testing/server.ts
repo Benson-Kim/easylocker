@@ -8,6 +8,8 @@ export class FakeServer implements SyncTransport {
   readonly conflicting: DeviceEvent[] = [];
   readonly batches: EventBatch[] = [];
   status = "ACTIVE";
+  /** The newer forms this server says it can read. */
+  accepts: unknown = undefined;
   timeMs: number | null = null;
 
   async exchange(batch: EventBatch): Promise<SyncAnswer> {
@@ -42,6 +44,7 @@ export class FakeServer implements SyncTransport {
         acknowledged_through: through,
         conflict_at: this.conflictAt(batch),
         device_status: this.status,
+        ...(this.accepts === undefined ? {} : { accepts: this.accepts }),
       },
       serverTimeMs: this.timeMs,
     };

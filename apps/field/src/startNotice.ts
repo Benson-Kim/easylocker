@@ -1,45 +1,44 @@
+import type { StopReason } from "./offline/standing";
 import type { FieldStart } from "./offline/startField";
-
-export interface StartNotice {
-  readonly title: string;
-  readonly lines: readonly string[];
-}
+import type { FieldStatus } from "./offline/statusFeed";
 
 type Unready = Exclude<FieldStart, { readonly state: "READY" }>;
 
-function unsentLine(count: number | null): string {
-  if (count === null) return "The stored hand-overs are gone from this phone. Contact support.";
-  if (count === 0) return "No hand-over is waiting to be sent.";
-  const handOvers = count === 1 ? "1 hand-over is" : `${count} hand-overs are`;
-  return `${handOvers} not sent yet. Send first, then pair again.`;
-}
+export type StartNotice =
+  | { readonly page: "PAIR" }
+  | { readonly page: "KEY_LOST"; readonly unsent: number | null }
+  | { readonly page: "STORE_LOCKED"; readonly deviceId: string | null };
 
-/** What the rider reads when the app cannot record. It names no fault of theirs. */
+/** What a phone that cannot record shows. None of the pages blames the rider. */
 export function startNotice(start: Unready): StartNotice {
   switch (start.state) {
     case "NOT_PAIRED":
-      return { title: "Pair this phone", lines: ["This phone is not set up for deliveries yet."] };
+      return { page: "PAIR" };
     case "PAIR_AGAIN":
-      return {
-        title: "Pair this phone again",
-        lines: [
-          "This phone lost its security key. This can happen to any phone.",
-          unsentLine(start.unsentEvents),
-          "Use paper for new hand-overs until the phone is paired.",
-        ],
-      };
-    case "STORE_LOCKED": {
-      const device = start.previous === null ? [] : [`Device: ${start.previous.deviceId}`];
-      return {
-        title: "Contact support",
-        lines: [
-          "The app cannot open the hand-overs stored on this phone, so it stopped recording.",
-          "Hand-overs that were not sent are still on this phone.",
-          "Do not uninstall the app or clear its data.",
-          "Use paper for new hand-overs and contact support.",
-          ...device,
-        ],
-      };
-    }
+      return { page: "KEY_LOST", unsent: start.unsentEvents };
+    case "STORE_LOCKED":
+      return { page: "STORE_LOCKED", deviceId: start.previous?.deviceId ?? null };
   }
+}
+
+export type RunningNotice =
+  | { readonly page: "STOPPED"; readonly why: "COPY" | "REVOKED" | "DAMAGED" }
+  /** Another phone was paired before, so a person has to approve this one. */
+  | { readonly page: "WAITS_FOR_APPROVAL" };
+
+const stops: Readonly<Record<StopReason, "COPY" | "REVOKED">> = {
+  REVOKED: "REVOKED",
+  SERVER_KNOWS_MORE: "COPY",
+  SERVER_HOLDS_ANOTHER_EVENT: "COPY",
+};
+
+/** What stands in the way of a paired phone, or null when it can work. */
+export function runningNotice(
+  status: Pick<FieldStatus, "stopped" | "log" | "deviceStatus" | "isCurrent">,
+): RunningNotice | null {
+  if (status.stopped !== null) return { page: "STOPPED", why: stops[status.stopped] };
+  if (status.log.state === "DAMAGED") return { page: "STOPPED", why: "DAMAGED" };
+  if (status.isCurrent && status.deviceStatus === "REGISTERED")
+    return { page: "WAITS_FOR_APPROVAL" };
+  return null;
 }

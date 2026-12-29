@@ -109,5 +109,5 @@ def test_the_workflow_hands_every_part_to_the_check() -> None:
     parts = jobs["tests"]["strategy"]["matrix"]["part"]
     assert parts == list(range(1, len(parts) + 1))
     assert list(jobs["tests"]["outputs"]) == [f"part_{number}" for number in parts]
-    assert jobs["check"]["needs"] == ["code", "tests"]
+    assert jobs["check"]["needs"] == ["code", "tests", "app-and-server"]
     assert jobs["check"]["if"].startswith("always()")

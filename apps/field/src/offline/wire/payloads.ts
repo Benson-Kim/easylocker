@@ -44,6 +44,38 @@ export type Movement = Circumstances & {
   readonly grant_id: string | null;
 };
 
+/** One whole stop. It needs nothing that was sent before or after it. */
+export type ToldStop = Circumstances & {
+  readonly id: string;
+  readonly arrived_at_ms: number;
+  /** By the phone's running time, so a changed clock changes nothing. */
+  readonly waited_ms: number;
+  /** Without a number nobody can ask for calls. */
+  readonly has_number: boolean;
+  readonly calls: readonly { readonly at_ms: number; readonly result: CallResult }[];
+  readonly left_because: LeftBecause | null;
+};
+
+const CALL_RESULTS = ["CONNECTED", "NO_ANSWER", "OFF", "DIALLER"] as const;
+/** What the phone can honestly say about a call. */
+export type CallResult = (typeof CALL_RESULTS)[number];
+const LEFT_BECAUSE = ["RAIN", "LATE", "OTHER"] as const;
+export type LeftBecause = (typeof LEFT_BECAUSE)[number];
+const REASONS = ["NOT_FOUND", "NOT_ANSWERING", "REFUSED", "UNSAFE", "CLOSED"] as const;
+const REASONS_OF_A_STOP = [...REASONS, "PAYMENT_NOT_ANSWERED", "LEFT_EARLY"] as const;
+export type StopReason = (typeof REASONS_OF_A_STOP)[number];
+
+/** Written only for a server that says it can read `visit`. */
+export const WHOLE_STOP = "ATTEMPT_FAILED.visit";
+
+/** A refusal with the visit of the rider who heard it. */
+export const REFUSED_AT_THE_DOOR = "RECIPIENT_REFUSED.visit";
+const REFUSALS = ["NOT_ORDERED", "DAMAGED", "CHANGED_MIND"] as const;
+
+/** A server that names it reads a hash in place of the exact position, which then lies beside. */
+export const SIGNS_HASH = "position_hash";
+
+/** What the app says. The log takes the position apart from it before it signs. */
 export interface Payloads {
   COLLECT: Movement;
   TRANSFER: Movement;
@@ -62,8 +94,18 @@ export interface Payloads {
   ATTEMPT_FAILED: {
     readonly parcel_id: string;
     readonly leg_id: string | null;
-    readonly reason: "NOT_FOUND" | "NOT_ANSWERING" | "REFUSED" | "UNSAFE" | "CLOSED";
+    readonly reason: StopReason;
+    readonly visit?: ToldStop;
   };
+  /** The recipient saw the parcel, before they gave their code, and does not want it. */
+  RECIPIENT_REFUSED: {
+    readonly parcel_id: string;
+    readonly reason: (typeof REFUSALS)[number] | "NOT_SAID";
+    /** Null from a place. Only for a server that reads `REFUSED_AT_THE_DOOR`. */
+    readonly visit?: (ToldStop & { readonly met: boolean }) | null;
+  };
+  /** What the recipient said, as evidence. Only the seller can confirm a payment. */
+  PAYMENT_CLAIMED: { readonly parcel_id: string };
   CODE_REJECTED: {
     readonly reason: Exclude<VerifyOutcome, "ACCEPTED">;
     readonly grant_id: string | null;
@@ -105,6 +147,39 @@ const movementFields = {
 
 const isMovement = hasExactly(movementFields);
 
+const isReasonAlone = hasExactly({
+  parcel_id: isText,
+  leg_id: orNull(isText),
+  reason: isOneOf(...REASONS),
+});
+const stopFields = {
+  id: isText,
+  arrived_at_ms: isWhole(0),
+  waited_ms: isWhole(0),
+  has_number: isFlag,
+  calls: isListOf(hasExactly({ at_ms: isWhole(0), result: isOneOf(...CALL_RESULTS) })),
+  left_because: orNull(isOneOf(...LEFT_BECAUSE)),
+  position: movementFields.position,
+  distance_to_place_m: movementFields.distance_to_place_m,
+  evidence_refs: movementFields.evidence_refs,
+};
+const isWholeStop = hasExactly({
+  parcel_id: isText,
+  leg_id: orNull(isText),
+  reason: isOneOf(...REASONS_OF_A_STOP),
+  visit: hasExactly(stopFields),
+});
+const isRefusalAlone = hasExactly({ parcel_id: isText, reason: isOneOf(...REFUSALS) });
+const isWholeRefusal = hasExactly({
+  parcel_id: isText,
+  reason: isOneOf(...REFUSALS, "NOT_SAID"),
+  visit: orNull(hasExactly({ ...stopFields, left_because: isOneOf(null), met: isFlag })),
+});
+const saysWhyLeft: Check = (payload) => {
+  const { reason, visit } = payload as { reason: StopReason; visit: ToldStop };
+  return (reason === "LEFT_EARLY") === (visit.left_because !== null);
+};
+
 const CHECKS: Readonly<Record<FieldEventKind, Check>> = {
   COLLECT: isMovement,
   TRANSFER: isMovement,
@@ -119,11 +194,10 @@ const CHECKS: Readonly<Record<FieldEventKind, Check>> = {
     keyed_by: isText,
     paper_code: orNull(isText),
   }),
-  ATTEMPT_FAILED: hasExactly({
-    parcel_id: isText,
-    leg_id: orNull(isText),
-    reason: isOneOf("NOT_FOUND", "NOT_ANSWERING", "REFUSED", "UNSAFE", "CLOSED"),
-  }),
+  ATTEMPT_FAILED: (payload) =>
+    isReasonAlone(payload) || (isWholeStop(payload) && saysWhyLeft(payload)),
+  RECIPIENT_REFUSED: (payload) => isRefusalAlone(payload) || isWholeRefusal(payload),
+  PAYMENT_CLAIMED: hasExactly({ parcel_id: isText }),
   CODE_REJECTED: hasExactly({
     reason: isOneOf("WRONG_CODE", "ALREADY_USED", "LOCKED", "NOT_YET_VALID", "EXPIRED"),
     grant_id: orNull(isText),

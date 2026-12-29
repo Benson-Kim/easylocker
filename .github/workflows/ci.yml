@@ -105,9 +105,38 @@ jobs:
       - id: report
         run: echo "part_$PART=$(cat .make/part.json)" | tee -a "$GITHUB_OUTPUT"
 
+  app-and-server:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      ENVIRONMENT: ci
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Install PostgreSQL 19
+        run: |
+          sudo mkdir -p /etc/postgresql-common
+          echo "create_main_cluster = false" | sudo tee /etc/postgresql-common/createcluster.conf
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y --no-install-recommends postgresql-19
+          /usr/lib/postgresql/19/bin/postgres --version
+      - run: make install
+      - run: make app-and-server
+
   check:
     if: always() && github.event_name == 'pull_request'
-    needs: [code, tests]
+    needs: [code, tests, app-and-server]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
