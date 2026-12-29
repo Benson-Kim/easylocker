@@ -36,6 +36,7 @@ function problem(first: string, change: Partial<Problem>): Problem {
     parcelId: PARCEL,
     deviceId: PHONE,
     missing: null,
+    personId: null,
     reviewerId: null,
     raisedAt: DEMO_NOW - 5 * HOUR,
     dueAt: null,
@@ -56,6 +57,16 @@ const waiting: readonly Problem[] = [
     raisedAt: DEMO_NOW - 26 * HOUR,
   }),
   problem("00000006", { kind: "unconfirmed", raisedAt: DEMO_NOW - 3 * DAY }),
+];
+const calls: readonly Problem[] = [
+  problem("0000000a", {
+    ...{ kind: "code_locked", deviceId: null },
+    ...{ raisedAt: DEMO_NOW - 40 * MINUTE, dueAt: DEMO_NOW - 10 * MINUTE },
+  }),
+  problem("0000000b", {
+    ...{ kind: "rider_silent", parcelId: null, deviceId: null, personId: RIDER },
+    ...{ raisedAt: DEMO_NOW - 6 * MINUTE, dueAt: DEMO_NOW + 9 * MINUTE },
+  }),
 ];
 const settled = {
   ruling: "rejected",
@@ -138,6 +149,8 @@ const gap: ProblemDetails = {
 
 const listStates = {
   ready: { label: "demo.state.ready" },
+  callsFirst: { label: "demo.staff.callsFirst" },
+  callsUnread: { label: "demo.staff.callsUnread" },
   manyPages: { label: "demo.staff.manyPages" },
   settledList: { label: "demo.staff.settledList" },
   loading: { label: "demo.state.loading" },
@@ -160,6 +173,7 @@ function ListScreen(props: DemoScreenProps<keyof typeof listStates>) {
         ? []
         : [
             ...waiting,
+            ...(state === "callsFirst" ? calls : []),
             problem("00000007", {
               status: "in_review",
               reviewerId: COLLEAGUE,
@@ -179,7 +193,12 @@ function ListScreen(props: DemoScreenProps<keyof typeof listStates>) {
         const problems = all.filter(
           (one) => one.status === status && (kind === null || one.kind === kind),
         );
+        const isStart = status === "open" && kind === null;
         return {
+          ...(isStart && state === "callsFirst"
+            ? { urgent: { problems: calls, hasMore: false } }
+            : {}),
+          ...(isStart && state === "callsUnread" ? { urgent: null } : {}),
           asOf: state === "stale" ? DEMO_NOW - 3 * HOUR : DEMO_NOW,
           problems:
             state !== "manyPages" ? problems : cursor ? problems.slice(3) : problems.slice(0, 3),
@@ -228,6 +247,10 @@ const oneStates = {
   settled: { label: "demo.staff.settled" },
   threeRecords: { label: "demo.staff.threeRecords" },
   quarantined: { label: "demo.staff.quarantined" },
+  riderSilent: { label: "demo.staff.riderSilent" },
+  riderNumbers: { label: "demo.staff.riderNumbers" },
+  riderFound: { label: "demo.staff.riderFound" },
+  leftParcels: { label: "demo.staff.leftParcels" },
   gap: { label: "demo.staff.gap" },
   gapAsk: { label: "demo.staff.gapAsk" },
   gapYoung: { label: "demo.staff.gapYoung" },
@@ -275,6 +298,18 @@ function shown(state: OneState): ProblemDetails {
           { ...record, movement: null, said: null, deviceTime: null, number: null, kind: null },
         ],
       };
+    case "riderSilent":
+    case "riderNumbers":
+    case "riderFound":
+    case "leftParcels":
+      return {
+        ...details,
+        kind: state === "leftParcels" ? "left_with_parcels" : "rider_silent",
+        ...{ parcelId: null, parcel: null, deviceId: null, device: null, records: [] },
+        personId: RIDER,
+        raisedAt: DEMO_NOW - 6 * MINUTE,
+        dueAt: DEMO_NOW + 9 * MINUTE,
+      };
     case "gap":
     case "gapAsk":
     case "gapYoung":
@@ -321,6 +356,9 @@ const acts: Partial<Record<OneState, readonly DemoAct[]>> = {
   rightsGone: acceptNow,
   signInAgain: acceptNow,
   broken: acceptNow,
+  riderNumbers: [{ press: "calls.show" }, { press: "calls.parcels.show" }],
+  riderFound: [{ press: "calls.show" }],
+  leftParcels: [{ press: "calls.parcels.show" }],
   gapAsk: closing,
   gapYoung: [...closing, { press: "problem.gap.confirm" }],
 };
@@ -353,6 +391,23 @@ function onePort(state: OneState): ProblemsPort {
       if (state === "notThere") return Promise.reject(refusal(404, "not_found"));
       return answerFor(state, null).then(() => now);
     },
+    whomToCall: () =>
+      state === "riderFound"
+        ? Promise.reject(refusal(404, "not_found"))
+        : Promise.resolve([
+            { who: "RIDER", name: "Brian Mutiso", phone: "+254700000318" },
+            { who: "NAMED_PERSON", name: "Ruth Mutiso", phone: "+254700000127" },
+            { who: "CARRIER", name: "Mwendo Carriers", phone: null },
+            { who: "EMERGENCY", name: null, phone: "999" },
+          ]),
+    parcelsOf: () =>
+      Promise.resolve({
+        parcels: [
+          { id: PARCEL, trackingNumber: "4820991763414", status: "IN_TRANSIT" },
+          { id: id("4821a702"), trackingNumber: "4820991763421", status: "RETURNING" },
+        ],
+        hasMore: false,
+      }),
     take: () => decide({ status: "in_review", reviewerId: ME }),
     passUp: () => decide({ status: "escalated" }),
     settle: ({ ruling, reason }) =>

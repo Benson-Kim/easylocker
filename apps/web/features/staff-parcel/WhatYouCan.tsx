@@ -63,22 +63,24 @@ export function WhatYouCan({ story, sendBack, onTakeIn }: WhatYouCanProps) {
   if (!canCorrect && !canSendBack && !canGive && !canAskCare && !whyNotBack) return null;
   return (
     <Section title={t("story.can")}>
-      <div className={styles.actions}>
-        {canGive ? <ButtonLink href={riderHref(parcel.id)}>{t("rider.open")}</ButtonLink> : null}
-        {canCorrect ? (
-          <ButtonLink href={correctHref(parcel.id)}>{t("holder.open")}</ButtonLink>
-        ) : null}
-        {canSendBack ? (
-          <Button disabled={!online} onClick={sendBack.open}>
-            {t("sendBack.open")}
-          </Button>
-        ) : null}
-        {canAskCare ? (
-          <Button disabled={!online} onClick={onTakeIn}>
-            {t("story.takeIn")}
-          </Button>
-        ) : null}
-      </div>
+      {canGive || canCorrect || canSendBack || canAskCare ? (
+        <div className={styles.actions}>
+          {canGive ? <ButtonLink href={riderHref(parcel.id)}>{t("rider.open")}</ButtonLink> : null}
+          {canCorrect ? (
+            <ButtonLink href={correctHref(parcel.id)}>{t("holder.open")}</ButtonLink>
+          ) : null}
+          {canSendBack ? (
+            <Button disabled={!online} onClick={sendBack.open}>
+              {t("sendBack.open")}
+            </Button>
+          ) : null}
+          {canAskCare ? (
+            <Button disabled={!online} onClick={onTakeIn}>
+              {t("story.takeIn")}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       {whyNotBack ? <OffWhy>{whyNotBack}</OffWhy> : null}
     </Section>
   );

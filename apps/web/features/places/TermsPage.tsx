@@ -21,6 +21,7 @@ import { useNow } from "../../lib/clock/ClockProvider";
 import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
 import { formatMoney } from "../../lib/format/values";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
+import "../../lib/i18n/placeWords";
 import { placeHref } from "../../lib/navigation/staffPaths";
 import { noonOf } from "./HoursLines";
 import type { PlaceDetails, PlacesPort, Terms } from "./port";

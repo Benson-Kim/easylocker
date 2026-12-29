@@ -11,9 +11,13 @@ import {
   type ProblemDetails,
   type ProblemsPort,
   RULINGS,
+  TO_CALL,
 } from "./port";
+import { urgentProblems } from "./urgent";
 
 const PAGE_SIZE = 50;
+const URGENT_SHOWN = 10;
+const PARCELS_SHOWN = 25;
 const HAND_OVER = "accept_hand_over";
 
 type ProblemDto = Awaited<ReturnType<StaffApi["problems"]>>["items"][number];
@@ -36,6 +40,7 @@ export function problemOf(item: ProblemDto): Problem {
     parcelId: item.parcel_id,
     deviceId: item.device_id,
     missing: first !== null && last !== null ? { first, last } : null,
+    personId: item.person_id,
     reviewerId: item.reviewer_id,
     raisedAt: Date.parse(item.created_at),
     dueAt: instant(item.due_at),
@@ -118,17 +123,29 @@ export function problemsAdapter(api: ApiClient, reader: ProblemReader): Problems
 
   return {
     list: async ({ status, kind }, cursor, signal) => {
-      const page = await staff.problems(
-        {
-          ...{ status, limit: PAGE_SIZE, cursor },
-          sort: status === "resolved" ? "newest" : "oldest",
-          ...(kind ? { kind } : {}),
-        },
-        signal,
-      );
+      const isStart = status === "open" && kind === null && cursor === null;
+      const [page, urgent] = await Promise.all([
+        staff.problems(
+          {
+            ...{ status, limit: PAGE_SIZE, cursor },
+            sort: status === "resolved" ? "newest" : "oldest",
+            ...(kind ? { kind } : {}),
+          },
+          signal,
+        ),
+        beside(isStart, () => urgentProblems(staff, URGENT_SHOWN, signal), signal),
+      ]);
       return {
         asOf: Date.parse(page.as_of),
         problems: page.items.map(problemOf),
+        ...(isStart
+          ? {
+              urgent: urgent && {
+                problems: urgent.items.map(problemOf),
+                hasMore: urgent.next_cursor !== null,
+              },
+            }
+          : {}),
         nextCursor: page.next_cursor,
       };
     },
@@ -178,6 +195,21 @@ export function problemsAdapter(api: ApiClient, reader: ProblemReader): Problems
         placeNames: Object.fromEntries(
           found.holders.flatMap(({ id: holder, name }) => (name ? [[holder, name]] : [])),
         ),
+      };
+    },
+    whomToCall: async (id, signal) => {
+      const { calls } = await staff.whomToCall(id, signal);
+      return calls.flatMap(({ who, name, phone }) =>
+        TO_CALL.includes(who) ? [{ who, name, phone }] : [],
+      );
+    },
+    parcelsOf: async (personId, signal) => {
+      const page = await api.parcels({ held_by_rider: personId, limit: PARCELS_SHOWN }, signal);
+      return {
+        parcels: page.items.map(({ id, tracking_number: trackingNumber, status }) => ({
+          ...{ id, trackingNumber, status },
+        })),
+        hasMore: page.next_cursor !== null,
       };
     },
     take: ({ id, version }, key) => staff.takeProblem(id, { version }, key),

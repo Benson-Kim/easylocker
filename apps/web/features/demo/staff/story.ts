@@ -117,6 +117,7 @@ export const disagreeing: ParcelStory = {
       parcelId: PARCEL_ID,
       deviceId: demoId("2bc4d118"),
       missing: null,
+      personId: null,
       reviewerId: COLLEAGUE,
       raisedAt: DEMO_NOW - 5 * HOUR,
       dueAt: null,

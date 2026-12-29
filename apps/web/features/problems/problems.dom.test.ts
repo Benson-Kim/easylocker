@@ -16,6 +16,7 @@ import {
 import { problemsAdapter } from "./adapter";
 import { needsTwoPeople, problemFilterFrom, problemsHref, waysToEnd } from "./model";
 import type { ProblemDetails, ProblemsPort } from "./port";
+import { ProblemList } from "./ProblemList";
 import { ProblemPage } from "./ProblemPage";
 
 vi.mock("next/navigation", () => ({
@@ -32,6 +33,7 @@ const problem: ProblemDetails = {
   parcelId: "parcel",
   deviceId: "device-1",
   missing: null,
+  personId: null,
   reviewerId: ME,
   raisedAt: Date.now() - 3_600_000,
   dueAt: null,
@@ -64,6 +66,8 @@ const calls = {
   take: vi.fn<ProblemsPort["take"]>(),
   passUp: vi.fn<ProblemsPort["passUp"]>(),
   closeGap: vi.fn<ProblemsPort["closeGap"]>(),
+  whomToCall: vi.fn<ProblemsPort["whomToCall"]>(),
+  parcelsOf: vi.fn<ProblemsPort["parcelsOf"]>(),
   list: vi.fn<ProblemsPort["list"]>(),
 };
 
@@ -375,6 +379,113 @@ describe("the list", () => {
       kind: null,
     });
     expect(problemsHref({ status: "open", kind: null })).toBe("/problems");
+  });
+});
+
+describe("people who have to be called", () => {
+  const silent: ProblemDetails = {
+    ...problem,
+    ...{ kind: "rider_silent", parcelId: null, deviceId: null, personId: "rider" },
+  };
+  const openSilent = async (shown = silent, options: StaffTesting = {}) => {
+    calls.load.mockResolvedValue(shown);
+    render(staffElement(createElement(ProblemPage, { port: calls, problemId: "p" }), options));
+    await screen.findByText("Is the rider well?");
+  };
+
+  test("the numbers of a silent rider come on a press, in the order to call them", async () => {
+    await openSilent();
+    expect(calls.whomToCall).not.toHaveBeenCalled();
+    expect(screen.getByText("Showing them is put on record with your name.")).toBeTruthy();
+    calls.whomToCall.mockResolvedValue([
+      { who: "RIDER", name: "Rider One", phone: "+254700000318" },
+      { who: "NAMED_PERSON", name: null, phone: null },
+      { who: "EMERGENCY", name: null, phone: "999" },
+    ]);
+    await press(button("Show the numbers"));
+    const links = (await screen.findAllByRole("link")).map((one) => one.getAttribute("href"));
+    expect(links.filter((one) => one?.startsWith("tel:"))).toEqual([
+      "tel:+254700000318",
+      "tel:999",
+    ]);
+    expect(screen.getByText("No number on record. Go on to the next.")).toBeTruthy();
+    expect(calls.whomToCall).toHaveBeenCalledExactlyOnceWith("p", expect.any(AbortSignal));
+  });
+
+  test("once the rider was heard of there is nobody to call, and it says so", async () => {
+    await openSilent();
+    calls.whomToCall.mockRejectedValue(refused(404, "not_found"));
+    await press(button("Show the numbers"));
+    expect(await screen.findByText(/^The rider was heard of/)).toBeTruthy();
+  });
+
+  test("numbers are only for those who decide, and only while it is open", async () => {
+    await openSilent(silent, { without: ["custody_exceptions.resolve"] });
+    expect(screen.queryByRole("button", { name: "Show the numbers" })).toBeNull();
+    cleanup();
+    const settled = { ruling: "noted", reason: "They are well.", by: ME, at: Date.now() } as const;
+    calls.load.mockResolvedValue({ ...silent, status: "resolved", settled });
+    render(staffElement(createElement(ProblemPage, { port: calls, problemId: "p" })));
+    await screen.findByText("They are well.");
+    expect(screen.queryByRole("button", { name: "Show the numbers" })).toBeNull();
+  });
+
+  test("what they have by the record is listed on a press, because each one counts", async () => {
+    await openSilent();
+    expect(calls.parcelsOf).not.toHaveBeenCalled();
+    calls.parcelsOf.mockResolvedValue({
+      parcels: [{ id: "one", trackingNumber: "4820991763414", status: "IN_TRANSIT" }],
+      hasMore: true,
+    });
+    await press(button("List their parcels"));
+    expect(await screen.findByText("There are more than these.")).toBeTruthy();
+    expect(document.querySelector('a[href="/parcels/one"]')).toBeTruthy();
+    expect(calls.parcelsOf).toHaveBeenCalledWith("rider", expect.any(AbortSignal));
+  });
+
+  const item = (id: string, kind: string, due_at: string | null) => ({
+    ...{ id, kind, due_at, version: 1, status: "open", parcel_id: null, device_id: null },
+    ...{ first_missing: null, last_missing: null, detail: null, reviewer_id: null },
+    ...{ ruling: null, resolution: null, resolved_by: null, resolved_at: null, person_id: null },
+    created_at: "2026-12-24T06:00:00Z",
+  });
+  const page = (items: object[]) => ({ as_of: "2026-12-24T07:00:00Z", items, next_cursor: null });
+  const reader = { seesParcels: false, seesDevices: false, seesApprovals: false };
+  const listWith = (read: (query: Record<string, unknown>) => object) => {
+    const api = {
+      read: (_: string, __: AbortSignal, query: Record<string, unknown>) =>
+        Promise.resolve().then(() => read(query)),
+    } as unknown as ApiClient;
+    const port = problemsAdapter(api, reader);
+    const filter = { status: "open", kind: null } as const;
+    return render(staffElement(createElement(ProblemList, { port, filter, onFilter: vi.fn() })));
+  };
+
+  test("a call that cannot wait stands before older problems, the first due first", async () => {
+    listWith(({ kind }) =>
+      kind === "rider_silent"
+        ? page([item("later", "rider_silent", "2099-01-01T08:00:00Z")])
+        : kind === "code_locked"
+          ? page([item("late", "code_locked", "2026-12-24T06:30:00Z")])
+          : page([item("old", "bad_grant", null)]),
+    );
+    const first = within(await screen.findByRole("region", { name: "Call these first" }));
+    const links = first.getAllByRole("link").map((one) => one.getAttribute("href"));
+    expect(links[0]).toBe("/problems/late");
+    expect(new Set(links)).toEqual(new Set(["/problems/late", "/problems/later"]));
+    expect(first.getByText(/^Should have been called by/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open the first one" }).getAttribute("href")).toBe(
+      "/problems/late",
+    );
+  });
+
+  test("when the calls could not be read the list still shows, and says so", async () => {
+    listWith(({ kind }) => {
+      if (kind) throw refused(503, "unavailable");
+      return page([item("old", "bad_grant", null)]);
+    });
+    expect(await screen.findByText(/^We could not read which calls cannot wait/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open the first one" })).toBeTruthy();
   });
 });
 

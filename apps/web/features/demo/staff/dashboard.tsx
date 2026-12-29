@@ -24,6 +24,7 @@ const states = {
 type State = keyof typeof states;
 
 const waiting: Partial<Record<Counted, [number, number | null]>> = {
+  calls: [1, 35 * MINUTE],
   notices: [2, 5 * HOUR],
   people: [1, 25 * MINUTE],
   approvals: [2, 12 * MINUTE],

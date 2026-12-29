@@ -386,6 +386,9 @@ const buildDrafts: Omit<Messages, DraftedByDesigners> = {
   "session.signOutFailed.title": "Hatukuweza kukuondoa",
   "session.changeFailed.body": "Hakuna kilichobadilika. Angalia mtandao wako, kisha jaribu tena.",
 
+  "home.nothing.title": "Bado hakuna ukurasa kwa jukumu lako",
+  "home.nothing.body":
+    "Pesa na ripoti bado zinajengwa. Kama unapaswa kuona kitu kingine, muulize aliyekupa jukumu hili.",
   "notReady.title": "{page} bado haiko tayari",
   "notReady.body": "Ukurasa huu bado unajengwa.",
 

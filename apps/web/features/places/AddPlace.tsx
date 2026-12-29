@@ -17,6 +17,7 @@ import { SignedInAgain } from "../../components/staff/SignedInAgain";
 import { useDecision } from "../../components/staff/useDecision";
 import { useKept } from "../../components/staff/useKept";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
+import "../../lib/i18n/placeWords";
 import { useLoad } from "../../lib/useLoad";
 import { positionFrom } from "./model";
 import type { NewPlace, PlaceCan, PlacesPort } from "./port";

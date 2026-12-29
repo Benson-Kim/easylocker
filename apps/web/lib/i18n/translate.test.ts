@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
 
+import { callsEn } from "./calls.en";
+import { callsSw } from "./calls.sw";
 import { demoEn } from "./demo.en";
 import { demoSw } from "./demo.sw";
 import { demoStaffEn } from "./demoStaff.en";
@@ -15,6 +17,8 @@ import { invitedEn } from "./invited.en";
 import { invitedSw } from "./invited.sw";
 import { peopleEn } from "./people.en";
 import { peopleSw } from "./people.sw";
+import { placeWordsEn } from "./placeWords.en";
+import { placeWordsSw } from "./placeWords.sw";
 import { settingNamesEn } from "./settingNames.en";
 import { settingNamesSw } from "./settingNames.sw";
 import { staffEn } from "./staff.en";
@@ -24,8 +28,10 @@ import { createTranslator, fill } from "./translate";
 const en = {
   ...ownEn,
   ...staffEn,
+  ...callsEn,
   ...settingNamesEn,
   ...peopleEn,
+  ...placeWordsEn,
   ...holdersEn,
   ...correctionsEn,
   ...invitedEn,
@@ -35,8 +41,10 @@ const en = {
 const sw = {
   ...ownSw,
   ...staffSw,
+  ...callsSw,
   ...settingNamesSw,
   ...peopleSw,
+  ...placeWordsSw,
   ...holdersSw,
   ...correctionsSw,
   ...invitedSw,

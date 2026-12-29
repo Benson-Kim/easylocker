@@ -1,3 +1,4 @@
+import type { callsEn } from "./calls.en";
 import type { demoEn } from "./demo.en";
 import type { demoStaffEn } from "./demoStaff.en";
 import { sellerEn } from "./seller.en";
@@ -5,6 +6,7 @@ import type { invitedEn } from "./invited.en";
 import type { correctionsEn } from "./corrections.en";
 import type { holdersEn } from "./holders.en";
 import type { peopleEn } from "./people.en";
+import type { placeWordsEn } from "./placeWords.en";
 import type { settingNamesEn } from "./settingNames.en";
 import type { staffEn } from "./staff.en";
 
@@ -385,6 +387,9 @@ export const en = {
   "session.signOutFailed.title": "We could not sign you out",
   "session.changeFailed.body": "Nothing has changed. Check your network, then try again.",
 
+  "home.nothing.title": "There is no page for your role yet",
+  "home.nothing.body":
+    "Money and reports are still being built. If you should see something else, ask whoever gave you this role.",
   "notReady.title": "{page} is not ready yet",
   "notReady.body": "This page is still being built.",
 
@@ -792,7 +797,9 @@ type OwnKey = keyof typeof en;
 /** The demo and the staff pages add their own words when they are opened. Only they may use them. */
 export type MessageKey =
   | OwnKey
+  | keyof typeof callsEn
   | keyof typeof demoEn
+  | keyof typeof placeWordsEn
   | keyof typeof settingNamesEn
   | keyof typeof staffEn
   | keyof typeof correctionsEn

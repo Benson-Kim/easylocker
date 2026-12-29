@@ -56,6 +56,8 @@ export interface Problem {
   parcelId: string | null;
   deviceId: string | null;
   missing: { first: number; last: number } | null;
+  /** Whom it is about, such as a rider who does not answer. */
+  personId: string | null;
   reviewerId: string | null;
   raisedAt: number;
   /** By when somebody has to decide. */
@@ -128,9 +130,16 @@ export interface ProblemFilter {
   kind: ProblemKind | null;
 }
 
+export interface UrgentProblems {
+  problems: readonly Problem[];
+  hasMore: boolean;
+}
+
 export interface ProblemPage {
   asOf: number;
   problems: readonly Problem[];
+  /** What cannot wait for its turn, with the first page of what waits. Null when it was not read. */
+  urgent?: UrgentProblems | null;
   nextCursor: string | null;
 }
 
@@ -139,10 +148,26 @@ export interface Step {
   version: number;
 }
 
+export const TO_CALL = ["RIDER", "NAMED_PERSON", "CARRIER", "EMERGENCY"] as const;
+export interface Call {
+  who: (typeof TO_CALL)[number];
+  name: string | null;
+  phone: string | null;
+}
+
+export interface HeldParcels {
+  parcels: readonly { id: string; trackingNumber: string; status: string }[];
+  hasMore: boolean;
+}
+
 /** Every call rejects with ApiFailure. */
 export interface ProblemsPort {
   list: (filter: ProblemFilter, cursor: string | null, signal: AbortSignal) => Promise<ProblemPage>;
   load: (id: string, signal: AbortSignal) => Promise<ProblemDetails>;
+  /** Written down with who asked. In the order to call them. */
+  whomToCall: (id: string, signal: AbortSignal) => Promise<readonly Call[]>;
+  /** Each parcel counts for whoever asks. */
+  parcelsOf: (personId: string, signal: AbortSignal) => Promise<HeldParcels>;
   take: (step: Step, key: string) => Promise<unknown>;
   passUp: (step: Step, key: string) => Promise<unknown>;
   settle: (

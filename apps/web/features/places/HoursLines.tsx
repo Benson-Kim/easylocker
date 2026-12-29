@@ -4,6 +4,7 @@ import { DetailList } from "../../components/DetailList";
 import { hoursWords, openingHoursLines } from "../../lib/format/openingHours";
 import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
+import "../../lib/i18n/placeWords";
 import type { Schedule } from "./port";
 
 /** Noon, so that no time zone turns the date into the one beside it. */

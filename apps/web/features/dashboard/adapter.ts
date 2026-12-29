@@ -1,5 +1,6 @@
 import type { ApiClient } from "../../lib/api/client";
 import { staffApi } from "../../lib/api/staffApi";
+import { urgentProblems } from "../problems/urgent";
 import type { Count, Counted, DashboardPort } from "./port";
 
 const MOST = 50;
@@ -31,6 +32,11 @@ export function dashboardAdapter(api: ApiClient, reader: OverviewReader): Dashbo
     Counted,
     { needs: string; ask: (signal: AbortSignal) => Promise<Listed>; hasOldest?: true }
   > = {
+    calls: {
+      needs: "custody_exceptions.read",
+      hasOldest: true,
+      ask: (signal) => urgentProblems(staff, MOST, signal),
+    },
     notices: {
       needs: "staff.approve",
       hasOldest: true,

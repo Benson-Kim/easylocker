@@ -1,4 +1,5 @@
 export const COUNTED = [
+  "calls",
   "notices",
   "people",
   "settings",

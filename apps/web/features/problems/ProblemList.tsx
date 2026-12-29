@@ -1,19 +1,23 @@
 "use client";
 
-import { CheckCircleOutlined } from "@ant-design/icons";
+import { CheckCircleOutlined, PhoneOutlined, WarningOutlined } from "@ant-design/icons";
 import { Select } from "antd";
 import { useCallback, useMemo } from "react";
 
 import { ButtonLink } from "../../components/ButtonLink";
 import { Field } from "../../components/Field";
 import { RouteLink } from "../../components/RouteLink";
+import { Section } from "../../components/Section";
 import { Chips } from "../../components/staff/Chips";
 import { useStaff } from "../../components/staff/StaffContext";
+import { OffWhy } from "../../components/staff/OffWhy";
 import { type StaffColumn, StaffList, type StaffRow } from "../../components/staff/StaffList";
 import styles from "../../components/staff/Staff.module.css";
-import { ageWords, shortId } from "../../components/staff/words";
+import { ageWords, momentWords, shortId } from "../../components/staff/words";
 import { StatusTag } from "../../components/StatusTag";
 import { useNow } from "../../lib/clock/ClockProvider";
+import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
+import "../../lib/i18n/calls";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { usePaged } from "../../lib/usePaged";
 import { problemHref, problemTitle } from "./model";
@@ -23,6 +27,7 @@ import {
   PROBLEM_KINDS,
   PROBLEM_STATUSES,
   type ProblemsPort,
+  type UrgentProblems,
 } from "./port";
 
 export interface ProblemListProps {
@@ -38,12 +43,13 @@ function useColumns(): StaffColumn<Row>[] {
   const { t } = messages;
   const { isMe } = useStaff();
   const now = useNow();
+  const format = useTimeFormat();
   return useMemo(
     () => [
       {
         key: "about",
         title: t("problems.column.parcel"),
-        cell: ({ problem: { parcelId, deviceId } }) =>
+        cell: ({ problem: { parcelId, deviceId, personId } }) =>
           parcelId ? (
             <RouteLink href={`/parcels/${encodeURIComponent(parcelId)}`} className={styles.link}>
               {t("problems.openParcel")}
@@ -51,13 +57,22 @@ function useColumns(): StaffColumn<Row>[] {
           ) : deviceId ? (
             `${t("problems.column.device")} ${shortId(deviceId)}`
           ) : (
-            t("staff.notKnown")
+            t(personId ? "calls.about.person" : "staff.notKnown")
           ),
       },
       {
         key: "waiting",
         title: t("problems.column.waiting"),
-        cell: ({ problem }) => ageWords(problem.raisedAt, problem.settled?.at ?? now, messages),
+        cell: ({ problem: { raisedAt, dueAt, settled } }) => (
+          <>
+            {ageWords(raisedAt, settled?.at ?? now, messages)}
+            {dueAt === null || settled ? null : (
+              <span className={styles.quiet}>
+                {`. ${t("calls.due", { when: momentWords(dueAt, format, messages) })}`}
+              </span>
+            )}
+          </>
+        ),
       },
       {
         key: "owner",
@@ -80,7 +95,49 @@ function useColumns(): StaffColumn<Row>[] {
         ),
       },
     ],
-    [t, messages, isMe, now],
+    [t, messages, isMe, now, format],
+  );
+}
+
+/** The list starts with the oldest, and a call that cannot wait would stand at its end. */
+function CallFirst({ urgent }: { urgent: UrgentProblems | null }) {
+  const messages = useLanguage();
+  const { t } = messages;
+  const format = useTimeFormat();
+  const now = useNow();
+  if (urgent === null) return <OffWhy>{t("calls.unread")}</OffWhy>;
+  if (urgent.problems.length === 0) return null;
+  return (
+    <Section title={t("calls.first")}>
+      <ul className={styles.cards}>
+        {urgent.problems.map((problem) => {
+          const isLate = problem.dueAt !== null && problem.dueAt < now;
+          return (
+            <li key={problem.id} className={styles.card}>
+              <RouteLink
+                href={problemHref(problem.id)}
+                className={`${styles.link} ${styles.strong}`}
+              >
+                {problemTitle(problem, messages)}
+              </RouteLink>
+              {problem.dueAt === null ? null : (
+                <span className={styles.point}>
+                  {isLate ? <WarningOutlined aria-hidden /> : <PhoneOutlined aria-hidden />}
+                  <span>
+                    {t(isLate ? "calls.late" : "calls.by", {
+                      when: momentWords(problem.dueAt, format, messages),
+                    })}
+                  </span>
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <p className={styles.quiet}>
+        {`${urgent.hasMore ? `${t("calls.more")} ` : ""}${t("calls.first.body")}`}
+      </p>
+    </Section>
   );
 }
 
@@ -103,7 +160,8 @@ export function ProblemList({ port, filter, onFilter }: ProblemListProps) {
     title: problemTitle(problem, messages),
     problem,
   }));
-  const [first] = rows;
+  const urgent = state.kind === "ready" ? state.value.urgent : undefined;
+  const next = urgent?.problems[0]?.id ?? problems[0]?.id;
   return (
     <StaffList
       title={t("nav.problems")}
@@ -117,14 +175,15 @@ export function ProblemList({ port, filter, onFilter }: ProblemListProps) {
       rows={rows}
       columns={columns}
       action={
-        first && status === "open" && paging.page === 1 ? (
-          <ButtonLink type="primary" href={first.href}>
+        next && status === "open" && paging.page === 1 ? (
+          <ButtonLink type="primary" href={problemHref(next)}>
             {t("problems.first")}
           </ButtonLink>
         ) : undefined
       }
       controls={
         <>
+          {urgent === undefined ? null : <CallFirst urgent={urgent} />}
           <Chips
             label={t("problems.view")}
             value={status}

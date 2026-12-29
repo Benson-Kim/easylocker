@@ -15,6 +15,7 @@ import { useDecision } from "../../components/staff/useDecision";
 import { useKept } from "../../components/staff/useKept";
 import { useRecord } from "../../components/staff/useRecord";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
+import "../../lib/i18n/placeWords";
 import type { Language } from "../../lib/i18n/translate";
 import { placeHref } from "../../lib/navigation/staffPaths";
 import { HoursLines } from "./HoursLines";

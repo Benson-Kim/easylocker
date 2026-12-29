@@ -27,6 +27,7 @@ import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
 import { placeLine } from "../../lib/format/place";
 import { formatMoney } from "../../lib/format/values";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
+import "../../lib/i18n/placeWords";
 import { openingHref, parcelHref, placeHref } from "../../lib/navigation/staffPaths";
 import { HoursLines, noonOf } from "./HoursLines";
 import { canBreak, canClose, canOpenPlace, stillInside } from "./model";

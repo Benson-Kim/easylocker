@@ -5,6 +5,7 @@ import type {
   ApprovalView,
   AppFeaturesLocationsRouterLocationView as LocationView,
   AreaList,
+  CallsView,
   CorrectionView,
   DevicePageView,
   DeviceView,
@@ -102,6 +103,9 @@ export function staffApi({ read, write }: Pick<ApiClient, "read" | "write">) {
     ) => read<ExceptionPageView>("/custody-exceptions", signal, { ...query }),
     problem: (problemId: string, signal: AbortSignal) =>
       read<ExceptionView>(`/custody-exceptions/${id(problemId)}`, signal),
+    /** Private numbers. Written down with who asked. */
+    whomToCall: (problemId: string, signal: AbortSignal) =>
+      read<CallsView>(`/custody-exceptions/${id(problemId)}/calls`, signal),
     takeProblem: step<ExceptionView>("custody-exceptions", "review"),
     passUpProblem: step<ExceptionView>("custody-exceptions", "escalate"),
     settleProblem: (problemId: string, body: ProblemSettled, key: string) =>

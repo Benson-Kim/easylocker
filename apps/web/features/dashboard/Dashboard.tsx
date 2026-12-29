@@ -19,6 +19,7 @@ import styles from "./Dashboard.module.css";
 import type { Count, Counted, DashboardPort } from "./port";
 
 const lists: Record<Counted, string> = {
+  calls: "/problems",
   notices: NOTICES_PATH,
   people: "/approvals?about=people",
   settings: "/approvals?about=settings",

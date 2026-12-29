@@ -108,7 +108,14 @@ describe("answering a request", () => {
         status: "in_review",
         parcelId: "p",
       } as const),
-      ...{ deviceId: "d", missing: null, reviewerId: null, raisedAt: NOW, dueAt: null },
+      ...{
+        deviceId: "d",
+        personId: null,
+        missing: null,
+        reviewerId: null,
+        raisedAt: NOW,
+        dueAt: null,
+      },
       ...{ settled: null, asOf: NOW, records: [], second: null, parcel: null, device: null },
       placeNames: {},
     };

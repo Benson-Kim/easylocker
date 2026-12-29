@@ -36,7 +36,9 @@ import { formatTrackingNumber } from "../../lib/format/values";
 import { useWaitWords } from "../../components/useWaitWords";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { approvalHref, deviceHref } from "../../lib/navigation/staffPaths";
+import "../../lib/i18n/calls";
 import { DeviceTag } from "../devices/DeviceTag";
+import { TheirParcels, WhomToCall } from "./CallThem";
 import {
   comparedSides,
   gapView,
@@ -119,30 +121,32 @@ function About({ problem }: PartProps) {
   const { when } = useWaitWords(problem.wait);
   return (
     <>
-      <Section title={t("problem.parcel")}>
-        {parcel ? (
-          <>
-            <p className={styles.line}>
-              <span className={styles.strong}>{formatTrackingNumber(parcel.trackingNumber)}</span>
-              <StatusTag domain="parcel" code={parcel.status} />
+      {problem.personId && !parcelId ? null : (
+        <Section title={t("problem.parcel")}>
+          {parcel ? (
+            <>
+              <p className={styles.line}>
+                <span className={styles.strong}>{formatTrackingNumber(parcel.trackingNumber)}</span>
+                <StatusTag domain="parcel" code={parcel.status} />
+              </p>
+              <ButtonLink href={`/parcels/${encodeURIComponent(parcel.id)}`}>
+                {t("problems.openParcel")}
+              </ButtonLink>
+            </>
+          ) : (
+            <p>
+              {t(
+                problem.wait
+                  ? "problem.parcel.wait"
+                  : parcelId
+                    ? "problem.parcel.hidden"
+                    : "problem.parcel.none",
+              )}{" "}
+              {problem.wait ? when : null}
             </p>
-            <ButtonLink href={`/parcels/${encodeURIComponent(parcel.id)}`}>
-              {t("problems.openParcel")}
-            </ButtonLink>
-          </>
-        ) : (
-          <p>
-            {t(
-              problem.wait
-                ? "problem.parcel.wait"
-                : parcelId
-                  ? "problem.parcel.hidden"
-                  : "problem.parcel.none",
-            )}{" "}
-            {problem.wait ? when : null}
-          </p>
-        )}
-      </Section>
+          )}
+        </Section>
+      )}
       {deviceId ? (
         <Section title={t("problem.device")}>
           <DetailList
@@ -565,10 +569,10 @@ function Owner({ problem, steps }: PartProps & { steps: Steps }) {
   );
 }
 
-function Content({ problem, steps }: PartProps & { steps: Steps }) {
+function Content({ port, problem, steps }: PartProps & { port: ProblemsPort; steps: Steps }) {
   const { t } = useLanguage();
   const { may, isMe } = useStaff();
-  const { kind, status, device } = problem;
+  const { kind, status, device, personId } = problem;
   const isOpen = status !== "resolved";
   const mayDecide = may("custody_exceptions.resolve");
   const isOwn =
@@ -613,8 +617,14 @@ function Content({ problem, steps }: PartProps & { steps: Steps }) {
       ) : null}
       <div className={styles.columns}>
         <div className={styles.main}>
+          {isOpen && mayDecide && kind === "rider_silent" ? (
+            <WhomToCall port={port} problem={problem} />
+          ) : null}
+          {isOpen && personId && may("parcels.read") ? (
+            <TheirParcels port={port} personId={personId} />
+          ) : null}
           <Settled problem={problem} />
-          <Evidence problem={problem} />
+          {personId ? null : <Evidence problem={problem} />}
           {isGap(problem) && isOpen ? <Gap problem={problem} steps={steps} /> : null}
           {canDecide && isOwn ? <OffWhy>{t("problem.own")}</OffWhy> : null}
           {canDecide && !isOwn ? <Decide problem={problem} steps={steps} /> : null}
@@ -658,7 +668,7 @@ export function ProblemPage({ port, problemId }: ProblemPageProps) {
         ),
       })}
     >
-      {(problem) => <Content problem={problem} steps={steps} />}
+      {(problem) => <Content port={port} problem={problem} steps={steps} />}
     </RecordPage>
   );
 }
