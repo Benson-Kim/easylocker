@@ -8,7 +8,7 @@ from uuid import UUID
 from app.features.access_grants.consumers import GrantDelivery, access_grant_consumers
 from app.features.access_grants.events import CODE_LOCKED
 from app.features.buyers.consumers import buyer_consumers
-from app.features.custody.consumers import custody_consumers
+from app.features.custody.consumers import collector_consumers, custody_consumers
 from app.features.devices.consumers import device_consumers
 from app.features.identity.consumers import notice_consumer, sign_in_code_consumer
 from app.features.identity.events import ROLE_ENDED
@@ -107,6 +107,7 @@ class Post:
                     role_ended=ROLE_ENDED,
                     still_hold=staff_hold,
                 ),
+                *collector_consumers(QueuedParcelNotices),
                 *access_grant_consumers(lambda: GrantDelivery(tools, told)),
                 *pay_on_delivery_consumers(
                     AnswerersOfSellers,

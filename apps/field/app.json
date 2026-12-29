@@ -7,7 +7,16 @@
     "platforms": ["android"],
     "android": {
       "package": "ke.easylocker.field",
-      "allowBackup": false
+      "allowBackup": false,
+      "permissions": ["android.permission.VIBRATE"],
+      "blockedPermissions": [
+        "android.permission.ACCESS_BACKGROUND_LOCATION",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ]
     },
     "plugins": [
       [
@@ -20,6 +29,37 @@
         "expo-secure-store",
         {
           "configureAndroidBackup": false
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "isAndroidForegroundServiceEnabled": false,
+          "isAndroidBackgroundLocationEnabled": false
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false
+        }
+      ],
+      [
+        "expo-font",
+        {
+          "android": {
+            "fonts": [
+              "./assets/fonts/AtkinsonHyperlegible-Regular.ttf",
+              "./assets/fonts/AtkinsonHyperlegible-Bold.ttf"
+            ]
+          }
         }
       ],
       "./plugins/withNoBackup"

@@ -40,6 +40,7 @@ class ParcelPage:
     missed: Missed | None
     refusal: Refusal | None
     refused_early_at: datetime | None
+    object_until: datetime | None
     steps: list[Step]
 
 
@@ -78,6 +79,9 @@ class BuyerQueries:
             if parcel.goes_back
             else refusal_of(parcel.status, parcel.refusal_reason, parcel.news, said.refused_at),
             refused_early_at=refused_early_at(parcel.news),
+            object_until=None
+            if parcel.goes_back or parcel.refusal_in_doubt
+            else parcel.object_until,
             steps=steps_of(parcel.news),
         )
 

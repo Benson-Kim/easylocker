@@ -1,7 +1,7 @@
 from collections.abc import Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Literal, Protocol
+from typing import Any, Literal, Protocol
 from uuid import UUID
 
 from app.features.custody.domain.chain import AccessRecord, ChainLink
@@ -9,6 +9,7 @@ from app.features.custody.domain.correction import Correction
 from app.features.custody.domain.exception import CustodyException, ExceptionKind
 from app.features.custody.domain.log import ClosedGap, Entry, Held, StoredEvent, StrayEntry
 from app.features.custody.domain.outcome import EventOutcome
+from app.features.custody.domain.positions import KeptPosition
 from easylocker_rules import AppliedHandover, CustodyEvent, CustodySettings, Decision, Grant, Holder
 from easylocker_rules import Parcel as RuleParcel
 from easylocker_rules.custody import LegKind
@@ -61,6 +62,38 @@ class Evidence:
     """Support accepts an event that was refused before."""
 
 
+@dataclass(frozen=True)
+class ToldVisit:
+    """What a rider's phone said about one stop, and whom it speaks for. told is None from an app
+    that says only why."""
+
+    event_id: UUID
+    rider_id: UUID | None
+    organisation_id: UUID
+    reason: str
+    ended_at: datetime
+    told: Mapping[str, Any] | None = field(repr=False)
+    position: KeptPosition | None = field(default=None, repr=False)
+    after_hand_on: bool = False
+    """The rider had handed the parcel on by then, as far as two clocks can say."""
+
+
+@dataclass(frozen=True)
+class Refused:
+    """counts is false when nobody was offering the parcel to its recipient."""
+
+    counts: bool
+    in_doubt: bool = False
+
+
+class CollectorNotices(Protocol):
+    """Tells the recipient of a parcel, and only them."""
+
+    def taken_by_another(
+        self, parcel_id: UUID, at: datetime, named_since_ms: int | None, *, event_id: UUID
+    ) -> None: ...
+
+
 class LockedParcel(Protocol):
     """One parcel, held until the transaction ends. Each command saves and records itself."""
 
@@ -102,12 +135,23 @@ class LockedParcel(Protocol):
         releases nothing. made_at is the device's effective time. Harmless when it was said before
         or nothing is owed."""
 
-    def refused(self, reason: str, event_id: UUID) -> bool:
-        """The recipient does not want it. False when nobody was offering it to them."""
+    def refused(self, reason: str, event_id: UUID, visit: ToldVisit | None) -> Refused:
+        """The recipient does not want it. A rider's visit is written down in any case."""
 
-    def visit_failed(self, reason: str, at: datetime, event_id: UUID) -> bool:
-        """The rider who has the parcel was at the door in vain. False when the parcel was not on
-        its way to a door with them."""
+    def refusal_denied(self, case_id: UUID) -> None:
+        """The recipient says that they never refused it. Raises MovementRefusedError when it was
+        not refused. A parcel on its way back stays on it."""
+
+    def refusal_stands(self, case_id: UUID) -> None:
+        """A person found that it is true. Raises MovementRefusedError."""
+
+    def refusal_withdrawn(self, case_id: UUID) -> None:
+        """The recipient wants it after all. Raises MovementRefusedError."""
+
+    def visit_failed(self, visit: ToldVisit) -> bool:
+        """A rider who has the parcel, or had it, was at the door in vain. It is written down in
+        any case. False when it counts for nothing: the parcel was not going to a door, or its end
+        came first."""
 
 
 class Parcels(Protocol):
@@ -180,6 +224,9 @@ class Watched(Protocol):
     def longest_in(self, status: str) -> timedelta: ...
 
     def moved_since(self, parcel_id: UUID, moment: datetime) -> bool: ...
+
+    def refusal_in_doubt(self, parcel_id: UUID) -> bool:
+        """Whether a person still has to find out if the recipient refused it."""
 
     def has_no_code(self, parcel_id: UUID) -> bool:
         """The recipient's code was locked and nobody has made another."""
@@ -277,6 +324,12 @@ class Outcomes(Protocol):
 class Chain(Protocol):
     def add(self, link: ChainLink) -> None: ...
 
+    def has_ridden(self, parcel_id: UUID, rider_id: UUID) -> bool:
+        """Whether this rider ever had the parcel, by what was applied."""
+
+    def handed_on_at(self, parcel_id: UUID, rider_id: UUID) -> datetime | None:
+        """When they last gave it away."""
+
     def log_access(self, record: AccessRecord) -> None: ...
 
 
@@ -295,11 +348,10 @@ class Exceptions(Protocol):
     def raised_about(self, person_id: UUID, kind: ExceptionKind, moment: datetime) -> bool:
         """Whether there was one of this kind about the person, resolved or not."""
 
-    def open_about_parcel(
-        self, parcel_id: UUID, kind: ExceptionKind
-    ) -> CustodyException | None: ...
-
     def open_about_device(self, device_id: UUID, kind: ExceptionKind) -> CustodyException | None:
+        """Locks it."""
+
+    def open_about_parcel(self, parcel_id: UUID, kind: ExceptionKind) -> CustodyException | None:
         """Locks it."""
 
     def lock_reviewed_by(self, person_id: UUID) -> Sequence[CustodyException]:

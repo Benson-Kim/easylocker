@@ -35,6 +35,7 @@ class Kind(str, Enum):
     MORE_TIME = "more_time"
     NOT_SENT = "not_sent"
     OTHER_COLLECTOR = "other_collector"
+    TAKEN_BY_ANOTHER = "taken_by_another"
     REPORT_TAKEN = "report_taken"
     REPORT_QUESTION = "report_question"
     REPORT_ANSWERED = "report_answered"
@@ -100,6 +101,8 @@ CAN_WAIT = frozenset(
         Kind.PLACE_OUT,
         Kind.PLACE_BACK,
         Kind.SEALED,
+        Kind.TAKEN_BY_ANOTHER,
+        Kind.REFUSED,
         Kind.REFUSED_BY_BUYER,
         Kind.REPORT_QUESTION,
         Kind.REPORT_ANSWERED,

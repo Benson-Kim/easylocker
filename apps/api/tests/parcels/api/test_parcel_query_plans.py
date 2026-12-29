@@ -13,7 +13,7 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session
 
 from app.features.identity.domain.roles import OrganisationKind, Role, access_of
-from app.features.parcels.fakes import FakeLocations, FakeParties, FakePayments
+from app.features.parcels.fakes import FakeLocations, FakeParties, FakePayments, NobodyObjects
 from app.features.parcels.policy import ParcelPolicy
 from app.features.parcels.queries import ParcelFilter, ParcelQueries, RecipientQueries
 from app.shared.pagination import Cursor, PageRequest
@@ -133,6 +133,7 @@ def queries_of(session: Session) -> ParcelQueries:
         FakeLocations(),
         FakeParties(),
         FakePayments(),
+        NobodyObjects(),
         country="KE",
         attempt_limit=3,
     )

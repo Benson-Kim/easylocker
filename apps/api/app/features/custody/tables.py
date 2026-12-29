@@ -27,6 +27,7 @@ from app.features.custody.domain.exception import (
 )
 from app.features.custody.domain.log import Entry, StoredEvent
 from app.features.custody.domain.outcome import AppliedState, EventOutcome
+from app.features.custody.domain.positions import KeptPosition
 from app.shared.database import APPEND_ONLY, Base, Created, Identified, Updated, one_of
 from app.shared.tenancy import Guarded
 from app.shared.versioning import Versioned
@@ -50,8 +51,9 @@ READ_FIELDS = "kind, prev_hash, signature"
 
 
 class DeviceEventRow(Identified, Guarded, Base):
-    """raw is the entry as it was sent, and what everything is judged from. The columns beside it
-    are for reading. They are empty when the entry is not an event, or holds what they cannot."""
+    """raw is the entry as it was sent, without the exact position that an earlier release signed,
+    and what everything is judged from. event_hash is that of what was sent. The other columns are
+    for reading. They are empty when the entry is not an event, or holds what they cannot."""
 
     __tablename__ = "device_event"
     __table_args__ = (
@@ -78,6 +80,24 @@ class DeviceEventRow(Identified, Guarded, Base):
     event_hash: Mapped[bytes] = mapped_column(LargeBinary)
     status_at_receipt: Mapped[str] = mapped_column(Text)
     revoked_at_sequence: Mapped[int | None] = mapped_column(BigInteger)
+    received_at: Mapped[datetime]
+
+
+class EventPositionRow(Guarded, Base):
+    """The only place with an exact position. It is deleted after custody.position_days. salt is
+    empty when an earlier release signed the position itself."""
+
+    __tablename__ = "event_position"
+    __table_args__ = (
+        CheckConstraint("octet_length(salt) = 16", name="salt"),
+        Index(None, "received_at"),
+    )
+
+    device_event_id: Mapped[UUID] = mapped_column(ForeignKey("device_event.id"), primary_key=True)
+    lat_e7: Mapped[int]
+    lon_e7: Mapped[int]
+    accuracy_m: Mapped[int] = mapped_column(BigInteger)
+    salt: Mapped[bytes | None] = mapped_column(LargeBinary)
     received_at: Mapped[datetime]
 
 
@@ -162,7 +182,8 @@ class DeviceGapRow(Identified, Created, Guarded, Base):
 
 
 class CustodyEventRow(Identified, Created, Guarded, Base):
-    """chain_order says which came first on the server. Times never do."""
+    """chain_order says which came first on the server. Times never do. lat_e7 and lon_e7 are an
+    area, about a kilometre wide."""
 
     __tablename__ = "custody_event"
     __table_args__ = (
@@ -178,6 +199,12 @@ class CustodyEventRow(Identified, Created, Guarded, Base):
             name="corrective",
         ),
         CheckConstraint("num_nonnulls(lat_e7, lon_e7, accuracy_m) IN (0, 3)", name="position"),
+        CheckConstraint(
+            "taken_by IS NULL"
+            " OR (kind = 'HANDOVER' AND taken_by IN ('RECIPIENT', 'NAMED', 'OTHER'))",
+            name="taken_by",
+        ),
+        CheckConstraint("id_seen IS NULL OR taken_by IS NOT NULL", name="id_seen"),
         Index(None, "parcel_id", "chain_order"),
         Index(None, "handover_id"),
         {"info": {APPEND_ONLY: True}},
@@ -204,6 +231,8 @@ class CustodyEventRow(Identified, Created, Guarded, Base):
     corrects: Mapped[list[UUID]] = mapped_column(ARRAY(Uuid))
     resolver_user_id: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
     correction_id: Mapped[UUID | None] = mapped_column(ForeignKey("custody_correction.id"))
+    taken_by: Mapped[str | None] = mapped_column(Text)
+    id_seen: Mapped[bool | None]
 
 
 class CustodyCorrectionRow(Identified, Versioned, Guarded, Updated, Base):
@@ -235,7 +264,8 @@ class CustodyCorrectionRow(Identified, Versioned, Guarded, Updated, Base):
 
 ONE_AT_A_TIME = (
     "status <> 'resolved' AND kind IN"
-    " ('code_locked', 'standing_still', 'message_not_delivered', 'buyer_report')"
+    " ('code_locked', 'standing_still', 'message_not_delivered', 'not_found_at_shop',"
+    " 'shop_problem', 'refusal_in_doubt', 'buyer_report')"
 )
 ABOUT_PEOPLE = (
     "status <> 'resolved' AND kind IN ('phone_on_hold', 'left_with_parcels', 'rider_silent')"
@@ -344,15 +374,21 @@ class AccessLogRow(Identified, Guarded, Base):
     reason: Mapped[str | None] = mapped_column(Text)
 
 
-def to_stored(row: DeviceEventRow) -> StoredEvent:
+def to_stored(row: DeviceEventRow, position: KeptPosition | None) -> StoredEvent:
     return StoredEvent(
         row.id,
         row.device_id,
         row.sequence,
-        Entry.stored(row.raw),
+        Entry.stored(row.raw, row.event_hash, position),
         row.status_at_receipt,  # type: ignore[arg-type]
         row.revoked_at_sequence,
         row.received_at,
+    )
+
+
+def to_position(row: EventPositionRow) -> KeptPosition:
+    return KeptPosition(
+        row.lat_e7, row.lon_e7, row.accuracy_m, row.salt.hex() if row.salt else None
     )
 
 
@@ -361,7 +397,7 @@ def to_outcome(row: DeviceEventOutcomeRow) -> EventOutcome:
         event_id=row.device_event_id,
         received_at=row.received_at,
         state=AppliedState(row.applied_state),
-        reason=row.reason,
+        reason=row.reason,  # type: ignore[arg-type]
         flags=tuple(row.flags),
         own_flags=tuple(row.own_flags),  # type: ignore[arg-type]
         movement=row.movement,  # type: ignore[arg-type]

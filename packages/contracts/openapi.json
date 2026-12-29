@@ -982,6 +982,22 @@
       },
       "BatchAnswer": {
         "properties": {
+          "accepts": {
+            "description": "Newer forms this server can read. A device sends one only after it was told so here, and until then the older form.",
+            "items": {
+              "enum": [
+                "ATTEMPT_FAILED.visit",
+                "HANDOVER.taken_by",
+                "HANDOVER.id_seen",
+                "RECIPIENT_REFUSED",
+                "RECIPIENT_REFUSED.visit",
+                "position_hash"
+              ],
+              "type": "string"
+            },
+            "title": "Accepts",
+            "type": "array"
+          },
           "acknowledged_through": {
             "description": "Every number up to it is held. Only these may be deleted from the device.",
             "title": "Acknowledged Through",
@@ -1014,6 +1030,12 @@
             "type": "string"
           },
           "device_status": {
+            "enum": [
+              "REGISTERED",
+              "ACTIVE",
+              "SUSPENDED",
+              "REVOKED"
+            ],
             "title": "Device Status",
             "type": "string"
           },
@@ -1037,7 +1059,8 @@
           "conflict_at",
           "device_status",
           "server_time_ms",
-          "results"
+          "results",
+          "accepts"
         ],
         "title": "BatchAnswer",
         "type": "object"
@@ -2165,6 +2188,12 @@
           },
           "device_status": {
             "description": "Only an ACTIVE device is given codes.",
+            "enum": [
+              "REGISTERED",
+              "ACTIVE",
+              "SUSPENDED",
+              "REVOKED"
+            ],
             "title": "Device Status",
             "type": "string"
           },
@@ -2278,69 +2307,6 @@
           "name"
         ],
         "title": "CollectorName",
-        "type": "object"
-      },
-      "CollectorView": {
-        "properties": {
-          "as_of": {
-            "format": "date-time",
-            "title": "As Of",
-            "type": "string"
-          },
-          "can_be_named": {
-            "title": "Can Be Named",
-            "type": "boolean"
-          },
-          "code_was_replaced": {
-            "description": "With `removed_at`. When false the one who was named may still know the code.",
-            "title": "Code Was Replaced",
-            "type": "boolean"
-          },
-          "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
-          },
-          "removed_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Removed At"
-          },
-          "since": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Since"
-          }
-        },
-        "required": [
-          "as_of",
-          "name",
-          "since",
-          "removed_at",
-          "code_was_replaced",
-          "can_be_named"
-        ],
-        "title": "CollectorView",
         "type": "object"
       },
       "ConfirmedBy": {
@@ -2534,6 +2500,301 @@
           "holders"
         ],
         "title": "CorrectionView",
+        "type": "object"
+      },
+      "CounterParcelItem": {
+        "description": "A parcel as the people of a shop see it: a first name, never a number.",
+        "properties": {
+          "buyer_key": {
+            "description": "The same for all parcels of one buyer on this list. It says nothing else.",
+            "format": "uuid",
+            "title": "Buyer Key",
+            "type": "string"
+          },
+          "collector": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/app__features__counter__router__CollectorView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for the people of the place that has it now and gives it to its buyer."
+          },
+          "contents": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only while this place has to look into it before it is sealed.",
+            "title": "Contents"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "first_name": {
+            "title": "First Name",
+            "type": "string"
+          },
+          "goes_to": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GoesToView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when it is collected here."
+          },
+          "is_evidence": {
+            "description": "It was put back, and stays until somebody has decided.",
+            "title": "Is Evidence",
+            "type": "boolean"
+          },
+          "is_sealed": {
+            "description": "It may not be opened before it is paid.",
+            "title": "Is Sealed",
+            "type": "boolean"
+          },
+          "last_day": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when nobody has to collect it here, or while its time stands still.",
+            "title": "Last Day"
+          },
+          "leaves_with": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LeavesWithView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who is to fetch it next, as planned."
+          },
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          },
+          "pay_on_delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OwedView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the buyer still has to pay the seller, before the code."
+          },
+          "place": {
+            "$ref": "#/components/schemas/CounterPlace"
+          },
+          "search_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Somebody of this place cannot find it.",
+            "title": "Search Number"
+          },
+          "shelf": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shelf"
+          },
+          "tracking_number": {
+            "title": "Tracking Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "parcel_id",
+          "tracking_number",
+          "first_name",
+          "buyer_key",
+          "contents",
+          "place",
+          "shelf",
+          "last_day",
+          "is_evidence",
+          "is_sealed",
+          "pay_on_delivery",
+          "goes_to",
+          "leaves_with",
+          "collector",
+          "search_number",
+          "created_at"
+        ],
+        "title": "CounterParcelItem",
+        "type": "object"
+      },
+      "CounterParcelPage": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CounterParcelItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "as_of",
+          "items",
+          "next_cursor"
+        ],
+        "title": "CounterParcelPage",
+        "type": "object"
+      },
+      "CounterPlace": {
+        "enum": [
+          "HERE",
+          "EXPECTED"
+        ],
+        "title": "CounterPlace",
+        "type": "string"
+      },
+      "CounterReportItem": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "exception_id": {
+            "format": "uuid",
+            "title": "Exception Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "location_id": {
+            "format": "uuid",
+            "title": "Location Id",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          },
+          "said_by": {
+            "format": "uuid",
+            "title": "Said By",
+            "type": "string"
+          },
+          "what": {
+            "$ref": "#/components/schemas/Said"
+          },
+          "words": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Words"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "exception_id",
+          "parcel_id",
+          "location_id",
+          "what",
+          "words",
+          "said_by",
+          "created_at"
+        ],
+        "title": "CounterReportItem",
+        "type": "object"
+      },
+      "CounterReportPage": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CounterReportItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "as_of",
+          "items",
+          "next_cursor"
+        ],
+        "title": "CounterReportPage",
         "type": "object"
       },
       "DayExceptionItem": {
@@ -4098,6 +4359,28 @@
         "title": "ErrorDetail",
         "type": "object"
       },
+      "Evidence": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "PHOTO",
+              "SIGNATURE"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "sha256"
+        ],
+        "title": "Evidence",
+        "type": "object"
+      },
       "ExceptionItem": {
         "properties": {
           "created_at": {
@@ -4309,6 +4592,9 @@
           "rider_silent",
           "released_in_fault",
           "message_not_delivered",
+          "not_found_at_shop",
+          "shop_problem",
+          "refusal_in_doubt",
           "buyer_report"
         ],
         "title": "ExceptionKind",
@@ -4642,6 +4928,32 @@
         "title": "FieldProblem",
         "type": "object"
       },
+      "FoundRequest": {
+        "additionalProperties": false,
+        "properties": {},
+        "title": "FoundRequest",
+        "type": "object"
+      },
+      "FoundView": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "parcel_id"
+        ],
+        "title": "FoundView",
+        "type": "object"
+      },
       "GapClosed": {
         "properties": {
           "as_of": {
@@ -4694,6 +5006,38 @@
           "progress"
         ],
         "title": "GlimpseView",
+        "type": "object"
+      },
+      "GoesToView": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "POINT",
+              "LOCKER",
+              "DOOR",
+              "SELLER"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of a door only the area.",
+            "title": "Name"
+          }
+        },
+        "required": [
+          "kind",
+          "name"
+        ],
+        "title": "GoesToView",
         "type": "object"
       },
       "GrantItem": {
@@ -5223,6 +5567,7 @@
           "more_time",
           "not_sent",
           "other_collector",
+          "taken_by_another",
           "report_taken",
           "report_question",
           "report_answered",
@@ -5357,6 +5702,180 @@
           "last_day"
         ],
         "title": "LastDayOnThePage",
+        "type": "object"
+      },
+      "LaterEventResult": {
+        "properties": {
+          "awaits_other_side": {
+            "description": "It counts, and the one who gave stays liable until the other side says so too.",
+            "title": "Awaits Other Side",
+            "type": "boolean"
+          },
+          "corrected_at_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When a person at the platform last wrote down that the parcel is with someone else than the devices had said.",
+            "title": "Corrected At Ms"
+          },
+          "outcome": {
+            "enum": [
+              "RECEIVED",
+              "APPLIED",
+              "DUPLICATE",
+              "PENDING",
+              "CONFLICT",
+              "QUARANTINED",
+              "RESOLVED"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "MALFORMED",
+                  "BAD_SIGNATURE",
+                  "BROKEN_CHAIN",
+                  "SEQUENCE_REUSED",
+                  "REVOKED_DEVICE",
+                  "DEVICE_NOT_ACTIVE",
+                  "WRONG_DEVICE",
+                  "BAD_TIME",
+                  "BAD_GRANT",
+                  "GRANT_REUSED",
+                  "AFTER_TERMINAL",
+                  "WRONG_STATE",
+                  "NOT_HOLDER"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "UNKNOWN_PARCEL",
+                  "WAITING_FOR_HOLDER",
+                  "GAP_CLOSED",
+                  "TOO_FAR_AHEAD"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With RESOLVED it still says what the problem was.",
+            "title": "Reason"
+          },
+          "sequence": {
+            "title": "Sequence",
+            "type": "integer"
+          },
+          "with_you": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether the parcel is on record with the holder this device speaks for, now. Null for an event about no parcel, and while nothing has moved it.",
+            "title": "With You"
+          }
+        },
+        "required": [
+          "sequence",
+          "outcome",
+          "reason",
+          "awaits_other_side",
+          "corrected_at_ms",
+          "with_you"
+        ],
+        "title": "LaterEventResult",
+        "type": "object"
+      },
+      "LaterResults": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "log_of": {
+            "format": "uuid",
+            "title": "Log Of",
+            "type": "string"
+          },
+          "next_after": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when there is no more.",
+            "title": "Next After"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/LaterEventResult"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "through_ms": {
+            "description": "Send it as `changed_since_ms` next time.",
+            "title": "Through Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "as_of",
+          "log_of",
+          "through_ms",
+          "next_after",
+          "results"
+        ],
+        "title": "LaterResults",
+        "type": "object"
+      },
+      "LeavesWithView": {
+        "properties": {
+          "carrier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carrier"
+          },
+          "rider": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WhoeverView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "rider",
+          "carrier"
+        ],
+        "title": "LeavesWithView",
         "type": "object"
       },
       "LeftView": {
@@ -6026,7 +6545,7 @@
         "type": "object"
       },
       "MessageItem": {
-        "description": "`text` is empty when the message holds a code: nobody is shown one here.",
+        "description": "`text` is empty when the message holds a code, or the name of whom a recipient let collect:\nnobody is shown either here.",
         "properties": {
           "attempts": {
             "items": {
@@ -6197,7 +6716,6 @@
             "enum": [
               "NOT_ANSWERING",
               "NOT_FOUND",
-              "REFUSED",
               "UNSAFE",
               "CLOSED",
               "PAYMENT_NOT_ANSWERED",
@@ -6538,6 +7056,19 @@
             "title": "Number",
             "type": "string"
           },
+          "object_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the SMS about the refusal said. It goes back after that, unless they say on `/my-parcel/not-refused` or by phone that they did not refuse. Empty while nobody was told, and in doubt.",
+            "title": "Object Until"
+          },
           "place": {
             "anyOf": [
               {
@@ -6559,6 +7090,11 @@
               }
             ],
             "description": "It is not wanted, by what they or whoever holds it said. It says more than `status`. Their code works until the parcel leaves."
+          },
+          "refusal_in_doubt": {
+            "description": "A person finds out first whether it is true. Until then it goes nowhere.",
+            "title": "Refusal In Doubt",
+            "type": "boolean"
           },
           "refused_early_at": {
             "anyOf": [
@@ -6661,6 +7197,8 @@
           "missed",
           "refusal",
           "refused_early_at",
+          "refusal_in_doubt",
+          "object_until",
           "steps",
           "has_earlier_steps",
           "has_report"
@@ -7864,8 +8402,7 @@
             "type": "integer"
           },
           "status": {
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/LocationStatus"
           },
           "version": {
             "title": "Version",
@@ -8253,6 +8790,24 @@
         "title": "OrganisationView",
         "type": "object"
       },
+      "OwedView": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "currency"
+        ],
+        "title": "OwedView",
+        "type": "object"
+      },
       "Pairing": {
         "additionalProperties": false,
         "properties": {
@@ -8559,6 +9114,19 @@
             "title": "Booked Via",
             "type": "string"
           },
+          "buyer_may_object_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Somebody else wrote the refusal down, and the buyer was told that they can object until then. Nobody can send it back before.",
+            "title": "Buyer May Object Until"
+          },
           "can_cancel": {
             "title": "Can Cancel",
             "type": "boolean"
@@ -8755,13 +9323,19 @@
           "recipient": {
             "$ref": "#/components/schemas/RecipientOnParcel"
           },
+          "refusal_in_doubt": {
+            "description": "Nobody knows yet whether it is true: the rider's phone did not show it, or the recipient denies it. It goes nowhere until our staff have decided.",
+            "title": "Refusal In Doubt",
+            "type": "boolean"
+          },
           "refusal_reason": {
             "anyOf": [
               {
                 "enum": [
                   "NOT_ORDERED",
                   "DAMAGED",
-                  "CHANGED_MIND"
+                  "CHANGED_MIND",
+                  "NOT_SAID"
                 ],
                 "type": "string"
               },
@@ -8781,7 +9355,7 @@
                 "type": "null"
               }
             ],
-            "description": "The recipient did not take it. With a reason, it goes back by itself.",
+            "description": "The recipient did not take it. With a reason and without a doubt, it goes back by itself.",
             "title": "Refused At"
           },
           "refused_goods_version": {
@@ -8901,6 +9475,8 @@
           "is_discreet",
           "refused_at",
           "refusal_reason",
+          "buyer_may_object_until",
+          "refusal_in_doubt",
           "failed_attempts",
           "uncounted_visits",
           "pickup_deadline",
@@ -8974,6 +9550,18 @@
         ],
         "title": "PartyView",
         "type": "object"
+      },
+      "Pay": {
+        "description": "Whether the rider is owed for it. How much is never said here. WITH_ANOTHER is a second\nrecord of one parcel and one evening, WITH_STOP a further parcel of a stop that is paid.",
+        "enum": [
+          "DUE",
+          "NOT_DUE",
+          "LOOK",
+          "WITH_ANOTHER",
+          "WITH_STOP"
+        ],
+        "title": "Pay",
+        "type": "string"
       },
       "PayToView": {
         "properties": {
@@ -9821,7 +10409,9 @@
           "statements.read",
           "users.manage",
           "users.read",
-          "vehicles.read"
+          "vehicles.read",
+          "visits.decide",
+          "visits.read"
         ],
         "title": "Permission",
         "type": "string"
@@ -11435,6 +12025,65 @@
         "title": "ReportEntryView",
         "type": "object"
       },
+      "ReportNumberView": {
+        "description": "Staff have it. Nobody has decided anything yet.",
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "number": {
+            "description": "To quote to support. The same while the case is open.",
+            "title": "Number",
+            "type": "string"
+          },
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "parcel_id",
+          "number"
+        ],
+        "title": "ReportNumberView",
+        "type": "object"
+      },
+      "ReportRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          },
+          "what": {
+            "$ref": "#/components/schemas/Said"
+          },
+          "words": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Words"
+          }
+        },
+        "required": [
+          "parcel_id",
+          "what"
+        ],
+        "title": "ReportRequest",
+        "type": "object"
+      },
       "ReportedEventView": {
         "properties": {
           "device_id": {
@@ -11452,6 +12101,7 @@
                 "type": "null"
               }
             ],
+            "description": "What the device said. `position` is there for as long as it is kept.",
             "title": "Facts"
           },
           "flags": {
@@ -11489,6 +12139,11 @@
             ],
             "description": "The device's clock, which may be wrong.",
             "title": "Occurred At"
+          },
+          "position_is_gone": {
+            "description": "The device said where it was, and the exact position is deleted by now or never came.",
+            "title": "Position Is Gone",
+            "type": "boolean"
           },
           "reason": {
             "anyOf": [
@@ -11532,7 +12187,8 @@
           "flags",
           "occurred_at",
           "received_at",
-          "facts"
+          "facts",
+          "position_is_gone"
         ],
         "title": "ReportedEventView",
         "type": "object"
@@ -11610,7 +12266,7 @@
           },
           "ruling": {
             "$ref": "#/components/schemas/Ruling",
-            "description": "accepted applies the refused event now, rejected leaves the chain as it is. resumed lets goods that were put back be handed over again, and sent_back sends them to their seller. noted ends anything else, such as a quarantined event. settled is what the server writes when nothing is left to decide."
+            "description": "accepted applies the refused event now, rejected leaves the chain as it is. resumed lets goods that were put back be handed over again, and sent_back sends them to their seller. A refusal in doubt is `resumed` when the recipient wants the parcel, and sent_back when it was true. noted ends anything else, such as a quarantined event. settled is what the server writes when nothing is left to decide."
           },
           "version": {
             "maximum": 2147483646.0,
@@ -11943,6 +12599,17 @@
           "settled"
         ],
         "title": "Ruling",
+        "type": "string"
+      },
+      "Said": {
+        "description": "What the people of a shop say about a parcel. NOT_FOUND is one they should have.",
+        "enum": [
+          "NOT_FOUND",
+          "NOT_ORDERED",
+          "EMPTY",
+          "DAMAGED"
+        ],
+        "title": "Said",
         "type": "string"
       },
       "SavedBy": {
@@ -12495,12 +13162,46 @@
       "SentEventResult": {
         "properties": {
           "outcome": {
+            "description": "DUPLICATE for an event the server had already: `POST /device-outcomes` says what became of it.",
+            "enum": [
+              "RECEIVED",
+              "APPLIED",
+              "DUPLICATE",
+              "PENDING",
+              "CONFLICT",
+              "QUARANTINED",
+              "RESOLVED"
+            ],
             "title": "Outcome",
             "type": "string"
           },
           "reason": {
             "anyOf": [
               {
+                "enum": [
+                  "MALFORMED",
+                  "BAD_SIGNATURE",
+                  "BROKEN_CHAIN",
+                  "SEQUENCE_REUSED",
+                  "REVOKED_DEVICE",
+                  "DEVICE_NOT_ACTIVE",
+                  "WRONG_DEVICE",
+                  "BAD_TIME",
+                  "BAD_GRANT",
+                  "GRANT_REUSED",
+                  "AFTER_TERMINAL",
+                  "WRONG_STATE",
+                  "NOT_HOLDER"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "UNKNOWN_PARCEL",
+                  "WAITING_FOR_HOLDER",
+                  "GAP_CLOSED",
+                  "TOO_FAR_AHEAD"
+                ],
                 "type": "string"
               },
               {
@@ -13661,6 +14362,62 @@
           "note"
         ],
         "title": "SettlementRequest",
+        "type": "object"
+      },
+      "ShelfRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "shelf": {
+            "anyOf": [
+              {
+                "maxLength": 24,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As the shop calls it. Null when it is on none.",
+            "title": "Shelf"
+          }
+        },
+        "required": [
+          "shelf"
+        ],
+        "title": "ShelfRequest",
+        "type": "object"
+      },
+      "ShelfView": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          },
+          "shelf": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shelf"
+          }
+        },
+        "required": [
+          "as_of",
+          "parcel_id",
+          "shelf"
+        ],
+        "title": "ShelfView",
         "type": "object"
       },
       "SignInView": {
@@ -14906,6 +15663,8 @@
               "WITH_RIDER",
               "TRIED",
               "REFUSED",
+              "REFUSAL_DENIED",
+              "REFUSAL_TRUE",
               "WANTED_AFTER_ALL",
               "HANDED_OVER",
               "REPORTED",
@@ -15246,6 +16005,18 @@
         "title": "TillView",
         "type": "object"
       },
+      "Tries": {
+        "description": "What the visit did to the recipient's tries. The parcel decides it, never this feature.",
+        "enum": [
+          "USED",
+          "KEPT",
+          "SAME_VISIT",
+          "NOT_COUNTED",
+          "GIVEN_BACK"
+        ],
+        "title": "Tries",
+        "type": "string"
+      },
       "Trouble": {
         "enum": [
           "seller_says_no",
@@ -15265,6 +16036,669 @@
         ],
         "title": "Unsent",
         "type": "string"
+      },
+      "VisitDecision": {
+        "additionalProperties": false,
+        "properties": {
+          "pay": {
+            "enum": [
+              "DUE",
+              "NOT_DUE"
+            ],
+            "title": "Pay",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 1000,
+            "minLength": 3,
+            "pattern": "\\S",
+            "title": "Reason",
+            "type": "string"
+          },
+          "version": {
+            "maximum": 2147483646.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          },
+          "was_there": {
+            "default": true,
+            "description": "False gives the recipient the try back. It is then not paid.",
+            "title": "Was There",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "version",
+          "pay",
+          "reason"
+        ],
+        "title": "VisitDecision",
+        "type": "object"
+      },
+      "VisitItem": {
+        "description": "What a rider's phone told of a stop where nobody took the parcel. Times, wait, calls and\ndistance are as the phone said, unless the server could measure the distance itself.",
+        "properties": {
+          "accuracy_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accuracy M"
+          },
+          "arrived_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the phone's clock said something that cannot be true.",
+            "title": "Arrived At"
+          },
+          "call_results": {
+            "description": "What the rider said about each call. The app only opens the dialler.",
+            "items": {
+              "enum": [
+                "CONNECTED",
+                "NO_ANSWER",
+                "OFF",
+                "DIALLER"
+              ],
+              "type": "string"
+            },
+            "title": "Call Results",
+            "type": "array"
+          },
+          "calls": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calls"
+          },
+          "created_at": {
+            "description": "When the server heard of it.",
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decided_because": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided Because"
+          },
+          "distance_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the place on the map. Null when not known.",
+            "title": "Distance M"
+          },
+          "ended_at": {
+            "format": "date-time",
+            "title": "Ended At",
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/Evidence"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "left_because": {
+            "anyOf": [
+              {
+                "enum": [
+                  "RAIN",
+                  "LATE",
+                  "OTHER"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left Because"
+          },
+          "missing": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "LEFT_EARLY",
+                        "NO_CLAIM",
+                        "NOT_SAID",
+                        "WAIT",
+                        "CALLS",
+                        "FAR"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "enum": [
+                        "HANDED_ON",
+                        "ONE_STOP"
+                      ],
+                      "type": "string"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it is not simply due. `HANDED_ON`: somebody else had the parcel by then. `ONE_STOP`: another visit of the same rider at the same time is paid already, and nobody can tell from a map whether both were one stop.",
+            "title": "Missing"
+          },
+          "paid_with": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The visit that is paid for this one too.",
+            "title": "Paid With"
+          },
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          },
+          "pay": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Pay"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`LOOK` waits for a person. `WITH_ANOTHER` is paid with a visit for the same parcel just before or after it, `WITH_STOP` with another parcel of the same stop. Not shown to the seller. Never an amount."
+          },
+          "reason": {
+            "enum": [
+              "NOT_FOUND",
+              "NOT_ANSWERING",
+              "REFUSED",
+              "UNSAFE",
+              "CLOSED",
+              "PAYMENT_NOT_ANSWERED",
+              "LEFT_EARLY"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "rider_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Not shown to the seller.",
+            "title": "Rider Id"
+          },
+          "tries": {
+            "$ref": "#/components/schemas/Tries",
+            "description": "`USED` and `KEPT` count for themselves. `SAME_VISIT` came right after another. `NOT_COUNTED` was no visit to a door, or came after the end."
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "visit_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same for every parcel of one stop. Null from an earlier app.",
+            "title": "Visit Id"
+          },
+          "waited_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waited Ms"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "parcel_id",
+          "visit_id",
+          "reason",
+          "left_because",
+          "arrived_at",
+          "ended_at",
+          "created_at",
+          "waited_ms",
+          "calls",
+          "call_results",
+          "distance_m",
+          "accuracy_m",
+          "evidence",
+          "tries",
+          "rider_id",
+          "pay",
+          "paid_with",
+          "missing",
+          "decided_at",
+          "decided_because"
+        ],
+        "title": "VisitItem",
+        "type": "object"
+      },
+      "VisitPage": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/VisitItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "as_of",
+          "items",
+          "next_cursor"
+        ],
+        "title": "VisitPage",
+        "type": "object"
+      },
+      "VisitTermsView": {
+        "description": "What a rider does before they leave, so that nobody has to ask afterwards.",
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "near_m": {
+            "title": "Near M",
+            "type": "integer"
+          },
+          "seller_answer_ms": {
+            "title": "Seller Answer Ms",
+            "type": "integer"
+          },
+          "wait_ms": {
+            "title": "Wait Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "as_of",
+          "wait_ms",
+          "calls",
+          "seller_answer_ms",
+          "near_m"
+        ],
+        "title": "VisitTermsView",
+        "type": "object"
+      },
+      "VisitView": {
+        "properties": {
+          "accuracy_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accuracy M"
+          },
+          "arrived_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the phone's clock said something that cannot be true.",
+            "title": "Arrived At"
+          },
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "call_results": {
+            "description": "What the rider said about each call. The app only opens the dialler.",
+            "items": {
+              "enum": [
+                "CONNECTED",
+                "NO_ANSWER",
+                "OFF",
+                "DIALLER"
+              ],
+              "type": "string"
+            },
+            "title": "Call Results",
+            "type": "array"
+          },
+          "calls": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calls"
+          },
+          "created_at": {
+            "description": "When the server heard of it.",
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decided_because": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided Because"
+          },
+          "distance_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the place on the map. Null when not known.",
+            "title": "Distance M"
+          },
+          "ended_at": {
+            "format": "date-time",
+            "title": "Ended At",
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/Evidence"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "left_because": {
+            "anyOf": [
+              {
+                "enum": [
+                  "RAIN",
+                  "LATE",
+                  "OTHER"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left Because"
+          },
+          "missing": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "LEFT_EARLY",
+                        "NO_CLAIM",
+                        "NOT_SAID",
+                        "WAIT",
+                        "CALLS",
+                        "FAR"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "enum": [
+                        "HANDED_ON",
+                        "ONE_STOP"
+                      ],
+                      "type": "string"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it is not simply due. `HANDED_ON`: somebody else had the parcel by then. `ONE_STOP`: another visit of the same rider at the same time is paid already, and nobody can tell from a map whether both were one stop.",
+            "title": "Missing"
+          },
+          "paid_with": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The visit that is paid for this one too.",
+            "title": "Paid With"
+          },
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          },
+          "pay": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Pay"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`LOOK` waits for a person. `WITH_ANOTHER` is paid with a visit for the same parcel just before or after it, `WITH_STOP` with another parcel of the same stop. Not shown to the seller. Never an amount."
+          },
+          "reason": {
+            "enum": [
+              "NOT_FOUND",
+              "NOT_ANSWERING",
+              "REFUSED",
+              "UNSAFE",
+              "CLOSED",
+              "PAYMENT_NOT_ANSWERED",
+              "LEFT_EARLY"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "rider_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Not shown to the seller.",
+            "title": "Rider Id"
+          },
+          "tries": {
+            "$ref": "#/components/schemas/Tries",
+            "description": "`USED` and `KEPT` count for themselves. `SAME_VISIT` came right after another. `NOT_COUNTED` was no visit to a door, or came after the end."
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "visit_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same for every parcel of one stop. Null from an earlier app.",
+            "title": "Visit Id"
+          },
+          "waited_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waited Ms"
+          }
+        },
+        "required": [
+          "as_of",
+          "id",
+          "version",
+          "parcel_id",
+          "visit_id",
+          "reason",
+          "left_because",
+          "arrived_at",
+          "ended_at",
+          "created_at",
+          "waited_ms",
+          "calls",
+          "call_results",
+          "distance_m",
+          "accuracy_m",
+          "evidence",
+          "tries",
+          "rider_id",
+          "pay",
+          "paid_with",
+          "missing",
+          "decided_at",
+          "decided_because"
+        ],
+        "title": "VisitView",
+        "type": "object"
       },
       "WaitView": {
         "properties": {
@@ -15461,6 +16895,25 @@
         "title": "WeekdayHoursModel",
         "type": "object"
       },
+      "WhoeverView": {
+        "properties": {
+          "first_name": {
+            "title": "First Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "first_name"
+        ],
+        "title": "WhoeverView",
+        "type": "object"
+      },
       "Words": {
         "additionalProperties": false,
         "properties": {
@@ -15482,6 +16935,69 @@
           "text"
         ],
         "title": "Words",
+        "type": "object"
+      },
+      "app__features__buyers__router__parcel__CollectorView": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "can_be_named": {
+            "title": "Can Be Named",
+            "type": "boolean"
+          },
+          "code_was_replaced": {
+            "description": "With `removed_at`. When false the one who was named may still know the code.",
+            "title": "Code Was Replaced",
+            "type": "boolean"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "removed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Removed At"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          }
+        },
+        "required": [
+          "as_of",
+          "name",
+          "since",
+          "removed_at",
+          "code_was_replaced",
+          "can_be_named"
+        ],
+        "title": "CollectorView",
         "type": "object"
       },
       "app__features__buyers__router__parcel__PaymentView": {
@@ -15589,6 +17105,26 @@
           "money_back"
         ],
         "title": "PaymentView",
+        "type": "object"
+      },
+      "app__features__counter__router__CollectorView": {
+        "description": "Whom the buyer lets collect. The code is what opens the parcel, whoever brings it, and the\nbuyer may still come themselves. The place compares the name with an ID and writes no number\nof it down.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "since"
+        ],
+        "title": "CollectorView",
         "type": "object"
       },
       "app__features__locations__router__LocationView": {
@@ -18697,6 +20233,164 @@
         ]
       }
     },
+    "/counter-reports": {
+      "get": {
+        "description": "What shops said, in their own words, for the staff who look at the case.",
+        "operationId": "list_counter_reports_counter_reports_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "number",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "exception_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Exception Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "parcel_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Parcel Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CounterReportPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "List Counter Reports",
+        "tags": [
+          "counter"
+        ]
+      }
+    },
     "/custody-corrections": {
       "post": {
         "description": "Writes down who really has a parcel, when its record is lost or was refused for good. It\nchanges nothing until a second person approved it (`correct_holder`, with its id) and it is\napplied.",
@@ -19999,6 +21693,13 @@
                     "title": "Events",
                     "type": "array"
                   },
+                  "positions": {
+                    "description": "Where the device was at events that hold a `position_hash`: `lat_e7`, `lon_e7`, `accuracy_m` and `salt`, as packages/rules/vectors/position fixes them. Kept apart from the events, and deleted after `custody.position_days`. Only for a server that names `position_hash` in `accepts`.",
+                    "items": {},
+                    "maxItems": 100,
+                    "title": "Positions",
+                    "type": "array"
+                  },
                   "sent_at_ms": {
                     "maximum": 9007199254740991,
                     "minimum": 0,
@@ -20278,6 +21979,129 @@
         "summary": "Ask Colleague",
         "tags": [
           "access grants"
+        ]
+      }
+    },
+    "/device-outcomes": {
+      "post": {
+        "description": "What became of records the server has already, for those where something changed: one that\nwaited was settled, the other side confirmed it, a person decided, or the parcel moved on. In\nthe order of the device's log. The same record may be told twice. A phone on hold and one that\nwas replaced or revoked are answered too: the records still say what they answer for.",
+        "operationId": "tell_what_became_device_outcomes_post",
+        "parameters": [
+          {
+            "description": "Over 'easylocker/device-request/v1', a new line, 'outcomes', a new line and the body as it is sent, with the device's key, in lower-case hexadecimal.",
+            "in": "header",
+            "name": "device-signature",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Over 'easylocker/device-request/v1', a new line, 'outcomes', a new line and the body as it is sent, with the device's key, in lower-case hexadecimal.",
+              "title": "Device-Signature"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "`changed_since_ms` is the `through_ms` of the last answer that was read to its end, and\nnull before the first. `after` is the number below the oldest record the device still keeps,\nand for the next page the `next_after` of the one before.",
+                "properties": {
+                  "after": {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "title": "After",
+                    "type": "integer"
+                  },
+                  "changed_since_ms": {
+                    "anyOf": [
+                      {
+                        "maximum": 221845392000000,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Changed Since Ms"
+                  },
+                  "device_id": {
+                    "format": "uuid",
+                    "title": "Device Id",
+                    "type": "string"
+                  },
+                  "log_of": {
+                    "description": "Whose records: its own, or those of a phone whose place it took.",
+                    "format": "uuid",
+                    "title": "Log Of",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "device_id",
+                  "log_of",
+                  "changed_since_ms",
+                  "after"
+                ],
+                "title": "OutcomesAsked",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaterResults"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Tell What Became",
+        "tags": [
+          "custody"
         ]
       }
     },
@@ -22865,6 +24689,371 @@
         ]
       }
     },
+    "/locations/{location_id}/parcels": {
+      "get": {
+        "description": "`HERE` is what the place has by the record. `EXPECTED` is on its way to be collected here,\nor is to be dropped off here by its seller.",
+        "operationId": "list_parcels_at_place_locations__location_id__parcels_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "location_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Location Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "place",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/CounterPlace"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CounterParcelPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "List Parcels At Place",
+        "tags": [
+          "counter"
+        ]
+      }
+    },
+    "/locations/{location_id}/parcels/{parcel_id}/found": {
+      "post": {
+        "description": "Ends the search, and leaves the buyer enough time to come.",
+        "operationId": "say_found_locations__location_id__parcels__parcel_id__found_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "location_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Location Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "parcel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Parcel Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FoundRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoundView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Say Found",
+        "tags": [
+          "counter"
+        ]
+      }
+    },
+    "/locations/{location_id}/parcels/{parcel_id}/shelf": {
+      "put": {
+        "description": "The last word wins. It is forgotten when the parcel leaves.",
+        "operationId": "put_on_shelf_locations__location_id__parcels__parcel_id__shelf_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "location_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Location Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "parcel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Parcel Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShelfRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShelfView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Put On Shelf",
+        "tags": [
+          "counter"
+        ]
+      }
+    },
     "/locations/{location_id}/report-fault": {
       "post": {
         "operationId": "report_fault_locations__location_id__report_fault_post",
@@ -22971,6 +25160,116 @@
         "summary": "Report Fault",
         "tags": [
           "locations"
+        ]
+      }
+    },
+    "/locations/{location_id}/reports": {
+      "post": {
+        "description": "`NOT_FOUND` is for a parcel that is here by the record. The buyer's last day waits while it\nis searched for. The others also reach staff after the parcel was handed over.",
+        "operationId": "say_something_locations__location_id__reports_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "location_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Location Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportNumberView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Say Something",
+        "tags": [
+          "counter"
         ]
       }
     },
@@ -23877,7 +26176,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CollectorView"
+                  "$ref": "#/components/schemas/app__features__buyers__router__parcel__CollectorView"
                 }
               }
             },
@@ -24551,6 +26850,77 @@
           }
         ],
         "summary": "Give Me More Time",
+        "tags": [
+          "my-parcel"
+        ]
+      }
+    },
+    "/my-parcel/not-refused": {
+      "post": {
+        "description": "The parcel goes nowhere until a person has spoken to them. Saying it twice changes nothing.\n409 `not_refused` when nobody wrote a refusal down.",
+        "operationId": "say_that_i_did_not_refuse_my_parcel_not_refused_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoneView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "ParcelVisit": []
+          }
+        ],
+        "summary": "Say That I Did Not Refuse",
         "tags": [
           "my-parcel"
         ]
@@ -28220,6 +30590,106 @@
         "summary": "Read Recipient Contact",
         "tags": [
           "parcels"
+        ]
+      }
+    },
+    "/parcels/{parcel_id}/refusal-denied": {
+      "post": {
+        "description": "The recipient says that they never refused the parcel. It goes nowhere until the task that\nthis answers with is `resumed` or `sent_back`. When it is on its way back already the task is\nmade all the same.",
+        "operationId": "deny_refusal_parcels__parcel_id__refusal_denied_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "parcel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Parcel Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExceptionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Deny Refusal",
+        "tags": [
+          "custody"
         ]
       }
     },
@@ -34985,6 +37455,420 @@
         "summary": "Read Staff History",
         "tags": [
           "members"
+        ]
+      }
+    },
+    "/visit-terms": {
+      "get": {
+        "operationId": "read_visit_terms_visit_terms_get",
+        "parameters": [
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VisitTermsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Read Visit Terms",
+        "tags": [
+          "visits"
+        ]
+      }
+    },
+    "/visits": {
+      "get": {
+        "description": "A rider's own, those of a carrier's riders, those to a seller's buyers, or all.",
+        "operationId": "list_visits_visits_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "parcel_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Parcel Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pay",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Pay"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pay"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VisitPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "List Visits",
+        "tags": [
+          "visits"
+        ]
+      }
+    },
+    "/visits/{visit_id}": {
+      "get": {
+        "operationId": "read_visit_visits__visit_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "visit_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Visit Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VisitView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Read Visit",
+        "tags": [
+          "visits"
+        ]
+      }
+    },
+    "/visits/{visit_id}/decide": {
+      "post": {
+        "description": "For a visit that the phone could not settle, or one that somebody says never happened. It\ncan be decided again, until a try was given back.",
+        "operationId": "decide_visit_visits__visit_id__decide_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "visit_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Visit Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VisitDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VisitView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Decide Visit",
+        "tags": [
+          "visits"
         ]
       }
     }

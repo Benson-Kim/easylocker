@@ -344,6 +344,38 @@ def _started_since(since: datetime | None) -> ColumnElement[bool]:
     return true() if since is None else MessageAttemptRow.started_at >= since
 
 
+@dataclass(frozen=True)
+class RefusalNotice:
+    """The message that tells a recipient of their refusal. `object_until` is what it promised.
+    `sent` waits for its report, `failed` includes one that nobody reported on."""
+
+    state: Literal["waiting", "sent", "arrived", "failed"]
+    due_at: datetime
+    object_until: datetime | None
+    delivered_at: datetime | None
+
+
+def refusal_notice(session: Session, parcel_id: UUID, since: datetime) -> RefusalNotice | None:
+    row = MessageRow
+    mine = and_(row.parcel_id == parcel_id, row.kind == Kind.REFUSED.value, row.created_at >= since)
+    newest = select(row).order_by(row.created_at.desc()).limit(1)
+    found = session.scalars(within(newest, row, mine)).one_or_none()
+    if found is None:
+        return None
+    promised = found.fields.get("object_until")
+    states: dict[str, Literal["waiting", "sent", "arrived"]] = {
+        MessageStatus.WAITING.value: "waiting",
+        MessageStatus.ACCEPTED.value: "sent",
+        MessageStatus.DELIVERED.value: "arrived",
+    }
+    return RefusalNotice(
+        states.get(found.status, "failed"),
+        max(found.created_at, found.not_before),
+        datetime.fromisoformat(promised) if promised else None,
+        found.delivered_at,
+    )
+
+
 def was_told(session: Session, parcel_id: UUID) -> bool:
     return bool(sent_to_recipient(session, parcel_id))
 

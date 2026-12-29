@@ -178,9 +178,18 @@ class ParcelView(ReadView):
         description="The recipient reads who sent it and what it is only with the phone in hand."
     )
     refused_at: datetime | None = Field(
-        description="The recipient did not take it. With a reason, it goes back by itself."
+        description="The recipient did not take it. With a reason and without a doubt, it goes back"
+        " by itself."
     )
     refusal_reason: RefusalReason | None
+    buyer_may_object_until: datetime | None = Field(
+        description="Somebody else wrote the refusal down, and the buyer was told that they can"
+        " object until then. Nobody can send it back before."
+    )
+    refusal_in_doubt: bool = Field(
+        description="Nobody knows yet whether it is true: the rider's phone did not show it, or the"
+        " recipient denies it. It goes nowhere until our staff have decided."
+    )
     failed_attempts: int
     uncounted_visits: int = Field(
         description="Visits to the door that failed and were not the recipient's doing: it was not"
@@ -266,6 +275,7 @@ def parcel_answer(detail: ParcelDetail) -> dict[str, Any]:
         **{name: getattr(row, name) for name in same.split()},
         "refused_at": row.door_refused_at,
         "refusal_reason": row.refusal_reason if row.door_refused_at else None,
+        "refusal_in_doubt": row.door_refused_at is not None and row.refusal_in_doubt,
         "recipient": {
             "name": row.recipient_name,
             "phone": None if detail.contact_withheld else row.recipient_phone,
@@ -291,6 +301,7 @@ def parcel_answer(detail: ParcelDetail) -> dict[str, Any]:
         "has_earlier_handoffs": detail.has_earlier_handoffs,
         "can_cancel": detail.can_cancel,
         "can_request_return": detail.can_request_return,
+        "buyer_may_object_until": detail.buyer_may_object_until,
     }
 
 

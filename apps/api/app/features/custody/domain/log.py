@@ -2,12 +2,21 @@
 
 import json
 from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from typing import Any
 from uuid import UUID, uuid4
 
+from app.features.custody.domain.payloads import read_payload
+from app.features.custody.domain.positions import (
+    NONE_BESIDE,
+    Ambiguous,
+    KeptPosition,
+    PositionsBeside,
+    put_back,
+    take_apart,
+)
 from easylocker_rules import SignedEvent, read_event
 from easylocker_rules.custody import DeviceStatus
 
@@ -32,40 +41,44 @@ REPEATED = "?repeated"
 """No event has a field of this name, so what is stored reads as unusable again."""
 
 
-class Ambiguous:
-    """A JSON object that named a field twice. Two parsers would read it differently."""
-
-    def __init__(self, pairs: Sequence[tuple[str, Any]]) -> None:
-        self.pairs = pairs
-
-
 @dataclass(frozen=True)
 class Entry:
-    """One entry of a batch. `event` is None when it is not an event of this format."""
+    """One entry of a batch. `event` is None when it is not an event of this format.
+
+    raw is what was sent without any exact position, and what is stored. position is kept beside
+    it, for as long as positions are kept. The hashes are those of what was sent."""
 
     raw: bytes
+    raw_hash: bytes
     event: SignedEvent | None
+    event_hash: bytes
     claimed_device: Any
     claimed_number: Any
+    position: KeptPosition | None = field(default=None, repr=False)
 
     @classmethod
-    def of(cls, sent: Any) -> "Entry":
-        raw = json.dumps(sent, separators=(",", ":"), default=_as_pairs).encode()
-        fields = sent if isinstance(sent, dict) else {}
-        return cls(raw, read_event(sent), fields.get("device_id"), fields.get("sequence"))
+    def of(cls, sent: Any, beside: PositionsBeside = NONE_BESIDE) -> "Entry":
+        event, raw_hash = read_event(sent), sha256(_as_json(sent)).digest()
+        position = KeptPosition.of(event.payload, beside) if event and _is_known(event) else None
+        return cls(
+            _as_json(take_apart(sent, position)),
+            raw_hash,
+            event,
+            _hash_of(event) or raw_hash,
+            *_claims(sent),
+            position,
+        )
 
     @classmethod
-    def stored(cls, raw: bytes) -> "Entry":
-        return cls.of(json.loads(raw))
+    def stored(cls, raw: bytes, event_hash: bytes, position: KeptPosition | None) -> "Entry":
+        """Once its position is deleted, an event of an earlier release reads as one without."""
+        sent = put_back(json.loads(raw), position)
+        return cls(raw, event_hash, read_event(sent), event_hash, *_claims(sent), position)
 
     @property
-    def raw_hash(self) -> bytes:
-        return sha256(self.raw).digest()
-
-    @property
-    def event_hash(self) -> bytes:
-        """Leaves the signature out where it can, so signing twice does not look like a clash."""
-        return bytes.fromhex(self.event.hash) if self.event else self.raw_hash
+    def payload(self) -> dict[str, Any] | None:
+        """As it is stored, so without an exact position."""
+        return json.loads(self.raw)["payload"] if self.event else None
 
     @property
     def occurred_at(self) -> datetime | None:
@@ -78,6 +91,24 @@ class Entry:
         number = self.claimed_number
         claims = self.claimed_device == str(device_id) and type(number) is int
         return number if claims and 1 <= number <= LARGEST_NUMBER else None
+
+
+def _is_known(event: SignedEvent) -> bool:
+    return read_payload(event.kind, event.payload, event.occurred_at_ms) is not None
+
+
+def _hash_of(event: SignedEvent | None) -> bytes | None:
+    """Leaves the signature out where it can, so signing twice does not look like a clash."""
+    return bytes.fromhex(event.hash) if event else None
+
+
+def _claims(sent: Any) -> tuple[Any, Any]:
+    fields = sent if isinstance(sent, dict) else {}
+    return fields.get("device_id"), fields.get("sequence")
+
+
+def _as_json(value: Any) -> bytes:
+    return json.dumps(value, separators=(",", ":"), default=_as_pairs).encode()
 
 
 def _as_pairs(value: Any) -> Any:

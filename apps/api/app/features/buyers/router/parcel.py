@@ -419,6 +419,14 @@ class MyParcelView(ReadView):
     refused_early_at: datetime | None = Field(
         description="The recipient refused it here before it left the seller, so it is cancelled."
     )
+    refusal_in_doubt: bool = Field(
+        description="A person finds out first whether it is true. Until then it goes nowhere."
+    )
+    object_until: datetime | None = Field(
+        description="What the SMS about the refusal said. It goes back after that, unless they say"
+        " on `/my-parcel/not-refused` or by phone that they did not refuse. Empty while nobody was"
+        " told, and in doubt."
+    )
     steps: list[StepView] = Field(description="Newest first.")
     has_earlier_steps: bool
     has_report: bool = Field(
@@ -499,6 +507,8 @@ def _page(page: ParcelPage, *, has_report: bool) -> dict[str, Any]:
         "missed": MissedView(**vars(page.missed)) if page.missed else None,
         "refusal": RefusalView(**vars(page.refusal)) if page.refusal else None,
         "refused_early_at": page.refused_early_at,
+        "refusal_in_doubt": parcel.refusal_in_doubt,
+        "object_until": page.object_until,
         "steps": [
             StepView(
                 kind=step.kind, at=step.at, spot=_spot(step.spot), is_confirmed=step.is_confirmed
@@ -645,6 +655,18 @@ def say_that_it_is_mine(writes: AnonymousWrites, opened: Readable, partners: Par
 
     def work(uow: UnitOfWork) -> DoneView:
         following(uow, partners).accept(opened)
+        return DoneView()
+
+    return writes.run(work, view=DoneView, whose=str(opened.visit.id))
+
+
+@router.post("/not-refused", response_model=DoneView)
+def say_that_i_did_not_refuse(writes: AnonymousWrites, opened: Readable, partners: Partners) -> Any:
+    """The parcel goes nowhere until a person has spoken to them. Saying it twice changes nothing.
+    409 `not_refused` when nobody wrote a refusal down."""
+
+    def work(uow: UnitOfWork) -> DoneView:
+        following(uow, partners).deny_refusal(opened)
         return DoneView()
 
     return writes.run(work, view=DoneView, whose=str(opened.visit.id))

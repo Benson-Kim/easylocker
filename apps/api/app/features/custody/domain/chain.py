@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Literal
 from uuid import UUID, uuid4
@@ -7,13 +7,6 @@ from app.features.custody.domain.log import StoredEvent, from_ms
 from app.features.custody.domain.payloads import CustodyReport
 from easylocker_rules import Holder
 from easylocker_rules.custody import EventKind
-
-
-@dataclass(frozen=True)
-class Position:
-    lat_e7: int
-    lon_e7: int
-    accuracy_m: int
 
 
 @dataclass(frozen=True)
@@ -36,17 +29,20 @@ class ChainLink:
     leg_id: UUID | None = None
     grant_id: UUID | None = None
     stated_at: datetime | None = None
-    position: Position | None = None
+    area: tuple[int, int] | None = field(default=None, repr=False)
+    accuracy_m: int | None = None
     distance_m: int | None = None
     corrects: tuple[UUID, ...] = ()
     resolver_id: UUID | None = None
     correction_id: UUID | None = None
+    taken_by: Literal["RECIPIENT", "NAMED", "OTHER"] | None = None
+    id_seen: bool | None = None
 
     @classmethod
     def applied(
         cls, stored: StoredEvent, report: CustodyReport, effective_at: datetime, now: datetime
     ) -> "ChainLink":
-        event, fields = report.event, report.fields
+        event, fields, position = report.event, report.fields, stored.entry.position
         stated = report.stated_at_ms
         return cls(
             id=uuid4(),
@@ -61,8 +57,11 @@ class ChainLink:
             leg_id=UUID(event.leg_id) if event.leg_id else None,
             grant_id=UUID(event.grant_id) if event.grant_id else None,
             stated_at=stated_time(stated),
-            position=Position(**fields["position"]) if fields["position"] else None,
+            area=position.area if position else None,
+            accuracy_m=position.accuracy_m if position else None,
             distance_m=fields["distance_to_place_m"],
+            taken_by=report.taken_by.who if report.taken_by else None,
+            id_seen=report.taken_by.id_seen if report.taken_by else None,
         )
 
     @classmethod

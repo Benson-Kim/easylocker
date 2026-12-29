@@ -5,20 +5,24 @@ from enum import Enum
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.dialects.postgresql import array
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from app.features.custody.domain.exception import ExceptionKind, ExceptionStatus
-from app.features.custody.domain.outcome import UNKNOWN_PARCEL
+from app.features.custody.domain.outcome import UNKNOWN_PARCEL, AppliedState, Became, WhyNotDone
+from app.features.custody.domain.positions import KeptPosition, was_signed, without_position
 from app.features.custody.policy import CustodyPolicy
 from app.features.custody.ports import HolderNames, NamedHolder
 from app.features.custody.tables import (
     CustodyCorrectionRow,
+    CustodyEventRow,
     CustodyExceptionRow,
     DeviceEventOutcomeRow,
     DeviceEventRow,
+    EventPositionRow,
     StrayEventRow,
+    to_position,
 )
 from app.shared.errors import NotFound
 from app.shared.pagination import Page, PageRequest, fetch_page
@@ -61,6 +65,7 @@ class ReportedEvent:
     occurred_at: datetime | None
     received_at: datetime
     facts: Mapping[str, Any] | None
+    position_is_gone: bool = False
 
 
 @dataclass(frozen=True)
@@ -167,6 +172,8 @@ class ExceptionQueries:
             .order_by(event.receipt_order)
         )
         scoped = within(within(statement, event, EVERYWHERE), outcome, EVERYWHERE)
+        rows = self._session.execute(scoped).all()
+        kept = _positions_of(self._session, [sent.id for sent, _ in rows])
         return [
             ReportedEvent(
                 sent.id,
@@ -178,9 +185,10 @@ class ExceptionQueries:
                 became.flags,
                 sent.occurred_at,
                 sent.received_at,
-                _without_codes(sent.payload),
+                _facts(sent.payload, kept.get(sent.id)),
+                sent.payload is not None and was_signed(sent.payload) and sent.id not in kept,
             )
-            for sent, became in self._session.execute(scoped)
+            for sent, became in rows
         ]
 
     def _strays(self, exception: CustodyExceptionRow) -> list[ReportedEvent]:
@@ -202,16 +210,48 @@ class ExceptionQueries:
         ]
 
 
-def _without_codes(payload: Mapping[str, Any] | None) -> Mapping[str, Any] | None:
+def _positions_of(session: Session, events: Collection[UUID]) -> dict[UUID, KeptPosition]:
+    """What is still kept of where the devices were."""
+    row = EventPositionRow
+    statement = within(select(row).where(row.device_event_id.in_(events)), row, EVERYWHERE)
+    return {item.device_event_id: to_position(item) for item in session.scalars(statement)}
+
+
+def _facts(
+    payload: Mapping[str, Any] | None, position: KeptPosition | None
+) -> Mapping[str, Any] | None:
     if payload is None:
         return None
-    return {name: value for name, value in payload.items() if name not in KEPT_BACK}
+    said = without_position(payload)
+    shown = {name: value for name, value in said.items() if name not in KEPT_BACK}
+    return {**shown, "position": position.signed} if position else shown
 
 
 @dataclass(frozen=True)
 class EventResult:
-    outcome: str
-    reason: str | None
+    outcome: Became
+    reason: WhyNotDone | None
+
+
+@dataclass(frozen=True)
+class AskedAgain:
+    """What changed from `since` on, among the events numbered above `after`."""
+
+    since: datetime
+    after: int
+    limit: int
+
+
+@dataclass(frozen=True)
+class LaterResult:
+    """with_device is None as long as nothing moved the parcel, or when it is about no parcel."""
+
+    sequence: int
+    outcome: Became
+    reason: WhyNotDone | None
+    awaits_other_side: bool
+    corrected_at: datetime | None
+    with_device: bool | None
 
 
 class SyncQueries:
@@ -219,6 +259,89 @@ class SyncQueries:
 
     def __init__(self, session: Session) -> None:
         self._session = session
+
+    def changed(self, device_id: UUID, holder: Holder, asked: AskedAgain) -> Sequence[LaterResult]:
+        """In the order of the log. A parcel that moved since is told as well, because its holder
+        may not have recorded that it left them."""
+        event, outcome, link = DeviceEventRow, DeviceEventOutcomeRow, CustodyEventRow
+        decision = CustodyExceptionRow
+        own, judged_at = aliased(link), func.coalesce(outcome.judged_at, outcome.received_at)
+        own_order = within(
+            select(own.chain_order).where(own.device_event_id == event.id).correlate(event),
+            own,
+            EVERYWHERE,
+        ).scalar_subquery()
+        corrected_at = within(
+            select(func.max(link.created_at)).where(
+                link.parcel_id == outcome.parcel_id,
+                link.kind == "CORRECTIVE",
+                or_(link.from_kind != link.to_kind, link.from_id != link.to_id),
+                or_(
+                    link.chain_order > own_order,
+                    and_(own_order.is_(None), link.created_at > judged_at),
+                ),
+                outcome.applied_state != AppliedState.RESOLVED.value,
+            ),
+            link,
+            EVERYWHERE,
+        ).scalar_subquery()
+        with_device = within(
+            select(and_(link.to_kind == holder.kind, link.to_id == UUID(holder.id)))
+            .where(link.parcel_id == outcome.parcel_id)
+            .order_by(link.chain_order.desc())
+            .limit(1),
+            link,
+            EVERYWHERE,
+        ).scalar_subquery()
+        has_moved = within(
+            select(link.id).where(
+                link.parcel_id == outcome.parcel_id, link.created_at >= asked.since
+            ),
+            link,
+            EVERYWHERE,
+        ).exists()
+        decided = within(
+            select(func.unnest(decision.device_event_ids)).where(
+                decision.device_id == device_id, decision.resolved_at >= asked.since
+            ),
+            decision,
+            EVERYWHERE,
+        )
+        statement = (
+            select(
+                event.sequence,
+                outcome.applied_state,
+                outcome.reason,
+                outcome.awaiting_confirmation,
+                corrected_at.label("corrected_at"),
+                with_device.label("with_device"),
+            )
+            .join(outcome, outcome.device_event_id == event.id)
+            .where(
+                event.device_id == device_id,
+                event.sequence > asked.after,
+                or_(
+                    judged_at >= asked.since,
+                    outcome.confirmed_at >= asked.since,
+                    has_moved,
+                    event.id.in_(decided),
+                ),
+            )
+            .order_by(event.sequence)
+            .limit(asked.limit)
+        )
+        scoped = within(within(statement, event, EVERYWHERE), outcome, EVERYWHERE)
+        return [
+            LaterResult(
+                row.sequence,
+                AppliedState(row.applied_state).told,
+                row.reason,
+                row.awaiting_confirmation,
+                row.corrected_at,
+                row.with_device,
+            )
+            for row in self._session.execute(scoped)
+        ]
 
     def results(self, device_id: UUID, sequences: Collection[int]) -> Mapping[int, EventResult]:
         event, outcome = DeviceEventRow, DeviceEventOutcomeRow
@@ -229,7 +352,7 @@ class SyncQueries:
         )
         scoped = within(within(statement, event, EVERYWHERE), outcome, EVERYWHERE)
         return {
-            row.sequence: EventResult(row.applied_state.upper(), row.reason)
+            row.sequence: EventResult(AppliedState(row.applied_state).told, row.reason)
             for row in self._session.execute(scoped)
         }
 
@@ -288,11 +411,50 @@ def open_tasks_about_parcels(session: Session, after: UUID | None, limit: int) -
         ExceptionKind.CODE_LOCKED.value,
         ExceptionKind.STANDING_STILL.value,
         ExceptionKind.MESSAGE_NOT_DELIVERED.value,
+        ExceptionKind.NOT_FOUND_AT_SHOP.value,
+        ExceptionKind.REFUSAL_IN_DOUBT.value,
     )
     statement = select(row.id).where(row.status != "resolved", row.kind.in_(kinds))
     if after is not None:
         statement = statement.where(row.id > after)
     return list(session.scalars(within(statement.order_by(row.id).limit(limit), row, EVERYWHERE)))
+
+
+def searches_open(session: Session, parcel_ids: Collection[UUID]) -> Mapping[UUID, UUID]:
+    """For each of these parcels that its shop cannot find, the task about it."""
+    row = CustodyExceptionRow
+    statement = select(row.parcel_id, row.id).where(
+        row.parcel_id.in_(parcel_ids),
+        row.status != "resolved",
+        row.kind == ExceptionKind.NOT_FOUND_AT_SHOP.value,
+    )
+    found = session.execute(within(statement, row, EVERYWHERE))
+    return {parcel_id: exception_id for parcel_id, exception_id in found if parcel_id is not None}
+
+
+def last_moves(session: Session, parcel_ids: Collection[UUID]) -> Mapping[UUID, UUID]:
+    """The newest entry of the chain of each parcel that has one."""
+    row = CustodyEventRow
+    statement = (
+        select(row.parcel_id, row.id)
+        .where(row.parcel_id.in_(parcel_ids))
+        .distinct(row.parcel_id)
+        .order_by(row.parcel_id, row.chain_order.desc())
+    )
+    found = session.execute(within(statement, row, EVERYWHERE))
+    return {parcel_id: move_id for parcel_id, move_id in found}
+
+
+def was_at(session: Session, parcel_id: UUID, location_id: UUID) -> bool:
+    row = CustodyEventRow
+    at = select(row.id).where(
+        row.parcel_id == parcel_id,
+        or_(
+            and_(row.from_kind == "LOCATION", row.from_id == location_id),
+            and_(row.to_kind == "LOCATION", row.to_id == location_id),
+        ),
+    )
+    return session.scalars(within(at.limit(1), row, EVERYWHERE)).first() is not None
 
 
 def is_arrival_in_doubt(session: Session, parcel_id: UUID) -> bool:

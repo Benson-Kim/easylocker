@@ -69,6 +69,8 @@ class Permission(str, Enum):
     USERS_MANAGE = "users.manage"
     USERS_READ = "users.read"
     VEHICLES_READ = "vehicles.read"
+    VISITS_DECIDE = "visits.decide"
+    VISITS_READ = "visits.read"
 
 
 @dataclass(frozen=True)

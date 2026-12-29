@@ -16,6 +16,7 @@ NEW = {
     VALUE: "9000.00",
     "locations.interim_activation": False,
     "staff.fresh_minutes": 5,
+    "visits.wait_minutes": 10,
     "liability.cap_amount": "9000.00",
     "sellers.max_declared_value": "20000.00",
     "watch.late_hours": 700,

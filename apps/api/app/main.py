@@ -12,6 +12,7 @@ from app.features.buyers.router import LARGER_BODIES
 from app.features.buyers.router import ROUTERS as BUYER_ROUTERS
 from app.features.capacity.router import router as capacity_router
 from app.features.cases.router import router as cases_router
+from app.features.counter.router import router as counter_router
 from app.features.custody.router import router as custody_router
 from app.features.custody.wiring import CustodyPartners
 from app.features.devices.router import router as devices_router
@@ -28,12 +29,15 @@ from app.features.pay_on_delivery.router import router as pay_on_delivery_router
 from app.features.pay_on_delivery.wiring import PayeePartners
 from app.features.pricing.router import router as pricing_router
 from app.features.settings.router import ROUTERS as SETTING_ROUTERS
+from app.features.visits.router import router as visits_router
 from app.partners import (
     COUNTER_PARTNERS,
     PARCEL_PARTNERS,
     PAYEE_PARTNERS,
+    VISIT_PARTNERS,
     buyer_partners,
     case_partners,
+    counter_peers,
     custody_partners,
     live_checks,
     message_partners,
@@ -71,6 +75,8 @@ FEATURE_ROUTERS: Sequence[APIRouter] = (
     messages_router,
     cases_router,
     *BUYER_ROUTERS,
+    visits_router,
+    counter_router,
 )
 
 
@@ -131,6 +137,8 @@ def create_app(
         app.state.buyer_partners = buyer_partners(lambda: grant_tools, messages)
         app.state.payee_partners = payees
         app.state.counter_partners = COUNTER_PARTNERS
+        app.state.visit_partners = VISIT_PARTNERS
+        app.state.counter_peers = counter_peers(app.state.custody_partners)
         if active.in_development:
             _publish_documentation(app)
         log_event(logger, logging.INFO, "app.started", environment=active.environment)

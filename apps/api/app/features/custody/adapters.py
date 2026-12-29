@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 from typing import Any, TypeVar
 from uuid import UUID, uuid4
 
-from sqlalchemy import ColumnElement, and_, func, or_, select, update
+from sqlalchemy import ColumnElement, and_, delete, exists, func, not_, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 from sqlalchemy.sql import Delete, Select, Update
@@ -17,6 +17,7 @@ from app.features.custody.domain.exception import (
 )
 from app.features.custody.domain.log import ClosedGap, Entry, Held, StoredEvent, StrayEntry
 from app.features.custody.domain.outcome import EventOutcome
+from app.features.custody.domain.positions import KeptPosition
 from app.features.custody.ports import CustodyRules
 from app.features.custody.tables import (
     AccessLogRow,
@@ -26,10 +27,12 @@ from app.features.custody.tables import (
     DeviceEventOutcomeRow,
     DeviceEventRow,
     DeviceGapRow,
+    EventPositionRow,
     StrayEventRow,
     to_correction,
     to_exception,
     to_outcome,
+    to_position,
     to_stored,
 )
 from app.features.settings.queries import (
@@ -61,6 +64,41 @@ def _all(statement: Statement, *tables: Any) -> Statement:
     for table in tables:
         statement = within(statement, table, EVERYWHERE)
     return statement
+
+
+def _position_row(event: StoredEvent, position: KeptPosition) -> EventPositionRow:
+    return EventPositionRow(
+        device_event_id=event.id,
+        lat_e7=position.lat_e7,
+        lon_e7=position.lon_e7,
+        accuracy_m=position.accuracy_m,
+        salt=bytes.fromhex(position.salt) if position.salt else None,
+        received_at=event.received_at,
+    )
+
+
+def _to_stored(session: Session, row: DeviceEventRow) -> StoredEvent:
+    position = EventPositionRow
+    statement = select(position).where(position.device_event_id == row.id)
+    kept = session.scalars(_all(statement, position)).one_or_none()
+    return to_stored(row, to_position(kept) if kept else None)
+
+
+def forget_positions(session: Session, before: datetime, at_most: int) -> int:
+    """An event that signed the position itself keeps it until it was judged, because its signature
+    could not be checked without."""
+    row, outcome = EventPositionRow, DeviceEventOutcomeRow
+    is_open = exists().where(
+        outcome.device_event_id == row.device_event_id,
+        outcome.applied_state.in_(["received", "pending"]),
+    )
+    old = select(row.device_event_id).where(
+        row.received_at <= before, or_(row.salt.is_not(None), not_(is_open))
+    )
+    old = _all(old.order_by(row.received_at).limit(at_most), row)
+    chosen = delete(row).where(row.device_event_id.in_(old)).returning(row.device_event_id)
+    gone = session.execute(_all(chosen, row, outcome).execution_options(synchronize_session=False))
+    return len(gone.all())
 
 
 class SqlEventLog:
@@ -108,7 +146,7 @@ class SqlEventLog:
                     device_id=event.device_id,
                     sequence=event.sequence,
                     kind=read.kind if read else None,
-                    payload=dict(read.payload) if read and storable else None,
+                    payload=event.entry.payload if storable else None,
                     prev_hash=bytes.fromhex(read.prev_hash) if read else None,
                     signature=bytes.fromhex(read.signature) if read else None,
                     occurred_at=event.entry.occurred_at,
@@ -120,6 +158,9 @@ class SqlEventLog:
                 )
             )
             self._session.flush()
+        self._session.add_all(
+            _position_row(event, event.entry.position) for event in events if event.entry.position
+        )
         self._session.add_all(
             DeviceEventOutcomeRow(**_outcome_values(EventOutcome(event.id, event.received_at)))
             for event in events
@@ -160,7 +201,7 @@ class SqlEventLog:
                 DeviceEventRow,
             )
         ).one_or_none()
-        return to_stored(row) if row else None
+        return _to_stored(self._session, row) if row else None
 
     def first_behind(self, device_id: UUID, sequence: int) -> StoredEvent | None:
         row = self._session.scalars(
@@ -172,7 +213,7 @@ class SqlEventLog:
                 DeviceEventRow,
             )
         ).one_or_none()
-        return to_stored(row) if row else None
+        return _to_stored(self._session, row) if row else None
 
     def add_gap(self, gap: ClosedGap) -> None:
         self._session.add(
@@ -222,7 +263,8 @@ class SqlOutcomes:
 
     def event(self, event_id: UUID) -> StoredEvent:
         statement = select(DeviceEventRow).where(DeviceEventRow.id == event_id)
-        return to_stored(self._session.scalars(_all(statement, DeviceEventRow)).one())
+        row = self._session.scalars(_all(statement, DeviceEventRow)).one()
+        return _to_stored(self._session, row)
 
     def save(self, outcome: EventOutcome) -> None:
         values = _outcome_values(outcome)
@@ -262,8 +304,8 @@ class SqlOutcomes:
             .limit(WAITING_AT_ONCE)
             .execution_options(populate_existing=True)
         )
-        rows = self._session.execute(_all(statement, DeviceEventRow, DeviceEventOutcomeRow))
-        return [(to_stored(event), to_outcome(outcome)) for event, outcome in rows]
+        rows = self._session.execute(_all(statement, DeviceEventRow, DeviceEventOutcomeRow)).all()
+        return [(_to_stored(self._session, event), to_outcome(outcome)) for event, outcome in rows]
 
     def applied_handover(self, handover_id: UUID, parcel_id: UUID) -> AppliedHandover | None:
         found = self._newest(handover_id, parcel_id)
@@ -342,18 +384,35 @@ class SqlChain:
                 grant_id=link.grant_id,
                 occurred_at=link.occurred_at,
                 stated_at=link.stated_at,
-                lat_e7=link.position.lat_e7 if link.position else None,
-                lon_e7=link.position.lon_e7 if link.position else None,
-                accuracy_m=link.position.accuracy_m if link.position else None,
+                lat_e7=link.area[0] if link.area else None,
+                lon_e7=link.area[1] if link.area else None,
+                accuracy_m=link.accuracy_m,
                 distance_m=link.distance_m,
                 manual=link.kind == "MANUAL",
                 corrects=list(link.corrects),
                 resolver_user_id=link.resolver_id,
                 correction_id=link.correction_id,
+                taken_by=link.taken_by,
+                id_seen=link.id_seen,
                 created_at=link.recorded_at,
             )
         )
         self._session.flush()
+
+    def has_ridden(self, parcel_id: UUID, rider_id: UUID) -> bool:
+        row = CustodyEventRow
+        took = exists().where(
+            row.parcel_id == parcel_id, row.to_kind == "RIDER", row.to_id == rider_id
+        )
+        return bool(self._session.scalar(within(select(took), row, EVERYWHERE)))
+
+    def handed_on_at(self, parcel_id: UUID, rider_id: UUID) -> datetime | None:
+        row = CustodyEventRow
+        statement = select(func.max(row.occurred_at)).where(
+            row.parcel_id == parcel_id, row.from_kind == "RIDER", row.from_id == rider_id
+        )
+        found: datetime | None = self._session.scalar(within(statement, row, EVERYWHERE))
+        return found
 
     def log_access(self, record: AccessRecord) -> None:
         self._session.add(
@@ -392,7 +451,6 @@ class SqlExceptions:
                 stray_event_id=exception.stray_event_id,
                 first_missing=exception.first_missing,
                 last_missing=exception.last_missing,
-                detail=exception.detail,
                 due_at=exception.due_at,
                 person_id=exception.person_id,
                 **_exception_values(exception),
@@ -427,15 +485,16 @@ class SqlExceptions:
         )
         return self._session.scalar(_all(found, row).limit(1)) is not None
 
-    def open_about_parcel(self, parcel_id: UUID, kind: ExceptionKind) -> CustodyException | None:
-        row = CustodyExceptionRow
-        is_open = row.status != ExceptionStatus.RESOLVED.value
-        return self._locked(row.parcel_id == parcel_id, row.kind == kind.value, is_open)
-
     def open_about_device(self, device_id: UUID, kind: ExceptionKind) -> CustodyException | None:
         row = CustodyExceptionRow
         return self._locked(
             row.device_id == device_id, row.kind == kind.value, row.status != "resolved"
+        )
+
+    def open_about_parcel(self, parcel_id: UUID, kind: ExceptionKind) -> CustodyException | None:
+        row = CustodyExceptionRow
+        return self._locked(
+            row.parcel_id == parcel_id, row.kind == kind.value, row.status != "resolved"
         )
 
     def lock_reviewed_by(self, person_id: UUID) -> Sequence[CustodyException]:
@@ -529,6 +588,7 @@ class SqlCorrections:
 def _exception_values(exception: CustodyException) -> dict[str, Any]:
     return {
         "status": exception.status.value,
+        "detail": exception.detail,
         "reviewer_id": exception.reviewer_id,
         "ruling": exception.ruling.value if exception.ruling else None,
         "resolution": exception.resolution,

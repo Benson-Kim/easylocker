@@ -176,11 +176,12 @@ def test_a_code_whose_time_is_over_is_followed_by_another(trip, parcel, buyer, q
     assert state(opened)["is_another"] is True
 
 
-def test_what_goes_back_needs_no_code(trip, parcel, buyer) -> None:
+def test_what_goes_back_needs_no_code(trip, post, parcel, buyer) -> None:
     fields = {"parcel_id": parcel, "reason": "NOT_ORDERED"}
     trip.shop.device.record_unchecked("RECIPIENT_REFUSED", fields)
     trip.shop.sync()
     trip.road.work()
+    post.arrive()
     opened = buyer(parcel)
     done(opened.send("POST", "/code", {}))
     trip.clock.advance(timedelta(minutes=61))

@@ -2,12 +2,15 @@ import { type CodeCheck, CodeDesk, type CodeResult } from "./codeDesk";
 import { newId } from "./crypto";
 import { EventLog } from "./eventLog";
 import { GrantVault } from "./grantVault";
+import { LeftBehind } from "./leftBehind";
 import type { Pairing } from "./pairing";
 import type { Clock, DurableStore, RandomSource, SyncTransport, Timer } from "./ports";
+import { serverReads } from "./records";
 import { type FieldRecord, type RecordableKind, Recorder } from "./recorder";
 import { DEFAULT_SETTINGS, type FieldSettings } from "./settings";
 import { StatusFeed } from "./statusFeed";
 import { SyncQueue, type SyncReport } from "./syncQueue";
+import type { NewerForm } from "./wire/batch";
 import type { DeviceEvent } from "./wire/deviceEvent";
 
 export interface FieldCoreOptions {
@@ -30,12 +33,14 @@ export class FieldCore {
     readonly log: EventLog,
     readonly grants: GrantVault,
     readonly status: StatusFeed,
+    readonly left: LeftBehind,
+    private readonly store: DurableStore,
   ) {}
 
   static async open(options: FieldCoreOptions): Promise<FieldCore> {
     const { store, clock, transport, timer, random, settings = DEFAULT_SETTINGS } = options;
     const { deviceId, signer, verifierKey, platform } = options.pairing;
-    const log = await EventLog.open({ deviceId, signer, store, clock });
+    const log = await EventLog.open({ deviceId, signer, store, clock, random });
     const grants = new GrantVault({ deviceId, platform, store });
     const status = new StatusFeed({ store, clock, health: log.health, caps: settings.caps });
     await status.refresh();
@@ -57,11 +62,17 @@ export class FieldCore {
       log,
       grants,
       status,
+      new LeftBehind(store),
+      store,
     );
   }
 
   newIdempotencyKey(): string {
     return newId(this.random);
+  }
+
+  serverReads(form: NewerForm): Promise<boolean> {
+    return this.store.transaction((tx) => serverReads(tx, form));
   }
 
   async record<Kind extends RecordableKind>(entry: FieldRecord<Kind>): Promise<DeviceEvent> {
@@ -76,11 +87,12 @@ export class FieldCore {
     return result;
   }
 
-  async sync(): Promise<SyncReport> {
+  /** `isUrgent` does not wait for the next try. The order of the records stays as it is. */
+  async sync(isUrgent = false): Promise<SyncReport> {
     this.status.syncStarted();
     let report: SyncReport | null = null;
     try {
-      report = await this.queue.sync();
+      report = await (isUrgent ? this.queue.hurry() : this.queue.sync());
       return report;
     } finally {
       this.status.syncEnded(report);

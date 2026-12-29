@@ -15,6 +15,7 @@ from app.features.parcels.ports import (
     Goal,
     LocationCard,
     NewPrice,
+    Objection,
     OpeningHours,
     OtherDestinationError,
     OtherPickupAreaError,
@@ -240,6 +241,13 @@ class FakePayments:
 class FakeCodes:
     def holds_time_still(self, parcel_id: UUID) -> bool:
         return False
+
+
+class NobodyObjects:
+    """Every recipient was told, and has let their time pass."""
+
+    def of(self, parcel_id: UUID, refused_at: datetime) -> Objection:
+        return Objection("AGREED")
 
 
 class FakeVisits:

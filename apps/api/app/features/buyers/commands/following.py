@@ -5,7 +5,7 @@ from app.features.buyers.commands.refusals import already_left
 from app.features.buyers.commands.throttle import CodeThrottle
 from app.features.buyers.domain.code_state import was_just_sent
 from app.features.buyers.domain.waiting import said_since
-from app.features.buyers.ports import CodesAgain, WhatBuyersSee, WhatTheySaid
+from app.features.buyers.ports import CodesAgain, Denials, WhatBuyersSee, WhatTheySaid
 from app.shared.ports import AuditRecord, AuditTrail, Subject
 from app.shared.request_context import RequestContext
 
@@ -19,12 +19,14 @@ class Following:
         said: WhatTheySaid,
         seen: WhatBuyersSee,
         codes: CodesAgain,
+        denials: Denials,
         audit: AuditTrail,
     ) -> None:
         self._context = context
         self._said = said
         self._seen = seen
         self._codes = codes
+        self._denials = denials
         self._audit = audit
 
     def accept(self, opened: OpenVisit) -> None:
@@ -49,6 +51,10 @@ class Following:
         self._codes.send_again(parcel_id, lambda: throttle.count(parcel_id))
         said.code_asked_at = now
         self._said.save(said)
+
+    def deny_refusal(self, opened: OpenVisit) -> None:
+        self._denials.deny(opened.parcel.id)
+        self._record("parcel.refusal_denied_by_recipient", opened)
 
     def _record(self, action: str, opened: OpenVisit) -> None:
         facts = {"standing": opened.visit.standing.value}

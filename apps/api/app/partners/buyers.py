@@ -45,6 +45,7 @@ from app.features.messages.queries import (
     chosen_for,
     last_code_message,
     nothing_gets_out_since,
+    refusal_notice,
     sent_to_recipient,
 )
 from app.features.messages.wiring import (
@@ -68,6 +69,7 @@ from app.features.parcels.queries import (
     parcel_for_its_recipient,
     parcels_to_tell_about,
     phones_corrected_at,
+    refusal_of,
     was_refused_early,
 )
 from app.features.parcels.wiring import ParcelPartners, hold_parcel, more_time, refusing
@@ -129,6 +131,8 @@ class ParcelsOfBuyers:
             payment = PAYMENTS.get(paid.status, "to_pay") if paid else "to_pay"
         here = places.get(found.location_id) if found.location_id else None
         expected = self._expected(parcel_id, found)
+        refusal = refusal_of(session, parcel_id)
+        notice = refusal_notice(session, parcel_id, refusal.refused_at) if refusal else None
         return SeenParcel(
             number=found.tracking_number,
             seller=organisation_names(session, [found.seller_id]).get(found.seller_id, ""),
@@ -150,6 +154,8 @@ class ParcelsOfBuyers:
             expected_on=expected.day if expected else None,
             is_late=expected.is_late if expected else False,
             refusal_reason=found.refusal_reason,
+            refusal_in_doubt=refusal is not None and refusal.in_doubt,
+            object_until=notice.object_until if notice else None,
             news=[_happening(item, places) for item in found.news],
             has_earlier_news=found.has_earlier_news,
         )
@@ -169,8 +175,12 @@ class ParcelsOfBuyers:
         )
 
     def is_refused(self, parcel_id: UUID) -> bool:
-        found = parcels_to_tell_about(self._session, [parcel_id])[parcel_id]
-        return found.was_refused or was_refused_early(self._session, parcel_id)
+        """By themselves, or so that it goes back by now. What somebody else wrote down they can
+        still say themselves, and then nobody has to ask them."""
+        found = refusal_of(self._session, parcel_id)
+        if found is not None:
+            return found.by_recipient or found.goes_back
+        return was_refused_early(self._session, parcel_id)
 
     def can_be_collected(self, parcel_id: UUID) -> bool:
         return _is_for_the_counter(parcels_to_tell_about(self._session, [parcel_id])[parcel_id])

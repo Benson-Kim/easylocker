@@ -19,6 +19,17 @@ export type Trouble =
   | "asked_for_more";
 
 /**
+ * Tries
+ * What the visit did to the recipient's tries. The parcel decides it, never this feature.
+ */
+export type Tries =
+  | "USED"
+  | "KEPT"
+  | "SAME_VISIT"
+  | "NOT_COUNTED"
+  | "GIVEN_BACK";
+
+/**
  * SuspensionReason
  * Why a device is on hold. LEFT is what the server writes when its person's work ended.
  */
@@ -82,6 +93,12 @@ export type Service = "same_day" | "next_day" | "standard";
 
 /** SentTo */
 export type SentTo = "recipient" | "earlier_recipient" | "seller" | "person";
+
+/**
+ * Said
+ * What the people of a shop say about a parcel. NOT_FOUND is one they should have.
+ */
+export type Said = "NOT_FOUND" | "NOT_ORDERED" | "EMPTY" | "DAMAGED";
 
 /** Ruling */
 export type Ruling =
@@ -202,7 +219,9 @@ export type Permission =
   | "statements.read"
   | "users.manage"
   | "users.read"
-  | "vehicles.read";
+  | "vehicles.read"
+  | "visits.decide"
+  | "visits.read";
 
 /**
  * PayeeKind
@@ -210,6 +229,13 @@ export type Permission =
  * chooses in a menu of its own.
  */
 export type PayeeKind = "TILL" | "POCHI";
+
+/**
+ * Pay
+ * Whether the rider is owed for it. How much is never said here. WITH_ANOTHER is a second
+ * record of one parcel and one evening, WITH_STOP a further parcel of a stop that is paid.
+ */
+export type Pay = "DUE" | "NOT_DUE" | "LOOK" | "WITH_ANOTHER" | "WITH_STOP";
 
 /** OrganisationStatus */
 export type OrganisationStatus = "pending" | "active" | "suspended" | "closed";
@@ -302,6 +328,7 @@ export type Kind =
   | "more_time"
   | "not_sent"
   | "other_collector"
+  | "taken_by_another"
   | "report_taken"
   | "report_question"
   | "report_answered"
@@ -421,6 +448,9 @@ export type ExceptionKind =
   | "rider_silent"
   | "released_in_fault"
   | "message_not_delivered"
+  | "not_found_at_shop"
+  | "shop_problem"
+  | "refusal_in_doubt"
   | "buyer_report";
 
 /** EntryKind */
@@ -456,6 +486,9 @@ export type DestinationKind = "door" | "point" | "locker";
 
 /** Decision */
 export type Decision = "approved" | "rejected" | "suspended" | "reinstated";
+
+/** CounterPlace */
+export type CounterPlace = "HERE" | "EXPECTED";
 
 /**
  * ConfirmedBy
@@ -946,6 +979,18 @@ export interface AttemptItem {
 /** BatchAnswer */
 export interface BatchAnswer {
   /**
+   * Accepts
+   * Newer forms this server can read. A device sends one only after it was told so here, and until then the older form.
+   */
+  accepts: (
+    | "ATTEMPT_FAILED.visit"
+    | "HANDOVER.taken_by"
+    | "HANDOVER.id_seen"
+    | "RECIPIENT_REFUSED"
+    | "RECIPIENT_REFUSED.visit"
+    | "position_hash"
+  )[];
+  /**
    * Acknowledged Through
    * Every number up to it is held. Only these may be deleted from the device.
    */
@@ -968,7 +1013,7 @@ export interface BatchAnswer {
    */
   device_id: string;
   /** Device Status */
-  device_status: string;
+  device_status: "REGISTERED" | "ACTIVE" | "SUSPENDED" | "REVOKED";
   /** Results */
   results: SentEventResult[];
   /** Server Time Ms */
@@ -1493,7 +1538,7 @@ export interface CodesForDevice {
    * Device Status
    * Only an ACTIVE device is given codes.
    */
-  device_status: string;
+  device_status: "REGISTERED" | "ACTIVE" | "SUSPENDED" | "REVOKED";
   /**
    * Parcels
    * What is written on the parcels that these messages arm a code for.
@@ -1555,28 +1600,6 @@ export interface CollectorName {
    * @maxLength 200
    */
   name: string;
-}
-
-/** CollectorView */
-export interface CollectorView {
-  /**
-   * As Of
-   * @format date-time
-   */
-  as_of: string;
-  /** Can Be Named */
-  can_be_named: boolean;
-  /**
-   * Code Was Replaced
-   * With `removed_at`. When false the one who was named may still know the code.
-   */
-  code_was_replaced: boolean;
-  /** Name */
-  name: string | null;
-  /** Removed At */
-  removed_at: string | null;
-  /** Since */
-  since: string | null;
 }
 
 /** ContactView */
@@ -1675,6 +1698,135 @@ export interface CorrectionView {
    * @format uuid
    */
   written_by: string;
+}
+
+/**
+ * CounterParcelItem
+ * A parcel as the people of a shop see it: a first name, never a number.
+ */
+export interface CounterParcelItem {
+  /**
+   * Buyer Key
+   * The same for all parcels of one buyer on this list. It says nothing else.
+   * @format uuid
+   */
+  buyer_key: string;
+  /** Only for the people of the place that has it now and gives it to its buyer. */
+  collector: AppFeaturesCounterRouterCollectorView | null;
+  /**
+   * Contents
+   * Only while this place has to look into it before it is sealed.
+   */
+  contents: string | null;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** First Name */
+  first_name: string;
+  /** Null when it is collected here. */
+  goes_to: GoesToView | null;
+  /**
+   * Is Evidence
+   * It was put back, and stays until somebody has decided.
+   */
+  is_evidence: boolean;
+  /**
+   * Is Sealed
+   * It may not be opened before it is paid.
+   */
+  is_sealed: boolean;
+  /**
+   * Last Day
+   * Null when nobody has to collect it here, or while its time stands still.
+   */
+  last_day: string | null;
+  /** Who is to fetch it next, as planned. */
+  leaves_with: LeavesWithView | null;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  /** What the buyer still has to pay the seller, before the code. */
+  pay_on_delivery: OwedView | null;
+  place: CounterPlace;
+  /**
+   * Search Number
+   * Somebody of this place cannot find it.
+   */
+  search_number: string | null;
+  /** Shelf */
+  shelf: string | null;
+  /** Tracking Number */
+  tracking_number: string;
+}
+
+/** CounterParcelPage */
+export interface CounterParcelPage {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: CounterParcelItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
+/** CounterReportItem */
+export interface CounterReportItem {
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /**
+   * Exception Id
+   * @format uuid
+   */
+  exception_id: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /**
+   * Location Id
+   * @format uuid
+   */
+  location_id: string;
+  /** Number */
+  number: string;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  /**
+   * Said By
+   * @format uuid
+   */
+  said_by: string;
+  /** What the people of a shop say about a parcel. NOT_FOUND is one they should have. */
+  what: Said;
+  /** Words */
+  words: string | null;
+}
+
+/** CounterReportPage */
+export interface CounterReportPage {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: CounterReportItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
 }
 
 /** DayExceptionItem */
@@ -2231,6 +2383,14 @@ export interface ErrorDetail {
   reference: string;
 }
 
+/** Evidence */
+export interface Evidence {
+  /** Kind */
+  kind: "PHOTO" | "SIGNATURE";
+  /** Sha256 */
+  sha256: string;
+}
+
 /** ExceptionItem */
 export interface ExceptionItem {
   /**
@@ -2376,6 +2536,23 @@ export interface FieldProblem {
   message: string;
 }
 
+/** FoundRequest */
+export type FoundRequest = object;
+
+/** FoundView */
+export interface FoundView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+}
+
 /** GapClosed */
 export interface GapClosed {
   /**
@@ -2403,6 +2580,17 @@ export interface GlimpseView {
   as_of: string;
   /** Progress */
   progress: "moving" | "waiting" | "ended";
+}
+
+/** GoesToView */
+export interface GoesToView {
+  /** Kind */
+  kind: "POINT" | "LOCKER" | "DOOR" | "SELLER";
+  /**
+   * Name
+   * Of a door only the area.
+   */
+  name: string | null;
 }
 
 /**
@@ -2689,6 +2877,92 @@ export interface LastDayOnThePage {
   last_day: string;
 }
 
+/** LaterEventResult */
+export interface LaterEventResult {
+  /**
+   * Awaits Other Side
+   * It counts, and the one who gave stays liable until the other side says so too.
+   */
+  awaits_other_side: boolean;
+  /**
+   * Corrected At Ms
+   * When a person at the platform last wrote down that the parcel is with someone else than the devices had said.
+   */
+  corrected_at_ms: number | null;
+  /** Outcome */
+  outcome:
+    | "RECEIVED"
+    | "APPLIED"
+    | "DUPLICATE"
+    | "PENDING"
+    | "CONFLICT"
+    | "QUARANTINED"
+    | "RESOLVED";
+  /**
+   * Reason
+   * With RESOLVED it still says what the problem was.
+   */
+  reason:
+    | "MALFORMED"
+    | "BAD_SIGNATURE"
+    | "BROKEN_CHAIN"
+    | "SEQUENCE_REUSED"
+    | "REVOKED_DEVICE"
+    | "DEVICE_NOT_ACTIVE"
+    | "WRONG_DEVICE"
+    | "BAD_TIME"
+    | "BAD_GRANT"
+    | "GRANT_REUSED"
+    | "AFTER_TERMINAL"
+    | "WRONG_STATE"
+    | "NOT_HOLDER"
+    | "UNKNOWN_PARCEL"
+    | "WAITING_FOR_HOLDER"
+    | "GAP_CLOSED"
+    | "TOO_FAR_AHEAD"
+    | null;
+  /** Sequence */
+  sequence: number;
+  /**
+   * With You
+   * Whether the parcel is on record with the holder this device speaks for, now. Null for an event about no parcel, and while nothing has moved it.
+   */
+  with_you: boolean | null;
+}
+
+/** LaterResults */
+export interface LaterResults {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Log Of
+   * @format uuid
+   */
+  log_of: string;
+  /**
+   * Next After
+   * Null when there is no more.
+   */
+  next_after: number | null;
+  /** Results */
+  results: LaterEventResult[];
+  /**
+   * Through Ms
+   * Send it as `changed_since_ms` next time.
+   */
+  through_ms: number;
+}
+
+/** LeavesWithView */
+export interface LeavesWithView {
+  /** Carrier */
+  carrier: string | null;
+  rider: WhoeverView | null;
+}
+
 /** LeftView */
 export interface LeftView {
   /**
@@ -2937,7 +3211,8 @@ export interface MemberView {
 
 /**
  * MessageItem
- * `text` is empty when the message holds a code: nobody is shown one here.
+ * `text` is empty when the message holds a code, or the name of whom a recipient let collect:
+ * nobody is shown either here.
  */
 export interface MessageItem {
   /** Attempts */
@@ -3001,7 +3276,6 @@ export interface MissedView {
   reason:
     | "NOT_ANSWERING"
     | "NOT_FOUND"
-    | "REFUSED"
     | "UNSAFE"
     | "CLOSED"
     | "PAYMENT_NOT_ANSWERED"
@@ -3136,10 +3410,20 @@ export interface MyParcelView {
   names_withheld: boolean;
   /** Number */
   number: string;
+  /**
+   * Object Until
+   * What the SMS about the refusal said. It goes back after that, unless they say on `/my-parcel/not-refused` or by phone that they did not refuse. Empty while nobody was told, and in doubt.
+   */
+  object_until: string | null;
   /** Where it is collected. */
   place: WaitingPlaceView | null;
   /** It is not wanted, by what they or whoever holds it said. It says more than `status`. Their code works until the parcel leaves. */
   refusal: RefusalView | null;
+  /**
+   * Refusal In Doubt
+   * A person finds out first whether it is true. Until then it goes nowhere.
+   */
+  refusal_in_doubt: boolean;
   /**
    * Refused Early At
    * The recipient refused it here before it left the seller, so it is cancelled.
@@ -3744,8 +4028,7 @@ export interface OccupancyView {
   occupied: number;
   /** Reserved */
   reserved: number;
-  /** Status */
-  status: string;
+  status: LocationStatus;
   /** Version */
   version: number;
 }
@@ -3896,6 +4179,14 @@ export interface OrganisationView {
   updated_at: string;
   /** Version */
   version: number;
+}
+
+/** OwedView */
+export interface OwedView {
+  /** Amount */
+  amount: string;
+  /** Currency */
+  currency: string;
 }
 
 /** Pairing */
@@ -4052,6 +4343,11 @@ export interface ParcelView {
   as_of: string;
   /** Booked Via */
   booked_via: "PORTAL" | "LINK" | "USSD" | "DESK" | "API";
+  /**
+   * Buyer May Object Until
+   * Somebody else wrote the refusal down, and the buyer was told that they can object until then. Nobody can send it back before.
+   */
+  buyer_may_object_until: string | null;
   /** Can Cancel */
   can_cancel: boolean;
   /** Can Request Return */
@@ -4139,11 +4435,21 @@ export interface ParcelView {
    * /parcels/{parcel_id}/recipient-contact gives them, and leaves a record.
    */
   recipient: RecipientOnParcel;
+  /**
+   * Refusal In Doubt
+   * Nobody knows yet whether it is true: the rider's phone did not show it, or the recipient denies it. It goes nowhere until our staff have decided.
+   */
+  refusal_in_doubt: boolean;
   /** Refusal Reason */
-  refusal_reason: "NOT_ORDERED" | "DAMAGED" | "CHANGED_MIND" | null;
+  refusal_reason:
+    | "NOT_ORDERED"
+    | "DAMAGED"
+    | "CHANGED_MIND"
+    | "NOT_SAID"
+    | null;
   /**
    * Refused At
-   * The recipient did not take it. With a reason, it goes back by itself.
+   * The recipient did not take it. With a reason and without a doubt, it goes back by itself.
    */
   refused_at: string | null;
   /** Refused Goods Version */
@@ -5234,6 +5540,41 @@ export interface ReportEntryView {
   words: string;
 }
 
+/**
+ * ReportNumberView
+ * Staff have it. Nobody has decided anything yet.
+ */
+export interface ReportNumberView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Number
+   * To quote to support. The same while the case is open.
+   */
+  number: string;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+}
+
+/** ReportRequest */
+export interface ReportRequest {
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  /** What the people of a shop say about a parcel. NOT_FOUND is one they should have. */
+  what: Said;
+  /** Words */
+  words?: string | null;
+}
+
 /** ReportedEventView */
 export interface ReportedEventView {
   /**
@@ -5241,7 +5582,10 @@ export interface ReportedEventView {
    * @format uuid
    */
   device_id: string;
-  /** Facts */
+  /**
+   * Facts
+   * What the device said. `position` is there for as long as it is kept.
+   */
   facts: Record<string, any> | null;
   /** Flags */
   flags: string[];
@@ -5257,6 +5601,11 @@ export interface ReportedEventView {
    * The device's clock, which may be wrong.
    */
   occurred_at: string | null;
+  /**
+   * Position Is Gone
+   * The device said where it was, and the exact position is deleted by now or never came.
+   */
+  position_is_gone: boolean;
   /** Reason */
   reason: string | null;
   /**
@@ -5299,7 +5648,7 @@ export interface Resolution {
    * @pattern \S
    */
   resolution: string;
-  /** accepted applies the refused event now, rejected leaves the chain as it is. resumed lets goods that were put back be handed over again, and sent_back sends them to their seller. noted ends anything else, such as a quarantined event. settled is what the server writes when nothing is left to decide. */
+  /** accepted applies the refused event now, rejected leaves the chain as it is. resumed lets goods that were put back be handed over again, and sent_back sends them to their seller. A refusal in doubt is `resumed` when the recipient wants the parcel, and sent_back when it was true. noted ends anything else, such as a quarantined event. settled is what the server writes when nothing is left to decide. */
   ruling: Ruling;
   /**
    * Version
@@ -5697,10 +6046,38 @@ export interface SentCode {
 
 /** SentEventResult */
 export interface SentEventResult {
-  /** Outcome */
-  outcome: string;
+  /**
+   * Outcome
+   * DUPLICATE for an event the server had already: `POST /device-outcomes` says what became of it.
+   */
+  outcome:
+    | "RECEIVED"
+    | "APPLIED"
+    | "DUPLICATE"
+    | "PENDING"
+    | "CONFLICT"
+    | "QUARANTINED"
+    | "RESOLVED";
   /** Reason */
-  reason: string | null;
+  reason:
+    | "MALFORMED"
+    | "BAD_SIGNATURE"
+    | "BROKEN_CHAIN"
+    | "SEQUENCE_REUSED"
+    | "REVOKED_DEVICE"
+    | "DEVICE_NOT_ACTIVE"
+    | "WRONG_DEVICE"
+    | "BAD_TIME"
+    | "BAD_GRANT"
+    | "GRANT_REUSED"
+    | "AFTER_TERMINAL"
+    | "WRONG_STATE"
+    | "NOT_HOLDER"
+    | "UNKNOWN_PARCEL"
+    | "WAITING_FOR_HOLDER"
+    | "GAP_CLOSED"
+    | "TOO_FAR_AHEAD"
+    | null;
   /** Sequence */
   sequence: number | null;
 }
@@ -6153,6 +6530,31 @@ export interface SettlementRequest {
    * @max 2147483646
    */
   version: number;
+}
+
+/** ShelfRequest */
+export interface ShelfRequest {
+  /**
+   * Shelf
+   * As the shop calls it. Null when it is on none.
+   */
+  shelf: string | null;
+}
+
+/** ShelfView */
+export interface ShelfView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  /** Shelf */
+  shelf: string | null;
 }
 
 /** SignInView */
@@ -6692,6 +7094,8 @@ export interface StepView {
     | "WITH_RIDER"
     | "TRIED"
     | "REFUSED"
+    | "REFUSAL_DENIED"
+    | "REFUSAL_TRUE"
     | "WANTED_AFTER_ALL"
     | "HANDED_OVER"
     | "REPORTED"
@@ -6862,6 +7266,273 @@ export interface TillView {
   version: number;
 }
 
+/** VisitDecision */
+export interface VisitDecision {
+  /** Pay */
+  pay: "DUE" | "NOT_DUE";
+  /**
+   * Reason
+   * @minLength 3
+   * @maxLength 1000
+   * @pattern \S
+   */
+  reason: string;
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+  /**
+   * Was There
+   * False gives the recipient the try back. It is then not paid.
+   * @default true
+   */
+  was_there?: boolean;
+}
+
+/**
+ * VisitItem
+ * What a rider's phone told of a stop where nobody took the parcel. Times, wait, calls and
+ * distance are as the phone said, unless the server could measure the distance itself.
+ */
+export interface VisitItem {
+  /** Accuracy M */
+  accuracy_m: number | null;
+  /**
+   * Arrived At
+   * Null when the phone's clock said something that cannot be true.
+   */
+  arrived_at: string | null;
+  /**
+   * Call Results
+   * What the rider said about each call. The app only opens the dialler.
+   */
+  call_results: ("CONNECTED" | "NO_ANSWER" | "OFF" | "DIALLER")[];
+  /** Calls */
+  calls: number | null;
+  /**
+   * Created At
+   * When the server heard of it.
+   * @format date-time
+   */
+  created_at: string;
+  /** Decided At */
+  decided_at: string | null;
+  /** Decided Because */
+  decided_because: string | null;
+  /**
+   * Distance M
+   * From the place on the map. Null when not known.
+   */
+  distance_m: number | null;
+  /**
+   * Ended At
+   * @format date-time
+   */
+  ended_at: string;
+  /** Evidence */
+  evidence: Evidence[];
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Left Because */
+  left_because: "RAIN" | "LATE" | "OTHER" | null;
+  /**
+   * Missing
+   * Why it is not simply due. `HANDED_ON`: somebody else had the parcel by then. `ONE_STOP`: another visit of the same rider at the same time is paid already, and nobody can tell from a map whether both were one stop.
+   */
+  missing:
+    | (
+        | "LEFT_EARLY"
+        | "NO_CLAIM"
+        | "NOT_SAID"
+        | "WAIT"
+        | "CALLS"
+        | "FAR"
+        | "HANDED_ON"
+        | "ONE_STOP"
+      )[]
+    | null;
+  /**
+   * Paid With
+   * The visit that is paid for this one too.
+   */
+  paid_with: string | null;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  /** `LOOK` waits for a person. `WITH_ANOTHER` is paid with a visit for the same parcel just before or after it, `WITH_STOP` with another parcel of the same stop. Not shown to the seller. Never an amount. */
+  pay: Pay | null;
+  /** Reason */
+  reason:
+    | "NOT_FOUND"
+    | "NOT_ANSWERING"
+    | "REFUSED"
+    | "UNSAFE"
+    | "CLOSED"
+    | "PAYMENT_NOT_ANSWERED"
+    | "LEFT_EARLY";
+  /**
+   * Rider Id
+   * Not shown to the seller.
+   */
+  rider_id: string | null;
+  /** `USED` and `KEPT` count for themselves. `SAME_VISIT` came right after another. `NOT_COUNTED` was no visit to a door, or came after the end. */
+  tries: Tries;
+  /** Version */
+  version: number;
+  /**
+   * Visit Id
+   * The same for every parcel of one stop. Null from an earlier app.
+   */
+  visit_id: string | null;
+  /** Waited Ms */
+  waited_ms: number | null;
+}
+
+/** VisitPage */
+export interface VisitPage {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: VisitItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
+/**
+ * VisitTermsView
+ * What a rider does before they leave, so that nobody has to ask afterwards.
+ */
+export interface VisitTermsView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Calls */
+  calls: number;
+  /** Near M */
+  near_m: number;
+  /** Seller Answer Ms */
+  seller_answer_ms: number;
+  /** Wait Ms */
+  wait_ms: number;
+}
+
+/** VisitView */
+export interface VisitView {
+  /** Accuracy M */
+  accuracy_m: number | null;
+  /**
+   * Arrived At
+   * Null when the phone's clock said something that cannot be true.
+   */
+  arrived_at: string | null;
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Call Results
+   * What the rider said about each call. The app only opens the dialler.
+   */
+  call_results: ("CONNECTED" | "NO_ANSWER" | "OFF" | "DIALLER")[];
+  /** Calls */
+  calls: number | null;
+  /**
+   * Created At
+   * When the server heard of it.
+   * @format date-time
+   */
+  created_at: string;
+  /** Decided At */
+  decided_at: string | null;
+  /** Decided Because */
+  decided_because: string | null;
+  /**
+   * Distance M
+   * From the place on the map. Null when not known.
+   */
+  distance_m: number | null;
+  /**
+   * Ended At
+   * @format date-time
+   */
+  ended_at: string;
+  /** Evidence */
+  evidence: Evidence[];
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Left Because */
+  left_because: "RAIN" | "LATE" | "OTHER" | null;
+  /**
+   * Missing
+   * Why it is not simply due. `HANDED_ON`: somebody else had the parcel by then. `ONE_STOP`: another visit of the same rider at the same time is paid already, and nobody can tell from a map whether both were one stop.
+   */
+  missing:
+    | (
+        | "LEFT_EARLY"
+        | "NO_CLAIM"
+        | "NOT_SAID"
+        | "WAIT"
+        | "CALLS"
+        | "FAR"
+        | "HANDED_ON"
+        | "ONE_STOP"
+      )[]
+    | null;
+  /**
+   * Paid With
+   * The visit that is paid for this one too.
+   */
+  paid_with: string | null;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  /** `LOOK` waits for a person. `WITH_ANOTHER` is paid with a visit for the same parcel just before or after it, `WITH_STOP` with another parcel of the same stop. Not shown to the seller. Never an amount. */
+  pay: Pay | null;
+  /** Reason */
+  reason:
+    | "NOT_FOUND"
+    | "NOT_ANSWERING"
+    | "REFUSED"
+    | "UNSAFE"
+    | "CLOSED"
+    | "PAYMENT_NOT_ANSWERED"
+    | "LEFT_EARLY";
+  /**
+   * Rider Id
+   * Not shown to the seller.
+   */
+  rider_id: string | null;
+  /** `USED` and `KEPT` count for themselves. `SAME_VISIT` came right after another. `NOT_COUNTED` was no visit to a door, or came after the end. */
+  tries: Tries;
+  /** Version */
+  version: number;
+  /**
+   * Visit Id
+   * The same for every parcel of one stop. Null from an earlier app.
+   */
+  visit_id: string | null;
+  /** Waited Ms */
+  waited_ms: number | null;
+}
+
 /** WaitView */
 export interface WaitView {
   /**
@@ -6951,6 +7622,17 @@ export interface WeekdayHoursModel {
   weekday: number;
 }
 
+/** WhoeverView */
+export interface WhoeverView {
+  /** First Name */
+  first_name: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+}
+
 /** Words */
 export interface Words {
   /**
@@ -6965,6 +7647,28 @@ export interface Words {
    * @max 2147483646
    */
   version: number;
+}
+
+/** CollectorView */
+export interface AppFeaturesBuyersRouterParcelCollectorView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Can Be Named */
+  can_be_named: boolean;
+  /**
+   * Code Was Replaced
+   * With `removed_at`. When false the one who was named may still know the code.
+   */
+  code_was_replaced: boolean;
+  /** Name */
+  name: string | null;
+  /** Removed At */
+  removed_at: string | null;
+  /** Since */
+  since: string | null;
 }
 
 /** PaymentView */
@@ -7000,6 +7704,22 @@ export interface AppFeaturesBuyersRouterParcelPaymentView {
    * `now` while the parcel can be given to them.
    */
   when: "not_yet" | "now" | "over";
+}
+
+/**
+ * CollectorView
+ * Whom the buyer lets collect. The code is what opens the parcel, whoever brings it, and the
+ * buyer may still come themselves. The place compares the name with an ID and writes no number
+ * of it down.
+ */
+export interface AppFeaturesCounterRouterCollectorView {
+  /** Name */
+  name: string;
+  /**
+   * Since
+   * @format date-time
+   */
+  since: string;
 }
 
 /** LocationView */
@@ -7955,6 +8675,46 @@ export namespace CollectionAddress {
   }
 }
 
+export namespace CounterReports {
+  /**
+   * @description What shops said, in their own words, for the staff who look at the case.
+   * @tags counter
+   * @name ListCounterReportsCounterReportsGet
+   * @summary List Counter Reports
+   * @request GET:/counter-reports
+   * @secure
+   */
+  export namespace ListCounterReportsCounterReportsGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /** Number */
+      number?: string | null;
+      /** Exception Id */
+      exception_id?: string | null;
+      /** Parcel Id */
+      parcel_id?: string | null;
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = CounterReportPage;
+  }
+}
+
 export namespace CustodyCorrections {
   /**
    * @description Writes down who really has a parcel, when its record is lost or was refused for good. It changes nothing until a second person approved it (`correct_holder`, with its id) and it is applied.
@@ -8347,6 +9107,12 @@ export namespace DeviceEvents {
        */
       events: any[];
       /**
+       * Positions
+       * Where the device was at events that hold a `position_hash`: `lat_e7`, `lon_e7`, `accuracy_m` and `salt`, as packages/rules/vectors/position fixes them. Kept apart from the events, and deleted after `custody.position_days`. Only for a server that names `position_hash` in `accepts`.
+       * @maxItems 100
+       */
+      positions?: any[];
+      /**
        * Sent At Ms
        * @min 0
        * @max 9007199254740991
@@ -8437,6 +9203,49 @@ export namespace DeviceHandOns {
       "device-signature"?: string | null;
     };
     export type ResponseBody = ColleagueAsked;
+  }
+}
+
+export namespace DeviceOutcomes {
+  /**
+   * @description What became of records the server has already, for those where something changed: one that waited was settled, the other side confirmed it, a person decided, or the parcel moved on. In the order of the device's log. The same record may be told twice. A phone on hold and one that was replaced or revoked are answered too: the records still say what they answer for.
+   * @tags custody
+   * @name TellWhatBecameDeviceOutcomesPost
+   * @summary Tell What Became
+   * @request POST:/device-outcomes
+   */
+  export namespace TellWhatBecameDeviceOutcomesPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = {
+      /**
+       * After
+       * @min 0
+       * @max 9007199254740991
+       */
+      after: number;
+      /** Changed Since Ms */
+      changed_since_ms: number | null;
+      /**
+       * Device Id
+       * @format uuid
+       */
+      device_id: string;
+      /**
+       * Log Of
+       * Whose records: its own, or those of a phone whose place it took.
+       * @format uuid
+       */
+      log_of: string;
+    };
+    export type RequestHeaders = {
+      /**
+       * Device-Signature
+       * Over 'easylocker/device-request/v1', a new line, 'outcomes', a new line and the body as it is sent, with the device's key, in lower-case hexadecimal.
+       */
+      "device-signature"?: string | null;
+    };
+    export type ResponseBody = LaterResults;
   }
 }
 
@@ -9243,6 +10052,125 @@ export namespace Locations {
   }
 
   /**
+   * @description `HERE` is what the place has by the record. `EXPECTED` is on its way to be collected here, or is to be dropped off here by its seller.
+   * @tags counter
+   * @name ListParcelsAtPlaceLocationsLocationIdParcelsGet
+   * @summary List Parcels At Place
+   * @request GET:/locations/{location_id}/parcels
+   * @secure
+   */
+  export namespace ListParcelsAtPlaceLocationsLocationIdParcelsGet {
+    export type RequestParams = {
+      /**
+       * Location Id
+       * @format uuid
+       */
+      locationId: string;
+    };
+    export type RequestQuery = {
+      place: CounterPlace;
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = CounterParcelPage;
+  }
+
+  /**
+   * @description Ends the search, and leaves the buyer enough time to come.
+   * @tags counter
+   * @name SayFoundLocationsLocationIdParcelsParcelIdFoundPost
+   * @summary Say Found
+   * @request POST:/locations/{location_id}/parcels/{parcel_id}/found
+   * @secure
+   */
+  export namespace SayFoundLocationsLocationIdParcelsParcelIdFoundPost {
+    export type RequestParams = {
+      /**
+       * Location Id
+       * @format uuid
+       */
+      locationId: string;
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcelId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = FoundRequest;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = FoundView;
+  }
+
+  /**
+   * @description The last word wins. It is forgotten when the parcel leaves.
+   * @tags counter
+   * @name PutOnShelfLocationsLocationIdParcelsParcelIdShelfPut
+   * @summary Put On Shelf
+   * @request PUT:/locations/{location_id}/parcels/{parcel_id}/shelf
+   * @secure
+   */
+  export namespace PutOnShelfLocationsLocationIdParcelsParcelIdShelfPut {
+    export type RequestParams = {
+      /**
+       * Location Id
+       * @format uuid
+       */
+      locationId: string;
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcelId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = ShelfRequest;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = ShelfView;
+  }
+
+  /**
    * No description
    * @tags locations
    * @name ReportFaultLocationsLocationIdReportFaultPost
@@ -9275,6 +10203,41 @@ export namespace Locations {
       "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = AppFeaturesLocationsRouterLocationView;
+  }
+
+  /**
+   * @description `NOT_FOUND` is for a parcel that is here by the record. The buyer's last day waits while it is searched for. The others also reach staff after the parcel was handed over.
+   * @tags counter
+   * @name SaySomethingLocationsLocationIdReportsPost
+   * @summary Say Something
+   * @request POST:/locations/{location_id}/reports
+   * @secure
+   */
+  export namespace SaySomethingLocationsLocationIdReportsPost {
+    export type RequestParams = {
+      /**
+       * Location Id
+       * @format uuid
+       */
+      locationId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = ReportRequest;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = ReportNumberView;
   }
 
   /**
@@ -9573,7 +10536,7 @@ export namespace MyParcel {
     export type RequestQuery = {};
     export type RequestBody = never;
     export type RequestHeaders = {};
-    export type ResponseBody = CollectorView;
+    export type ResponseBody = AppFeaturesBuyersRouterParcelCollectorView;
   }
 
   /**
@@ -9756,6 +10719,30 @@ export namespace MyParcel {
     export type RequestParams = {};
     export type RequestQuery = {};
     export type RequestBody = LastDayOnThePage;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = DoneView;
+  }
+
+  /**
+   * @description The parcel goes nowhere until a person has spoken to them. Saying it twice changes nothing. 409 `not_refused` when nobody wrote a refusal down.
+   * @tags my-parcel
+   * @name SayThatIDidNotRefuseMyParcelNotRefusedPost
+   * @summary Say That I Did Not Refuse
+   * @request POST:/my-parcel/not-refused
+   * @secure
+   */
+  export namespace SayThatIDidNotRefuseMyParcelNotRefusedPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
     export type RequestHeaders = {
       /**
        * Idempotency-Key
@@ -10929,6 +11916,41 @@ export namespace Parcels {
       "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = RecipientContact;
+  }
+
+  /**
+   * @description The recipient says that they never refused the parcel. It goes nowhere until the task that this answers with is `resumed` or `sent_back`. When it is on its way back already the task is made all the same.
+   * @tags custody
+   * @name DenyRefusalParcelsParcelIdRefusalDeniedPost
+   * @summary Deny Refusal
+   * @request POST:/parcels/{parcel_id}/refusal-denied
+   * @secure
+   */
+  export namespace DenyRefusalParcelsParcelIdRefusalDeniedPost {
+    export type RequestParams = {
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcelId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = ExceptionView;
   }
 
   /**
@@ -13018,4 +14040,530 @@ export namespace StaffRequests {
     };
     export type ResponseBody = StaffRequestView;
   }
+}
+
+export namespace VisitTerms {
+  /**
+   * No description
+   * @tags visits
+   * @name ReadVisitTermsVisitTermsGet
+   * @summary Read Visit Terms
+   * @request GET:/visit-terms
+   * @secure
+   */
+  export namespace ReadVisitTermsVisitTermsGet {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = VisitTermsView;
+  }
+}
+
+export namespace Visits {
+  /**
+   * @description A rider's own, those of a carrier's riders, those to a seller's buyers, or all.
+   * @tags visits
+   * @name ListVisitsVisitsGet
+   * @summary List Visits
+   * @request GET:/visits
+   * @secure
+   */
+  export namespace ListVisitsVisitsGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /** Parcel Id */
+      parcel_id?: string | null;
+      /** Pay */
+      pay?: Pay | null;
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = VisitPage;
+  }
+
+  /**
+   * No description
+   * @tags visits
+   * @name ReadVisitVisitsVisitIdGet
+   * @summary Read Visit
+   * @request GET:/visits/{visit_id}
+   * @secure
+   */
+  export namespace ReadVisitVisitsVisitIdGet {
+    export type RequestParams = {
+      /**
+       * Visit Id
+       * @format uuid
+       */
+      visitId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = VisitView;
+  }
+
+  /**
+   * @description For a visit that the phone could not settle, or one that somebody says never happened. It can be decided again, until a try was given back.
+   * @tags visits
+   * @name DecideVisitVisitsVisitIdDecidePost
+   * @summary Decide Visit
+   * @request POST:/visits/{visit_id}/decide
+   * @secure
+   */
+  export namespace DecideVisitVisitsVisitIdDecidePost {
+    export type RequestParams = {
+      /**
+       * Visit Id
+       * @format uuid
+       */
+      visitId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = VisitDecision;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = VisitView;
+  }
+}
+
+export interface Answers {
+  "GET /account/emergency-contact": EmergencyContactView;
+  "GET /activation-requests": ActivationRequestPage;
+  "GET /activation-requests/{requestId}": ActivationRequestView;
+  "GET /approvals": ApprovalPage;
+  "GET /approvals/{approvalId}": ApprovalView;
+  "GET /areas": AreaList;
+  "GET /cases": CasePage;
+  "GET /cases/{caseId}": CaseView;
+  "GET /cases/{caseId}/photos/{photoId}": PhotoContentView;
+  "GET /collection-address": CollectionAddressView;
+  "GET /counter-reports": CounterReportPage;
+  "GET /custody-corrections/{correctionId}": CorrectionView;
+  "GET /custody-exceptions": ExceptionPageView;
+  "GET /custody-exceptions/{exceptionId}": ExceptionView;
+  "GET /custody-exceptions/{exceptionId}/calls": CallsView;
+  "GET /destinations": DestinationList;
+  "GET /devices": DevicePageView;
+  "GET /devices/{deviceId}": DeviceView;
+  "GET /health/live": Record<string,string>;
+  "GET /health/ready": Record<string,string>;
+  "GET /locations": LocationPage;
+  "GET /locations/{locationId}": AppFeaturesLocationsRouterLocationView;
+  "GET /locations/{locationId}/holds": HoldPage;
+  "GET /locations/{locationId}/occupancy": OccupancyView;
+  "GET /locations/{locationId}/opening-hours": ScheduleView;
+  "GET /locations/{locationId}/parcels": CounterParcelPage;
+  "GET /locations/{locationId}/terms": PointTermsView;
+  "GET /messages": MessagePage;
+  "GET /messages/summary": SummaryView;
+  "GET /my-parcel": StandingView;
+  "GET /my-parcel/code": CodeStateView;
+  "GET /my-parcel/collector": AppFeaturesBuyersRouterParcelCollectorView;
+  "GET /my-parcel/glimpse": GlimpseView;
+  "GET /my-parcel/messages": SentView;
+  "GET /my-parcel/more-time": MoreTimeView;
+  "GET /my-parcel/parcel": MyParcelView;
+  "GET /my-parcel/payment": AppFeaturesBuyersRouterParcelPaymentView;
+  "GET /my-parcel/preferences": PreferencesView;
+  "GET /my-parcel/report": MyReportView;
+  "GET /my-parcel/reports": KnownReportPage;
+  "GET /organisations/{organisationId}": OrganisationView;
+  "GET /organisations/{organisationId}/members": MemberPageView;
+  "GET /parcels": ParcelPage;
+  "GET /parcels/{parcelId}": ParcelView;
+  "GET /parcels/{parcelId}/access-grants": GrantPage;
+  "GET /parcels/{parcelId}/case": SellersCaseView;
+  "GET /parcels/{parcelId}/case/photos/{photoId}": PhotoContentView;
+  "GET /parcels/{parcelId}/messages": MessagePage;
+  "GET /parcels/{parcelId}/recipient-contact": RecipientContact;
+  "GET /pay-on-delivery": PaymentPage;
+  "GET /pay-on-delivery/till": TillView;
+  "GET /pay-on-delivery/{parcelId}": AppFeaturesPayOnDeliveryRouterPaymentView;
+  "GET /quotes": QuoteView;
+  "GET /rate-cards": RateCardPage;
+  "GET /rate-cards/published": PublishedRateCardPage;
+  "GET /rate-cards/published/{cardId}": PublishedRateCardView;
+  "GET /rate-cards/{cardId}": RateCardView;
+  "GET /recipient/contact": ContactView;
+  "GET /recipients": RecipientPage;
+  "GET /recipients/{recipientId}": RecipientView;
+  "GET /refused-goods": RefusedGoodsView;
+  "GET /seller-limits/{sellerId}": SellerLimitsView;
+  "GET /sellers": SellerPage;
+  "GET /sellers/{organisationId}": SellerView;
+  "GET /session": SessionView;
+  "GET /setting-requests": SettingRequestPage;
+  "GET /setting-requests/{requestId}": SettingRequestView;
+  "GET /settings": SettingList;
+  "GET /settings/{name}": SettingView;
+  "GET /settings/{name}/history": SettingChangePage;
+  "GET /staff": StaffPageView;
+  "GET /staff-conflicts": StaffConflictPageView;
+  "GET /staff-notices": StaffNoticePageView;
+  "GET /staff-requests": StaffRequestPageView;
+  "GET /staff-requests/{requestId}": StaffRequestView;
+  "GET /staff/{personId}": StaffPersonView;
+  "GET /staff/{personId}/history": StaffHistoryView;
+  "GET /visit-terms": VisitTermsView;
+  "GET /visits": VisitPage;
+  "GET /visits/{visitId}": VisitView;
+  "PATCH /locations/{locationId}": AppFeaturesLocationsRouterLocationView;
+  "PATCH /organisations/{organisationId}": OrganisationView;
+  "PATCH /recipients/{recipientId}": RecipientView;
+  "POST /access-grants/{grantId}/replace": GrantItem;
+  "POST /access-grants/{grantId}/resend": GrantItem;
+  "POST /activation-requests/{requestId}/approve": ActivationRequestView;
+  "POST /activation-requests/{requestId}/decline": ActivationRequestView;
+  "POST /addresses": AddressView;
+  "POST /approvals": ApprovalView;
+  "POST /approvals/{approvalId}/approve": ApprovalView;
+  "POST /approvals/{approvalId}/decline": ApprovalView;
+  "POST /cases/{caseId}/answer": CaseView;
+  "POST /cases/{caseId}/question": CaseView;
+  "POST /custody-corrections": CorrectionView;
+  "POST /custody-corrections/{correctionId}/apply": CorrectionView;
+  "POST /custody-exceptions/{exceptionId}/escalate": ExceptionView;
+  "POST /custody-exceptions/{exceptionId}/resolve": ExceptionView;
+  "POST /custody-exceptions/{exceptionId}/review": ExceptionView;
+  "POST /device-events": BatchAnswer;
+  "POST /device-grants": CodesForDevice;
+  "POST /device-hand-ons": ColleagueAsked;
+  "POST /device-outcomes": LaterResults;
+  "POST /devices": Registration;
+  "POST /devices/{deviceId}/approve": DeviceView;
+  "POST /devices/{deviceId}/close-gap": GapClosed;
+  "POST /devices/{deviceId}/reactivate": DeviceView;
+  "POST /devices/{deviceId}/revoke": DeviceView;
+  "POST /devices/{deviceId}/suspend": DeviceView;
+  "POST /invitations/{invitationId}/accept": MemberView;
+  "POST /invitations/{invitationId}/decline": MemberView;
+  "POST /locations": AppFeaturesLocationsRouterLocationView;
+  "POST /locations/{locationId}/activate": AppFeaturesLocationsRouterLocationView;
+  "POST /locations/{locationId}/activation-requests": ActivationRequestView;
+  "POST /locations/{locationId}/clear-fault": AppFeaturesLocationsRouterLocationView;
+  "POST /locations/{locationId}/drain": OccupancyView;
+  "POST /locations/{locationId}/parcels/{parcelId}/found": FoundView;
+  "POST /locations/{locationId}/report-fault": AppFeaturesLocationsRouterLocationView;
+  "POST /locations/{locationId}/reports": ReportNumberView;
+  "POST /locations/{locationId}/terms/approve": PointTermsView;
+  "POST /locations/{locationId}/terms/withdraw": PointTermsView;
+  "POST /my-parcel/accept": DoneView;
+  "POST /my-parcel/code": DoneView;
+  "POST /my-parcel/collector": DoneView;
+  "POST /my-parcel/collector/remove": DoneView;
+  "POST /my-parcel/digits": EnteredView;
+  "POST /my-parcel/leave": LeftView;
+  "POST /my-parcel/link": EnteredView;
+  "POST /my-parcel/more-time": DoneView;
+  "POST /my-parcel/not-refused": DoneView;
+  "POST /my-parcel/open": EnteredView;
+  "POST /my-parcel/payment/said-paid": DoneView;
+  "POST /my-parcel/phone-checks": DoneView;
+  "POST /my-parcel/phone-checks/answer": EnteredView;
+  "POST /my-parcel/phone-checks/locked-number": CheckAskedView;
+  "POST /my-parcel/phone-checks/locked-number/answer": EnteredView;
+  "POST /my-parcel/photos": KeptPhotoView;
+  "POST /my-parcel/preferences": DoneView;
+  "POST /my-parcel/refuse": DoneView;
+  "POST /my-parcel/report/additions": DoneView;
+  "POST /my-parcel/report/disagree": DoneView;
+  "POST /my-parcel/report/seller-may-see": DoneView;
+  "POST /my-parcel/report/settle": DoneView;
+  "POST /my-parcel/reports": DoneView;
+  "POST /my-parcel/sendings": BecameView;
+  "POST /organisations": OrganisationView;
+  "POST /organisations/{organisationId}/members": MemberView;
+  "POST /organisations/{organisationId}/members/{memberId}/remove": MemberView;
+  "POST /parcels": BookingReceipt;
+  "POST /parcels/{parcelId}/buyer-links": BuyerLinkView;
+  "POST /parcels/{parcelId}/cancel": ParcelStanding;
+  "POST /parcels/{parcelId}/collect-code/resend": SentToSeller;
+  "POST /parcels/{parcelId}/collect-here": ParcelStanding;
+  "POST /parcels/{parcelId}/place": PlaceView;
+  "POST /parcels/{parcelId}/refusal-denied": ExceptionView;
+  "POST /parcels/{parcelId}/return": ParcelStanding;
+  "POST /parcels/{parcelId}/rider": ParcelStanding;
+  "POST /pay-on-delivery/pay-to": PaymentHere;
+  "POST /pay-on-delivery/{parcelId}/confirm": PaymentAnswered;
+  "POST /pay-on-delivery/{parcelId}/dispute": PaymentAnswered;
+  "POST /pay-on-delivery/{parcelId}/repaid": PaymentAnswered;
+  "POST /pay-on-delivery/{parcelId}/settle": PaymentAnswered;
+  "POST /pay-on-delivery/{parcelId}/waive": PaymentAnswered;
+  "POST /rate-cards": RateCardView;
+  "POST /rate-cards/{cardId}/publish": RateCardView;
+  "POST /rate-cards/{cardId}/retire": RateCardView;
+  "POST /recipients": RecipientView;
+  "POST /sellers/{organisationId}/approve": SellerView;
+  "POST /sellers/{organisationId}/documents/{documentId}/accept": DocumentView;
+  "POST /sellers/{organisationId}/documents/{documentId}/reject": DocumentView;
+  "POST /sellers/{organisationId}/reinstate": SellerView;
+  "POST /sellers/{organisationId}/reject": SellerView;
+  "POST /sellers/{organisationId}/suspend": SellerView;
+  "POST /session/sign-out": SignInsEnded;
+  "POST /session/sign-out-everywhere": SignInsEnded;
+  "POST /setting-requests": SettingRequestView;
+  "POST /setting-requests/{requestId}/approve": SettingRequestView;
+  "POST /setting-requests/{requestId}/decline": SettingRequestView;
+  "POST /sign-in/code": SignInView;
+  "POST /sign-in/code-requests": CodeRequestView;
+  "POST /sign-in/password": SignInView;
+  "POST /staff-notices/{noticeId}/seen": StaffNoticeView;
+  "POST /staff-requests": StaffRequestView;
+  "POST /staff-requests/{requestId}/approve": StaffRequestView;
+  "POST /staff-requests/{requestId}/decline": StaffRequestView;
+  "POST /visits/{visitId}/decide": VisitView;
+  "PUT /account/emergency-contact": EmergencyContactView;
+  "PUT /account/password-sign-in": SignInsEnded;
+  "PUT /collection-address": CollectionAddressView;
+  "PUT /locations/{locationId}/opening-hours": ScheduleView;
+  "PUT /locations/{locationId}/parcels/{parcelId}/shelf": ShelfView;
+  "PUT /locations/{locationId}/terms": PointTermsView;
+  "PUT /organisations/{organisationId}/members/{memberId}/role": MemberView;
+  "PUT /pay-on-delivery/till": TillView;
+  "PUT /rate-cards/{cardId}": RateCardView;
+  "PUT /seller-limits/{sellerId}": SellerLimitsView;
+  "PUT /session/organisation": SessionView;
+  "PUT /settings/{name}": SettingView;
+}
+
+export interface Questions {
+  "PATCH /locations/{locationId}": LocationChanges;
+  "PATCH /organisations/{organisationId}": OrganisationChanges;
+  "PATCH /recipients/{recipientId}": RecipientChanges;
+  "POST /access-grants/{grantId}/replace": ReplaceRequest;
+  "POST /access-grants/{grantId}/resend": ResendRequest;
+  "POST /activation-requests/{requestId}/approve": LocationVersion;
+  "POST /activation-requests/{requestId}/decline": LocationVersion;
+  "POST /addresses": NewAddress;
+  "POST /approvals": NewApproval;
+  "POST /approvals/{approvalId}/approve": ApprovalVersion;
+  "POST /approvals/{approvalId}/decline": ApprovalVersion;
+  "POST /cases/{caseId}/answer": Words;
+  "POST /cases/{caseId}/question": Words;
+  "POST /custody-corrections": NewCorrection;
+  "POST /custody-corrections/{correctionId}/apply": CorrectionApplied;
+  "POST /custody-exceptions/{exceptionId}/escalate": ExceptionStep;
+  "POST /custody-exceptions/{exceptionId}/resolve": Resolution;
+  "POST /custody-exceptions/{exceptionId}/review": ExceptionStep;
+  "POST /device-events": {
+  /**
+   * Batch Id
+   * @minLength 1
+   * @maxLength 200
+   * @pattern ^[\x20-\x7e]+$
+   */
+    batch_id: string,
+  /**
+   * Device Id
+   * @pattern ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$
+   */
+    device_id: string,
+  /**
+   * Events
+   * Signed device events, as packages/rules/vectors/signed_event fixes them.
+   * @maxItems 100
+   */
+    events: (any)[],
+  /**
+   * Positions
+   * Where the device was at events that hold a `position_hash`: `lat_e7`, `lon_e7`, `accuracy_m` and `salt`, as packages/rules/vectors/position fixes them. Kept apart from the events, and deleted after `custody.position_days`. Only for a server that names `position_hash` in `accepts`.
+   * @maxItems 100
+   */
+    positions?: (any)[],
+  /**
+   * Sent At Ms
+   * @min 0
+   * @max 9007199254740991
+   */
+    sent_at_ms: number,
+
+};
+  "POST /device-grants": {
+  /**
+   * Device Id
+   * @format uuid
+   */
+    device_id: string,
+  /**
+   * Held Through
+   * @min 0
+   * @max 9007199254740991
+   */
+    held_through: number,
+
+};
+  "POST /device-hand-ons": {
+  /**
+   * Colleague Phone
+   * @minLength 1
+   * @maxLength 30
+   */
+    colleague_phone: string,
+  /**
+   * Device Id
+   * @format uuid
+   */
+    device_id: string,
+  /**
+   * Parcel Ids
+   * @maxItems 50
+   * @minItems 1
+   */
+    parcel_ids: (string)[],
+
+};
+  "POST /device-outcomes": {
+  /**
+   * After
+   * @min 0
+   * @max 9007199254740991
+   */
+    after: number,
+  /** Changed Since Ms */
+    changed_since_ms: (number | null),
+  /**
+   * Device Id
+   * @format uuid
+   */
+    device_id: string,
+  /**
+   * Log Of
+   * Whose records: its own, or those of a phone whose place it took.
+   * @format uuid
+   */
+    log_of: string,
+
+};
+  "POST /devices": Pairing;
+  "POST /devices/{deviceId}/approve": DeviceStep;
+  "POST /devices/{deviceId}/close-gap": CloseGapRequest;
+  "POST /devices/{deviceId}/reactivate": DeviceStep;
+  "POST /devices/{deviceId}/revoke": RevokeDevice;
+  "POST /devices/{deviceId}/suspend": SuspendDevice;
+  "POST /locations": NewLocation;
+  "POST /locations/{locationId}/activate": LocationVersion;
+  "POST /locations/{locationId}/activation-requests": ActivationReason;
+  "POST /locations/{locationId}/clear-fault": LocationVersion;
+  "POST /locations/{locationId}/drain": LocationVersion;
+  "POST /locations/{locationId}/parcels/{parcelId}/found": FoundRequest;
+  "POST /locations/{locationId}/report-fault": LocationVersion;
+  "POST /locations/{locationId}/reports": ReportRequest;
+  "POST /locations/{locationId}/terms/approve": TermsVersion;
+  "POST /locations/{locationId}/terms/withdraw": TermsVersion;
+  "POST /my-parcel/collector": CollectorName;
+  "POST /my-parcel/digits": OnlyDigits;
+  "POST /my-parcel/link": SentLink;
+  "POST /my-parcel/more-time": LastDayOnThePage;
+  "POST /my-parcel/open": NumberAndDigits;
+  "POST /my-parcel/phone-checks": AskedWish;
+  "POST /my-parcel/phone-checks/answer": CheckAnswer;
+  "POST /my-parcel/phone-checks/locked-number": LockedNumber;
+  "POST /my-parcel/phone-checks/locked-number/answer": LockedNumberAnswer;
+  "POST /my-parcel/photos": SentPhoto;
+  "POST /my-parcel/preferences": ChosenMessages;
+  "POST /my-parcel/refuse": RefusedBecause;
+  "POST /my-parcel/report/additions": AddedWords;
+  "POST /my-parcel/report/seller-may-see": SellerMaySee;
+  "POST /my-parcel/reports": SentReport;
+  "POST /my-parcel/sendings": LostSending;
+  "POST /organisations": NewSeller;
+  "POST /organisations/{organisationId}/members": NewMember;
+  "POST /organisations/{organisationId}/members/{memberId}/remove": Removal;
+  "POST /parcels": NewBooking;
+  "POST /parcels/{parcelId}/cancel": Cancellation;
+  "POST /parcels/{parcelId}/collect-here": CollectionHere;
+  "POST /parcels/{parcelId}/return": ReturnRequest;
+  "POST /parcels/{parcelId}/rider": RiderChoice;
+  "POST /pay-on-delivery/pay-to": {
+  /**
+   * Device Id
+   * @format uuid
+   */
+    device_id: string,
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+    parcel_id: string,
+
+};
+  "POST /pay-on-delivery/{parcelId}/confirm": AnswerRequest;
+  "POST /pay-on-delivery/{parcelId}/dispute": AnswerRequest;
+  "POST /pay-on-delivery/{parcelId}/repaid": AnswerRequest;
+  "POST /pay-on-delivery/{parcelId}/settle": SettlementRequest;
+  "POST /pay-on-delivery/{parcelId}/waive": WaiverRequest;
+  "POST /rate-cards": NewRateCard;
+  "POST /rate-cards/{cardId}/publish": Publication;
+  "POST /rate-cards/{cardId}/retire": RateCardVersion;
+  "POST /recipients": NewRecipient;
+  "POST /sellers/{organisationId}/approve": DecisionRequest;
+  "POST /sellers/{organisationId}/documents/{documentId}/accept": DocumentReview;
+  "POST /sellers/{organisationId}/documents/{documentId}/reject": DocumentReview;
+  "POST /sellers/{organisationId}/reinstate": DecisionRequest;
+  "POST /sellers/{organisationId}/reject": DecisionRequest;
+  "POST /sellers/{organisationId}/suspend": DecisionRequest;
+  "POST /setting-requests": NewSettingRequest;
+  "POST /setting-requests/{requestId}/approve": RequestVersion;
+  "POST /setting-requests/{requestId}/decline": RequestVersion;
+  "POST /sign-in/code": SentCode;
+  "POST /sign-in/code-requests": SentPhone;
+  "POST /sign-in/password": SentPassword;
+  "POST /staff-notices/{noticeId}/seen": StaffDecisionBody;
+  "POST /staff-requests": NewStaffRequest;
+  "POST /staff-requests/{requestId}/approve": StaffDecisionBody;
+  "POST /staff-requests/{requestId}/decline": StaffDecisionBody;
+  "POST /visits/{visitId}/decide": VisitDecision;
+  "PUT /account/emergency-contact": EmergencyContactChange;
+  "PUT /account/password-sign-in": NewPasswordSignIn;
+  "PUT /collection-address": NewCollectionAddress;
+  "PUT /locations/{locationId}/opening-hours": ScheduleReplacement;
+  "PUT /locations/{locationId}/parcels/{parcelId}/shelf": ShelfRequest;
+  "PUT /locations/{locationId}/terms": TermsReplacement;
+  "PUT /organisations/{organisationId}/members/{memberId}/role": RoleChange;
+  "PUT /pay-on-delivery/till": NewTill;
+  "PUT /rate-cards/{cardId}": RateCardReplacement;
+  "PUT /seller-limits/{sellerId}": SellerLimitsChange;
+  "PUT /session/organisation": OrganisationChoice;
+  "PUT /settings/{name}": SettingUpdate;
 }

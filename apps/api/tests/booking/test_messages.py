@@ -6,7 +6,7 @@ from datetime import timedelta
 
 import pytest
 from devdb.identity import done, refusal
-from devdb.post import REPORT_SECRET, Post
+from devdb.post import REPORT_SECRET
 from devdb.written import without_random
 
 from app.features.messages.domain.failure import Failure
@@ -16,15 +16,6 @@ from app.features.messages.ports import Preference
 
 BUYER = "5678"
 STATUS = "SELECT kind, status FROM message ORDER BY created_at, kind"
-
-
-@pytest.fixture
-def post(trip) -> Post:
-    """The road's own worker sends real messages as well."""
-    post = Post(trip.market.service, trip.road.inbox)
-    trip.road._consumers = post.consumers
-    trip.market.set("messages.support_phone", "0712 000 999")
-    return post
 
 
 def statuses(query, kind: str) -> list[str]:

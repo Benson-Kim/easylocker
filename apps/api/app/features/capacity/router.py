@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.features.capacity.commands import DrainLocation
 from app.features.capacity.domain.hold import HoldKind
 from app.features.capacity.wiring import capacity_queries, destination_queries, drain_locations
-from app.features.locations.queries import LocationFilter, LocationKind, Near
+from app.features.locations.queries import LocationFilter, LocationKind, LocationStatus, Near
 from app.shared.access import Permission
 from app.shared.errors import ValidationFailed
 from app.shared.http.access import requires
@@ -32,7 +32,7 @@ class LocationVersion(RequestModel):
 
 class OccupancyView(ReadView):
     location_id: UUID
-    status: str
+    status: LocationStatus
     version: int
     max_parcels: int | None
     reserved: int

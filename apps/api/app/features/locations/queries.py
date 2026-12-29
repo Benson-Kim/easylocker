@@ -61,6 +61,7 @@ __all__ = [
     "LocationFilter",
     "LocationKind",
     "LocationQueries",
+    "LocationStatus",
     "Near",
     "OfferableLocations",
     "Schedule",
@@ -420,6 +421,20 @@ class DirectoryEntry:
     accepts_parcels: bool
     schedule: Schedule
     timezone: str
+
+
+def is_within(session: Session, scope: Scope, location_id: UUID) -> bool:
+    row = LocationRow
+    statement = select(row.id).where(row.id == location_id)
+    return session.scalars(within(statement, row, scope)).one_or_none() is not None
+
+
+def map_place_of(session: Session, location_id: UUID) -> tuple[float, float] | None:
+    """Latitude and longitude."""
+    row = LocationRow
+    statement = select(row.latitude, row.longitude).where(row.id == location_id)
+    found = session.execute(within(statement, row, Scope.all_organisations())).first()
+    return (found.latitude, found.longitude) if found else None
 
 
 def directory(session: Session, locations: Collection[UUID], at: datetime) -> list[DirectoryEntry]:

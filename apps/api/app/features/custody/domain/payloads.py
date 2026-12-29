@@ -5,7 +5,7 @@ import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import Any, cast, get_args
+from typing import Any, Literal, cast, get_args
 
 from easylocker_rules import CustodyEvent, Holder
 from easylocker_rules.custody import EventKind, HolderKind
@@ -59,6 +59,18 @@ def _two_people(value: Any) -> bool:
 
 
 _HOLDER = _record({"kind": _among(*get_args(HolderKind)), "id": _id})
+_POSITION = _maybe(
+    _record(
+        {
+            "lat_e7": _whole(-900_000_000, 900_000_000),
+            "lon_e7": _whole(-1_800_000_000, 1_800_000_000),
+            "accuracy_m": _whole(0),
+        }
+    )
+)
+_POSITION_HASH = _maybe(
+    lambda value: isinstance(value, str) and _SHA256.fullmatch(value) is not None
+)
 _MOVEMENT: Fields = MappingProxyType(
     {
         "parcel_id": _id,
@@ -67,15 +79,7 @@ _MOVEMENT: Fields = MappingProxyType(
         "to_holder": _HOLDER,
         "handover_id": _id,
         "grant_id": _maybe(_id),
-        "position": _maybe(
-            _record(
-                {
-                    "lat_e7": _whole(-900_000_000, 900_000_000),
-                    "lon_e7": _whole(-1_800_000_000, 1_800_000_000),
-                    "accuracy_m": _whole(0),
-                }
-            )
-        ),
+        "position_hash": _POSITION_HASH,
         "distance_to_place_m": _maybe(_whole(0)),
         "evidence_refs": _list_of(
             _record(
@@ -89,6 +93,16 @@ _MOVEMENT: Fields = MappingProxyType(
         ),
     }
 )
+_TAKEN_BY: Fields = {
+    "who": _among("RECIPIENT", "NAMED", "OTHER"),
+    "named_since_ms": _maybe(_whole(0)),
+    "id_seen": _maybe(_flag),
+}
+_TAKEN_BY_BEFORE: Fields = {
+    "who": _among("NAMED", "OTHER"),
+    "named_since_ms": _maybe(_whole(0)),
+}
+"""Without the question whether they showed an ID."""
 _DOOR = _record(
     {
         "opened_sequence": _maybe(_whole(1)),
@@ -105,7 +119,7 @@ CUSTODY_FIELDS: Mapping[str, Fields] = MappingProxyType(
         "COLLECT": _MOVEMENT,
         "TRANSFER": _MOVEMENT,
         "DEPOSIT": {**_MOVEMENT, "door": _DOOR},
-        "HANDOVER": _MOVEMENT,
+        "HANDOVER": {**_MOVEMENT, "taken_by": _maybe(_record(_TAKEN_BY))},
         "PUT_BACK": {**_PUT_BACK, "report": _among(*WHY_PUT_BACK)},
         "RETURN": _MOVEMENT,
         "RETURN_HANDOVER": _MOVEMENT,
@@ -119,15 +133,59 @@ CUSTODY_FIELDS: Mapping[str, Fields] = MappingProxyType(
     }
 )
 
-EARLIER_FIELDS: Mapping[str, Fields] = MappingProxyType(
+
+def _with_position_inside(fields: Fields) -> Fields:
+    """As an earlier release signs it: the position itself."""
+    kept = {name: check for name, check in fields.items() if name != "position_hash"}
+    return {**kept, "position": _POSITION}
+
+
+_EARLIER: Mapping[str, Fields] = {
+    "TAKE_CUSTODY": {**_MOVEMENT, "approver_ids": _two_people, "reason": _text},
+    "HANDOVER": _MOVEMENT,
+    "PUT_BACK": _PUT_BACK,
+}
+_WITHOUT_WHO: Mapping[str, tuple[Fields, ...]] = {
+    "HANDOVER": (_MOVEMENT, {**_MOVEMENT, "taken_by": _record(_TAKEN_BY_BEFORE)})
+}
+EARLIER_FIELDS: Mapping[str, tuple[Fields, ...]] = MappingProxyType(
     {
-        "TAKE_CUSTODY": {**_MOVEMENT, "approver_ids": _two_people, "reason": _text},
-        "PUT_BACK": _PUT_BACK,
+        kind: (
+            *_WITHOUT_WHO.get(kind, ()),
+            *(_with_position_inside(form) for form in (fields, _EARLIER.get(kind)) if form),
+        )
+        for kind, fields in CUSTODY_FIELDS.items()
     }
 )
-"""The form an earlier release of the device app sends. For TAKE_CUSTODY it names two people. They
-must have approved in their own sessions all the same. For PUT_BACK it says no reason, which is
-enough from a counter or a locker, where the parcel stays in one place."""
+"""The forms that earlier releases of the device app send. They sign the exact position. For
+TAKE_CUSTODY one names two people. They must have approved in their own sessions all the same. For
+PUT_BACK one says no reason, which is enough from a counter or a locker, where the parcel stays in
+one place. For HANDOVER one does not say who came."""
+
+WHY_LEFT_EARLY = ("RAIN", "LATE", "OTHER")
+_VISIT: Fields = MappingProxyType(
+    {
+        "id": _id,
+        "arrived_at_ms": _whole(0),
+        "waited_ms": _whole(0),
+        "has_number": _flag,
+        "calls": _list_of(
+            _record(
+                {
+                    "at_ms": _whole(0),
+                    "result": _among("CONNECTED", "NO_ANSWER", "OFF", "DIALLER"),
+                }
+            )
+        ),
+        "left_because": _maybe(_among(*WHY_LEFT_EARLY)),
+        **{
+            name: _MOVEMENT[name]
+            for name in ("position_hash", "distance_to_place_m", "evidence_refs")
+        },
+    }
+)
+"""One stop of a rider. It is complete in itself, so nothing that arrives before or after it, or
+never, changes what it says."""
 
 PAYMENT_CLAIMED = "PAYMENT_CLAIMED"
 """A recipient told whoever holds the parcel that they paid the seller. It is what they said, not
@@ -158,10 +216,12 @@ OBSERVATION_FIELDS: Mapping[str, Fields] = MappingProxyType(
                 "PAYMENT_NOT_ANSWERED",
                 "LEFT_EARLY",
             ),
+            "visit": _record(_VISIT),
         },
         RECIPIENT_REFUSED: {
             "parcel_id": _id,
-            "reason": _among("NOT_ORDERED", "DAMAGED", "CHANGED_MIND"),
+            "reason": _among("NOT_ORDERED", "DAMAGED", "CHANGED_MIND", "NOT_SAID"),
+            "visit": _maybe(_record({**_VISIT, "met": _flag})),
         },
         "DOOR_OPENED": {
             "compartment_id": _id,
@@ -205,6 +265,35 @@ OBSERVATION_FIELDS: Mapping[str, Fields] = MappingProxyType(
 )
 
 
+_FAILED = OBSERVATION_FIELDS[ATTEMPT_FAILED]
+EARLIER_OBSERVATION_FIELDS: Mapping[str, tuple[Fields, ...]] = MappingProxyType(
+    {
+        ATTEMPT_FAILED: (
+            {**_FAILED, "visit": _record(_with_position_inside(_VISIT))},
+            {name: check for name, check in _FAILED.items() if name != "visit"},
+        ),
+        RECIPIENT_REFUSED: (
+            {"parcel_id": _id, "reason": _among("NOT_ORDERED", "DAMAGED", "CHANGED_MIND")},
+        ),
+    }
+)
+"""One earlier app signs the exact position in its visit. The one before says only why, so nobody
+can tell from it whether the rider waited. The earlier refusal has no visit, which is enough from a
+place."""
+
+NewerForm = Literal[
+    "ATTEMPT_FAILED.visit",
+    "HANDOVER.taken_by",
+    "HANDOVER.id_seen",
+    "RECIPIENT_REFUSED",
+    "RECIPIENT_REFUSED.visit",
+    "position_hash",
+]
+ACCEPTS: tuple[NewerForm, ...] = get_args(NewerForm)
+"""What a device may send although an earlier release of this server would set it aside. A device
+that was never told so keeps to the older form."""
+
+
 @dataclass(frozen=True)
 class DoorProof:
     """Numbers of the controller's own door events. Both are None when the power was out."""
@@ -212,6 +301,17 @@ class DoorProof:
     opened_sequence: int | None
     closed_sequence: int | None
     occupied: bool | None
+
+
+@dataclass(frozen=True)
+class TakenBy:
+    """Who collected it, as the staff said. Whom the recipient named is only said by the moment they
+    did it, so that a name from before is seen to be one. `id_seen` is yes or no and nothing else
+    about the ID. It is None when nobody was asked, which is nobody's fault."""
+
+    who: Literal["RECIPIENT", "NAMED", "OTHER"]
+    named_since_ms: int | None
+    id_seen: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -228,6 +328,11 @@ class CustodyReport:
     @property
     def paper_code(self) -> str | None:
         return self.fields.get("paper_code")
+
+    @property
+    def taken_by(self) -> TakenBy | None:
+        taken_by = self.fields.get("taken_by")
+        return TakenBy(**taken_by) if taken_by else None
 
     @property
     def door(self) -> DoorProof | None:
@@ -264,7 +369,7 @@ def read_payload(
 ) -> CustodyReport | Observation | None:
     """None for an unknown kind, and for a payload that does not match its kind exactly."""
     if kind in CUSTODY_FIELDS:
-        forms = (CUSTODY_FIELDS[kind], *filter(None, [EARLIER_FIELDS.get(kind)]))
+        forms = (CUSTODY_FIELDS[kind], *EARLIER_FIELDS[kind])
         if not any(_record(form)(payload) for form in forms):
             return None
         if (
@@ -272,6 +377,9 @@ def read_payload(
             and payload["to_holder"]["kind"] == "RIDER"
             and "report" not in payload
         ):
+            return None
+        taken_by = payload.get("taken_by")
+        if taken_by and (taken_by["who"] == "NAMED") is (taken_by["named_since_ms"] is None):
             return None
         event = CustodyEvent(
             kind=cast(EventKind, kind),
@@ -284,6 +392,19 @@ def read_payload(
             occurred_at_ms=occurred_at_ms,
         )
         return CustodyReport(event, payload)
-    if kind in OBSERVATION_FIELDS and _record(OBSERVATION_FIELDS[kind])(payload):
-        return Observation(kind, payload)
-    return None
+    if kind not in OBSERVATION_FIELDS:
+        return None
+    known = (OBSERVATION_FIELDS[kind], *EARLIER_OBSERVATION_FIELDS.get(kind, ()))
+    if not any(_record(form)(payload) for form in known):
+        return None
+    if kind in (ATTEMPT_FAILED, RECIPIENT_REFUSED) and not _says_why_left(payload):
+        return None
+    return Observation(kind, payload)
+
+
+def _says_why_left(payload: Mapping[str, Any]) -> bool:
+    visit = payload.get("visit")
+    if visit is None:
+        return True
+    left_early = payload["reason"] == "LEFT_EARLY"
+    return left_early is (visit["left_because"] is not None)

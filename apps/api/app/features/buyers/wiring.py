@@ -32,6 +32,7 @@ from app.features.buyers.policy import BuyerPolicy
 from app.features.buyers.ports import (
     ChoosesMessages,
     CodesAgain,
+    Denials,
     GivesMoreTime,
     RefusesParcels,
     TellsRecipients,
@@ -58,6 +59,7 @@ class BuyerPartners:
 
     seen: Callable[[Session, datetime], WhatBuyersSee]
     codes: Callable[[UnitOfWork], CodesAgain]
+    denials: Callable[[UnitOfWork], Denials]
     refuses: Callable[[UnitOfWork], RefusesParcels]
     tells: Callable[[UnitOfWork], TellsRecipients]
     chooses: Callable[[UnitOfWork], ChoosesMessages]
@@ -95,6 +97,7 @@ def following(uow: UnitOfWork, partners: BuyerPartners) -> Following:
         SqlWhatTheySaid(session, now),
         partners.seen(session, now),
         partners.codes(uow),
+        partners.denials(uow),
         uow.audit,
     )
 

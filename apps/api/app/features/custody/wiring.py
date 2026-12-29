@@ -15,6 +15,7 @@ from app.features.custody.adapters import (
     SqlEventLog,
     SqlExceptions,
     SqlOutcomes,
+    forget_positions,
 )
 from app.features.custody.commands.alerts import Alerts
 from app.features.custody.commands.applier import Applier, Tools
@@ -22,8 +23,8 @@ from app.features.custody.commands.correcting import Correcting
 from app.features.custody.commands.intake import Placed, ReceiveBatch
 from app.features.custody.commands.movements import Movements
 from app.features.custody.commands.reviewers import ReviewersWhoLeft
-from app.features.custody.commands.support import SupportCommands
-from app.features.custody.domain.exception import ExceptionKind
+from app.features.custody.commands.support import RefusalDenials, SupportCommands
+from app.features.custody.domain.exception import CustodyException, ExceptionKind
 from app.features.custody.domain.log import Entry
 from app.features.custody.policy import CustodyPolicy
 from app.features.custody.ports import (
@@ -43,7 +44,9 @@ from app.features.custody.ports import (
     WatchedPeople,
 )
 from app.features.custody.queries import (
+    AskedAgain,
     ExceptionQueries,
+    LaterResult,
     SyncQueries,
     open_tasks_about_parcels,
     open_tasks_about_people,
@@ -53,18 +56,25 @@ from app.features.custody.queries import (
 from app.features.devices.commands import Device
 from app.features.devices.queries import KnownDevices
 from app.features.devices.wiring import device_logs
-from app.features.settings.queries import SqlSettingValues
+from app.features.settings.queries import CUSTODY_POSITION_DAYS, SqlSettingValues
 from app.shared.clock import Clock
 from app.shared.errors import NotFound
 from app.shared.jobs import Job, job_context
+from app.shared.limits import Limit, RateLimiter, count_attempt
 from app.shared.logs import log_event
 from app.shared.ports import AuditRecord, Subject
 from app.shared.uow import Transactions, UnitOfWork
+from easylocker_rules import Holder
 
 logger = logging.getLogger(__name__)
 
 JUDGED_AT_ONCE = 500
 DUE_AT_ONCE = 100
+FORGOTTEN_AT_ONCE = 1_000
+TOLD_AT_ONCE = 100
+TOLD_WITHOUT_A_TIME = timedelta(days=30)
+OVERLAP = timedelta(minutes=2)
+ASKS_PER_DEVICE = Limit("custody.outcomes.device", 120, timedelta(hours=1))
 
 InOneTransaction = Callable[[Callable[[UnitOfWork], Any]], Any]
 
@@ -124,6 +134,7 @@ def _movements(uow: UnitOfWork, partners: CustodyPartners) -> Movements:
         partners.compartments(session),
         SqlExceptions(session),
         session.begin_nested,
+        uow.outbox,
     )
 
 
@@ -182,6 +193,7 @@ def support_commands(uow: UnitOfWork, partners: CustodyPartners) -> SupportComma
         partners.two_people(uow),
         uow.audit,
         CustodyPolicy(),
+        refusal_denials(uow, partners),
     )
 
 
@@ -221,6 +233,23 @@ def alerts(uow: UnitOfWork, partners: CustodyPartners) -> Alerts:
     )
 
 
+def ask_about_a_refusal(uow: UnitOfWork, parcel_id: UUID) -> None:
+    """The recipient could not be told of it. The caller holds the parcel."""
+    now, kind = uow.context.now(), ExceptionKind.REFUSAL_IN_DOUBT
+    exceptions = SqlExceptions(uow.session)
+    if exceptions.open_about_parcel(parcel_id, kind) is None:
+        due_at = now + _rules(uow).at(now).decide_within
+        exceptions.add(
+            CustodyException.open(kind, now, parcel_id=parcel_id, detail="NOT_TOLD", due_at=due_at)
+        )
+
+
+def refusal_denials(uow: UnitOfWork, partners: CustodyPartners) -> RefusalDenials:
+    return RefusalDenials(
+        partners.parcels(uow), SqlOutcomes(uow.session), alerts(uow, partners), uow.audit
+    )
+
+
 def whom_to_call(
     uow: UnitOfWork, partners: CustodyPartners, exception_id: UUID
 ) -> Sequence[ToCall]:
@@ -254,6 +283,42 @@ def sync(
     placed: list[Placed] = in_one(lambda uow: receive_batch(uow).run(device_id, entries))
     judge_waiting(in_one, partners, device_id)
     return in_one(lambda uow: _answer(uow, device_id, placed))  # type: ignore[no-any-return]
+
+
+@dataclass(frozen=True)
+class LaterAnswer:
+    through: datetime
+    results: Sequence[LaterResult]
+    next_after: int | None
+
+
+def what_became(
+    uow: UnitOfWork,
+    limiter: RateLimiter,
+    device_id: UUID,
+    log_of: UUID,
+    since: datetime | None,
+    after: int,
+) -> LaterAnswer:
+    """The answer reaches back a little before `since`, because what one request wrote may show up
+    after another one has already read a later time."""
+    count_attempt(limiter, ASKS_PER_DEVICE, str(device_id))
+    known, now = KnownDevices(uow.session), uow.context.now()
+    if log_of != device_id and not known.took_the_place_of(device_id, log_of):
+        raise NotFound("This phone did not take the place of that one.", code="not_your_log")
+    device = known.find([log_of])[log_of]
+    asked = AskedAgain((since or now - TOLD_WITHOUT_A_TIME) - OVERLAP, after, TOLD_AT_ONCE + 1)
+    found = SyncQueries(uow.session).changed(log_of, _holder(device), asked)
+    page = found[:TOLD_AT_ONCE]
+    more = len(found) > TOLD_AT_ONCE
+    return LaterAnswer(now, page, page[-1].sequence if more else None)
+
+
+def _holder(device: Device) -> Holder:
+    owner = device.owner
+    if owner.user_id is not None:
+        return Holder("RIDER", str(owner.user_id))
+    return Holder("LOCATION", str(owner.location_id))
 
 
 def _answer(uow: UnitOfWork, device_id: UUID, placed: Sequence[Placed]) -> SyncAnswer:
@@ -366,13 +431,25 @@ def custody_jobs(partners: CustodyPartners) -> list[Job]:
             settled += in_one(partial(_raise, partners, parcel_id, status))
         return settled
 
+    def forget(transactions: Transactions, clock: Clock) -> int:
+        in_one, forgotten = _as_job(transactions, clock), 0
+        while gone := in_one(partial(_forget_some, clock.now())):
+            forgotten += gone
+        return forgotten
+
     return [
         Job("custody.judge_waiting", judge),
         Job("custody.recheck_pending", recheck),
         Job("custody.alert_gaps", alert_gaps),
         Job("custody.alert_unconfirmed", alert_unconfirmed),
         Job("custody.watch_parcels", watch),
+        Job("custody.forget_positions", forget),
     ]
+
+
+def _forget_some(now: datetime, uow: UnitOfWork) -> int:
+    days = SqlSettingValues(uow.session).value(CUSTODY_POSITION_DAYS, now)
+    return forget_positions(uow.session, now - timedelta(days=days), FORGOTTEN_AT_ONCE)
 
 
 def _settle(partners: CustodyPartners, exception_id: UUID, uow: UnitOfWork) -> int:

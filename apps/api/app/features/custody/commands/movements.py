@@ -8,6 +8,7 @@ from app.features.custody.domain.chain import AccessRecord, ChainLink
 from app.features.custody.domain.log import StoredEvent
 from app.features.custody.domain.outcome import EventOutcome
 from app.features.custody.domain.payloads import CustodyReport
+from app.features.custody.events import TAKEN_BY_ANOTHER
 from app.features.custody.ports import (
     Chain,
     Compartments,
@@ -22,6 +23,7 @@ from app.features.custody.ports import (
     PaperCodes,
 )
 from app.features.devices.commands import Device, DeviceKind
+from app.shared.ports import Outbox, Subject
 from easylocker_rules import CustodyContext, CustodySettings, Decision
 from easylocker_rules import Device as RuleDevice
 
@@ -55,6 +57,7 @@ class Movements:
         compartments: Compartments,
         exceptions: Exceptions,
         savepoint: Callable[[], AbstractContextManager[object]],
+        outbox: Outbox,
     ) -> None:
         self._log = log
         self._outcomes = outcomes
@@ -64,6 +67,7 @@ class Movements:
         self._compartments = compartments
         self._exceptions = exceptions
         self._savepoint = savepoint
+        self._outbox = outbox
 
     def context(
         self,
@@ -130,6 +134,12 @@ class Movements:
                 handover = UUID(event.handover_id)
                 self._grants.consume(UUID(event.grant_id), device.id, handover, effective_at)
             self._log_access(device, stored, report, decision, effective_at)
+            taken_by = report.taken_by
+            if taken_by is not None and taken_by.who != "RECIPIENT":
+                said = {"at": effective_at.isoformat(), "named_since_ms": taken_by.named_since_ms}
+                self._outbox.enqueue(
+                    TAKEN_BY_ANOTHER, said, subject=Subject("parcel", link.parcel_id)
+                )
 
         return self._move(parcel, device, stored, report, decision, effective_at, link, now, also)
 
