@@ -5,7 +5,7 @@ import { Proof } from "../../app/flows/Proof";
 import { Scan } from "../../app/flows/Scan";
 import { SellerClock } from "../../app/flows/SellerClock";
 import { Loading } from "../../app/flows/Small";
-import { useFeel, useKey, useOnline, useStatus } from "../../app/useWork";
+import { useFeel, useKey, useOnline, useAnswer } from "../../app/useWork";
 import { useText } from "../../i18n/translate";
 import {
   type Delivery,
@@ -83,7 +83,7 @@ export function HandOut(props: { readonly parcelId: string; readonly scannedAt?:
   const feel = useFeel();
   const view = useCounter();
   const isOnline = useOnline();
-  const { pendingCount } = useStatus();
+  const answer = useAnswer([parcelId]);
   const claim = useKey();
   const refusal = useKey();
   const putBack = useKey();
@@ -155,7 +155,6 @@ export function HandOut(props: { readonly parcelId: string; readonly scannedAt?:
 
   if (step.at === "WRONG" || step.at === "SCAN_BACK" || step.at === "PROBLEM") return problem();
   if (custody && release?.isProven && !isBack) {
-    const isSent = release.recordState !== "WAITING";
     const gave = () =>
       save(async () => {
         await desk.gave(parcelId);
@@ -173,7 +172,7 @@ export function HandOut(props: { readonly parcelId: string; readonly scannedAt?:
           delivery={delivery}
           takenAtMs={custody.takenAtMs}
           gaveAtMs={release.gaveAtMs}
-          isSent={isSent}
+          answer={release.recordState}
           onNext={go.home}
           onProblem={() => setStep({ at: "WRONG" })}
         >
@@ -200,14 +199,14 @@ export function HandOut(props: { readonly parcelId: string; readonly scannedAt?:
       <GiveIt
         delivery={delivery}
         atMs={release.atMs}
-        isSent={isSent}
+        answer={release.recordState}
         onGave={gave}
         onStillHere={still}
       />
     );
   }
   if (step.at === "GOES_BACK") {
-    return <GoesBack number={delivery.number} isSent={pendingCount === 0} onNext={go.home} />;
+    return <GoesBack number={delivery.number} answer={answer} onNext={go.home} />;
   }
   if (step.at === "GIVE" || !view.isRead) return <Loading title={t("door.title")} />;
 
@@ -457,7 +456,7 @@ export function HandOut(props: { readonly parcelId: string; readonly scannedAt?:
           number={delivery.number}
           isBack={step.isBack}
           reference={step.reference}
-          isSent={pendingCount === 0}
+          answer={answer}
           onNext={go.home}
         />
       );

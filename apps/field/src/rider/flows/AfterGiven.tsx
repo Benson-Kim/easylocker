@@ -7,7 +7,7 @@ import { AfterProblem, WhatIsWrong } from "../../screens/shop/handOut";
 import { Words } from "../../ui/basics";
 import type { ShopProblem } from "../../work/shopPorts";
 import { mayTakeBack } from "../../work/takeBack";
-import { useApp, useFeel, useKey, useStatus } from "../useApp";
+import { useApp, useFeel, useKey, useAnswer } from "../useApp";
 
 /** At the door, after the hand-over: the buyer opens it and says that something is wrong. */
 export function AfterGiven(props: {
@@ -21,7 +21,7 @@ export function AfterGiven(props: {
   const feel = useFeel();
   const putBack = useKey();
   const report = useKey();
-  const { pendingCount } = useStatus();
+  const answer = useAnswer([parcelId]);
   const [step, setStep] = useState<"WHAT" | "SCAN" | "BACK" | "THEIRS">("WHAT");
   const [what, setWhat] = useState<ShopProblem>("DAMAGED");
   const [reference, setReference] = useState<string | null>(null);
@@ -82,7 +82,7 @@ export function AfterGiven(props: {
           number={number}
           isBack={step === "BACK"}
           reference={reference}
-          isSent={pendingCount === 0}
+          answer={answer}
           onNext={go.home}
         />
       );

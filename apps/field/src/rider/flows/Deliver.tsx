@@ -38,8 +38,8 @@ import {
   useKey,
   useNumberToCall,
   useOnline,
-  useStatus,
   useStop,
+  useAnswer,
 } from "../useApp";
 import { Loading, NotSaved } from "../../app/flows/Small";
 import { Proof } from "../../app/flows/Proof";
@@ -70,12 +70,12 @@ export function Deliver(props: { readonly parcelId: string; readonly scannedAt?:
   const feel = useFeel();
   const whereIs = useWhere();
   const view = useDesk();
+  const answer = useAnswer([parcelId]);
   const isOnline = useOnline();
   const number = useNumberToCall(parcelId);
   const scannedAt = useRef(props.scannedAt ?? null);
   const isInHand = () =>
     scannedAt.current !== null && app.phone.elapsedMs() - scannedAt.current < SCAN_COUNTS_MS;
-  const { pendingCount } = useStatus();
   const arrival = useKey();
   const claim = useKey();
   const unanswered = useKey();
@@ -175,7 +175,6 @@ export function Deliver(props: { readonly parcelId: string; readonly scannedAt?:
     return <NotSaved error={error.error} onAgain={error.again} onBack={go.home} />;
 
   const release = (known ?? last)?.custody.release ?? null;
-  const waiting = release === null || release.recordState === "WAITING";
   if (step.at === "WRONG_AFTER" && givenAtMs !== null) {
     return (
       <AfterGiven
@@ -202,7 +201,7 @@ export function Deliver(props: { readonly parcelId: string; readonly scannedAt?:
           delivery={delivery}
           takenAtMs={(known ?? last)?.custody.takenAtMs ?? release.atMs}
           gaveAtMs={release.gaveAtMs}
-          isSent={!waiting}
+          answer={release.recordState}
           onNext={go.home}
           onProblem={() => {
             setGivenAt(release.atMs);
@@ -228,14 +227,14 @@ export function Deliver(props: { readonly parcelId: string; readonly scannedAt?:
       <GiveIt
         delivery={delivery}
         atMs={release.atMs}
-        isSent={!waiting}
+        answer={release.recordState}
         onGave={gave}
         onStillHere={still}
       />
     );
   }
   if (step.at === "LEFT") {
-    return <LeftUnpaid delivery={delivery} isSent={pendingCount === 0} onNext={go.home} />;
+    return <LeftUnpaid delivery={delivery} answer={answer} onNext={go.home} />;
   }
   /** A change never takes the page away while the buyer types. It is said before or after. */
   const isTyping = step.at === "PROOF";

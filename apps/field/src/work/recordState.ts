@@ -31,3 +31,15 @@ export function recordState(
     event.payload["grant_id"] === null;
   return isAlone ? "UNCONFIRMED" : "CONFIRMED";
 }
+
+const WORST_FIRST: readonly RecordState[] = [
+  "REFUSED",
+  "WAITING",
+  "UNCONFIRMED",
+  "SENT",
+  "CONFIRMED",
+];
+
+/** Of several records only the worst can stand for all. */
+export const worstOf = (states: readonly RecordState[]): RecordState | null =>
+  WORST_FIRST.find((state) => states.includes(state)) ?? null;

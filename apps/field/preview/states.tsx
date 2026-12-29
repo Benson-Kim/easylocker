@@ -647,7 +647,7 @@ export const states: Readonly<Record<string, State>> = {
     <collect.Collected
       parcel={{ number: "4821709364412", goesTo: "Mama Njeri Shop, Section 9", by: "18:00" }}
       at="14:16"
-      isSent
+      answer="CONFIRMED"
       onNext={no}
       onDone={no}
     />
@@ -658,7 +658,7 @@ export const states: Readonly<Record<string, State>> = {
       <collect.Collected
         parcel={{ number: "4821709364412", goesTo: null, by: null }}
         at="14:16"
-        isSent={false}
+        answer="WAITING"
         onNext={no}
         onDone={no}
       />
@@ -707,7 +707,7 @@ export const states: Readonly<Record<string, State>> = {
       <collect.Collected
         parcel={{ number: "4821709364412", goesTo: null, by: null }}
         at="14:16"
-        isSent={false}
+        answer="WAITING"
         isReturn
         onNext={no}
         onDone={no}
@@ -756,7 +756,13 @@ export const states: Readonly<Record<string, State>> = {
     keep({ kind: "ENDED", takeTo: "Thika hub, by 18:00", atMs: at(13, 40) }),
   ),
   "a5-give": s("FIX-A5-Right-GiveFirst", () => (
-    <door.GiveIt delivery={toPeter} atMs={at(14, 6)} isSent onGave={no} onStillHere={no} />
+    <door.GiveIt
+      delivery={toPeter}
+      atMs={at(14, 6)}
+      answer="CONFIRMED"
+      onGave={no}
+      onStillHere={no}
+    />
   )),
   "a5-give-saved": s(
     "A5-Offline",
@@ -764,7 +770,7 @@ export const states: Readonly<Record<string, State>> = {
       <door.GiveIt
         delivery={toPeter}
         atMs={at(14, 6)}
-        isSent={false}
+        answer="WAITING"
         onGave={no}
         onStillHere={no}
       />
@@ -790,7 +796,31 @@ export const states: Readonly<Record<string, State>> = {
     SAVED,
   ),
   "a5-given": s("A5-Right", () => (
-    <door.Given delivery={toPeter} takenAtMs={at(11, 5)} gaveAtMs={at(14, 7)} isSent onNext={no} />
+    <door.Given
+      delivery={toPeter}
+      takenAtMs={at(11, 5)}
+      gaveAtMs={at(14, 7)}
+      answer="CONFIRMED"
+      onNext={no}
+    />
+  )),
+  "a5-given-refused": s("new", () => (
+    <door.Given
+      delivery={toPeter}
+      takenAtMs={at(11, 5)}
+      gaveAtMs={at(14, 7)}
+      answer="REFUSED"
+      onNext={no}
+    />
+  )),
+  "a5-given-heard": s("new", () => (
+    <door.Given
+      delivery={toPeter}
+      takenAtMs={at(11, 5)}
+      gaveAtMs={at(14, 7)}
+      answer="UNCONFIRMED"
+      onNext={no}
+    />
   )),
   "a5-given-saved": s(
     "A5-Offline",
@@ -799,7 +829,7 @@ export const states: Readonly<Record<string, State>> = {
         delivery={toPeter}
         takenAtMs={at(11, 5)}
         gaveAtMs={at(14, 7)}
-        isSent={false}
+        answer="WAITING"
         onNext={no}
       />
     ),
@@ -898,7 +928,7 @@ export const states: Readonly<Record<string, State>> = {
   )),
   "a5b-left": s(
     "A5B-Left",
-    () => <pay.LeftUnpaid delivery={toBrian} isSent={false} onNext={no} />,
+    () => <pay.LeftUnpaid delivery={toBrian} answer="WAITING" onNext={no} />,
     SAVED,
   ),
   "a5b-will-not": s("A5B-Others", () => (
@@ -923,7 +953,13 @@ export const states: Readonly<Record<string, State>> = {
     />
   )),
   "a6-left-early": s("new", () => (
-    <not.StillHaveIt delivery={toBrian} leftEarly="RAIN" isSent={false} takeTo={null} onNext={no} />
+    <not.StillHaveIt
+      delivery={toBrian}
+      leftEarly="RAIN"
+      answer="WAITING"
+      takeTo={null}
+      onNext={no}
+    />
   )),
   "a6-check-ordered": s("new", () => (
     <not.CheckAttempt
@@ -960,7 +996,14 @@ export const states: Readonly<Record<string, State>> = {
     />
   )),
   "a6-left-told": s("new", () => (
-    <not.StillHaveIt isTold isSent leftEarly="LATE" delivery={toBrian} takeTo={null} onNext={no} />
+    <not.StillHaveIt
+      isTold
+      answer="CONFIRMED"
+      leftEarly="LATE"
+      delivery={toBrian}
+      takeTo={null}
+      onNext={no}
+    />
   )),
   "a6-refused": s("A6-Refused", () => <not.TheyRefuse onNext={no} onBack={no} />),
   "a6-check": s("A6-Check", () => (
@@ -988,7 +1031,7 @@ export const states: Readonly<Record<string, State>> = {
     () => (
       <not.StillHaveIt
         delivery={toBrian}
-        isSent={false}
+        answer="WAITING"
         takeTo={{ name: "Thika hub", by: "18:00" }}
         onNext={no}
       />
@@ -996,7 +1039,7 @@ export const states: Readonly<Record<string, State>> = {
     SAVED,
   ),
   "a6-saved-unknown": s("new", () => (
-    <not.StillHaveIt delivery={toBrian} isSent takeTo={null} onNext={no} />
+    <not.StillHaveIt delivery={toBrian} answer="CONFIRMED" takeTo={null} onNext={no} />
   )),
   "a6-unsafe": s("A6-Unsafe", () => (
     <not.LeaveNow
@@ -1518,7 +1561,7 @@ export const states: Readonly<Record<string, State>> = {
       from="Thika hub"
       parcels={COMING.slice(0, 2)}
       square={squareOf({ step: "TAKEN" })}
-      isSent
+      answer="CONFIRMED"
       footer={null}
     >
       <trip.LoadedTrip trip={2} missing={COMING.slice(2)} others={COMING.slice(0, 1)} />

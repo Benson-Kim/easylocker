@@ -7,6 +7,7 @@ import type { DurableStore, RecordTransaction } from "../offline/ports";
 export const APP_COLLECTIONS = [
   "app_parcels",
   "app_custody",
+  "app_last",
   "app_outcomes",
   "app_visits",
   "app_state",
