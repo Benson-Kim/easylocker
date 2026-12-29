@@ -77,6 +77,7 @@ test("no link is made before the seller asks, and the message names nobody", asy
   ).toBeTruthy();
   expect(screen.getByText(/It works until 28/)).toBeTruthy();
   expect(button("Copy")).toBeTruthy();
+  expect(document.activeElement?.textContent).toContain("Send this message yourself");
 });
 
 test("every link is asked for under a key of its own", async () => {

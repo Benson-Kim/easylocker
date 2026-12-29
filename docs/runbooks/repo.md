@@ -29,7 +29,7 @@ On GitHub `make check` is divided over jobs, and `check` passes only when all of
 |---|---|
 | `code` | `make check-code check-js contracts-check`, the start of a private database, and `make count-tests` |
 | `tests (1)` to `tests (4)` | `make tests PART=1/4` and so on, each with a database of its own |
-| `app-and-server` | `make app-and-server`: the field app with its real code against this server, which `python -m devdb.stage` starts on a database that disappears |
+| `app-and-server` | `make app-and-server`: the field app with its real code, and the pages of a buyer, against this server, which `python -m devdb.stage` starts on a database that disappears |
 | `check` | compares the count with what the parts say. A test that no part ran, or that was skipped, fails it |
 
 Whole test files are dealt out by the seconds in `.github/test-times.json`. A file that is not in it counts as an average one, so new tests need nothing. When one part takes much longer than the others, run `make test-times RUN=<run id>` with the id of a green run and commit the file. For a fifth part, add it to `matrix` and `outputs` of `tests` in `ci.yml`.

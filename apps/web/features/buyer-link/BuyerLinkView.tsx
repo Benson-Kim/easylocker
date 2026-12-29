@@ -14,6 +14,7 @@ import { ButtonLink } from "../../components/ButtonLink";
 import { CopyButton } from "../../components/CopyButton";
 import { DetailList } from "../../components/DetailList";
 import { FailureState } from "../../components/FailureState";
+import { FocusOnShow } from "../../components/FocusOnShow";
 import { Notice } from "../../components/Notice";
 import { OfflineNote } from "../../components/OfflineNote";
 import { BackLink, PageHeader } from "../../components/PageHeader";
@@ -144,7 +145,9 @@ export function BuyerLinkView(workflow: BuyerLinkWorkflow) {
         />
         {trouble ? <Trouble trouble={trouble} /> : null}
         {link ? (
-          <Made workflow={workflow} />
+          <FocusOnShow key={link.token}>
+            <Made workflow={workflow} />
+          </FocusOnShow>
         ) : (
           <div>
             <Button
