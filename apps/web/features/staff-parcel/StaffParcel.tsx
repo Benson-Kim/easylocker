@@ -27,7 +27,7 @@ import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { FIND_PATH } from "../../lib/navigation/entries";
 import { approvalHref } from "../../lib/navigation/staffPaths";
 import { problemHref } from "../problems/model";
-import { CodeButtons, type CodeDecisions, CodeDialogs } from "./CodeSteps";
+import { type CodeDecisions, CodeDialogs, CodesNow } from "./CodeSteps";
 import { holderNow, isUnsettled, sellerName, storyEvents } from "./model";
 import type { CodeRecord, ParcelStory, StaffParcelPort } from "./port";
 import { Story } from "./Story";
@@ -290,22 +290,17 @@ export function StaffParcel({ port, parcelId, approvalId }: StaffParcelProps) {
             <div className={styles.columns}>
               <div className={styles.main}>
                 <HolderNow story={current} />
-                <Section title={t("story.title")}>
-                  <Story
-                    events={events}
-                    steps={({ code }) =>
-                      code ? <CodeButtons code={code} decisions={decisions} /> : null
-                    }
-                  />
-                  <p className={styles.quiet}>{t("story.code.hidden")}</p>
-                  <StoryLimits story={current} />
-                </Section>
+                <CodesNow story={current} decisions={decisions} />
+                <WhatYouCan story={current} sendBack={sendBack} onTakeIn={takeIn.open} />
               </div>
               <div className={styles.aside}>
-                <WhatYouCan story={current} sendBack={sendBack} onTakeIn={takeIn.open} />
                 <ParcelFacts story={current} readContact={port.contact} />
               </div>
             </div>
+            <Section title={t("story.title")}>
+              <Story events={events} />
+              <StoryLimits story={current} />
+            </Section>
             <CodeDialogs
               key={chosen?.id}
               decisions={decisions}

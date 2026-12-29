@@ -176,6 +176,13 @@ describe("reading a parcel", () => {
 });
 
 describe("codes", () => {
+  test("who has it, the codes and the number stand above the story, for somebody on a call", async () => {
+    await open(story, { role: "support" });
+    const titles = screen.getAllByRole("heading", { level: 2 }).map((one) => one.textContent);
+    expect(titles.indexOf("Codes now")).toBe(titles.indexOf("Who has it now") + 1);
+    expect(titles.indexOf("Recipient")).toBeLessThan(titles.indexOf("Its story, newest first"));
+  });
+
   test("only the newest code of a hand-off can be acted on, and never without the permission", async () => {
     await open();
     expect(screen.getAllByRole("button", { name: "Make a new code" })).toHaveLength(1);

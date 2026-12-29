@@ -182,6 +182,10 @@ export const canSendAgain = ({ status, isReplaced }: CodeRecord) => !isReplaced 
 export const canReplace = ({ status, isReplaced }: CodeRecord) =>
   !isReplaced && REPLACEABLE.has(status);
 
+/** The codes that somebody may ask about: the newest of each hand-off, unless it was used. */
+export const codesNow = ({ codes }: ParcelStory, words: Words, format: TimeFormat) =>
+  (codes?.items ?? []).filter(canReplace).map((one) => codeEvent(one, words, format));
+
 const CAN_TAKE_IN = new Set(["RETURNING", "EXPIRED"]);
 export const canTakeIn = ({ status }: ParcelDetails) => CAN_TAKE_IN.has(status);
 export const isUnsettled = ({ status }: Problem) => status !== "resolved";

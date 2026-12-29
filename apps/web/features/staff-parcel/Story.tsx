@@ -47,17 +47,50 @@ const markLooks = {
 
 const icons = { handoffs: SwapOutlined, codes: KeyOutlined, problems: WarningOutlined } as const;
 
-export interface StoryProps {
-  events: readonly StoryEvent[];
-  /** Steps that belong to one event, such as sending a code again. */
-  steps?: (event: StoryEvent) => ReactNode;
-}
-
-/** Everything that happened in one order. What does not count stays in its place, marked. */
-export function Story({ events, steps }: StoryProps) {
+export function EventItem({ event, children }: { event: StoryEvent; children?: ReactNode }) {
   const messages = useLanguage();
   const { t } = messages;
   const format = useTimeFormat();
+  const Icon = icons[event.view];
+  return (
+    <li className={`${story.event} ${event.marks.includes("doesNotCount") ? story.open : ""}`}>
+      <span className={story.icon} aria-hidden>
+        <Icon />
+      </span>
+      <div className={story.words}>
+        <p className={story.head}>
+          <span className={styles.strong}>{event.title}</span>
+          <span className={styles.quiet}>{momentWords(event.at, format, messages)}</span>
+        </p>
+        {event.lines.map((line) => (
+          <p key={line}>
+            {event.href ? (
+              <RouteLink href={event.href} className={styles.link}>
+                {line}
+              </RouteLink>
+            ) : (
+              line
+            )}
+          </p>
+        ))}
+        {event.marks.length > 0 ? (
+          <p className={styles.line}>
+            {event.marks.map((mark) => (
+              <ToneTag key={mark} {...markLooks[mark]}>
+                {t(`story.mark.${mark}`)}
+              </ToneTag>
+            ))}
+          </p>
+        ) : null}
+        {children}
+      </div>
+    </li>
+  );
+}
+
+/** Everything that happened in one order. What does not count stays in its place, marked. */
+export function Story({ events }: { events: readonly StoryEvent[] }) {
+  const { t } = useLanguage();
   const [view, setView] = useState<StoryView>("everything");
   const [shown, setShown] = useState(SHOWN_AT_FIRST);
   const found = view === "everything" ? events : events.filter((one) => one.view === view);
@@ -74,46 +107,9 @@ export function Story({ events, steps }: StoryProps) {
       />
       {found.length === 0 ? <p role="status">{t("story.nothing")}</p> : null}
       <ol className={story.events}>
-        {found.slice(0, shown).map((event) => {
-          const Icon = icons[event.view];
-          return (
-            <li
-              key={event.key}
-              className={`${story.event} ${event.marks.includes("doesNotCount") ? story.open : ""}`}
-            >
-              <span className={story.icon} aria-hidden>
-                <Icon />
-              </span>
-              <div className={story.words}>
-                <p className={story.head}>
-                  <span className={styles.strong}>{event.title}</span>
-                  <span className={styles.quiet}>{momentWords(event.at, format, messages)}</span>
-                </p>
-                {event.lines.map((line) => (
-                  <p key={line}>
-                    {event.href ? (
-                      <RouteLink href={event.href} className={styles.link}>
-                        {line}
-                      </RouteLink>
-                    ) : (
-                      line
-                    )}
-                  </p>
-                ))}
-                {event.marks.length > 0 ? (
-                  <p className={styles.line}>
-                    {event.marks.map((mark) => (
-                      <ToneTag key={mark} {...markLooks[mark]}>
-                        {t(`story.mark.${mark}`)}
-                      </ToneTag>
-                    ))}
-                  </p>
-                ) : null}
-                {steps?.(event)}
-              </div>
-            </li>
-          );
-        })}
+        {found.slice(0, shown).map((event) => (
+          <EventItem key={event.key} event={event} />
+        ))}
       </ol>
       {found.length > shown ? (
         <Button onClick={() => setShown((count) => count + SHOWN_AT_FIRST)}>

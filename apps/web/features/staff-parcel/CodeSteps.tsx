@@ -1,9 +1,11 @@
 "use client";
 
+import { TeamOutlined } from "@ant-design/icons";
 import { Button, Checkbox } from "antd";
 import { useState } from "react";
 
 import { Notice } from "../../components/Notice";
+import { Section } from "../../components/Section";
 import { DecisionDialog } from "../../components/staff/DecisionDialog";
 import { NoteField } from "../../components/staff/NoteField";
 import { Options } from "../../components/staff/Options";
@@ -12,17 +14,20 @@ import { useStaff } from "../../components/staff/StaffContext";
 import type { Decision } from "../../components/staff/useDecision";
 import { useKept } from "../../components/staff/useKept";
 import { useNote } from "../../components/staff/useNote";
-import { TeamOutlined } from "@ant-design/icons";
+import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
-import { canReplace, canSendAgain } from "./model";
+import { canReplace, canSendAgain, codesNow } from "./model";
 import {
   type CodeRecord,
+  type ParcelStory,
   REPLACE_REASONS,
   type ReplaceReason,
   RESEND_REASONS,
   type ResendReason,
   type StaffParcelPort,
 } from "./port";
+import storyStyles from "./StaffParcel.module.css";
+import { EventItem } from "./Story";
 
 type InputOf<Name extends keyof StaffParcelPort> = Parameters<StaffParcelPort[Name]>[0];
 
@@ -36,7 +41,7 @@ export interface CodeDecisions {
   approvalId: string | null;
 }
 
-export function CodeButtons({ code, decisions }: { code: CodeRecord; decisions: CodeDecisions }) {
+function CodeButtons({ code, decisions }: { code: CodeRecord; decisions: CodeDecisions }) {
   const { t } = useLanguage();
   const { may, online } = useStaff();
   const { choose, sendAgain, replace } = decisions;
@@ -64,6 +69,31 @@ export function CodeButtons({ code, decisions }: { code: CodeRecord; decisions: 
         {t("story.replace")}
       </Button>
     </div>
+  );
+}
+
+/** What the commonest call is about, so it stands above the story and not somewhere in it. */
+export function CodesNow({ story, decisions }: { story: ParcelStory; decisions: CodeDecisions }) {
+  const messages = useLanguage();
+  const { t } = messages;
+  const format = useTimeFormat();
+  if (story.codes === null) return null;
+  const events = codesNow(story, messages, format);
+  return (
+    <Section title={t("story.codesNow")}>
+      {events.length === 0 ? (
+        <p>{t("story.codesNow.none")}</p>
+      ) : (
+        <ol className={storyStyles.events}>
+          {events.map((event) => (
+            <EventItem key={event.key} event={event}>
+              {event.code ? <CodeButtons code={event.code} decisions={decisions} /> : null}
+            </EventItem>
+          ))}
+        </ol>
+      )}
+      <p className={styles.quiet}>{t("story.code.hidden")}</p>
+    </Section>
   );
 }
 
