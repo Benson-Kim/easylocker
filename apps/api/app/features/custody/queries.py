@@ -9,12 +9,19 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.dialects.postgresql import array
 from sqlalchemy.orm import Session
 
-from app.features.custody.domain.exception import HOLDER_OBJECTS, ExceptionKind, ExceptionStatus
+from app.features.custody.domain.exception import (
+    CODE_WAS_RIGHT,
+    HOLDER_OBJECTS,
+    ExceptionKind,
+    ExceptionStatus,
+    Ruling,
+)
 from app.features.custody.domain.outcome import UNKNOWN_PARCEL
 from app.features.custody.policy import CustodyPolicy
 from app.features.custody.ports import HolderNames, KnownHolders, NamedHolder
 from app.features.custody.tables import (
     CustodyCorrectionRow,
+    CustodyEventRow,
     CustodyExceptionRow,
     DeviceEventOutcomeRow,
     DeviceEventRow,
@@ -81,6 +88,15 @@ class CorrectionDetail:
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self.correction, name)
+
+
+@dataclass(frozen=True)
+class ReceiptDetail:
+    receipt: "Receipt"
+    given_by: str | None
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.receipt, name)
 
 
 def _holders_in(events: Sequence[ReportedEvent]) -> list[Holder]:
@@ -162,6 +178,14 @@ class ExceptionQueries:
         ]
         no_phone = not self._holders.has_a_phone(sides[1])
         return CorrectionDetail(found, self._names.of(sides), no_phone)
+
+    def receipt(self, actor: Actor, parcel_id: UUID) -> ReceiptDetail:
+        self._policy.read_exceptions(actor)
+        found = receipt_of(self._session, parcel_id)
+        if found is None:
+            raise NotFound("This parcel was not given out.", code="not_given_out")
+        [giver] = self._names.of([Holder(found.from_kind, str(found.from_id))])  # type: ignore[arg-type]
+        return ReceiptDetail(found, giver.name)
 
     def _events(self, exception: CustodyExceptionRow) -> list[ReportedEvent]:
         event, outcome = DeviceEventRow, DeviceEventOutcomeRow
@@ -373,3 +397,72 @@ def objection_is_open(session: Session, parcel_id: UUID) -> bool:
         row.status != ExceptionStatus.RESOLVED.value,
     )
     return session.scalar(within(statement.limit(1), row, EVERYWHERE)) is not None
+
+
+class GivenOutHow(str, Enum):
+    """CODE: the right code was checked, also when the parcel was not on record there and support
+    accepted it later. OLD_CODE: a shop without network took one that had been replaced. TWO_PEOPLE:
+    support accepted it without a right code. WRITTEN_LATER: no device recorded it, and two people
+    wrote it down."""
+
+    CODE = "code"
+    OLD_CODE = "old_code"
+    TWO_PEOPLE = "two_people"
+    WRITTEN_LATER = "written_later"
+
+
+@dataclass(frozen=True)
+class Receipt:
+    """How a parcel left us for good. It says that it was handed over, and nothing about the state
+    of the goods. clock_in_doubt: the device had a wrong clock, so the time is ours."""
+
+    parcel_id: UUID
+    to_kind: str
+    from_kind: str
+    from_id: UUID
+    at: datetime
+    recorded_at: datetime
+    how: GivenOutHow
+    clock_in_doubt: bool
+    correction_id: UUID | None
+
+
+def receipt_of(session: Session, parcel_id: UUID) -> Receipt | None:
+    """None while we have it, also after goods that were put back."""
+    row, outcome = CustodyEventRow, DeviceEventOutcomeRow
+    moved = or_(row.from_kind != row.to_kind, row.from_id != row.to_id)
+    newest = (
+        select(row, outcome.flags)
+        .outerjoin(outcome, outcome.device_event_id == row.device_event_id)
+        .where(row.parcel_id == parcel_id, moved)
+        .order_by(row.chain_order.desc())
+        .limit(1)
+    )
+    scoped = within(within(newest, row, EVERYWHERE), outcome, EVERYWHERE)
+    found = session.execute(scoped).one_or_none()
+    if found is None or found[0].to_kind not in ("RECIPIENT", "SELLER"):
+        return None
+    link, flags = found[0], found[1] or ()
+    return Receipt(
+        parcel_id,
+        link.to_kind,
+        link.from_kind,
+        link.from_id,
+        link.occurred_at,
+        link.created_at,
+        _how_given_out(session, link, flags),
+        "CLOCK_SUSPECT" in flags,
+        link.correction_id,
+    )
+
+
+def _how_given_out(session: Session, link: CustodyEventRow, flags: Sequence[str]) -> GivenOutHow:
+    if link.correction_id is not None:
+        return GivenOutHow.WRITTEN_LATER
+    if link.device_event_id is not None:
+        return GivenOutHow.OLD_CODE if "KNOWN_RISK" in flags else GivenOutHow.CODE
+    task = CustodyExceptionRow
+    accepted = and_(task.device_event_ids == link.corrects, task.ruling == Ruling.ACCEPTED.value)
+    kinds = session.scalars(within(select(task.kind), task, accepted)).all()
+    right = {kind.value for kind in CODE_WAS_RIGHT}
+    return GivenOutHow.CODE if kinds and right.issuperset(kinds) else GivenOutHow.TWO_PEOPLE

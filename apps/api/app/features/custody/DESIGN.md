@@ -95,3 +95,16 @@ I01 to I07, I09, I41, I65 and I66, each by the test that `docs/domain/invariants
 ## Left for later
 
 - The dispute window is a constant of 30 minutes.
+
+## How a parcel was given out
+
+`receipt_of(session, parcel_id)` reads it from the chain, for claims and for whoever has to show it: when, by whom, and how (`GET /parcels/{parcel_id}/receipt`). There is nothing while we have the parcel, also after goods were put back.
+
+| `how` | Meaning |
+|---|---|
+| `code` | The right code was checked. Also when the device reported too late or from the wrong place, and support accepted it: the code is looked at first |
+| `old_code` | A phone without network took a code that had been replaced |
+| `two_people` | The code was wrong, or did not count any more. Two people of support accepted what the device reported |
+| `written_later` | No device recorded it. Two people wrote it down |
+
+It says that the parcel was handed over. It says nothing about the state of the goods, and no page, text or claim may use it that way.

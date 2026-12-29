@@ -175,6 +175,7 @@ ROUTES = {
     "POST /custody-corrections/{correction_id}/apply": "custody_exceptions.resolve",
     "POST /custody-corrections/{correction_id}/objection": SIGNED_IN,
     "GET /account/corrections": SIGNED_IN,
+    "GET /parcels/{parcel_id}/receipt": "custody_exceptions.read",
     "POST /approvals": "approvals.decide",
     "GET /approvals": "approvals.decide",
     "GET /approvals/{approval_id}": "approvals.decide",

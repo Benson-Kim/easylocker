@@ -133,6 +133,7 @@ Each row is something the code relies on being true. "Enforced by" names the mec
 | I119 | Whoever is made answerable by our word hears of it and can object, and only somebody without a part in it decides | `Answering.tell`, `Objecting`, `require_third_person` | `test_a_rider_hears_that_they_answer_for_a_parcel_and_can_object`, `test_the_people_of_a_shop_hear_it_too`, `test_a_seller_reads_who_sent_it_back_and_can_deny_that_they_asked` | P18 |
 | I120 | No seller books without having agreed to the terms in force, and which text that was can be shown for ever | `BookParcelHandler._require_active`; `terms_acceptance` append-only with the digest; `Terms` is never edited | `test_nobody_books_before_there_are_terms_and_they_agreed`, `test_only_who_can_bind_a_seller_agrees_and_only_to_what_they_saw`, `test_nobody_changes_what_was_agreed` | P16 |
 | I121 | New terms are published by two people, told before they start, and change nothing for parcels booked before | `Terms.publish`; `terms.tell_sellers`; `terms_at` | `test_one_writes_and_another_publishes_exactly_that`, `test_new_terms_are_told_first_and_stop_nothing_on_its_way` | P16 |
+| I122 | Whether a parcel was given out by a right code can always be told from the chain, and is never read as a word about the goods | `receipt_of` | `test_the_right_code_is_what_gave_it_out`, `test_without_a_right_code_it_was_the_word_of_two`, `test_a_code_that_was_replaced_is_no_right_one`, `test_goods_that_came_back_were_not_given_out` | P18 |
 
 ## Pilot rules
 

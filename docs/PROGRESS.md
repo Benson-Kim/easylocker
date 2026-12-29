@@ -64,3 +64,4 @@ One line per finished prompt.
 - The checks on GitHub run as parts beside each other (2026-12-29): one job for format, lint, types and web, four for the Python tests, and `check`, which passes only when every test that was collected also ran.
 - Staff decide nothing about their own parcels, an agreement about a holder ends with the next hand-off, whoever is made answerable is told and can object, and a seller reads why our staff sent a parcel back and can deny that they asked (2026-12-29).
 - Sellers agree to terms before they book (2026-12-29). Operations write and publish the text without a release, sellers hear of a new one before it starts, and what each agreed to is kept. Revision 0038. No text comes with the code, so **nobody can book until one is published**.
+- Staff read how a parcel was given out: when, by whom, and by a right code, an old one or the word of two people (2026-12-29). Who collected it joins from the hand-over record.

@@ -382,6 +382,15 @@ export type GrantPurpose =
   | "return"
   | "service";
 
+/**
+ * GivenOutHow
+ * CODE: the right code was checked, also when the parcel was not on record there and support
+ * accepted it later. OLD_CODE: a shop without network took one that had been replaced. TWO_PEOPLE:
+ * support accepted it without a right code. WRITTEN_LATER: no device recorded it, and two people
+ * wrote it down.
+ */
+export type GivenOutHow = "code" | "old_code" | "two_people" | "written_later";
+
 /** ExceptionStatus */
 export type ExceptionStatus = "open" | "in_review" | "escalated" | "resolved";
 
@@ -4787,6 +4796,59 @@ export interface RateCardView {
   updated_at: string;
   /** Version */
   version: number;
+}
+
+/**
+ * ReceiptView
+ * That a parcel was handed over, for a claim or a court. It does not say that the goods were
+ * right or whole.
+ */
+export interface ReceiptView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * At
+   * @format date-time
+   */
+  at: string;
+  /** Clock In Doubt */
+  clock_in_doubt: boolean;
+  /** Correction Id */
+  correction_id: string | null;
+  /**
+   * From Id
+   * @format uuid
+   */
+  from_id: string;
+  /** From Kind */
+  from_kind: string;
+  /**
+   * Given By
+   * The place. Empty for a rider, who is a person.
+   */
+  given_by: string | null;
+  /**
+   * CODE: the right code was checked, also when the parcel was not on record there and support
+   * accepted it later. OLD_CODE: a shop without network took one that had been replaced. TWO_PEOPLE:
+   * support accepted it without a right code. WRITTEN_LATER: no device recorded it, and two people
+   * wrote it down.
+   */
+  how: GivenOutHow;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  /**
+   * Recorded At
+   * @format date-time
+   */
+  recorded_at: string;
+  /** To Kind */
+  to_kind: "RECIPIENT" | "SELLER";
 }
 
 /**
@@ -10167,6 +10229,34 @@ export namespace Parcels {
       "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = PlaceView;
+  }
+
+  /**
+   * @description `not_given_out` while we have the parcel, also after its goods were put back.
+   * @tags custody
+   * @name ReadReceiptParcelsParcelIdReceiptGet
+   * @summary Read Receipt
+   * @request GET:/parcels/{parcel_id}/receipt
+   * @secure
+   */
+  export namespace ReadReceiptParcelsParcelIdReceiptGet {
+    export type RequestParams = {
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcelId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = ReceiptView;
   }
 
   /**

@@ -3882,6 +3882,17 @@
         "title": "GapClosed",
         "type": "object"
       },
+      "GivenOutHow": {
+        "description": "CODE: the right code was checked, also when the parcel was not on record there and support\naccepted it later. OLD_CODE: a shop without network took one that had been replaced. TWO_PEOPLE:\nsupport accepted it without a right code. WRITTEN_LATER: no device recorded it, and two people\nwrote it down.",
+        "enum": [
+          "code",
+          "old_code",
+          "two_people",
+          "written_later"
+        ],
+        "title": "GivenOutHow",
+        "type": "string"
+      },
       "GrantItem": {
         "description": "`held_by` says who receives the code. The code itself is never shown to anyone here.",
         "properties": {
@@ -10561,6 +10572,94 @@
           "rules"
         ],
         "title": "RateCardView",
+        "type": "object"
+      },
+      "ReceiptView": {
+        "description": "That a parcel was handed over, for a claim or a court. It does not say that the goods were\nright or whole.",
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "clock_in_doubt": {
+            "title": "Clock In Doubt",
+            "type": "boolean"
+          },
+          "correction_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correction Id"
+          },
+          "from_id": {
+            "format": "uuid",
+            "title": "From Id",
+            "type": "string"
+          },
+          "from_kind": {
+            "title": "From Kind",
+            "type": "string"
+          },
+          "given_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The place. Empty for a rider, who is a person.",
+            "title": "Given By"
+          },
+          "how": {
+            "$ref": "#/components/schemas/GivenOutHow"
+          },
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "to_kind": {
+            "enum": [
+              "RECIPIENT",
+              "SELLER"
+            ],
+            "title": "To Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "parcel_id",
+          "to_kind",
+          "from_kind",
+          "from_id",
+          "given_by",
+          "at",
+          "recorded_at",
+          "how",
+          "clock_in_doubt",
+          "correction_id"
+        ],
+        "title": "ReceiptView",
         "type": "object"
       },
       "RecipientChanges": {
@@ -26219,6 +26318,94 @@
         "summary": "Keep Place",
         "tags": [
           "parcels"
+        ]
+      }
+    },
+    "/parcels/{parcel_id}/receipt": {
+      "get": {
+        "description": "`not_given_out` while we have the parcel, also after its goods were put back.",
+        "operationId": "read_receipt_parcels__parcel_id__receipt_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "parcel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Parcel Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Read Receipt",
+        "tags": [
+          "custody"
         ]
       }
     },

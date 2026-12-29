@@ -12,6 +12,7 @@
 | Claim | A request for compensation for a lost or damaged parcel, decided through a case |
 | Collection address | Where a seller's parcels are picked up. Its area has to be the pickup area of the quote |
 | Compartment | One door of a locker |
+| Receipt | How a parcel left us: when, by whom, and by a code or the word of two people. Never a statement about the goods |
 | Hold | What stops one parcel, a seller's, those at a place, or all, until two people end it |
 | Paper | A permit, licence, agreement or insurance of a place, an organisation or a rider, with its first and last day. It counts once a second person has checked it |
 | Conflict | A custody event that fails the custody rule. Kept, never applied, resolved by a person |

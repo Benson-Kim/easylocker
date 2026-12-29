@@ -11,7 +11,7 @@ from app.features.custody.commands.correcting import ApplyCorrection, WriteCorre
 from app.features.custody.commands.support import CloseGap, ResolveException, SupportCommands
 from app.features.custody.domain.exception import ExceptionKind, ExceptionStatus, Ruling
 from app.features.custody.domain.log import Ambiguous, Entry, to_ms
-from app.features.custody.queries import ExceptionFilter, ExceptionOrder
+from app.features.custody.queries import ExceptionFilter, ExceptionOrder, GivenOutHow
 from app.features.custody.wiring import (
     CustodyPartners,
     correcting,
@@ -616,4 +616,32 @@ def say_it_was_never_with_me(
         work,
         permit=lambda uow: objecting(uow, partners).permit(correction_id),
         view=ObjectionView,
+    )
+
+
+class ReceiptView(ReadView):
+    """That a parcel was handed over, for a claim or a court. It does not say that the goods were
+    right or whole."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    parcel_id: UUID
+    to_kind: Literal["RECIPIENT", "SELLER"]
+    from_kind: str
+    from_id: UUID
+    given_by: str | None = Field(description="The place. Empty for a rider, who is a person.")
+    at: datetime
+    recorded_at: datetime
+    how: GivenOutHow
+    clock_in_doubt: bool
+    correction_id: UUID | None
+
+
+@router.get("/parcels/{parcel_id}/receipt", response_model=ReceiptView, dependencies=READS)
+def read_receipt(parcel_id: UUID, reads: SignedInReads, partners: Partners) -> Any:
+    """`not_given_out` while we have the parcel, also after its goods were put back."""
+    actor, now = reads.context.actor, reads.context.now()
+    return reads.run(
+        lambda session: exception_queries(session, partners, now).receipt(actor, parcel_id),
+        view=ReceiptView,
     )
