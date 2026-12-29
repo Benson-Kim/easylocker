@@ -33,8 +33,14 @@ TWO_PEOPLE_DECIDE = (
     "invitations.",
     "liability.",
     "locations.interim_activation",
+    "messages.alarm_after_minutes",
+    "messages.closed_days",
+    "messages.expected_after_days",
+    "messages.support_phone",
+    "messages.take_over_minutes",
     "pay_on_delivery.",
     "payment.",
+    "pickup.more_time",
     "points.",
     "pricing.currency",
     "riders.",
@@ -61,8 +67,9 @@ class SettingKey(Generic[T]):
     def needs_two(self) -> bool:
         """These say when a second person is needed, how hard a code is to guess, who may come in
         and how much they see. Others move money or say how much is paid for a lost parcel, and
-        when somebody looks for a parcel or a rider that is not heard of. Whoever could change one
-        alone could take something and see to it that nobody asks."""
+        when somebody looks for a parcel or a rider that is not heard of, or hears that one is late.
+        One is the number that worried people call. Whoever could change one alone could take
+        something and see to it that nobody asks."""
         return self.name.startswith(TWO_PEOPLE_DECIDE)
 
     def parse(self, raw: Any) -> T:
@@ -353,6 +360,21 @@ PICKUP_MINIMUM_NOTICE_HOURS = SettingKey(
     WholeNumber(1, 24 * 30),
     24,
     DOWN_TO_LOCATION,
+    in_use=True,
+)
+PICKUP_MORE_TIME_HOURS = SettingKey(
+    "pickup.more_time_hours",
+    "Opening hours a parcel waits longer each time its recipient asks for more time.",
+    WholeNumber(1, 24 * 14),
+    24,
+    DOWN_TO_LOCATION,
+    in_use=True,
+)
+PICKUP_MORE_TIME_TIMES = SettingKey(
+    "pickup.more_time_times",
+    "How often a recipient may ask for more time for one parcel. 0 stops it.",
+    WholeNumber(0, 10),
+    2,
     in_use=True,
 )
 PICKUP_STAFFED_WINDOW_HOURS = SettingKey(
@@ -687,6 +709,8 @@ _KEYS: tuple[SettingKey[Any], ...] = (
     CUSTODY_UNCONFIRMED_ALERT_HOURS,
     PICKUP_LOCKER_WINDOW_HOURS,
     PICKUP_MINIMUM_NOTICE_HOURS,
+    PICKUP_MORE_TIME_HOURS,
+    PICKUP_MORE_TIME_TIMES,
     PICKUP_STAFFED_WINDOW_HOURS,
     SettingKey(
         "grants.code_length",

@@ -14,6 +14,9 @@ LONGEST = {
     "amount": "KES 100,000.50",
     "payee": "01",
     "reference": "72NB WSJN",
+    "number": "44156",
+    "seller": "Wanjiku Fashion Hous",
+    "day": "Jumatano 30 Sep 18:30",
 }
 EVERY = [(name, language) for name in WORDS for language in Language]
 
@@ -45,6 +48,19 @@ def test_the_question_about_money_keeps_its_answers(question, language) -> None:
 def test_a_full_list_of_payments_fits(language) -> None:
     lines = [say(language, "paid.which"), *["1 44156 KES 100,000.50"] * 4, say(language, "back")]
     assert septets("\n".join(lines)) <= LONGEST_SCREEN
+
+
+@pytest.mark.parametrize("language", list(Language))
+def test_the_offer_of_more_time_keeps_the_new_day_the_price_and_the_answer(language) -> None:
+    names = ("parcel", "time.new", "time.free", "time.yes", "back")
+    text = "\n".join(say(language, name, **LONGEST) for name in names)
+    assert septets(text) <= LONGEST_SCREEN
+
+
+@pytest.mark.parametrize("language", list(Language))
+def test_a_full_list_of_parcels_fits(language) -> None:
+    lines = [say(language, "mine.which"), *["1 44156 Wanjiku Fashion Hous"] * 4]
+    assert septets("\n".join([*lines, say(language, "back")])) <= LONGEST_SCREEN
 
 
 @pytest.mark.parametrize("language", list(Language))

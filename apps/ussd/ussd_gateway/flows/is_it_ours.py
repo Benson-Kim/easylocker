@@ -4,11 +4,11 @@ from zoneinfo import ZoneInfo
 from app.features.identity.queries import person_with
 from app.features.messages.wiring import in_words, last_sent_to_phone
 from app.features.parcels.queries import parcels_sent_to
+from ussd_gateway.flows.my_parcels import BOOKED_WITHIN
 from ussd_gateway.turn import Shown, Turn
 from ussd_gateway.words import Extra, Line
 
 LOOKS_BACK = timedelta(days=14)
-BOOKED_WITHIN = timedelta(days=60)
 SHOWN = 3
 ZONE = ZoneInfo("Africa/Nairobi")
 

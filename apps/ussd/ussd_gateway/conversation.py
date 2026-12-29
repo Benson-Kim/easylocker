@@ -8,7 +8,7 @@ from app.shared.uow import UnitOfWork
 from ussd_gateway.flows import start, step
 from ussd_gateway.gateway import Dialled
 from ussd_gateway.turn import NotAChoiceError, Shown, Turn
-from ussd_gateway.words import screen
+from ussd_gateway.words import WORDS, screen
 
 logger = logging.getLogger(__name__)
 
@@ -57,7 +57,9 @@ class Conversation:
         if session.has_ended:
             return session
         turn = Turn(self._uow, session, self._messages)
-        name = "changed" if isinstance(error, Conflict | NotFound) else "not_now"
+        general = "changed" if isinstance(error, Conflict | NotFound) else "not_now"
+        special = f"refused.{error.code}"
+        name = special if special in WORDS else general
         return self._show(turn, Shown((turn.say(name), *turn.help())), dialled.text)
 
     def _open(self, dialled: Dialled) -> MenuSession:

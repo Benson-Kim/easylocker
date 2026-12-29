@@ -4,7 +4,7 @@ calls, and decides nothing itself."""
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
-from ussd_gateway.flows import buyer_paid, is_it_ours, language
+from ussd_gateway.flows import buyer_paid, is_it_ours, language, more_time
 from ussd_gateway.turn import Shown, Turn, chosen
 from ussd_gateway.words import Line
 
@@ -26,6 +26,7 @@ class Item:
 
 
 MENU: Sequence[Item] = (
+    Item("time", more_time.show),
     Item("is_it_ours", is_it_ours.show),
     Item("paid", buyer_paid.ask_which, buyer_paid.is_offered),
     Item("language", language.switch),
@@ -48,7 +49,7 @@ def _choose(turn: Turn, typed: str) -> Shown:
     return item.open(turn) or start(turn)
 
 
-STEPS: Mapping[str, Step] = {START: _choose, **buyer_paid.STEPS}
+STEPS: Mapping[str, Step] = {START: _choose, **more_time.STEPS, **buyer_paid.STEPS}
 
 
 def step(turn: Turn, typed: str) -> Shown:

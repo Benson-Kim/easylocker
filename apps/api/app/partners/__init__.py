@@ -56,6 +56,7 @@ from app.partners.places import (
     DirectoryOfPlaces,
     FaultsOfPlaces,
     HeldPlaces,
+    MoreTimeAtPlaces,
     OccupiedPlaces,
     OutagesOfPlaces,
 )
@@ -84,6 +85,7 @@ PARCEL_PARTNERS = ParcelPartners(
     visit_rules=VisitsFromSettings,
     arrivals=lambda uow: OccupiedPlaces(uow.session, capacity_commands(uow), uow.context.now()),
     outages=OutagesOfPlaces,
+    more_time=MoreTimeAtPlaces,
 )
 PAYEE_PARTNERS = PayeePartners(administrators=AdministratorsOfSellers)
 COUNTER_PARTNERS = CounterPartners(sender=asks_what_is_paid, holder=speaks_for)

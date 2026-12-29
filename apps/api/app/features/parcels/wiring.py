@@ -24,6 +24,7 @@ from app.features.parcels.commands.deadlines import Expiring, HeldParcel
 from app.features.parcels.commands.disclosure import DisclosureLog, Shown
 from app.features.parcels.commands.dispatching import DispatchHandler
 from app.features.parcels.commands.journal import ParcelJournal
+from app.features.parcels.commands.more_time import MoreTime
 from app.features.parcels.commands.new_sellers import NewSellerLimits
 from app.features.parcels.commands.outages import (
     PlaceOutages,
@@ -48,6 +49,7 @@ from app.features.parcels.ports import (
     CodeStandings,
     LimitChanges,
     Locations,
+    MoreTimeRules,
     Outages,
     Parties,
     PaymentStandings,
@@ -113,6 +115,7 @@ class ParcelPartners:
     visit_rules: Callable[[Session, datetime], VisitRulesInForce]
     arrivals: Callable[[UnitOfWork], Arrivals]
     outages: Callable[[Session], Outages]
+    more_time: Callable[[UnitOfWork], MoreTimeRules]
 
 
 def _tracking_numbers() -> TrackingNumbers:
@@ -191,6 +194,19 @@ def place_outages(uow: UnitOfWork, partners: ParcelPartners) -> PlaceOutages:
         parcels(uow),
         WaitingThere(partial(waiting_at, uow.session)),
         partners.outages(uow.session),
+        journal(uow),
+        uow.outbox,
+    )
+
+
+def more_time(uow: UnitOfWork, partners: ParcelPartners) -> MoreTime:
+    session, now = uow.session, uow.context.now()
+    return MoreTime(
+        uow.context,
+        parcels(uow),
+        partners.locations(session, now),
+        partners.outages(session),
+        partners.more_time(uow),
         journal(uow),
         uow.outbox,
     )

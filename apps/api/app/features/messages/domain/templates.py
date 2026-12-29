@@ -185,6 +185,20 @@ TEMPLATES: Mapping[Kind, Template] = MappingProxyType(
                 Piece(" Unahitaji muda? Piga {help}", 2),
             ],
         ),
+        Kind.MORE_TIME: _t(
+            [
+                "{shop}: new last day to collect parcel {parcel} at {place}: {until}.",
+                Piece(" It costs nothing for now.", 2),
+                " If the shop sees another day, show this.",
+                Piece(" You did not ask? Call {help}", 1),
+            ],
+            [
+                "{shop}: siku mpya ya mwisho ya kifurushi {parcel} {place}: {until}.",
+                Piece(" Ni bure kwa sasa.", 2),
+                " Waonyeshe duka SMS hii.",
+                Piece(" Hukuomba? Piga {help}", 1),
+            ],
+        ),
         Kind.LATE: _t(
             [
                 Piece("{shop}: sorry, parcel {parcel} is late.", only_without="count"),

@@ -4,6 +4,7 @@ from uuid import UUID
 from app.features.capacity.events import RESERVATION_EXPIRED
 from app.features.locations.events import BACK_IN_SERVICE, OUT_OF_SERVICE
 from app.features.parcels.events import (
+    MORE_TIME_GIVEN,
     PARCEL_CANCELLED,
     PARCEL_DISPUTED,
     PARCEL_REFUSED,
@@ -93,6 +94,10 @@ def recipient_consumers(
             if notice is not None:
                 notices(uow).put_back(notice, event_id=message.id)
 
+    def tell_of_more_time(message: Message, work: Work) -> None:
+        with work.unit_of_work() as uow:
+            notices(uow).more_time(_parcel_of(message), event_id=message.id)
+
     def telling(name: str, topic: Topic, tell: Callable[[Message, Work], None]) -> Consumer:
         return Consumer(name, (topic,), tell, lane=Lane.MESSAGE)
 
@@ -103,6 +108,7 @@ def recipient_consumers(
         Consumer("parcels.place_out_of_service", (OUT_OF_SERVICE,), outage_began),
         Consumer("parcels.give_time_back", (BACK_IN_SERVICE,), outage_ended),
         telling("parcels.tell_place_news", PLACE_NEWS, tell_recipient),
+        telling("parcels.tell_more_time", MORE_TIME_GIVEN, tell_of_more_time),
     ]
 
 

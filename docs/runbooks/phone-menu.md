@@ -22,6 +22,7 @@ python -m ussd_gateway.simulator http://127.0.0.1:8010/ussd/africastalking/<USSD
 
 | Item | Who | What it does |
 |---|---|---|
+| More time to collect | The recipient of a parcel that waits | Moves the last day once, as on the page for buyers, and an SMS confirms it. When it is not possible the screen says why |
 | Is this SMS real? | Anybody | When we last wrote to this phone, and what sort of message it was. Never what it said |
 | A buyer says they paid | People who may answer for a seller | "It has come" or "It has not come", as on the web. Everybody who may answer hears of it by SMS |
 | Kiswahili, English | Anybody | Also for later messages to this phone |

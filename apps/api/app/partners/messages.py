@@ -196,6 +196,9 @@ class WhatIsTrue:
             return {"amount": amount, "sealed": "sealed" if parcel.is_sealed else None}
         if kind is Kind.LAST_DAY:
             return self._last_day(parcel)
+        if kind is Kind.MORE_TIME:
+            until = None if parcel.time_stands_still else parcel.pickup_deadline
+            return {**self._place(parcel), "until": until} if parcel.is_there and until else None
         if kind in {Kind.LATE, Kind.LATE_TO_BUYERS}:
             return self._late(message)
         if kind is Kind.GOING_BACK:
@@ -464,6 +467,9 @@ class QueuedParcelNotices:
         else:
             until = {"until": news.collect_by}
             self._to_recipient(news.parcel_id, Kind.PLACE_BACK, event_id, until)
+
+    def more_time(self, parcel_id: UUID, *, event_id: UUID) -> None:
+        self._to_recipient(parcel_id, Kind.MORE_TIME, event_id)
 
     def _to_recipient(
         self, parcel_id: UUID, kind: Kind, event_id: UUID, fields: Mapping[str, Any] = NOTHING

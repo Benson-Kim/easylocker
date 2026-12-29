@@ -12,11 +12,60 @@ LONGEST_SCREEN = 160
 WORDS = MappingProxyType(
     {
         "start": ("EasyLocker", "EasyLocker"),
+        "menu.time": ("More time to collect", "Muda zaidi wa kuchukua"),
         "menu.is_it_ours": ("Is this SMS real?", "Je, SMS hii ni ya kweli?"),
         "menu.paid": ("A buyer says they paid", "Mnunuzi anasema amelipa"),
         "menu.language": ("Kiswahili", "English"),
         "help": ("Help {phone}", "Msaada {phone}"),
         "back": ("0 Back", "0 Rudi"),
+        "mine.which": ("Which parcel?", "Kifurushi kipi?"),
+        "mine.more": ("Older ones: call us", "Vya zamani: tupigie"),
+        "mine.a_seller": ("a seller", "muuzaji"),
+        "parcel": ("Parcel {number}, {seller}", "Kifurushi {number}, {seller}"),
+        "time.none": (
+            "No parcel waits for this phone at a shop or in a locker now.",
+            "Hakuna kifurushi kinachosubiri simu hii dukani au kwenye kabati sasa.",
+        ),
+        "time.now": ("Last day now: {day}", "Siku ya mwisho sasa: {day}"),
+        "time.new": ("New last day: {day}", "Siku mpya: {day}"),
+        "time.free": ("It costs nothing for now", "Ni bure kwa sasa"),
+        "time.yes": ("1 Yes, more time", "1 Ndiyo, niongezee"),
+        "time.given": (
+            "Done. Collect parcel {number} by {day}. You get it by SMS too.",
+            "Tayari. Chukua kifurushi {number} kabla ya {day}. Utapata SMS pia.",
+        ),
+        "refused.goes_back": (
+            "The time to collect it is over and it goes back to the seller.",
+            "Muda wa kukichukua umeisha na kinarudi kwa muuzaji.",
+        ),
+        "refused.refused": (
+            "We were told that you do not want this parcel.",
+            "Tuliambiwa hutaki kifurushi hiki.",
+        ),
+        "refused.in_doubt": (
+            "We are finding out where this parcel is. Do not go to the shop yet.",
+            "Tunatafuta kifurushi hiki kilipo. Usiende dukani bado.",
+        ),
+        "refused.time_stands_still": (
+            "Your time stands still now, so you lose no day. Try again when it runs.",
+            "Muda wako umesimama sasa, hupotezi siku. Jaribu tena ukiendelea.",
+        ),
+        "refused.place_is_closing": (
+            "The shop cannot keep it any longer. Collect it by the last day.",
+            "Duka haliwezi kukiweka zaidi. Kichukue kabla ya siku ya mwisho.",
+        ),
+        "refused.no_more_time": (
+            "You had more time as often as we can give it. Collect it by the last day.",
+            "Umeongezewa muda mara zote zinazowezekana. Kichukue kabla ya siku ya mwisho.",
+        ),
+        "refused.place_is_full": (
+            "The shop is full and needs the room. Collect it by the last day.",
+            "Duka limejaa na linahitaji nafasi. Kichukue kabla ya siku ya mwisho.",
+        ),
+        "refused.not_waiting": (
+            "This parcel does not wait at a shop now.",
+            "Kifurushi hiki hakisubiri dukani sasa.",
+        ),
         "sent.title": ("We sent this phone:", "Tulituma kwa simu hii:"),
         "sent.none": (
             "We sent nothing to this phone in the last {days} days.",

@@ -293,3 +293,15 @@ def open_tasks_about_parcels(session: Session, after: UUID | None, limit: int) -
     if after is not None:
         statement = statement.where(row.id > after)
     return list(session.scalars(within(statement.order_by(row.id).limit(limit), row, EVERYWHERE)))
+
+
+def is_arrival_in_doubt(session: Session, parcel_id: UUID) -> bool:
+    """Somebody looks into a hand-off of this parcel that only the one who gave it away told us
+    of."""
+    row = CustodyExceptionRow
+    task = select(row.id).where(
+        row.parcel_id == parcel_id,
+        row.kind == ExceptionKind.UNCONFIRMED.value,
+        row.status != ExceptionStatus.RESOLVED.value,
+    )
+    return session.scalar(within(task, row, EVERYWHERE).limit(1)) is not None

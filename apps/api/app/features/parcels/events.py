@@ -6,6 +6,9 @@ PARCEL_CHANGED = Topic("parcel.changed")
 PLACE_NEWS = Topic("parcel.place_news")
 """The place where it waits cannot be relied on, or can again. For its recipient."""
 
+MORE_TIME_GIVEN = Topic("parcel.more_time_given")
+"""Its recipient asked for more time to collect it and got it. For its recipient."""
+
 PARCEL_REFUSED = Topic("parcel.refused")
 """Its recipient saw it and does not want it."""
 

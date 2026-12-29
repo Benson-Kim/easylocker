@@ -1,7 +1,7 @@
 """What was shown and done in one call to the menu of a basic phone
 
-Revision ID: 0037
-Revises: 0035
+Revision ID: 0038
+Revises: 0036
 """
 
 import sqlalchemy as sa
@@ -10,8 +10,8 @@ from sqlalchemy.dialects import postgresql
 
 from app.shared.table_access import allow_delete, allow_insert_update
 
-revision = "0037"
-down_revision = "0035"
+revision = "0038"
+down_revision = "0036"
 branch_labels = None
 depends_on = None
 
@@ -21,7 +21,7 @@ KINDS = (
     " 'late', 'going_back', 'fee_returned', 'code_locked', 'payment_waits',"
     " 'payment_wait_ended', 'payment_came', 'payment_not_found', 'payment_waived',"
     " 'money_to_come_back', 'money_said_repaid', 'sealed', 'refused', 'put_back', 'place_out',"
-    " 'place_back', 'phone_check', 'code_for_pick_up', 'code_for_return', 'code_for_hand_on',"
+    " 'place_back', 'phone_check', 'more_time', 'code_for_pick_up', 'code_for_return', 'code_for_hand_on',"
     " 'late_to_buyers', 'payment_asked', 'payment_reminder', 'money_to_pay_back', 'place_lost',"
     " 'refused_by_buyer', 'sign_in_code', 'password_changed', 'email_not_accepted',"
     " 'till_changed', 'phone_on_hold', 'terms_will_change', 'emergency_admin', 'many_parcels',"

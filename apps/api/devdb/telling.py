@@ -69,4 +69,4 @@ class NobodyIsTold:
     def place_lost(self, notice: Any, *, event_id: UUID) -> None:
         return None
 
-    refused = put_back = sealed = place_news = place_lost
+    refused = put_back = sealed = place_news = more_time = place_lost
