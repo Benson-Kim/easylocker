@@ -31,6 +31,7 @@ from app.partners.buyers import (
     MoreTimeForBuyers,
     NewsForRecipients,
     ParcelsOfBuyers,
+    PaymentsToSellers,
     RefusedParcels,
 )
 from app.partners.custody import ParcelFacts, ParcelsForCustody
@@ -146,6 +147,7 @@ def buyer_partners(
         tells=NewsForRecipients,
         chooses=lambda uow: MessagesOfRecipients(uow, messages),
         more_time=lambda uow: MoreTimeForBuyers(uow, PARCEL_PARTNERS),
+        pays=PaymentsToSellers,
         tell_staff_of_many_checks=tell_staff_of_many_phone_checks,
     )
 
