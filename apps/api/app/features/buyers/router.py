@@ -238,6 +238,7 @@ class CodeStateView(ReadView):
     sent_at: datetime | None = None
     arrival: Arrival | None = Field(None, description="What the network said about the SMS.")
     is_another: bool = Field(False, description="An earlier code has stopped working.")
+    is_for_a_place: bool = Field(False, description="False when a rider brings it to a door.")
     again_at: datetime | None = None
     times: int | None = None
     per: Literal["hour", "day"] | None = None
@@ -306,6 +307,7 @@ def _code_state(state: CodeState, request_id: str) -> dict[str, Any]:
         "again_at": state.at if is_wait else None,
         "arrival": state.arrival,
         "is_another": state.is_another,
+        "is_for_a_place": state.is_for_a_place,
         "times": state.times,
         "per": state.per,
         "reference": reference_for(request_id) if state.kind == "cannot_send" else None,

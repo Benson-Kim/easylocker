@@ -94,14 +94,14 @@ class ParcelsOfBuyers:
 
     def code(self, parcel_id: UUID) -> Code:
         found = recipient_code(self._session, parcel_id, self._now)
-        status = (
-            "to_come" if found.status == "none" and self._is_coming(parcel_id) else found.status
+        parcel = parcels_to_tell_about(self._session, [parcel_id])[parcel_id]
+        is_coming = parcel.is_with_the_seller or parcel.is_on_its_way
+        return Code(
+            status="to_come" if found.status == "none" and is_coming else found.status,
+            was_told=found.was_told,
+            is_another=found.is_another,
+            is_for_a_place=parcel.destination_location_id is not None,
         )
-        return Code(status, found.was_told, found.is_another)
-
-    def _is_coming(self, parcel_id: UUID) -> bool:
-        found = parcels_to_tell_about(self._session, [parcel_id]).get(parcel_id)
-        return found is not None and (found.is_with_the_seller or found.is_on_its_way)
 
     def last_code_message(self, parcel_id: UUID, since: datetime) -> LastMessage | None:
         found = last_code_message(self._session, parcel_id, since)
