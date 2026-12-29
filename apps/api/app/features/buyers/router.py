@@ -10,22 +10,37 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field, SecretStr
 
 from app.features.buyers.commands.entering import Entered, NotMatched, OpenVisit
-from app.features.buyers.commands.refusals import digits_needed, no_number, nothing_open
-from app.features.buyers.commands.throttle import CodeThrottle, WayInThrottle
+from app.features.buyers.commands.refusals import (
+    digits_needed,
+    no_number,
+    nothing_open,
+    phone_check_needed,
+)
+from app.features.buyers.commands.throttle import (
+    CheckThrottle,
+    CodeThrottle,
+    CollectorThrottle,
+    WayInThrottle,
+)
 from app.features.buyers.domain.code_state import Arrival, CodeState
+from app.features.buyers.domain.phone_check import Wish
 from app.features.buyers.domain.progress import Progress, progress_of
 from app.features.buyers.domain.story import MissedReason, Spot, StepKind
 from app.features.buyers.domain.visit import Standing
 from app.features.buyers.domain.waiting import Place, Wait
-from app.features.buyers.ports import Payment
+from app.features.buyers.ports import Payment, RefusalReason
 from app.features.buyers.queries import ParcelPage
 from app.features.buyers.wiring import (
     BuyerPartners,
     buyer_queries,
+    check_throttle,
     code_throttle,
+    collector_throttle,
+    deciding,
     entering,
     find_visit,
     following,
+    proving,
     way_in_throttle,
 )
 from app.shared.access import Permission
@@ -36,6 +51,7 @@ from app.shared.http.kernel import context_for
 from app.shared.http.reads import AnonymousReads
 from app.shared.http.views import ReadView
 from app.shared.http.writes import AnonymousWrites, Replay, SignedInWrites, replays
+from app.shared.keys import KeyRing
 from app.shared.outcomes import Refused
 from app.shared.reference import reference_for
 from app.shared.request_context import Actor
@@ -89,6 +105,19 @@ def readable_parcel(opened: Opened) -> OpenVisit:
     return opened
 
 
+def owned_parcel(opened: Opened) -> OpenVisit:
+    if opened.visit.standing is not Standing.OWNER:
+        raise digits_needed()
+    return opened
+
+
+def parcel_of_the_phone(kernel: CurrentKernel, opened: Opened) -> OpenVisit:
+    """For what can cost them the parcel. Number and digits are known to more than one person."""
+    if not opened.visit.holds_the_phone(kernel.clock.now()):
+        raise phone_check_needed()
+    return opened
+
+
 def current_partners(request: Request) -> BuyerPartners:
     partners: BuyerPartners = request.app.state.buyer_partners
     return partners
@@ -99,8 +128,28 @@ def current_code_throttle(request: Request) -> CodeThrottle:
 
 
 Readable = Annotated[OpenVisit, Depends(readable_parcel)]
+Owned = Annotated[OpenVisit, Depends(owned_parcel)]
+OfThePhone = Annotated[OpenVisit, Depends(parcel_of_the_phone)]
 Partners = Annotated[BuyerPartners, Depends(current_partners)]
 Codes = Annotated[CodeThrottle, Depends(current_code_throttle)]
+
+
+def current_check_throttle(request: Request) -> CheckThrottle:
+    return check_throttle(request.app.state.rate_limiter)
+
+
+def current_collector_throttle(request: Request) -> CollectorThrottle:
+    return collector_throttle(request.app.state.rate_limiter)
+
+
+def current_check_keys(request: Request) -> KeyRing:
+    keys: KeyRing = request.app.state.phone_check_keys
+    return keys
+
+
+Checks = Annotated[CheckThrottle, Depends(current_check_throttle)]
+Collectors = Annotated[CollectorThrottle, Depends(current_collector_throttle)]
+CheckKeys = Annotated[KeyRing, Depends(current_check_keys)]
 Digits = Annotated[SecretStr, Field(min_length=4, max_length=4)]
 
 
@@ -121,6 +170,73 @@ class SentLink(RequestModel):
     link_token: SecretStr = Field(min_length=20, max_length=100)
 
 
+class AskedWish(RequestModel):
+    wish: Literal["other_collector", "other_place", "refuse"]
+
+
+CheckCode = Annotated[SecretStr, Field(min_length=6, max_length=6)]
+
+
+class CheckAnswer(RequestModel):
+    code: CheckCode
+
+
+class LockedNumber(RequestModel):
+    number: str = Field(min_length=1, max_length=LONGEST_PASTE)
+
+
+class LockedNumberAnswer(CheckAnswer):
+    check_token: SecretStr = Field(min_length=20, max_length=100)
+
+
+class RefusedBecause(RequestModel):
+    reason: RefusalReason
+
+
+class CollectorName(RequestModel):
+    name: str = Field(min_length=1, max_length=200, description="First and last, as on the ID.")
+
+
+class ChosenMessages(RequestModel):
+    language: Literal["en", "sw"]
+    stopped: list[Literal["coming", "last_day", "late"]] = Field(max_length=3)
+
+
+class CheckAskedView(BaseModel):
+    check_token: str = Field(description="Send it with the code. It says nothing about the number.")
+
+
+class CollectorView(ReadView):
+    name: str | None
+    since: datetime | None
+    removed_at: datetime | None
+    code_was_replaced: bool = Field(
+        description="With `removed_at`. When false the one who was named may still know the code."
+    )
+    can_be_named: bool
+
+
+class SentItem(BaseModel):
+    kind: str
+    at: datetime
+
+
+class SentView(ReadView):
+    items: list[SentItem] = Field(description="The newest 20 to the number the parcel has now.")
+
+
+class PreferencesView(ReadView):
+    language: Literal["en", "sw"]
+    stopped: list[str]
+    can_be_stopped: list[str]
+    saved_at: datetime | None
+
+
+class RefusalView(BaseModel):
+    at: datetime
+    by_themselves: bool = Field(description="False when whoever holds the parcel wrote it.")
+
+
 class EnteredView(BaseModel):
     """An unknown number and wrong digits are one answer: `no_match`."""
 
@@ -139,6 +255,9 @@ class EnteredView(BaseModel):
 class StandingView(ReadView):
     standing: Literal["nobody", "link", "reader", "owner"] = Field(
         description="`link` sees that a parcel exists, `reader` may read, `owner` gave the digits."
+    )
+    holds_the_phone: bool = Field(
+        description="They typed a code we sent to it, so they may decide about the parcel."
     )
 
 
@@ -224,9 +343,12 @@ class MyParcelView(ReadView):
     is_late: bool
     accepted_at: datetime | None
     missed: MissedView | None
-    refused_at: datetime | None = Field(
-        description="Whoever holds it wrote that the recipient does not want it. Their code still"
-        " works."
+    refusal: RefusalView | None = Field(
+        description="It is not wanted, by what they or whoever holds it said. It says more than"
+        " `status`. Their code works until the parcel leaves."
+    )
+    refused_early_at: datetime | None = Field(
+        description="The recipient refused it here before it left the seller, so it is cancelled."
     )
     steps: list[StepView] = Field(description="Newest first.")
     has_earlier_steps: bool
@@ -300,7 +422,8 @@ def _page(page: ParcelPage) -> dict[str, Any]:
         "wait": _wait(page.wait) if page.wait and not parcel.goes_back else None,
         "accepted_at": page.accepted_at,
         "missed": MissedView(**vars(page.missed)) if page.missed else None,
-        "refused_at": page.refused_at,
+        "refusal": RefusalView(**vars(page.refusal)) if page.refusal else None,
+        "refused_early_at": page.refused_early_at,
         "steps": [
             StepView(
                 kind=step.kind, at=step.at, spot=_spot(step.spot), is_confirmed=step.is_confirmed
@@ -393,9 +516,12 @@ def leave_my_parcel(writes: AnonymousWrites, token: VisitToken) -> Any:
 
 @router.get("", response_model=StandingView, dependencies=[open_to_everyone()])
 def how_far_this_browser_is(reads: AnonymousReads, token: VisitToken) -> Any:
-    def load(session: Any) -> dict[str, str]:
+    def load(session: Any) -> dict[str, Any]:
         found = find_visit(session, reads.context, token)
-        return {"standing": found.visit.standing.value if found else "nobody"}
+        return {
+            "standing": found.visit.standing.value if found else "nobody",
+            "holds_the_phone": bool(found and found.visit.holds_the_phone(reads.context.now())),
+        }
 
     return reads.run(load, view=StandingView)
 
@@ -452,6 +578,192 @@ def send_my_code_again(
 
     def work(uow: UnitOfWork) -> DoneView:
         following(uow, partners).ask_for_the_code(opened, codes)
+        return DoneView()
+
+    return writes.run(work, view=DoneView, whose=str(opened.visit.id))
+
+
+@router.post("/phone-checks", response_model=DoneView)
+def send_a_code_that_proves_the_phone(
+    sent: AskedWish,
+    writes: AnonymousWrites,
+    opened: Readable,
+    partners: Partners,
+    checks: Checks,
+    keys: CheckKeys,
+) -> Any:
+    """To the phone on the parcel. The answer is the same when none is sent, after 3 in a day. A
+    new one stops the one before it."""
+
+    def work(uow: UnitOfWork) -> DoneView:
+        proving(uow, partners, keys).ask(opened, Wish(sent.wish), checks)
+        return DoneView()
+
+    return writes.run(work, view=DoneView, whose=str(opened.visit.id))
+
+
+@router.post("/phone-checks/answer", response_model=EnteredView)
+@replays(Replay.withheld())
+def type_the_code_that_proves_the_phone(
+    sent: CheckAnswer,
+    writes: AnonymousWrites,
+    opened: Readable,
+    partners: Partners,
+    checks: Checks,
+    keys: CheckKeys,
+) -> Any:
+    """Good for this browser and this parcel for 14 days. 429 `too_many_tries` after 5."""
+    code = Secret(sent.code.get_secret_value())
+    return writes.run(
+        lambda uow: _shown(proving(uow, partners, keys).answer(opened, code, checks)),
+        view=EnteredView,
+        whose=str(opened.visit.id),
+    )
+
+
+@router.post(
+    "/phone-checks/locked-number",
+    response_model=CheckAskedView,
+    dependencies=[open_to_everyone()],
+)
+@replays(Replay.withheld())
+def ask_for_the_way_in_past_a_lock(
+    sent: LockedNumber,
+    writes: AnonymousWrites,
+    partners: Partners,
+    throttle: Throttle,
+    checks: Checks,
+    keys: CheckKeys,
+) -> Any:
+    """For a number whose tries have run out. Only then is a code sent, and only when there is such
+    a parcel. The answer never says so."""
+    throttle.arrive()
+    typed = find_tracking_number(sent.number)
+    if typed is None:
+        raise no_number()
+    number = Secret(typed)
+
+    def work(uow: UnitOfWork) -> CheckAskedView:
+        token = proving(uow, partners, keys).ask_to_see(number, checks, throttle)
+        return CheckAskedView(check_token=token.reveal())
+
+    return writes.run(work, view=CheckAskedView)
+
+
+@router.post(
+    "/phone-checks/locked-number/answer",
+    response_model=EnteredView,
+    dependencies=[open_to_everyone()],
+)
+@replays(Replay.withheld())
+def get_in_past_a_lock(
+    sent: LockedNumberAnswer,
+    writes: AnonymousWrites,
+    token: VisitToken,
+    partners: Partners,
+    throttle: Throttle,
+    checks: Checks,
+    keys: CheckKeys,
+) -> Any:
+    throttle.arrive()
+    code = Secret(sent.code.get_secret_value())
+    asked = Secret(sent.check_token.get_secret_value())
+    return writes.run(
+        lambda uow: _shown(proving(uow, partners, keys).answer_to_see(asked, code, checks, token)),
+        view=EnteredView,
+    )
+
+
+@router.post("/refuse", response_model=DoneView)
+def refuse_my_parcel(
+    sent: RefusedBecause, writes: AnonymousWrites, opened: OfThePhone, partners: Partners
+) -> Any:
+    """Before it leaves the seller it is cancelled, and at a shop it goes back. 409 on the road:
+    then they tell whoever brings it. Saying it twice is harmless."""
+
+    def work(uow: UnitOfWork) -> DoneView:
+        deciding(uow, partners).refuse(opened.parcel.id, sent.reason, "phone_check")
+        return DoneView()
+
+    return writes.run(work, view=DoneView, whose=str(opened.visit.id))
+
+
+@router.get("/collector", response_model=CollectorView)
+def who_else_may_collect(reads: AnonymousReads, opened: Owned, partners: Partners) -> Any:
+    now, parcel_id = reads.context.now(), opened.parcel.id
+    return reads.run(
+        lambda session: vars(buyer_queries(session, partners, now).collector(parcel_id)),
+        view=CollectorView,
+    )
+
+
+@router.post("/collector", response_model=DoneView)
+def let_somebody_else_collect(
+    sent: CollectorName,
+    writes: AnonymousWrites,
+    opened: OfThePhone,
+    partners: Partners,
+    collectors: Collectors,
+) -> Any:
+    """409 `not_for_collecting` unless it waits at a shop or is on its way to one."""
+
+    def work(uow: UnitOfWork) -> DoneView:
+        deciding(uow, partners).let_collect(opened.parcel.id, sent.name, "phone_check", collectors)
+        return DoneView()
+
+    return writes.run(work, view=DoneView, whose=str(opened.visit.id))
+
+
+@router.post("/collector/remove", response_model=DoneView)
+def let_nobody_else_collect(
+    writes: AnonymousWrites, opened: OfThePhone, partners: Partners, collectors: Collectors
+) -> Any:
+    """The code is replaced when it was sent already."""
+
+    def work(uow: UnitOfWork) -> DoneView:
+        deciding(uow, partners).let_nobody_collect(opened.parcel.id, "phone_check", collectors)
+        return DoneView()
+
+    return writes.run(work, view=DoneView, whose=str(opened.visit.id))
+
+
+@router.get("/messages", response_model=SentView)
+def what_we_sent(reads: AnonymousReads, opened: Readable, partners: Partners) -> Any:
+    """For "is this SMS real?". When and of what kind, never what it said."""
+    now, parcel_id = reads.context.now(), opened.parcel.id
+
+    def load(session: Any) -> dict[str, Any]:
+        sent = buyer_queries(session, partners, now).sent(parcel_id)
+        return {"items": [SentItem(kind=item.kind, at=item.at) for item in sent]}
+
+    return reads.run(load, view=SentView)
+
+
+@router.get("/preferences", response_model=PreferencesView)
+def which_messages_i_want(reads: AnonymousReads, opened: Owned, partners: Partners) -> Any:
+    now, parcel_id = reads.context.now(), opened.parcel.id
+
+    def load(session: Any) -> dict[str, Any]:
+        chosen = buyer_queries(session, partners, now).preferences(parcel_id)
+        return {
+            "language": chosen.language,
+            "stopped": sorted(chosen.stopped),
+            "can_be_stopped": sorted(chosen.can_be_stopped),
+            "saved_at": chosen.saved_at,
+        }
+
+    return reads.run(load, view=PreferencesView)
+
+
+@router.post("/preferences", response_model=DoneView)
+def choose_my_messages(
+    sent: ChosenMessages, writes: AnonymousWrites, opened: Owned, partners: Partners
+) -> Any:
+    """For every later message to the phone of this parcel. What somebody needs to get a parcel
+    cannot be stopped."""
+
+    def work(uow: UnitOfWork) -> DoneView:
+        partners.chooses(uow).choose(opened.parcel.id, sent.language, sent.stopped)
         return DoneView()
 
     return writes.run(work, view=DoneView, whose=str(opened.visit.id))

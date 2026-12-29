@@ -52,6 +52,21 @@ class AskingAgain:
         if fresh is None or not self._works(fresh):
             raise _locked()
 
+    def replace(self, parcel_id: UUID, reason: str) -> bool:
+        """Another code instead of the one that was sent. The old one stops wherever there is
+        network, and on a phone without any once it has some. False when none was sent, or when no
+        more may be made without a person."""
+        parcel = self._parcels.lock(Scope.all_organisations(), parcel_id)
+        needs = needs_of(parcel) if parcel else ()
+        need = next((one for one in needs if one.scope.purpose is GrantPurpose.HANDOVER), None)
+        latest = self._grants.latest(need.scope) if need and need.tell_now else None
+        if parcel is None or latest is None or not self._works(latest):
+            return False
+        if self._issuing.needs_a_check(latest.grant):
+            return False
+        self._issuing.replace(latest, parcel, because=reason)
+        return True
+
     def _works(self, stored: Stored) -> bool:
         return stored.grant.is_live and not stored.grant.has_expired(self._context.now())
 

@@ -32,7 +32,9 @@ To change the secret: set the new one, restart, change the address at Africa's T
 | `code_for_hand_on` | The colleague who takes parcels over | When they are asked. One code for all of them |
 | `phone_on_hold`, `terms_will_change` | The person who works with the phone; whoever runs the shop | As it happens |
 | `emergency_admin`, `many_parcels` | Everyone who can approve a colleague, not the person it is about. Both are in `GET /staff-notices` too | At once, also at night |
-| `way_in_searched` | Everyone in operations and the administrators | At once, also at night, at most once an hour |
+| `way_in_searched`, `many_phone_checks` | Everyone in operations and the administrators | At once, also at night, at most once an hour. After the second no more of these codes leave until the hour is over |
+| `not_sent`, `do_not_send` | The recipient; everybody who runs the seller's account | When the recipient refuses a parcel before it was sent |
+| `other_collector` | Recipient | Each time they let somebody else collect |
 | `sign_in_code`, `password_changed`, `email_not_accepted`, `till_changed` | The person | As it happens |
 | `fee_returned` | | Has a text and no cause yet: refunds are not built |
 
@@ -40,7 +42,7 @@ The expected day is `messages.expected_after_days` working days after the parcel
 
 The page for buyers asks for all 13 digits, so the first text that a buyer gets about a parcel holds them, in groups of 4, 4 and 5 as on the label, and says that we never send payment links. "First" means that no earlier text with the whole number was taken by a network for this phone: one that failed, was muted, went to another number or was never confirmed does not count. A text with the buyer's code holds the whole number as well. Every other text has the last five digits.
 
-When a text gets too long, these go first: the help line, "give it only at the counter", the landmark, the opening hours. The code, the shop, the last day and the whole number stay. In a first text the sentence about payment links stays as well; with the longest names there is no room for it when the first text is a replaced code, a payment that waits, money to come back or a place that is out.
+When a text gets too long, these go first: the help line, "give it only at the counter", the landmark, the opening hours. The code, the shop, the last day and the whole number stay. In a first text the sentence about payment links stays as well; with the longest names there is no room for it when the first text is a replaced code, a payment that waits, money to come back or a place that is out. The next text about the same parcel then says it.
 
 No text says where to type the number, because phones make a link of an address. The label and the poster in the shop say it, and support says it on the phone.
 

@@ -4,8 +4,8 @@ A message has one part where that is possible: optional pieces are left out, the
 first, until it fits. No text holds a link, and none holds both a code and an amount.
 
 The first text that a recipient gets about a parcel holds its whole number, because the page asks
-for it, and says that we never send payment links. A text with their code holds the whole number as
-well when that fits, and optional pieces make room for it.
+for it, and says that we never send payment links. When that has no room, the next text says it. A
+text with their code holds the whole number as well when that fits, and optional pieces make room.
 """
 
 from collections.abc import Mapping, Sequence
@@ -83,6 +83,7 @@ WISHES: Mapping[Wish, Mapping[str, str]] = MappingProxyType(
         Wish.OTHER_COLLECTOR: {"en": "let somebody else collect", "sw": "mtu mwingine achukue"},
         Wish.OTHER_PLACE: {"en": "change the place of", "sw": "kubadilisha mahali pa"},
         Wish.REFUSE: {"en": "refuse", "sw": "kukataa"},
+        Wish.SEE: {"en": "see", "sw": "kuona"},
     }
 )
 """Each goes on with the parcel. Whoever is talked into reading a code aloud sees what it does."""
@@ -406,6 +407,40 @@ TEMPLATES: Mapping[Kind, Template] = MappingProxyType(
                 Piece(" Hukuomba? Usifanye chochote.", 2),
             ],
         ),
+        Kind.NOT_SENT: _t(
+            [
+                "{shop}: you refused parcel {parcel}. It is cancelled and will not be sent.",
+                Piece(" You owe us nothing.", 1),
+                _NOT_YOU_EN,
+            ],
+            [
+                "{shop}: umekataa kifurushi {parcel}. Kimeghairiwa na hakitatumwa.",
+                Piece(" Hudaiwi chochote na sisi.", 1),
+                _NOT_YOU_SW,
+            ],
+        ),
+        Kind.OTHER_COLLECTOR: _t(
+            [
+                "{shop}: you let somebody else collect parcel {parcel}.",
+                Piece(" They need your code, so send it only to them.", 2),
+                _NOT_YOU_EN,
+            ],
+            [
+                "{shop}: umemruhusu mtu mwingine kuchukua kifurushi {parcel}.",
+                Piece(" Atahitaji msimbo wako, mtumie yeye tu.", 2),
+                _NOT_YOU_SW,
+            ],
+        ),
+        Kind.DO_NOT_SEND: _t(
+            [
+                "EasyLocker: the buyer refused parcel {parcel} before it left you.",
+                " It is cancelled, so do not send it.",
+            ],
+            [
+                "EasyLocker: mnunuzi amekataa kifurushi {parcel} kabla hakijaondoka kwako.",
+                " Kimeghairiwa, usikitume.",
+            ],
+        ),
         Kind.REFUSED_BY_BUYER: _t(
             [
                 "EasyLocker: the buyer did not take parcel {parcel}: {reason}.",
@@ -620,6 +655,16 @@ TEMPLATES: Mapping[Kind, Template] = MappingProxyType(
                 " Wanunuzi bado wanaingia. Angalia anakotoka na ufunge anwani hizo.",
             ],
         ),
+        Kind.MANY_PHONE_CHECKS: _t(
+            [
+                "EasyLocker: buyers' pages asked for very many codes to prove a phone in an hour.",
+                " No more are sent for now. See where they come from.",
+            ],
+            [
+                "EasyLocker: kurasa za wanunuzi zimeomba misimbo mingi ya kuthibitisha simu.",
+                " Haitumwi tena kwa sasa. Angalia inakotoka.",
+            ],
+        ),
         Kind.TILL_CHANGED: _t(
             [
                 "EasyLocker: the number your buyers pay to was set or changed.",
@@ -639,6 +684,8 @@ class Rendered:
     text: str
     version: int
     given_whole: Sequence[UUID] = ()
+    warned: Sequence[UUID] = ()
+    """The parcels whose recipient reads here that we never send payment links."""
 
     @property
     def parts(self) -> int:
@@ -655,7 +702,7 @@ def render(
     """`fields` may hold moments and days. Times are always those of the place."""
     said = {name: _said(value, language, zone) for name, value in fields.items()}
     pieces = TEMPLATES[kind].pieces[language]
-    if any(number.is_new for number in numbers):
+    if any(number.is_new or not number.is_warned for number in numbers):
         pieces = _with_no_links(pieces, language)
     text, naming = "", None
     for naming in namings(numbers, whole_if_it_fits=kind in COLLECTION_CODES):
@@ -664,7 +711,9 @@ def render(
             break
     if naming is None:
         text = _fitted(pieces, said)
-    return Rendered(text, TEMPLATES[kind].version, naming.given_whole if naming else ())
+    warned = [number.parcel_id for number in numbers if _NO_LINKS[language] in text]
+    whole = naming.given_whole if naming else ()
+    return Rendered(text, TEMPLATES[kind].version, whole, warned)
 
 
 def _with_no_links(pieces: Sequence[Piece], language: Language) -> Sequence[Piece]:

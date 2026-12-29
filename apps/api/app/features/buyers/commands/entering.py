@@ -158,6 +158,17 @@ class Entering:
         self.leave(current)
         return self._enter(parcel, visit_id, standing)
 
+    def known(self, number: Secret) -> KnownParcel | None:
+        return self._doorkeeper.known(self._parcels.with_number(number))
+
+    def known_by_id(self, parcel_id: UUID) -> KnownParcel | None:
+        return self._doorkeeper.known(self._parcels.with_id(parcel_id))
+
+    def with_the_phone(self, parcel: KnownParcel, current: Secret | None) -> Entered:
+        """For whoever typed what was sent to it."""
+        self.leave(current)
+        return self._enter(parcel, uuid4(), Standing.OWNER, holds_the_phone=True)
+
     def leave(self, token: Secret | None) -> None:
         visit = self._visits.with_token(self._tokens.hash(token)) if token else None
         if visit is not None:
@@ -190,7 +201,14 @@ class Entering:
             self._tell_staff()
         return NotMatched(left) if isinstance(left, int) else Refused(left)
 
-    def _enter(self, parcel: KnownParcel, visit_id: UUID, standing: Standing) -> Entered:
+    def _enter(
+        self,
+        parcel: KnownParcel,
+        visit_id: UUID,
+        standing: Standing,
+        *,
+        holds_the_phone: bool = False,
+    ) -> Entered:
         token, now = self._tokens.new(), self._context.now()
         self._visits.add(
             Visit(
@@ -202,6 +220,7 @@ class Entering:
                 expires_at=now + (OWNER_FOR if standing is Standing.OWNER else LINK_FOR),
                 created_at=now,
                 updated_at=now,
+                phone_checked_until=now + OWNER_FOR if holds_the_phone else None,
             )
         )
         return Entered(standing, token)

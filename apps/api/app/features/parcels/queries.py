@@ -1086,3 +1086,10 @@ def _news_of(session: Session, row: ParcelRow) -> tuple[Sequence[ParcelNews], bo
         for found in newest[:MAX_HANDOFFS]
     ]
     return news, len(newest) > MAX_HANDOFFS
+
+
+def was_refused_early(session: Session, parcel_id: UUID) -> bool:
+    """By its recipient, before it left the seller."""
+    row = ParcelEventRow
+    mine = and_(row.parcel_id == parcel_id, row.type == "ParcelRefusedBeforeDispatch")
+    return session.scalar(within(select(row.id), row, mine).limit(1)) is not None

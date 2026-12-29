@@ -1,4 +1,4 @@
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal
@@ -6,6 +6,7 @@ from typing import Literal, Protocol
 from uuid import UUID
 
 from app.features.buyers.domain.code_state import Code, LastMessage
+from app.features.buyers.domain.phone_check import PhoneCheck, Wish
 from app.features.buyers.domain.story import Happening
 from app.features.buyers.domain.visit import ParcelLink, Visit
 from app.features.buyers.domain.waiting import Place
@@ -98,6 +99,24 @@ class SeenParcel:
     has_earlier_news: bool
 
 
+@dataclass(frozen=True)
+class SentMessage:
+    kind: str
+    at: datetime
+
+
+@dataclass(frozen=True)
+class Preferences:
+    language: str
+    stopped: frozenset[str]
+    can_be_stopped: frozenset[str]
+    saved_at: datetime | None
+
+
+class ChoosesMessages(Protocol):
+    def choose(self, parcel_id: UUID, language: str, stopped: Collection[str]) -> None: ...
+
+
 class WhatBuyersSee(Protocol):
     """Of a parcel whose recipient was let in. A corrected phone belongs to another person."""
 
@@ -107,6 +126,16 @@ class WhatBuyersSee(Protocol):
 
     def code(self, parcel_id: UUID) -> Code: ...
 
+    def is_refused(self, parcel_id: UUID) -> bool:
+        """By themselves or as somebody else wrote it, and they did not take it since."""
+
+    def can_be_collected(self, parcel_id: UUID) -> bool:
+        """It waits at a shop for its recipient, or can still get to one."""
+
+    def sent(self, parcel_id: UUID) -> Sequence[SentMessage]: ...
+
+    def preferences(self, parcel_id: UUID) -> Preferences: ...
+
     def last_code_message(self, parcel_id: UUID, since: datetime) -> LastMessage | None: ...
 
     def no_message_leaves_since(self) -> datetime | None: ...
@@ -114,6 +143,44 @@ class WhatBuyersSee(Protocol):
 
 class CodesAgain(Protocol):
     def send_again(self, parcel_id: UUID, count: Callable[[], None]) -> None: ...
+
+    def replace(self, parcel_id: UUID, reason: str) -> bool:
+        """False when the old one still works, or when none was sent yet."""
+
+
+RefusalReason = Literal["NOT_ORDERED", "CHANGED_MIND"]
+
+
+class RefusesParcels(Protocol):
+    def refuse(
+        self, parcel_id: UUID, reason: RefusalReason, proved_by: str
+    ) -> Literal["not_sent", "goes_back"]: ...
+
+
+class TellsRecipients(Protocol):
+    def phone_check(self, parcel_id: UUID, check_id: UUID, wish: Wish) -> None: ...
+
+    def will_not_be_sent(self, parcel_id: UUID) -> None:
+        """The recipient and the seller. What goes back is told by whoever announces a refusal."""
+
+    def other_collector(self, parcel_id: UUID, at: datetime) -> None: ...
+
+
+class CheckCodes(Protocol):
+    def of(self, check_id: UUID) -> Secret: ...
+
+    def matches(self, check_id: UUID, code: Secret) -> bool: ...
+
+
+class PhoneChecks(Protocol):
+    def add(self, check: PhoneCheck) -> None: ...
+
+    def save(self, check: PhoneCheck) -> None: ...
+
+    def newest_of(self, parcel_id: UUID) -> PhoneCheck | None:
+        """Locked until the transaction ends."""
+
+    def with_token(self, token_hash: bytes) -> PhoneCheck | None: ...
 
 
 @dataclass
@@ -123,6 +190,11 @@ class Said:
     parcel_id: UUID
     accepted_at: datetime | None = None
     code_asked_at: datetime | None = None
+    refused_at: datetime | None = None
+    collector_name: str | None = field(default=None, repr=False)
+    collector_at: datetime | None = None
+    collector_gone_at: datetime | None = None
+    code_was_replaced: bool = False
 
 
 class WhatTheySaid(Protocol):

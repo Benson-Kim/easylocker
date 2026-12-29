@@ -1,26 +1,43 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
+from uuid import UUID
 
 from sqlalchemy.orm import Session
 
 from app.features.buyers.adapters import (
+    KeyedCheckCodes,
     ParcelsByContact,
     RandomVisitTokens,
     SqlLinks,
+    SqlPhoneChecks,
     SqlVisits,
     SqlWhatTheySaid,
     forget_expired,
 )
+from app.features.buyers.commands.deciding import Deciding
 from app.features.buyers.commands.entering import Doorkeeper, Entering, OpenVisit
 from app.features.buyers.commands.following import Following
-from app.features.buyers.commands.throttle import CodeThrottle, WayInThrottle
+from app.features.buyers.commands.proving import Proving
+from app.features.buyers.commands.throttle import (
+    CheckThrottle,
+    CodeThrottle,
+    CollectorThrottle,
+    WayInThrottle,
+)
 from app.features.buyers.policy import BuyerPolicy
-from app.features.buyers.ports import CodesAgain, WhatBuyersSee
+from app.features.buyers.ports import (
+    ChoosesMessages,
+    CodesAgain,
+    RefusesParcels,
+    TellsRecipients,
+    WhatBuyersSee,
+)
 from app.features.buyers.queries import BuyerQueries
 from app.features.identity.wiring import tell_staff_of_a_search
 from app.shared.clock import Clock
 from app.shared.jobs import Job, job_context
+from app.shared.keys import KeyRing
 from app.shared.limits import RateLimiter
 from app.shared.network import ClientAddress
 from app.shared.request_context import RequestContext
@@ -36,6 +53,10 @@ class BuyerPartners:
 
     seen: Callable[[Session, datetime], WhatBuyersSee]
     codes: Callable[[UnitOfWork], CodesAgain]
+    refuses: Callable[[UnitOfWork], RefusesParcels]
+    tells: Callable[[UnitOfWork], TellsRecipients]
+    chooses: Callable[[UnitOfWork], ChoosesMessages]
+    tell_staff_of_many_checks: Callable[[UnitOfWork], None]
 
 
 def find_visit(session: Session, context: RequestContext, token: Secret | None) -> OpenVisit | None:
@@ -71,12 +92,67 @@ def following(uow: UnitOfWork, partners: BuyerPartners) -> Following:
     )
 
 
+def deciding(uow: UnitOfWork, partners: BuyerPartners) -> Deciding:
+    session, now = uow.session, uow.context.now()
+    return Deciding(
+        uow.context,
+        SqlWhatTheySaid(session, now),
+        partners.seen(session, now),
+        partners.refuses(uow),
+        partners.codes(uow),
+        partners.tells(uow),
+        uow.audit,
+    )
+
+
+def proving(uow: UnitOfWork, partners: BuyerPartners, keys: KeyRing) -> Proving:
+    session = uow.session
+    return Proving(
+        uow.context,
+        entering(uow),
+        SqlPhoneChecks(session),
+        KeyedCheckCodes(keys),
+        SqlVisits(session),
+        RandomVisitTokens(),
+        partners.seen(session, uow.context.now()),
+        partners.tells(uow),
+        uow.audit,
+        lambda: partners.tell_staff_of_many_checks(uow),
+    )
+
+
+def live_phone_check(
+    uow: UnitOfWork,
+    keys: KeyRing,
+    check_id: UUID,
+    corrected_at: Callable[[UUID], datetime | None],
+) -> tuple[Secret, datetime] | None:
+    """The code of a check and until when it works. None when it does not, or when a newer one was
+    asked for."""
+    checks = SqlPhoneChecks(uow.session)
+    check = checks.with_id(check_id)
+    newest = checks.newest_of(check.parcel_id) if check else None
+    if check is None or newest is None or newest.id != check.id:
+        return None
+    if not check.is_live(uow.context.now(), corrected_at(check.parcel_id)):
+        return None
+    return KeyedCheckCodes(keys).of(check.id), check.expires_at
+
+
 def buyer_queries(session: Session, partners: BuyerPartners, now: datetime) -> BuyerQueries:
     return BuyerQueries(partners.seen(session, now), SqlWhatTheySaid(session, now), now)
 
 
 def code_throttle(limiter: RateLimiter) -> CodeThrottle:
     return CodeThrottle(limiter)
+
+
+def check_throttle(limiter: RateLimiter) -> CheckThrottle:
+    return CheckThrottle(limiter)
+
+
+def collector_throttle(limiter: RateLimiter) -> CollectorThrottle:
+    return CollectorThrottle(limiter)
 
 
 def way_in_throttle(limiter: RateLimiter, address: ClientAddress) -> WayInThrottle:
