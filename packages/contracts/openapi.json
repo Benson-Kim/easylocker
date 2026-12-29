@@ -24167,7 +24167,7 @@
         ]
       },
       "put": {
-        "description": "may_be_raised advises. It does not stop you, and the audit trail keeps what it said.",
+        "description": "may_be_raised advises. It does not stop you, and the audit trail keeps what it said.\n\nOne person changes `parcels_per_day`, and sends `max_declared_value` as it is. Another value for\nthat takes two people (`second_person_needed`): ask for the setting `sellers.max_declared_value`\nof this seller at `/setting-requests`.",
         "operationId": "change_seller_limits_seller_limits__seller_id__put",
         "parameters": [
           {

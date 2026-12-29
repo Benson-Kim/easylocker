@@ -9176,7 +9176,7 @@ export namespace SellerLimits {
   }
 
   /**
-   * @description may_be_raised advises. It does not stop you, and the audit trail keeps what it said.
+   * @description may_be_raised advises. It does not stop you, and the audit trail keeps what it said. One person changes `parcels_per_day`, and sends `max_declared_value` as it is. Another value for that takes two people (`second_person_needed`): ask for the setting `sellers.max_declared_value` of this seller at `/setting-requests`.
    * @tags selling
    * @name ChangeSellerLimitsSellerLimitsSellerIdPut
    * @summary Change Seller Limits
