@@ -16,8 +16,8 @@ export const handOut = {
   ),
   "out.named": m("{name} collects this", "{name} anachukua hiki"),
   "out.named.line": m(
-    "Look at the name on their ID, and give it back. Write nothing down, also not its number.",
-    "Angalia jina kwenye kitambulisho chake, kisha mrudishie. Usiandike chochote, hata nambari yake.",
+    "Compare the name with the ID. Write nothing down, also not its number.",
+    "Linganisha jina na kitambulisho. Usiandike chochote, hata nambari yake.",
   ),
   "out.named.other": m(
     "The names can be in another order, or one can be a married name. No ID, or somebody else? The digits and the code decide.",
@@ -45,15 +45,14 @@ export const handOut = {
     "If they say so, support can look it up. Without the code the parcel stays here.",
     "Wakisema hivyo, huduma inaweza kuangalia. Bila msimbo kifurushi kinabaki hapa.",
   ),
-  "out.isNamed": m(
-    "It is {name}, with the digits and the code",
-    "Ni {name}, ana tarakimu na msimbo",
+  "out.askId": m(
+    "Ask to see an ID. Look at it, give it back and write nothing down. Without one the code is still enough.",
+    "Omba kuona kitambulisho. Kiangalie, kirudishe na usiandike chochote. Bila hicho msimbo bado unatosha.",
   ),
-  "out.another": m(
-    "Somebody else, with the digits and the code",
-    "Mtu mwingine, ana tarakimu na msimbo",
-  ),
-  "out.hasCode": m("They have the digits and the code", "Wana tarakimu na msimbo"),
+  "out.isNamed.id": m("{name}, and I saw the ID", "{name}, na nimeona kitambulisho"),
+  "out.isNamed.noId": m("{name}, without an ID", "{name}, bila kitambulisho"),
+  "out.another.id": m("Someone else, and I saw an ID", "Mtu mwingine, na nimeona kitambulisho"),
+  "out.another.noId": m("Someone else, without an ID", "Mtu mwingine, bila kitambulisho"),
   "out.noCode": m("They have no code", "Hawana msimbo"),
   "out.noCode.say": m(
     "I can only give it with the code. Please call the person on the parcel. They can read it to you.",

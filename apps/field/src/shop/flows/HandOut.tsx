@@ -68,6 +68,8 @@ type Step =
   | { readonly at: "SCAN_BACK"; readonly what: ShopProblem }
   | { readonly at: "PROBLEM"; readonly isBack: boolean; readonly reference: string | null };
 
+/** Said only where somebody else could have been chosen by name on the same page. */
+const THE_BUYER: TakenBy = { who: "RECIPIENT", named_since_ms: null, id_seen: null };
 const UNKNOWN = { state: "UNKNOWN" } as const;
 const ANSWER_POLL_MS = 30_000;
 /** After this long another parcel can lie on the counter, and it is scanned again. */
@@ -280,7 +282,10 @@ export function HandOut(props: { readonly parcelId: string; readonly scannedAt?:
           delivery={delivery}
           isSealed={detail?.isSealed ?? null}
           mustPay={isPayingStill}
-          onNext={() => setStep(afterLook())}
+          onNext={() => {
+            if (takenBy === null && detail?.named) setTakenBy(THE_BUYER);
+            setStep(afterLook());
+          }}
           onNotOrdered={() => setStep({ at: "REFUSE" })}
           onDamaged={() => setStep({ at: "REFUSE" })}
           onBack={() => setStep({ at: "FETCH" })}
@@ -323,8 +328,12 @@ export function HandOut(props: { readonly parcelId: string; readonly scannedAt?:
         <SomeoneCollects
           named={detail?.named}
           saidAtMs={!isOnline && view.details?.state === "OK" ? view.details.asOfMs : null}
-          onNamed={({ sinceMs }) => comes({ who: "NAMED", named_since_ms: sinceMs }, step.from)}
-          onHasCode={() => comes({ who: "OTHER", named_since_ms: null }, step.from)}
+          onNamed={({ sinceMs }, seen) =>
+            comes({ who: "NAMED", named_since_ms: sinceMs, id_seen: seen }, step.from)
+          }
+          onOther={(seen) =>
+            comes({ who: "OTHER", named_since_ms: null, id_seen: seen }, step.from)
+          }
           onNoCode={() => setStep({ at: "NO_CODE", state: "READY" })}
           onBack={() => setStep({ at: step.from })}
         />

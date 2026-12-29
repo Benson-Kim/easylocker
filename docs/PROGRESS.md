@@ -69,3 +69,4 @@ One line per finished prompt.
 - The checks on GitHub run as parts beside each other (2026-12-29): one job for format, lint, types and web, four for the Python tests, and `check`, which passes only when every test that was collected also ran.
 - Field app, a shop's phone (2026-12-29): whom the buyer lets collect is said when the parcel is fetched. The digits and the code decide, also for somebody else, and without network the page says how old the name is.
 - Field app, a shop's phone (2026-12-29): when somebody else than the buyer collects, the hand-over says whether it was the one the buyer named, by the moment of that wish and never by name. An earlier server gets the hand-over without it.
+- Field app, a shop's phone (2026-12-29): one press says who else collects and whether they showed an ID. Where the buyer named somebody, the record says as well when the buyer came themselves. Where nobody was named nobody is asked, and the record stays silent.
