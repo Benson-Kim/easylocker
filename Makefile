@@ -6,12 +6,14 @@ BIN := $(VENV)/bin
 PY_PACKAGES := apps/api apps/worker apps/ussd apps/device-sim packages/rules/python
 PY_SOURCES := apps packages/rules/python infra
 TOOLS := .make
+PART_REPORT := $(TOOLS)/part.json
 TOOLS_BIN := $(TOOLS)/bin
 TOOLS_VENV := $(TOOLS)/dist/venv
 TOOLS_READY := $(TOOLS_VENV)/.installed
 PIP_COMPILE := $(BIN)/pip-compile -q --generate-hashes --allow-unsafe --strip-extras $(foreach p,$(UPGRADE),--upgrade-package $(p))
 COMPOSE := docker compose --env-file .env -f infra/docker-compose.yml
 
+.PHONY: check-code tests count-tests test-times
 .PHONY: help install install-py install-js lock up up-docker down-docker db-start db-stop migrate check check-py check-js format lock-tools tools build-web audit secrets workflows verify-pins ci
 
 help:
@@ -65,12 +67,23 @@ contracts-check: ## Fail when packages/contracts is out of date with the API
 
 check: check-py check-js contracts-check ## Format, lint, types and tests for every app
 
-check-py:
+check-py: check-code tests
+
+check-code: ## Format, lint, types and import rules of the Python code
 	$(BIN)/ruff format --check .
 	$(BIN)/ruff check .
 	$(BIN)/mypy $(PY_SOURCES)
 	$(BIN)/lint-imports
-	$(BIN)/pytest
+
+tests: ## Run the Python tests; PART=2/4 runs the second of four parts
+	$(if $(PART),PYTHONPATH=.github/scripts) $(BIN)/pytest $(if $(PART),-p part_of_tests --durations=20 --part $(PART) --part-times .github/test-times.json --part-report $(PART_REPORT))
+
+count-tests: ## Print how many Python tests there are
+	@set -o pipefail; $(BIN)/pytest -q --collect-only | awk -F': ' '/^[^ ]+\.py: [0-9]+$$/ { n += $$2 } END { print n }'
+
+test-times: ## Take the times that divide the tests from a run on GitHub, RUN=<id>
+	set -o pipefail; gh run view $(RUN) --log | python3 .github/scripts/read_test_times.py > $(TOOLS)/test-times.json
+	mv $(TOOLS)/test-times.json .github/test-times.json
 
 check-js:
 	npm run format:check
