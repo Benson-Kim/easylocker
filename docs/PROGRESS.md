@@ -58,3 +58,4 @@ One line per finished prompt.
 - A hand-off that two people wrote down later is shown as one (`correction_id`), and support reads the places and businesses in a task by name (2026-12-28). No migration.
 - Staff are counted by the buyers they see, in an hour and in a day: names on lists, parcels and phone numbers (2026-12-29). A number is a read of its own, `GET /parcels/{id}/recipient-contact`, and `recipient.phone` is null for staff.
 - More settings take two people, removing a colleague needs a recent sign-in, invitations end after seven days or when somebody behind them leaves, and the others hear of every new administrator and colleague of operations (2026-12-29). Requests name who asked and who decided. Revision 0034.
+- The checks on GitHub run as parts beside each other (2026-12-29): one job for format, lint, types and web, four for the Python tests, and `check`, which passes only when every test that was collected also ran.
