@@ -174,6 +174,9 @@ describe("one person", () => {
     expect(screen.getByText("Finds any parcel and reads its story")).toBeTruthy();
     const dialog = await ask("Remove from our people");
     await press(dialog.getByRole("button", { name: "Remove from our people" }));
+    why(dialog, "Left");
+    await press(dialog.getByRole("button", { name: "Remove from our people" }));
+    expect(dialog.getByText(/at least 5 letters/)).toBeTruthy();
     expect(port.endRole).not.toHaveBeenCalled();
     expect(dialog.getByText(/^Problems they had taken go back/)).toBeTruthy();
     why(dialog);
@@ -290,7 +293,7 @@ describe("one person", () => {
     const step = { role: "support", reason: null, at: Date.now() };
     const steps = [
       { ...step, id: "3", action: "member.something", byId: "x", byName: null },
-      { ...step, id: "2", action: "member.seeded", byId: null, byName: null },
+      { ...step, id: "2", action: "organisation_member.seeded", byId: null, byName: null },
       { ...step, id: "1", action: "member.invited", byId: "paul", byName: "Paul Gitonga" },
     ];
     await openOne(detailsOf(amina, { history: { steps, hasMore: true } }));

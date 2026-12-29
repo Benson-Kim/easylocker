@@ -40,7 +40,7 @@ export const staffSw: Record<keyof typeof staffEn, string> = {
   "staff.note.hint":
     "Inahifadhiwa daima, na jina lako. Usiandike misimbo, nambari za simu au za kitambulisho hapa.",
   "staff.note.missing": "Andika sababu kwanza.",
-  "staff.note.short": "Eleza zaidi kidogo, angalau herufi 3.",
+  "staff.note.short": "Eleza zaidi kidogo, angalau herufi {least}.",
   "staff.note.secret": "Kuna nambari ndefu hapa. Ondoa msimbo, nambari ya simu au ya kitambulisho.",
   "staff.trouble.unknown.title": "Bado hatujui kama hili limetokea",
   "staff.trouble.unknown.body":

@@ -40,7 +40,8 @@ import { PersonHistory } from "./PersonHistory";
 import { PersonTags } from "./PersonTag";
 import type { Business, HeldRole, PeoplePort, PersonDetails, Removal } from "./port";
 
-const LONGEST_REASON = 500;
+const SHORTEST_REASON = 5;
+const LONGEST_REASON = 300;
 
 interface Ending {
   role: HeldRole;
@@ -185,7 +186,7 @@ export function PersonPage({ port, personId }: { port: PeoplePort; personId: str
   const record = useRecord<PersonDetails>({ load, online, onLoaded });
   const [ending, setEnding] = useState<Ending | null>(null);
   const [sentId, setSentId] = useKept<string | null>(`person:${personId}:ending`, null);
-  const note = useNote(`person:${personId}:why`);
+  const note = useNote(`person:${personId}:why`, SHORTEST_REASON);
   const roles = record.state.kind === "ready" ? record.state.value.person.roles : null;
   const asked = ending?.role.id ?? sentId;
   /** Zero once the role has ended, so that a lost answer can be looked up. */
@@ -309,6 +310,7 @@ export function PersonPage({ port, personId }: { port: PeoplePort; personId: str
                   label={t("person.remove.why")}
                   value={note.value}
                   problem={note.problem}
+                  shortest={SHORTEST_REASON}
                   longest={LONGEST_REASON}
                   onChange={note.onChange}
                 />

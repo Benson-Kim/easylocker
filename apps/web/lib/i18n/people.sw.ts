@@ -148,7 +148,7 @@ export const peopleSw: Record<keyof typeof peopleEn, string> = {
   "person.step.member.invitation_declined": "Alikataa: {role}",
   "person.step.member.role_changed": "Jukumu lilibadilishwa kuwa: {role}",
   "person.step.member.removed": "Jukumu liliondolewa: {role}",
-  "person.step.member.seeded": "Aliwekwa kama wa kwanza: {role}",
+  "person.step.organisation_member.seeded": "Aliwekwa kama wa kwanza: {role}",
   "person.step.changed": "Kuna kilichobadilika: {role}",
   "person.may.system_admin.1": "Anaongeza watu wetu pamoja na mtu wa pili, na kuwaondoa",
   "person.may.system_admin.3": "Anakubali mwenzake akiomba jukumu au mpangilio",
@@ -283,4 +283,5 @@ export const peopleSw: Record<keyof typeof peopleEn, string> = {
   "staff.refused.about_yourself.body": "Mwenzako mwingine lazima alichunguze.",
   "staff.refused.already_seen.title": "Mwenzako ameshalichunguza",
   "staff.refused.already_seen.body": "Liko chini ya Yaliyochunguzwa, na jina lake.",
+  "person.step.member.joined": "Alipewa jukumu kwenye seva: {role}",
 };

@@ -145,7 +145,7 @@ export const peopleEn = {
   "person.step.member.invitation_declined": "Said no: {role}",
   "person.step.member.role_changed": "Role changed to: {role}",
   "person.step.member.removed": "Role taken away: {role}",
-  "person.step.member.seeded": "Set up as the first: {role}",
+  "person.step.organisation_member.seeded": "Set up as the first: {role}",
   "person.step.changed": "Something changed: {role}",
   "person.may.system_admin.1": "Adds our own people with a second person, and removes them",
   "person.may.system_admin.3": "Agrees when a colleague asks for a role or a setting",
@@ -281,4 +281,5 @@ export const peopleEn = {
   "staff.refused.about_yourself.body": "Another colleague has to look into it.",
   "staff.refused.already_seen.title": "A colleague looked into it already",
   "staff.refused.already_seen.body": "It is under Looked into, with their name.",
+  "person.step.member.joined": "Was given a role on the server: {role}",
 } as const;

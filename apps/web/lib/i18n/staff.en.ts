@@ -40,7 +40,7 @@ export const staffEn = {
   "staff.note.hint":
     "Kept for good, with your name. Do not write codes, phone numbers or ID numbers here.",
   "staff.note.missing": "Write the reason first.",
-  "staff.note.short": "Say a little more, at least 3 letters.",
+  "staff.note.short": "Say a little more, at least {least} letters.",
   "staff.note.secret":
     "There is a long number in this. Take out any code, phone number or ID number.",
   "staff.trouble.unknown.title": "We do not know yet if this happened",

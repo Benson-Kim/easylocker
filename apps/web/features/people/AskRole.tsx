@@ -24,7 +24,8 @@ import { activeRoles, whyNotGive } from "./model";
 import type { Around, Asked, Candidate, HeldRole, PeoplePort, Person, Role } from "./port";
 import { RoleDifference } from "./RoleDifference";
 
-const LONGEST_REASON = 500;
+const SHORTEST_REASON = 5;
+const LONGEST_REASON = 300;
 const LONGEST_NAME = 200;
 
 export interface AskRoleProps {
@@ -45,7 +46,7 @@ export function AskRole({ port, around, person, instead, onAsked }: AskRoleProps
   const [name, setName] = useKept(`${here}:name`, "");
   const [phone, setPhone] = useKept(`${here}:phone`, "");
   const [role, setRole] = useKept<Role | null>(`${here}:role`, null);
-  const note = useNote(`${here}:why`);
+  const note = useNote(`${here}:why`, SHORTEST_REASON);
   const [isAsked, setIsAsked] = useState(false);
   const [ready, setReady] = useState<Asked | null>(null);
   const asking = useDecision<Asked, { requestId: string | null }>({
@@ -153,6 +154,7 @@ export function AskRole({ port, around, person, instead, onAsked }: AskRoleProps
           label={t(isAlone ? "ask.reason.alone" : "ask.reason")}
           value={note.value}
           problem={note.problem}
+          shortest={SHORTEST_REASON}
           longest={LONGEST_REASON}
           onChange={note.onChange}
         />
