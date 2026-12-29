@@ -145,6 +145,8 @@ def test_every_setting_is_listed_and_says_whether_it_is_used(places: Places) -> 
         "delivery.hours_between_attempts",
         "delivery.left_early_counts",
         "devices.hear_within_hours",
+        "phone_menu.takes_payment_answers",
+        "phone_menu.takes_refusals",
         "points.terms_notice_days",
         "liability.cap_amount",
         "locations.interim_activation",

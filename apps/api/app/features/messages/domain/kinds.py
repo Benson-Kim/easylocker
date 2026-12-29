@@ -58,6 +58,7 @@ class Kind(str, Enum):
     NEW_APPROVER = "new_approver"
     WAY_IN_SEARCHED = "way_in_searched"
     MANY_PHONE_CHECKS = "many_phone_checks"
+    PHONE_MENU_UNUSUAL = "phone_menu_unusual"
     ANSWERED_BY_MENU = "answered_by_menu"
 
 

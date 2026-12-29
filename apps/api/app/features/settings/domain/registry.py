@@ -40,6 +40,7 @@ TWO_PEOPLE_DECIDE = (
     "messages.take_over_minutes",
     "pay_on_delivery.",
     "payment.",
+    "phone_menu.",
     "pickup.more_time",
     "points.",
     "pricing.currency",
@@ -59,6 +60,9 @@ class SettingKey(Generic[T]):
     default: Any
     scopes: frozenset[ScopeKind] = PLATFORM_ONLY
     in_use: bool = False
+    one_may_choose: Any = None
+    """The safe value of a setting that otherwise takes two people, so that whoever sees something
+    wrong stops it at once."""
 
     def __post_init__(self) -> None:
         self.rule.parse(self.default)
@@ -71,6 +75,10 @@ class SettingKey(Generic[T]):
         One is the number that worried people call. Whoever could change one alone could take
         something and see to it that nobody asks."""
         return self.name.startswith(TWO_PEOPLE_DECIDE)
+
+    def takes_two(self, raw: Any) -> bool:
+        is_safe = self.one_may_choose is not None and self.parse(raw) == self.one_may_choose
+        return self.needs_two and not is_safe
 
     def parse(self, raw: Any) -> T:
         return self.rule.parse(raw)
@@ -361,6 +369,25 @@ PICKUP_MINIMUM_NOTICE_HOURS = SettingKey(
     24,
     DOWN_TO_LOCATION,
     in_use=True,
+)
+PHONE_MENU_TAKES_REFUSALS = SettingKey(
+    "phone_menu.takes_refusals",
+    "Whether a recipient can refuse a parcel in the menu for basic phones. It cannot be undone. Off"
+    " until a real short code has shown that nobody can set the number that calls.",
+    Switch(),
+    False,
+    in_use=True,
+    one_may_choose=False,
+)
+PHONE_MENU_TAKES_PAYMENT_ANSWERS = SettingKey(
+    "phone_menu.takes_payment_answers",
+    "Whether a seller can say in the menu for basic phones that a buyer's money came, which lets"
+    " the parcel go. Off until a real short code has shown that nobody can set the number that"
+    " calls.",
+    Switch(),
+    False,
+    in_use=True,
+    one_may_choose=False,
 )
 PICKUP_MORE_TIME_HOURS = SettingKey(
     "pickup.more_time_hours",
@@ -709,6 +736,8 @@ _KEYS: tuple[SettingKey[Any], ...] = (
     CUSTODY_UNCONFIRMED_ALERT_HOURS,
     PICKUP_LOCKER_WINDOW_HOURS,
     PICKUP_MINIMUM_NOTICE_HOURS,
+    PHONE_MENU_TAKES_REFUSALS,
+    PHONE_MENU_TAKES_PAYMENT_ANSWERS,
     PICKUP_MORE_TIME_HOURS,
     PICKUP_MORE_TIME_TIMES,
     PICKUP_STAFFED_WINDOW_HOURS,

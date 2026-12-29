@@ -15,6 +15,7 @@ from ussd_gateway.simulator import BasicPhone
 
 SECRET = "s" * 40
 PATH = f"/ussd/africastalking/{SECRET}"
+SWITCHES = ("phone_menu.takes_refusals", "phone_menu.takes_payment_answers")
 
 
 class PhoneMenu:

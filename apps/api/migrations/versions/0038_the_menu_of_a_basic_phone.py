@@ -30,7 +30,7 @@ KINDS = (
     "'emergency_admin', 'many_parcels', 'new_approver', "
     "'way_in_searched', 'many_phone_checks'"
 )
-NEW_KIND = "'answered_by_menu'"
+NEW_KINDS = "'phone_menu_unusual', 'answered_by_menu'"
 
 
 def upgrade() -> None:
@@ -59,13 +59,13 @@ def upgrade() -> None:
     op.create_index(op.f("ix_ussd_session_created_at"), "ussd_session", ["created_at"])
     allow_insert_update("ussd_session")
     allow_delete("ussd_session")
-    _allow_kinds(f"{KINDS}, {NEW_KIND}")
+    _allow_kinds(f"{KINDS}, {NEW_KINDS}")
 
 
 def downgrade() -> None:
-    told = f"SELECT id FROM message WHERE kind = {NEW_KIND}"
+    told = f"SELECT id FROM message WHERE kind IN ({NEW_KINDS})"
     op.execute(f"DELETE FROM message_attempt WHERE message_id IN ({told})")
-    op.execute(f"DELETE FROM message WHERE kind = {NEW_KIND}")
+    op.execute(f"DELETE FROM message WHERE kind IN ({NEW_KINDS})")
     _allow_kinds(KINDS)
     op.drop_table("ussd_session")
 

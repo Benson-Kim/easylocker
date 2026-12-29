@@ -39,6 +39,7 @@ from app.shared.uow import Transactions, UnitOfWork
 from ussd_gateway.africas_talking import AfricasTalking
 from ussd_gateway.conversation import AnotherPhoneError, Conversation
 from ussd_gateway.gateway import Dialled, Gateway, UnreadableCall
+from ussd_gateway.start import refuse_unsafe
 from ussd_gateway.turn import Partners
 from ussd_gateway.words import say
 
@@ -49,10 +50,6 @@ MOST_FIELDS = 20
 EVERY_CALL = Limit("ussd.calls", 6000, timedelta(minutes=1))
 ONE_PHONE = Limit("ussd.phone", 90, timedelta(minutes=10))
 STRANGERS = Limit("ussd.strangers", 60, timedelta(minutes=10))
-
-
-class NoSecretError(Exception):
-    """Without one anybody could call in the name of any phone."""
 
 
 @dataclass(frozen=True)
@@ -191,8 +188,7 @@ def create_app(desk: Desk | None = None) -> FastAPI:
             return
         configure_logging()
         settings, clock = UssdSettings(), SystemClock()
-        if settings.ussd_secret is None and not settings.in_development:
-            raise NoSecretError("Set USSD_SECRET.")
+        refuse_unsafe(settings)
         engine = build_engine(str(settings.database_url))
         app.state.desk = Desk(
             settings,

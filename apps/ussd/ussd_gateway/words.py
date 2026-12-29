@@ -127,6 +127,11 @@ WORDS = MappingProxyType(
             "We sent this code as often as we can for now. Look for our last SMS, or call us.",
             "Tumetuma msimbo huu mara zote zinazowezekana sasa. Tafuta SMS yetu, au tupigie.",
         ),
+        "refuse.elsewhere": (
+            "You cannot refuse a parcel in this menu yet. Say it to the rider or at the shop, or"
+            " call us.",
+            "Bado huwezi kukataa kifurushi hapa. Mwambie anayekileta au duka, au tupigie.",
+        ),
         "refuse.none": (
             "No parcel for this phone can be refused now.",
             "Hakuna kifurushi cha simu hii unachoweza kukataa sasa.",
@@ -217,6 +222,12 @@ WORDS = MappingProxyType(
         "sent.parcel": ("parcel news", "habari za kifurushi"),
         "sent.money": ("about a payment", "kuhusu malipo"),
         "sent.account": ("about your account", "kuhusu akaunti"),
+        "paid.elsewhere": (
+            "You cannot answer in this menu yet. Look in your own M-Pesa, then answer in"
+            " EasyLocker on the web, under Pay on delivery.",
+            "Bado huwezi kujibu hapa. Tazama M-Pesa yako, kisha ujibu kwenye EasyLocker mtandaoni:"
+            " Kulipa wakati wa kupokea.",
+        ),
         "paid.which": ("Who paid? Choose the parcel", "Nani amelipa? Chagua kifurushi"),
         "paid.more": ("More in EasyLocker on the web", "Zaidi kwenye EasyLocker mtandaoni"),
         "paid.none": (

@@ -3,6 +3,7 @@ from uuid import UUID
 
 from app.features.buyers.ports import RefusalReason
 from app.features.buyers.wiring import deciding
+from app.features.settings.queries import PHONE_MENU_TAKES_REFUSALS
 from ussd_gateway.flows.my_parcels import Mine, ask_which, mine, picked, still_mine
 from ussd_gateway.turn import Shown, Turn, chosen
 from ussd_gateway.words import Extra, Line
@@ -12,10 +13,16 @@ REASONS: tuple[RefusalReason, ...] = ("NOT_ORDERED", "CHANGED_MIND")
 
 
 def show(turn: Turn) -> Shown:
+    if not turn.is_on(PHONE_MENU_TAKES_REFUSALS):
+        return _elsewhere(turn)
     awaited = mine(turn, lambda parcel: parcel.is_awaited and not parcel.was_refused)
     if not awaited:
         return Shown((turn.say("refuse.none"), *turn.help()))
     return ask_which(turn, awaited, WHICH, _ask_why)
+
+
+def _elsewhere(turn: Turn) -> Shown:
+    return Shown((turn.say("refuse.elsewhere"), *turn.help()))
 
 
 def _ask_why(turn: Turn, parcel: Mine) -> Shown:
@@ -39,9 +46,12 @@ def _ask_why(turn: Turn, parcel: Mine) -> Shown:
 
 def _refuse(turn: Turn, typed: str) -> Shown:
     reason = REASONS[chosen(typed, len(REASONS))]
+    if not turn.is_on(PHONE_MENU_TAKES_REFUSALS):
+        return _elsewhere(turn)
     parcel = still_mine(turn, UUID(turn.facts["parcel"]))
     turn.once()
     deciding(turn.uow, turn.partners.buyers).refuse(parcel.id, reason, "own_phone")
+    turn.count_answer()
     done = f"{turn.facts['does']}.done"
     return Shown((turn.say(done, number=parcel.number), turn.say("refuse.sms")))
 

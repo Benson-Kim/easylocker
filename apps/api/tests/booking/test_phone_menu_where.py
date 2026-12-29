@@ -6,11 +6,13 @@ from datetime import timedelta
 
 import pytest
 from devdb.identity import done
-from devdb.phone_menu import PhoneMenu
+from devdb.phone_menu import SWITCHES, PhoneMenu
 from devdb.post import Post
 from devdb.road import another_code
 
 from app.features.messages.domain.wording import septets
+from app.shared.limits import Limit
+from app.shared.rate_limits import LocalRateLimiter
 
 BUYER = "+254712345678"
 WHERE, CODE, REFUSE = "Where is my parcel", "Send my code again", "I do not want it"
@@ -26,6 +28,8 @@ def post(trip) -> Post:
 
 @pytest.fixture
 def menu(trip, post) -> PhoneMenu:
+    for switch in SWITCHES:
+        trip.market.set(switch, value=True)
     return PhoneMenu(trip.market.service)
 
 
@@ -282,3 +286,58 @@ def test_what_is_no_answer_refuses_nothing(waiting, phone, query, typed) -> None
     question = choose(call, REFUSE)
     assert call.type(typed) == question
     assert query(REFUSALS) == []
+
+
+STAFF_TOLD = "SELECT count(*) FROM outbox WHERE payload->>'notice' = 'phone_menu_unusual'"
+
+
+def test_until_it_is_switched_on_nothing_that_is_final_is_done_here(
+    trip, waiting, menu, query
+) -> None:
+    call = menu.phone(BUYER).dial()
+    choose(call, REFUSE)
+    trip.market.set(SWITCHES[0], value=False, version=1)
+    assert "You cannot refuse a parcel in this menu yet" in call.type("1")
+    assert "You cannot refuse a parcel in this menu yet" in ask(menu.phone(BUYER), REFUSE)
+    assert query(REFUSALS) == []
+    assert trip.road.status(waiting) == "AT_POINT"
+
+
+def test_one_person_switches_it_off_and_two_switch_it_on(trip) -> None:
+    person = trip.market.operations
+    for switch in SWITCHES:
+        [shown] = [
+            item for item in done(person.get("/settings"))["items"] if item["name"] == switch
+        ]
+        assert (shown["value"], shown["needs_two_people"]) == (False, True)
+        alone = person.send("PUT", f"/settings/{switch}", {"version": 0, "value": True})
+        assert alone.json()["error"]["code"] == "second_person_needed"
+        trip.market.set(switch, value=True)
+        done(person.send("PUT", f"/settings/{switch}", {"version": 1, "value": False}))
+
+
+def test_staff_hear_once_an_hour_of_very_many_answers_and_calls(
+    trip, waiting, menu, query, monkeypatch
+) -> None:
+    limits = LocalRateLimiter(trip.clock)
+    counted = PhoneMenu(trip.market.service, limiter=limits)
+    monkeypatch.setattr("ussd_gateway.turn.MANY_ANSWERS", Limit("a", 1, timedelta(hours=1)))
+    another = trip.book()
+    call = counted.phone(BUYER).dial()
+    choose(call, REFUSE)
+    choose(call, ends(trip, another))
+    call.type("1")
+    assert query(STAFF_TOLD) == [(0,)]
+    call = counted.phone(BUYER).dial()
+    choose(call, REFUSE)
+    call.type("1")
+    [[told]] = query(STAFF_TOLD)
+    assert told > 0
+    monkeypatch.setattr("ussd_gateway.conversation.MANY_CALLS", Limit("c", 3, timedelta(hours=1)))
+    for n in range(6):
+        assert "EasyLocker" in counted.phone(f"+25471100000{n}").dial().screen
+    assert query(STAFF_TOLD) == [(told,)]
+    trip.clock.advance(timedelta(minutes=61))
+    for n in range(6):
+        counted.phone(f"+25471100000{n}").dial()
+    assert query(STAFF_TOLD) == [(told * 2,)]

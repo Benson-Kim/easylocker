@@ -703,6 +703,16 @@ TEMPLATES: Mapping[Kind, Template] = MappingProxyType(
                 " Haitumwi tena kwa sasa. Angalia inakotoka.",
             ],
         ),
+        Kind.PHONE_MENU_UNUSUAL: _t(
+            [
+                "EasyLocker: the phone menu has very many calls or answers, more than usual.",
+                " If nobody can explain them, switch off its refusals and payment answers.",
+            ],
+            [
+                "EasyLocker: menyu ya simu ina simu au majibu mengi kuliko kawaida.",
+                " Kama hakuna sababu, zima ukataaji na majibu ya malipo kwenye menyu.",
+            ],
+        ),
         Kind.TILL_CHANGED: _t(
             [
                 "EasyLocker: the number your buyers pay to was set or changed.",

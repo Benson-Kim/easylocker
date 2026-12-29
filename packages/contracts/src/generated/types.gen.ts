@@ -309,6 +309,7 @@ export type Kind =
   | "new_approver"
   | "way_in_searched"
   | "many_phone_checks"
+  | "phone_menu_unusual"
   | "answered_by_menu";
 
 /**

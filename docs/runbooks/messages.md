@@ -33,7 +33,7 @@ To change the secret: set the new one, restart, change the address at Africa's T
 | `code_for_hand_on` | The colleague who takes parcels over | When they are asked. One code for all of them |
 | `phone_on_hold`, `terms_will_change` | The person who works with the phone; whoever runs the shop | As it happens |
 | `emergency_admin`, `many_parcels`, `new_approver` | Everyone who can approve a colleague, not the person it is about. All are in `GET /staff-notices` too | At once, also at night |
-| `way_in_searched`, `many_phone_checks` | Everyone in operations and the administrators | At once, also at night, at most once an hour. After the second no more of these codes leave until the hour is over |
+| `way_in_searched`, `many_phone_checks`, `phone_menu_unusual` | Everyone in operations and the administrators | At once, also at night, at most once an hour. After the second no more of these codes leave until the hour is over |
 | `not_sent`, `do_not_send` | The recipient; everybody who runs the seller's account | When the recipient refuses a parcel before it was sent |
 | `other_collector` | Recipient | Each time they let somebody else collect |
 | `sign_in_code`, `password_changed`, `email_not_accepted`, `till_changed` | The person | As it happens |

@@ -8,6 +8,7 @@ from app.shared.uow import UnitOfWork
 from ussd_gateway.flows import start, step
 from ussd_gateway.gateway import Dialled
 from ussd_gateway.turn import NotAChoiceError, Partners, Shown, Turn
+from ussd_gateway.watch import MANY_CALLS, count_for_staff
 from ussd_gateway.words import WORDS, screen
 
 logger = logging.getLogger(__name__)
@@ -33,6 +34,7 @@ class Conversation:
         session = self._open(dialled)
         turn = Turn(self._uow, session, self._partners)
         if session.answer is None:
+            count_for_staff(self._uow, self._partners.limiter, MANY_CALLS)
             return self._show(turn, start(turn), dialled.text)
         if session.has_ended:
             return session

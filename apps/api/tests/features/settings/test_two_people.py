@@ -27,6 +27,8 @@ NEW = {
     "messages.take_over_minutes": 1440,
     "messages.expected_after_days": 14,
     "messages.closed_days": "12-25 12-26 12-27",
+    "phone_menu.takes_refusals": True,
+    "phone_menu.takes_payment_answers": True,
     "pickup.more_time_times": 3,
     "pickup.more_time_hours": 48,
 }

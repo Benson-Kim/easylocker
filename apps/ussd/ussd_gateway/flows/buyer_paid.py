@@ -8,6 +8,7 @@ from app.features.pay_on_delivery.commands.answering import Answer
 from app.features.pay_on_delivery.domain.record import CodStatus, ConfirmedBy
 from app.features.pay_on_delivery.queries import PaymentCard
 from app.features.pay_on_delivery.wiring import answering, pay_on_delivery_queries
+from app.features.settings.queries import PHONE_MENU_TAKES_PAYMENT_ANSWERS
 from app.partners.messages import money_in_words, tell_answered_by_menu
 from app.shared.access import Permission
 from app.shared.errors import Conflict
@@ -41,7 +42,13 @@ def _number(card: PaymentCard) -> str:
     return card.tracking_number[-DIGITS:]
 
 
+def _elsewhere(turn: Turn) -> Shown:
+    return Shown((turn.say("paid.elsewhere"), *turn.help()))
+
+
 def ask_which(turn: Turn) -> Shown:
+    if not turn.is_on(PHONE_MENU_TAKES_PAYMENT_ANSWERS):
+        return _elsewhere(turn)
     queries, paging = pay_on_delivery_queries(turn.uow.session), PageRequest(LISTED + 1)
     claims = [
         card
@@ -99,6 +106,8 @@ def _answer(turn: Turn, typed: str) -> Shown:
     """The version is the one that was on the screen, so nobody answers what they did not see."""
     if typed.strip() not in {CAME, DID_NOT_COME}:
         raise NotAChoiceError
+    if not turn.is_on(PHONE_MENU_TAKES_PAYMENT_ANSWERS):
+        return _elsewhere(turn)
     came = typed.strip() == CAME
     person, card = _card(turn, UUID(turn.facts["parcel"]), UUID(turn.facts["seller"]))
     turn.once()
@@ -109,6 +118,7 @@ def _answer(turn: Turn, typed: str) -> Shown:
     else:
         answering(own).dispute(answer)
     tell_answered_by_menu(own, card.seller_id, card.parcel_id, _amount(card), came=came)
+    turn.count_answer()
     done = "paid.came" if came else "paid.did_not_come"
     return Shown((turn.say(done, amount=_amount(card), parcel=_number(card)),))
 

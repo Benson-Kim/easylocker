@@ -7,9 +7,12 @@ from zoneinfo import ZoneInfo
 from app.features.buyers.wiring import BuyerPartners
 from app.features.messages.wiring import Language, MessagePartners, contact_now, in_words
 from app.features.phone_menu.wiring import MenuSession
+from app.features.settings.domain.registry import SettingKey
+from app.features.settings.queries import SqlSettingValues
 from app.shared.limits import RateLimiter
 from app.shared.secret import Secret
 from app.shared.uow import UnitOfWork
+from ussd_gateway.watch import MANY_ANSWERS, count_for_staff
 from ussd_gateway.words import Extra, Line, say
 
 ZONE = ZoneInfo("Africa/Nairobi")
@@ -67,6 +70,13 @@ class Turn:
     def once(self) -> None:
         """Before the one effect of a call."""
         self.session.commit()
+
+    def is_on(self, switch: SettingKey[bool]) -> bool:
+        """Asked again before the effect: it can be switched off in the middle of a call."""
+        return SqlSettingValues(self.uow.session).value(switch, self.uow.context.now())
+
+    def count_answer(self) -> None:
+        count_for_staff(self.uow, self.partners.limiter, MANY_ANSWERS)
 
 
 class NotAChoiceError(Exception):

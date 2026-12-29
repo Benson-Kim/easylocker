@@ -59,7 +59,7 @@ class SettingCommands:
 
     def change(self, command: ChangeSetting) -> SettingChange:
         self.permit()
-        if known(command.name).needs_two:
+        if known(command.name).takes_two(command.value):
             raise Conflict(
                 "Two people change this setting. Ask for it, and a colleague agrees.",
                 code="second_person_needed",

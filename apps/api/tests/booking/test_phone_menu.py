@@ -6,7 +6,7 @@ from datetime import timedelta
 
 import pytest
 from devdb.identity import done
-from devdb.phone_menu import PATH, SECRET, PhoneMenu
+from devdb.phone_menu import PATH, SECRET, SWITCHES, PhoneMenu
 from devdb.post import Post
 from devdb.written import logged, without_random
 
@@ -21,6 +21,8 @@ CALLS = "SELECT count(*), count(*) FILTER (WHERE committed) FROM ussd_session"
 
 @pytest.fixture
 def menu(counter) -> PhoneMenu:
+    for switch in SWITCHES:
+        counter.market.set(switch, value=True)
     return PhoneMenu(counter.market.service)
 
 
@@ -352,3 +354,16 @@ def test_a_closed_payment_is_not_offered(counter, seller) -> None:
     done(counter.answer(parcel, "confirm"))
     call = seller.dial()
     assert "No buyer says" in call.type(item(call, "says they paid"))
+
+
+def test_until_it_is_switched_on_no_seller_lets_a_parcel_go_here(
+    counter, menu, seller, query
+) -> None:
+    claimed(counter)
+    call = seller.dial()
+    call.type(item(call, "says they paid"))
+    counter.market.set(SWITCHES[1], value=False, version=1)
+    assert "answer in EasyLocker on the web" in call.type("1")
+    call = seller.dial()
+    assert "answer in EasyLocker on the web" in call.type(item(call, "says they paid"))
+    assert query(CLAIM) == [("CLAIMED_PAID", None)]
