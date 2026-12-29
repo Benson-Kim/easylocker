@@ -2,7 +2,7 @@ import logging
 from collections import Counter
 from collections.abc import Callable, Collection, Mapping
 from dataclasses import asdict, dataclass, fields
-from datetime import datetime, timedelta
+from datetime import datetime
 from decimal import Decimal
 from typing import Any
 from uuid import UUID, uuid4
@@ -43,12 +43,7 @@ from app.features.parcels.domain.values import (
 )
 from app.features.parcels.ports import (
     PhoneAlreadySavedError,
-    PlaceLost,
-    PlaceNews,
-    PutBackParcel,
     QuoteAlreadyBookedError,
-    RefusedParcel,
-    SealedParcel,
     Sellers,
     TrackingNumberTakenError,
 )
@@ -62,7 +57,6 @@ from app.features.parcels.tables import (
 )
 from app.shared.database import Base
 from app.shared.errors import StaleVersion
-from app.shared.logs import log_event
 from app.shared.request_context import RequestContext
 from app.shared.scope import Scope
 from app.shared.sensitive import refuse_sensitive
@@ -740,55 +734,3 @@ class SqlSellerRecords:
             up_to=RAISE_AFTER_DELIVERED,
         )
         return SellerRecord(self._sellers.in_good_standing_since(seller_id), delivered)
-
-
-class LoggedNotices:
-    """For development. The log says that a seller would have been told, and which one."""
-
-    def place_lost(self, notice: PlaceLost, *, message_id: UUID, timeout: timedelta) -> None:
-        log_event(
-            logger,
-            logging.INFO,
-            "seller_notice.place_lost",
-            message_id=str(message_id),
-            seller_id=str(notice.seller_id),
-            parcel_id=str(notice.parcel_id),
-        )
-
-    def place_news(self, news: PlaceNews, *, message_id: UUID, timeout: timedelta) -> None:
-        log_event(
-            logger,
-            logging.INFO,
-            "recipient_notice.place_news",
-            message_id=str(message_id),
-            parcel_id=str(news.parcel_id),
-            is_back=news.collect_by is not None,
-        )
-
-    def refused(self, notice: RefusedParcel, *, message_id: UUID, timeout: timedelta) -> None:
-        log_event(
-            logger,
-            logging.INFO,
-            "parcel_notice.refused",
-            message_id=str(message_id),
-            seller_id=str(notice.seller_id),
-            parcel_id=str(notice.parcel_id),
-        )
-
-    def sealed(self, notice: SealedParcel, *, message_id: UUID, timeout: timedelta) -> None:
-        log_event(
-            logger,
-            logging.INFO,
-            "recipient_notice.sealed",
-            message_id=str(message_id),
-            parcel_id=str(notice.parcel_id),
-        )
-
-    def put_back(self, notice: PutBackParcel, *, message_id: UUID, timeout: timedelta) -> None:
-        log_event(
-            logger,
-            logging.INFO,
-            "recipient_notice.put_back",
-            message_id=str(message_id),
-            parcel_id=str(notice.parcel_id),
-        )

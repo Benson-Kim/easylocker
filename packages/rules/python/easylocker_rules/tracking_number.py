@@ -8,6 +8,8 @@ RANDOM_DIGITS = 12
 
 _FORMAT = re.compile(rf"[0-9]{{{RANDOM_DIGITS + 1}}}")
 _SEPARATORS = re.compile(r"[ -]")
+_GROUP = re.compile(r"[0-9]+")
+_BETWEEN_GROUPS = re.compile(r"[ \r\n-]{1,3}")
 
 _DAMM = (
     (0, 3, 1, 7, 5, 9, 8, 6, 4, 2),
@@ -45,3 +47,21 @@ def parse_tracking_number(text: str) -> str | None:
     if not _FORMAT.fullmatch(compact) or _damm(compact) != 0:
         return None
     return compact
+
+
+def find_tracking_number(text: str) -> str | None:
+    """The one tracking number in a pasted message. None when there is none, or more than one."""
+    require_string(text)
+    cleaned = clean_pasted(text)
+    groups = list(_GROUP.finditer(cleaned))
+    found = set()
+    for first, start in enumerate(groups):
+        digits, end = start.group(), start.end()
+        for group in groups[first + 1 :]:
+            joined = _BETWEEN_GROUPS.fullmatch(cleaned, end, group.start())
+            if len(digits) > RANDOM_DIGITS or joined is None:
+                break
+            digits, end = digits + group.group(), group.end()
+        if _FORMAT.fullmatch(digits) and _damm(digits) == 0:
+            found.add(digits)
+    return found.pop() if len(found) == 1 else None

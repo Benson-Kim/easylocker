@@ -98,7 +98,7 @@ class Door:
             self.told.append(notice)
 
         sender = type("Told", (), {"refused": staticmethod(heard)})()
-        consumers = Consumers(recipient_consumers(PARCEL_PARTNERS, lambda: sender))
+        consumers = Consumers(recipient_consumers(PARCEL_PARTNERS, lambda uow: sender))
         transactions = self.trip.market.service.kernel.transactions
         worker = LaneWorker(transactions, consumers, self.trip.clock, lane=Lane.MESSAGE)
         while worker.deliver_next():
@@ -187,17 +187,13 @@ def test_a_second_record_does_not_talk_the_doubt_away_and_tells_nobody_twice(doo
 def test_the_buyer_hears_of_it_and_how_to_object(door) -> None:
     door.refuse(door.parcel())
     [notice] = door.messages()
-    assert "written down as refused by you" in notice.for_recipient
-    assert "call us before" in notice.for_recipient
-    assert "comes back to you" in notice.for_seller
+    assert (notice.reason, notice.in_doubt) == ("NOT_ORDERED", False)
 
 
 def test_a_seller_is_not_promised_a_parcel_that_is_still_in_doubt(door) -> None:
     door.refuse(door.parcel(), at=AWAY)
     [notice] = door.messages()
-    assert "comes back" not in notice.for_seller
-    assert "ask the buyer" in notice.for_seller
-    assert "goes back" not in notice.for_recipient
+    assert notice.in_doubt is True
 
 
 def test_a_refusal_the_buyer_denies_waits_for_a_person_who_lets_it_go_out_again(door) -> None:

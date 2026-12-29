@@ -18,14 +18,14 @@ class Told:
     def __init__(self, trip):
         self.trip, self.sent = trip, []
 
-    def refused(self, notice, *, message_id, timeout):
+    def refused(self, notice, *, event_id):
         self.sent.append(notice)
 
     sealed = put_back = refused
 
     def deliver(self):
         transactions = self.trip.market.service.kernel.transactions
-        consumers = Consumers(recipient_consumers(PARCEL_PARTNERS, lambda: self))
+        consumers = Consumers(recipient_consumers(PARCEL_PARTNERS, lambda uow: self))
         worker = LaneWorker(transactions, consumers, self.trip.clock, lane=Lane.MESSAGE)
         while worker.deliver_next():
             pass
@@ -74,8 +74,6 @@ def test_both_sides_hear_that_it_was_refused(trip, told) -> None:
     refuse(trip.shop, parcel)
     [notice] = told.deliver()
     assert (str(notice.parcel_id), notice.reason) == (parcel, "NOT_ORDERED")
-    assert "not what they ordered" in notice.for_seller
-    assert "If you did not refuse it" in notice.for_recipient
 
 
 def test_a_shop_that_lies_about_a_refusal_does_not_stop_the_buyer(trip) -> None:
@@ -147,7 +145,7 @@ def test_sealed_goods_are_announced_before_they_are_sent(trip, told) -> None:
     parcel = done(trip.seller.send("POST", "/parcels", body))["id"]
 
     [notice] = told.deliver()
-    assert "cosmetics" in notice.text
+    assert notice.goods == "COSMETICS"
     assert seen(trip, parcel)["sealed_goods"] == "COSMETICS"
 
 

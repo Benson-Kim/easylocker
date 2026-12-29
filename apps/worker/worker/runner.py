@@ -21,7 +21,7 @@ logger = logging.getLogger("worker.runner")
 
 THREADS: Mapping[Lane, int] = {
     Lane.UNLOCK: 2,
-    Lane.CODE: 2,
+    Lane.CODE: 4,
     Lane.PAYMENT: 2,
     Lane.MESSAGE: 4,
     Lane.BULK: 1,

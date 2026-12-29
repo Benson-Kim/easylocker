@@ -15,6 +15,8 @@ ACCESS_RULE = "access_rule"
 PUBLIC = "public"
 SIGNED_IN = "signed_in"
 DEVICE = "device"
+BUYER = "buyer"
+PROVIDER = "provider"
 EXPECTED_ORGANISATION = "X-Expected-Organisation"
 
 
@@ -79,6 +81,21 @@ def signed_by_a_device() -> Any:
         return None
 
     return _declared(check, DEVICE)
+
+
+def by_an_opened_parcel(check: Callable[..., Any]) -> Any:
+    """For whoever opened one parcel without an account. check finds their visit, or refuses the
+    request before its body is read. The feature says what each visit may see."""
+    return _declared(check, BUYER)
+
+
+def called_by_a_provider() -> Any:
+    """As above, for a company that sends us reports."""
+
+    def check() -> None:
+        return None
+
+    return _declared(check, PROVIDER)
 
 
 def access_rule(dependency: object) -> str | None:

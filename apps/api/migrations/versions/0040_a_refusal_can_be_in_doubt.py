@@ -1,14 +1,14 @@
 """A refusal is one thing whoever writes it down, and a person can be asked whether it is true
 
-Revision ID: 0038
-Revises: 0037
+Revision ID: 0040
+Revises: 0039
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0038"
-down_revision = "0037"
+revision = "0040"
+down_revision = "0039"
 branch_labels = None
 depends_on = None
 
@@ -19,9 +19,9 @@ KINDS = (
     " 'wrong_device', 'after_terminal', 'wrong_state', 'bad_time', 'quarantined', 'unconfirmed',"
     " 'contents_unknown', 'sequence_gap', 'missing_events', 'put_back', 'collected_after_cancel',"
     " 'code_locked', 'standing_still', 'phone_on_hold', 'left_with_parcels', 'rider_silent',"
-    " 'released_in_fault', 'not_found_at_shop', 'shop_problem'"
+    " 'released_in_fault', 'message_not_delivered', 'not_found_at_shop', 'shop_problem'"
 )
-ONE_TASK = "'code_locked', 'standing_still', 'not_found_at_shop', 'shop_problem'"
+ONE_TASK = "'code_locked', 'standing_still', 'message_not_delivered', 'not_found_at_shop', 'shop_problem'"
 NEW_KIND = "'refusal_in_doubt'"
 ONE_TASK_INDEX = "uq_custody_exception_one_task"
 

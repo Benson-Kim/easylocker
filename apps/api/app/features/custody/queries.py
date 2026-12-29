@@ -306,6 +306,7 @@ def open_tasks_about_parcels(session: Session, after: UUID | None, limit: int) -
     kinds = (
         ExceptionKind.CODE_LOCKED.value,
         ExceptionKind.STANDING_STILL.value,
+        ExceptionKind.MESSAGE_NOT_DELIVERED.value,
         ExceptionKind.NOT_FOUND_AT_SHOP.value,
         ExceptionKind.REFUSAL_IN_DOUBT.value,
     )
@@ -350,3 +351,15 @@ def was_at(session: Session, parcel_id: UUID, location_id: UUID) -> bool:
         ),
     )
     return session.scalars(within(at.limit(1), row, EVERYWHERE)).first() is not None
+
+
+def is_arrival_in_doubt(session: Session, parcel_id: UUID) -> bool:
+    """Somebody looks into a hand-off of this parcel that only the one who gave it away told us
+    of."""
+    row = CustodyExceptionRow
+    task = select(row.id).where(
+        row.parcel_id == parcel_id,
+        row.kind == ExceptionKind.UNCONFIRMED.value,
+        row.status != ExceptionStatus.RESOLVED.value,
+    )
+    return session.scalar(within(task, row, EVERYWHERE).limit(1)) is not None

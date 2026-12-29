@@ -149,7 +149,7 @@ def told_lost(crew):
         def place_lost(self, notice, **_):
             sent.append(str(notice.parcel_id))
 
-    consumers = Consumers(parcel_consumers(PARCEL_PARTNERS, Notices))
+    consumers = Consumers(parcel_consumers(PARCEL_PARTNERS, lambda uow: Notices()))
     transactions = crew.world.kernel.transactions
     worker = LaneWorker(transactions, consumers, crew.world.clock, lane=Lane.MESSAGE)
     while worker.deliver_next():

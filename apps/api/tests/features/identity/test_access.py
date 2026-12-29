@@ -10,7 +10,7 @@ from fastapi.routing import APIRoute
 from app.features.identity.domain.roles import RULES, OrganisationKind, Role, access_of
 from app.main import FEATURE_ROUTERS
 from app.shared.access import Permission
-from app.shared.http.access import DEVICE, PUBLIC, SIGNED_IN, access_rule
+from app.shared.http.access import BUYER, DEVICE, PROVIDER, PUBLIC, SIGNED_IN, access_rule
 
 ROUTES = {
     "POST /sign-in/password": PUBLIC,
@@ -154,14 +154,34 @@ ROUTES = {
     "GET /approvals/{approval_id}": "approvals.decide",
     "POST /approvals/{approval_id}/approve": "approvals.decide",
     "POST /approvals/{approval_id}/decline": "approvals.decide",
+    "POST /my-parcel/open": PUBLIC,
+    "POST /my-parcel/link": PUBLIC,
+    "POST /my-parcel/leave": PUBLIC,
+    "GET /my-parcel": PUBLIC,
+    "POST /my-parcel/digits": BUYER,
+    "GET /my-parcel/glimpse": BUYER,
+    "GET /my-parcel/parcel": BUYER,
+    "POST /my-parcel/accept": BUYER,
+    "GET /my-parcel/code": BUYER,
+    "POST /my-parcel/code": BUYER,
+    "POST /parcels/{parcel_id}/buyer-links": "parcels.book",
     "GET /parcels/{parcel_id}/access-grants": "access_grants.manage",
     "POST /access-grants/{grant_id}/resend": "access_grants.manage",
     "POST /access-grants/{grant_id}/replace": "access_grants.manage",
     "POST /parcels/{parcel_id}/collect-code/resend": "access_grants.resend_own",
+    "GET /parcels/{parcel_id}/messages": "messages.read",
+    "GET /messages": "messages.read",
+    "GET /messages/summary": "messages.read",
+    "POST /message-reports/{provider}/{secret}": PROVIDER,
+    "GET /recipient/contact": PUBLIC,
 }
 """Who may call each route. A new route is added here, so its rule is a decision someone made."""
 
-GUARDED = [route for route, rule in ROUTES.items() if rule not in {PUBLIC, SIGNED_IN, DEVICE}]
+GUARDED = [
+    route
+    for route, rule in ROUTES.items()
+    if rule not in {PUBLIC, SIGNED_IN, DEVICE, PROVIDER, BUYER}
+]
 
 
 def rules_of(dependant: Dependant) -> Iterator[str]:
@@ -204,7 +224,8 @@ def path_for(route: str, person) -> tuple[str, str]:
 
 
 def test_nobody_gets_in_without_signing_in(service, admin) -> None:
-    for route in (route for route, rule in ROUTES.items() if rule != PUBLIC):
+    """A provider that is not one finds nothing at its address."""
+    for route in (route for route, rule in ROUTES.items() if rule not in {PUBLIC, PROVIDER}):
         method, path = path_for(route, admin)
         for token in (None, "x" * 43):
             response = service.send(method, path, {} if method != "GET" else None, token=token)

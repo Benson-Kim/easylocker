@@ -7,6 +7,7 @@
 | Armed | A grant whose verifier a device has acknowledged, so the device can check the code offline |
 | Capacity hold | A reserved or occupied place for a parcel at a location or in a compartment |
 | Activation request | One person's request to open a location whose records do not exist yet. Another person decides |
+| Buyer visit | One browser of somebody without an account, open on one parcel. `link` sees that a parcel exists, `reader` opened the seller's link first, `owner` gave the number and the last digits. It never proves that somebody holds the phone |
 | Carrier | An organisation that moves parcels with its own riders, vehicles or desks |
 | Case | A support record about one parcel, with a reference the customer is given |
 | Claim | A request for compensation for a lost or damaged parcel, decided through a case |
@@ -34,6 +35,7 @@
 | Leg | One stage of a parcel's journey between two holders |
 | Location | A point, desk, hub or locker |
 | Manifest | A list of parcels handed from one holder to another in one go, with a count and a discrepancy list |
+| Message | One text to one person about one cause, with each try to send it and what became of it |
 | Offline cap | The longest a verifier may remain valid on a device without contact |
 | Operator | The platform company |
 | Organisation | A seller, carrier, point host, site host or the operator |

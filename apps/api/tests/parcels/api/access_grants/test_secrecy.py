@@ -1,15 +1,11 @@
-import io
 import logging
 from contextlib import suppress
-from datetime import timedelta
-from uuid import UUID, uuid4
+from uuid import UUID
 
 import pytest
-from devdb.callers import TEST_KEYS
 from devdb.written import without_random
 
-from app.features.access_grants.adapters import ConsoleCodeNotifier, PlatformSigner
-from app.features.access_grants.consumers import NoCodeNotifier, delivery_from_settings
+from app.features.access_grants.adapters import PlatformSigner
 from app.features.access_grants.wiring import issuing
 from app.shared.errors import AppError
 
@@ -85,36 +81,6 @@ def test_the_code_is_sent_again_unchanged_when_the_provider_fails(parcel, codes,
     codes.deliver()
 
     assert inbox.codes == [codes.code_of(codes.live(record, "collect"))]
-
-
-class Terminal(io.StringIO):
-    def isatty(self) -> bool:
-        return True
-
-
-def test_the_console_shows_a_code_only_to_a_person(parcel, codes, inbox, caplog) -> None:
-    caplog.set_level(logging.DEBUG)
-    record = parcel("AT_POINT")
-    codes.follow(record)
-    codes.deliver()
-    ((_, message),) = inbox.messages
-    seen, piped = Terminal(), io.StringIO()
-    for output in (seen, piped):
-        ConsoleCodeNotifier(output).send(message, message_id=uuid4(), timeout=timedelta(seconds=1))
-
-    assert message.code.reveal() in seen.getvalue()
-    assert piped.getvalue() == ""
-    assert message.code.reveal() not in without_random(caplog.text)
-
-
-def test_a_worker_without_a_provider_does_not_start(monkeypatch) -> None:
-    """Codes would be made and never arrive."""
-    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://app:x@localhost/x")
-    for name, value in {**TEST_KEYS, "environment": "production"}.items():
-        monkeypatch.setenv(name.upper(), value)
-    delivery_from_settings.cache_clear()
-    with pytest.raises(NoCodeNotifier):
-        delivery_from_settings()
 
 
 def test_the_signer_names_its_public_key() -> None:

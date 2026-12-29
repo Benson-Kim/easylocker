@@ -10,8 +10,6 @@ import pytest
 from devdb.identity import done, moment, refusal
 from devdb.written import without_random
 
-from app.features.pay_on_delivery.adapters import LoggedPaymentNotices
-from app.features.pay_on_delivery.consumers import NoPaymentNotices, notices_from_settings
 from app.features.pay_on_delivery.ports import RecipientUpdate, SellerReminder
 
 REFUSED = ("CONFLICT", "WRONG_STATE")
@@ -516,32 +514,13 @@ def test_a_confirmation_and_a_hand_over_at_once_never_release_unpaid(counter) ->
         assert (status_of(counter, parcel) == "DELIVERED") is (outcome == APPLIED)
 
 
-def test_no_phone_till_or_amount_reaches_the_log_or_the_outbox(counter, query, caplog) -> None:
-    parcel = claimed(counter)
+def test_no_phone_till_or_amount_reaches_the_outbox_or_a_repr(counter, query) -> None:
+    claimed(counter)
     counter.after(minutes=15)
     notices = counter.messages()
-    caplog.set_level("INFO")
-    for notice in notices:
-        send = (
-            LoggedPaymentNotices().remind_seller
-            if isinstance(notice, SellerReminder)
-            else LoggedPaymentNotices().update_recipient
-        )
-        send(notice, message_id=uuid4(), timeout=timedelta(seconds=1))
-    written = str([vars(record) for record in caplog.records])
     kept = str(query("SELECT payload FROM outbox")) + str(query("SELECT snapshot FROM audit_entry"))
 
     assert len(notices) == 2
-    assert parcel in written
-    for text in (written, kept, repr(notices)):
+    for text in (kept, repr(notices)):
         assert "55501" not in without_random(text)
         assert "712345678" not in text
-
-
-def test_a_deployment_without_a_message_provider_does_not_start(monkeypatch) -> None:
-    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://app:x@localhost/x")
-    monkeypatch.setenv("ENVIRONMENT", "production")
-    notices_from_settings.cache_clear()
-    with pytest.raises(NoPaymentNotices):
-        notices_from_settings()
-    notices_from_settings.cache_clear()

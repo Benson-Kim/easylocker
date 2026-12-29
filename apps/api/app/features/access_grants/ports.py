@@ -230,8 +230,7 @@ class GrantRules(Protocol):
 
 @dataclass(frozen=True)
 class CodeMessage:
-    """What the notifier turns into a text. It finds the holder's address itself, and never keeps
-    the rendered text."""
+    """What a text is made of. Whoever makes it never keeps it."""
 
     holder: CodeHolder
     purpose: GrantPurpose
@@ -247,9 +246,15 @@ class CodeMessage:
 
 
 class CodeNotifier(Protocol):
-    def send(self, message: CodeMessage, *, message_id: UUID, timeout: timedelta) -> None: ...
+    """Joins a transaction and sends after it. It opens the code at the moment of sending, through
+    Delivering, and finds the holder's address itself."""
 
-    def tell_locked(self, parcel_id: UUID, *, message_id: UUID, timeout: timedelta) -> None:
+    def code_ready(self, grant_id: UUID, *, event_id: UUID) -> None: ...
+
+    def bundle_ready(self, bundle: UUID, *, event_id: UUID) -> None:
+        """To the colleague who takes over parcels: one code for all of them."""
+
+    def locked(self, parcel_id: UUID, *, event_id: UUID) -> None:
         """To the recipient: somebody typed wrong codes, support will call, no time is lost."""
 
 

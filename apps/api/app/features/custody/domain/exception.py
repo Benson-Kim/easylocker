@@ -30,6 +30,7 @@ class ExceptionKind(str, Enum):
     LEFT_WITH_PARCELS = "left_with_parcels"
     RIDER_SILENT = "rider_silent"
     RELEASED_IN_FAULT = "released_in_fault"
+    MESSAGE_NOT_DELIVERED = "message_not_delivered"
     NOT_FOUND_AT_SHOP = "not_found_at_shop"
     SHOP_PROBLEM = "shop_problem"
     REFUSAL_IN_DOUBT = "refusal_in_doubt"

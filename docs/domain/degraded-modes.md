@@ -26,7 +26,7 @@ Objective: 99% of valid codes release on the first attempt, with or without netw
 | N or C | Code verified on the device from armed grants; event stored | Handover of parcels whose grants were never armed on that device; pay-at-handover | Sync; grants for expected parcels are pushed ahead of arrival to avoid this |
 | P | As above on battery | Locker pickup after the battery is flat | Staff release under dual control with identity check, logged (I26) |
 | M | All prepaid handovers | Parcels with a fee or pay-on-delivery due: "payment pending", deadline paused | Status query; second payment path. For pay-on-delivery the seller confirms what they see in their till, or waives; the pause begins 15 minutes after the recipient says they paid. The device is sent the recipient's code once the seller has answered, so a device that is offline by then cannot hand over |
-| S | Recipient fetches the code by USSD, or support reads identity questions and resends | — | Second provider |
+| S | Two people of support release the parcel after identity questions (USSD is not built) | Pickup without a code | Second provider |
 | D (recipient has no phone to hand) | Code written down; named proxy with ID at a staffed point | Unattended pickup without the code | Support-assisted path |
 | D (releasing device dead) | Another paired device; paper manifest at a staffed point | Locker with a dead controller | Maintenance ticket; service access |
 
@@ -65,11 +65,14 @@ Objective: 95% of codes reach the recipient within 2 minutes.
 
 | Lost | Behaviour |
 |---|---|
-| One SMS provider, or silent drops | Failover when the delivery report is missing or failed at the deadline; the same code is valid either way |
-| Both providers | Code retrievable by USSD; shown on the seller's portal to pass on; support can read it after identity questions |
+| One SMS provider, or silent drops | The second provider sends the same code when the first refuses, does not answer, or has sent no report after `messages.code_report_seconds` (90). A provider rests a minute after three faults of its own in a row. When fewer than half of its last messages arrived it goes last for 15 minutes |
+| Both providers | The message waits and is tried again at least every few minutes, for as long as its code works. After `messages.alarm_after_minutes` (5) there is an alarm and `/messages/summary` says since when nothing gets out. No parcel expires while its recipient has not heard of its code, for at most `grants.locked_holds_hours`, and once they hear they have `pickup.minimum_notice_hours`. Support never reads a code aloud: two people release the parcel. By USSD: not built |
+| The message reached nobody, or nobody knows whether a code did | A task `message_not_delivered` for support, with a last moment (`messages.take_over_minutes`). It ends by itself when a later message arrives |
 | C | Queued in the outbox |
 
 Budget: a code with no delivery report from any provider and no retrieval before the first handover attempt.
+
+A report is a claim of the provider. One that says "delivered" and lies is not noticed by the server. Send test messages to phones of our own on each network, every day.
 
 ## 6. Track
 

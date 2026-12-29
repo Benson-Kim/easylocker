@@ -1,6 +1,6 @@
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from decimal import Decimal
 from typing import Literal, Protocol
 from uuid import UUID
@@ -21,7 +21,7 @@ from app.features.parcels.domain.parcel import Parcel
 from app.features.parcels.domain.quote import ChosenOption, LegPlan
 from app.features.parcels.domain.record import ParcelRecord
 from app.features.parcels.domain.saved_recipient import SavedRecipient
-from app.features.parcels.domain.sealed_goods import NAMES, SealedGoods
+from app.features.parcels.domain.sealed_goods import SealedGoods
 from app.features.parcels.domain.seller_limits import SellerRecord
 from app.features.parcels.domain.values import Destination, DestinationKind, TrackingNumber
 from app.shared.scope import Scope
@@ -264,10 +264,9 @@ class PlaceLost:
 
 
 class SellerNotices(Protocol):
-    def place_lost(self, notice: PlaceLost, *, message_id: UUID, timeout: timedelta) -> None: ...
+    """Joins a transaction and sends after it."""
 
-
-KENYA = timezone(timedelta(hours=3))
+    def place_lost(self, notice: PlaceLost, *, event_id: UUID) -> None: ...
 
 
 @dataclass(frozen=True)
@@ -280,20 +279,6 @@ class PlaceNews:
     phone: Secret = field(repr=False)
     place: str
     collect_by: datetime | None
-
-    @property
-    def text(self) -> str:
-        if self.collect_by is None:
-            return (
-                f"{self.place} may not be able to give you parcel {self.tracking_number} at the"
-                " moment. Ask there before you go. Your time to collect it stands still until we"
-                " write again."
-            )
-        until = self.collect_by.astimezone(KENYA)
-        return (
-            f"You can collect parcel {self.tracking_number} from {self.place} again, until"
-            f" {until:%d %b %H:%M}."
-        )
 
 
 @dataclass(frozen=True)
@@ -309,35 +294,6 @@ class RefusedParcel:
     until: datetime
     at_a_door: bool
 
-    @property
-    def for_seller(self) -> str:
-        if self.in_doubt:
-            return (
-                f"We were told that the buyer did not take parcel {self.tracking_number}. We ask"
-                " the buyer before anything happens to it."
-            )
-        said = {
-            "NOT_ORDERED": ": it is not what they ordered",
-            "DAMAGED": ": it is damaged",
-            "CHANGED_MIND": ": they do not want it any more",
-            "NOT_SAID": "",
-        }[self.reason]
-        return f"The buyer did not take parcel {self.tracking_number}{said}. It comes back to you."
-
-    @property
-    def for_recipient(self) -> str:
-        wrote = f"Parcel {self.tracking_number} was written down as refused by you"
-        if self.in_doubt:
-            return (
-                f"{wrote}. If you did not refuse it, call us. It goes nowhere until we have asked."
-            )
-        until = self.until.astimezone(KENYA)
-        what = "call us" if self.at_a_door else "collect it with your code or call us"
-        return (
-            f"{wrote}, and goes back to its seller. If you did not refuse it, {what} before"
-            f" {until:%H:%M}."
-        )
-
 
 @dataclass(frozen=True)
 class SealedParcel:
@@ -345,14 +301,6 @@ class SealedParcel:
     tracking_number: str
     phone: Secret = field(repr=False)
     goods: SealedGoods
-
-    @property
-    def text(self) -> str:
-        return (
-            f"Parcel {self.tracking_number} is booked for you as {NAMES[self.goods]}, which stay"
-            " sealed until you have paid. You can refuse it unopened. If that is not what you"
-            " ordered, tell the seller before it is sent."
-        )
 
 
 @dataclass(frozen=True)
@@ -363,27 +311,18 @@ class PutBackParcel:
     tracking_number: str
     phone: Secret = field(repr=False)
 
-    @property
-    def text(self) -> str:
-        return (
-            f"Whoever delivered parcel {self.tracking_number} says that you gave it back. We are"
-            " looking into it. If you still have it, or never gave it back, call us now."
-        )
-
 
 class RecipientNotices(Protocol):
-    def put_back(self, notice: PutBackParcel, *, message_id: UUID, timeout: timedelta) -> None: ...
+    """Joins a transaction and sends after it."""
 
-    def refused(self, notice: RefusedParcel, *, message_id: UUID, timeout: timedelta) -> None:
+    def put_back(self, notice: PutBackParcel, *, event_id: UUID) -> None: ...
+
+    def refused(self, notice: RefusedParcel, *, event_id: UUID) -> None:
         """To both of them."""
 
-    def sealed(self, notice: SealedParcel, *, message_id: UUID, timeout: timedelta) -> None: ...
+    def sealed(self, notice: SealedParcel, *, event_id: UUID) -> None: ...
 
-    def place_news(self, news: PlaceNews, *, message_id: UUID, timeout: timedelta) -> None: ...
-
-
-class ParcelNotices(SellerNotices, RecipientNotices, Protocol):
-    """What one provider has to be able to send."""
+    def place_news(self, news: PlaceNews, *, event_id: UUID) -> None: ...
 
 
 @dataclass(frozen=True)

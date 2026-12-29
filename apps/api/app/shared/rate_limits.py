@@ -5,6 +5,7 @@ import threading
 from collections import OrderedDict, deque
 from collections.abc import Callable
 from datetime import datetime, timedelta
+from typing import TypeVar
 from uuid import uuid4
 
 from redis import Redis
@@ -23,6 +24,7 @@ logger = logging.getLogger(__name__)
 REDIS_TIMEOUT_SECONDS = 0.25
 TRY_REDIS_AGAIN_AFTER = timedelta(seconds=5)
 MAX_TRACKED = 50_000
+Answer = TypeVar("Answer")
 
 # One step in Redis, so that attempts arriving together at several servers cannot all pass.
 COUNT_ATTEMPT = """
@@ -44,6 +46,13 @@ if redis.call('ZCARD', KEYS[1]) < count then return 0 end
 local oldest = redis.call('ZRANGE', KEYS[1], 0, 0, 'WITHSCORES')
 return math.max(1, tonumber(oldest[2]) + per - now)
 """
+
+COUNT_RECENT = """
+redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', tonumber(ARGV[1]) - tonumber(ARGV[2]))
+return redis.call('ZCARD', KEYS[1])
+"""
+
+FORGET_NEWEST = "return #redis.call('ZPOPMAX', KEYS[1])"
 
 
 def connect(url: str) -> Redis:
@@ -79,6 +88,18 @@ class LocalRateLimiter:
         with self._guard:
             return _until_free(self._recent(limit, who, now), limit, now)
 
+    def left(self, limit: Limit, who: str) -> int:
+        now = self._clock.now()
+        with self._guard:
+            return max(0, limit.count - len(self._recent(limit, who, now)))
+
+    def give_back(self, limit: Limit, who: str) -> None:
+        now = self._clock.now()
+        with self._guard:
+            seen = self._recent(limit, who, now)
+            if seen:
+                seen.pop()
+
     def _recent(self, limit: Limit, who: str, now: datetime) -> deque[datetime]:
         seen = self._attempts.setdefault((limit.name, who), deque())
         self._attempts.move_to_end((limit.name, who))
@@ -93,6 +114,10 @@ def _until_free(seen: deque[datetime], limit: Limit, now: datetime) -> timedelta
     return seen[0] + limit.per - now if len(seen) >= limit.count else None
 
 
+def _as_wait(milliseconds: int) -> timedelta | None:
+    return timedelta(milliseconds=milliseconds) if milliseconds else None
+
+
 class SharedRateLimiter:
     """Counts in Redis, for all servers together. While Redis is unreachable it counts here, with
     lower limits, and asks Redis again every few seconds."""
@@ -104,26 +129,37 @@ class SharedRateLimiter:
         self._alone = LocalRateLimiter(clock)
         self._count = redis.register_script(COUNT_ATTEMPT)
         self._look = redis.register_script(READ_ATTEMPTS)
+        self._recent = redis.register_script(COUNT_RECENT)
+        self._forget = redis.register_script(FORGET_NEWEST)
         self._redis_rests_until: datetime | None = None
 
     def wait_for(self, limit: Limit, who: str) -> timedelta | None:
-        return self._answer(limit, who, self._count, self._alone.wait_for)
+        return self._answer(limit, who, self._count, _as_wait, self._alone.wait_for)
 
     def wait_left(self, limit: Limit, who: str) -> timedelta | None:
-        return self._answer(limit, who, self._look, self._alone.wait_left)
+        return self._answer(limit, who, self._look, _as_wait, self._alone.wait_left)
+
+    def left(self, limit: Limit, who: str) -> int:
+        return self._answer(
+            limit, who, self._recent, lambda seen: max(0, limit.count - seen), self._alone.left
+        )
+
+    def give_back(self, limit: Limit, who: str) -> None:
+        self._answer(limit, who, self._forget, lambda _: None, self._alone.give_back)
 
     def _answer(
         self,
         limit: Limit,
         who: str,
         shared: Script,
-        alone: Callable[[Limit, str], timedelta | None],
-    ) -> timedelta | None:
+        read: Callable[[int], Answer],
+        alone: Callable[[Limit, str], Answer],
+    ) -> Answer:
         name = self._name(limit, who)
         now = self._clock.now()
         if self._redis_rests_until is None or now >= self._redis_rests_until:
             try:
-                wait = self._ask_redis(shared, limit, name, now)
+                found = read(self._ask_redis(shared, limit, name, now))
             except RedisError as error:
                 self._redis_rests_until = now + TRY_REDIS_AGAIN_AFTER
                 log_event(logger, logging.WARNING, "rate_limit.redis_unreachable", failure=error)
@@ -131,16 +167,13 @@ class SharedRateLimiter:
                 if self._redis_rests_until is not None:
                     log_event(logger, logging.INFO, "rate_limit.redis_back")
                     self._redis_rests_until = None
-                return wait
+                return found
         return alone(limit.when_counting_alone(), name)
 
-    def _ask_redis(
-        self, script: Script, limit: Limit, name: str, now: datetime
-    ) -> timedelta | None:
+    def _ask_redis(self, script: Script, limit: Limit, name: str, now: datetime) -> int:
         moment = int(now.timestamp() * 1000)
         per = int(limit.per / timedelta(milliseconds=1))
-        wait = int(script(keys=[name], args=[moment, per, limit.count, uuid4().hex]))
-        return timedelta(milliseconds=wait) if wait else None
+        return int(script(keys=[name], args=[moment, per, limit.count, uuid4().hex]))
 
     def _name(self, limit: Limit, who: str) -> str:
         """Phone numbers and email addresses are not readable in Redis."""

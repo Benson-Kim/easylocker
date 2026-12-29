@@ -18,6 +18,7 @@
         "fit_problems",
         "generate_tracking_number",
         "parse_tracking_number",
+        "find_tracking_number",
         "make_verifier",
         "verify_handover_code",
         "verify_keypad_entry",
@@ -156,7 +157,7 @@
       "if": {
         "properties": {
           "rule": {
-            "const": "parse_tracking_number"
+            "enum": ["parse_tracking_number", "find_tracking_number"]
           }
         }
       },

@@ -22,7 +22,7 @@ class Place:
         self.trip, self.sent = trip, []
         self.engineer = trip.market.service.join(trip.market.admin, "maintenance")
 
-    def place_news(self, news, *, message_id, timeout):
+    def place_news(self, news, *, event_id):
         self.sent.append(news)
 
     def step(self, name):
@@ -42,7 +42,7 @@ class Place:
 
     def deliver(self):
         transactions = self.trip.market.service.kernel.transactions
-        consumers = Consumers(recipient_consumers(PARCEL_PARTNERS, lambda: self))
+        consumers = Consumers(recipient_consumers(PARCEL_PARTNERS, lambda uow: self))
         for lane in (Lane.DEFAULT, Lane.MESSAGE):
             worker = LaneWorker(transactions, consumers, self.trip.clock, lane=lane)
             while worker.deliver_next():

@@ -60,6 +60,7 @@ from app.features.settings.queries import (
 )
 from app.shared.access import Permission
 from app.shared.clock import Clock
+from app.shared.keys import KeyRing
 from app.shared.limits import RateLimiter
 from app.shared.ports import Subject
 from app.shared.request_context import RequestContext
@@ -267,6 +268,10 @@ def build_identity(settings: Settings, limiter: RateLimiter) -> Identity:
     )
 
 
+def sign_in_codes(keys: KeyRing) -> Codes:
+    return KeyedCodes(keys)
+
+
 def code_commands(uow: UnitOfWork, codes: Codes) -> CodeCommands:
     return CodeCommands(
         uow.context, SqlUsers(uow.session), SqlLoginCodes(uow.session), codes, uow.audit
@@ -285,6 +290,14 @@ def _tell_approvers(uow: UnitOfWork, about: UUID, notice: Notice) -> None:
         if person_id != about:
             payload = {"notice": notice.value}
             uow.outbox.enqueue(NOTICE_DUE, payload, subject=Subject("user", person_id))
+
+
+def tell_staff_of_a_search(uow: UnitOfWork) -> None:
+    """Whoever can do something about somebody who tries parcel numbers one after the other."""
+    roles = (Role.SYSTEM_ADMIN, Role.OPERATIONS)
+    for person_id in holders_of_staff_role(uow.session, roles):
+        payload = {"notice": Notice.WAY_IN_SEARCHED.value}
+        uow.outbox.enqueue(NOTICE_DUE, payload, subject=Subject("user", person_id))
 
 
 def tell_till_changed(uow: UnitOfWork, seller_id: UUID) -> int:

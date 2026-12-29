@@ -68,7 +68,7 @@ class Schedule:
         if len(set(dates)) != len(dates):
             raise ValidationFailed("A date has two exceptions.", code="invalid_hours")
         for weekday in range(7):
-            if any(not a.ends_before(b) for a, b in pairwise(self._weekly_on(weekday))):
+            if any(not a.ends_before(b) for a, b in pairwise(self.usual_hours_on(weekday))):
                 raise ValidationFailed("Two opening hours overlap.", code="overlapping_hours")
 
     @property
@@ -79,7 +79,7 @@ class Schedule:
         for item in self.exceptions:
             if item.on_date == day:
                 return [item.hours] if item.hours else []
-        return self._weekly_on(day.weekday())
+        return self.usual_hours_on(day.weekday())
 
     def is_open(self, at: datetime, zone: ZoneInfo) -> bool:
         local = at.astimezone(zone)
@@ -96,7 +96,8 @@ class Schedule:
             left -= max(span, timedelta(0))
         raise Conflict("This location does not open often enough.", code="never_open_long_enough")
 
-    def _weekly_on(self, weekday: int) -> list[Hours]:
+    def usual_hours_on(self, weekday: int) -> list[Hours]:
+        """Without the exceptions of single dates."""
         return sorted(item.hours for item in self.weekly if item.weekday == weekday)
 
     def _spans_from(self, start: datetime, zone: ZoneInfo) -> Iterator[tuple[datetime, datetime]]:

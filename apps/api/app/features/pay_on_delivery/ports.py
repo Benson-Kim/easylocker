@@ -1,6 +1,6 @@
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from typing import Protocol
 from uuid import UUID
 
@@ -121,7 +121,6 @@ class PeopleWhoAnswer(Protocol):
 
 LATE = timedelta(minutes=5)
 """Two clocks never agree. A claim is called late from here on."""
-KENYA = timezone(timedelta(hours=3))
 
 
 @dataclass(frozen=True)
@@ -129,6 +128,8 @@ class SellerQuestion:
     """For one person who can answer, on their own phone."""
 
     parcel_id: UUID
+    seller_id: UUID
+    person_id: UUID
     tracking_number: str
     expected: Money = field(repr=False)
     paid_to: str | None = field(repr=False)
@@ -137,24 +138,9 @@ class SellerQuestion:
     heard_at: datetime
 
     @property
-    def text(self) -> str:
-        payee = f" to your {self.paid_to}" if self.paid_to else ""
-        said = f"The buyer of parcel {self.tracking_number} says they paid"
-        amount = f"{self.expected.currency} {self.expected.amount}"
-        late = ""
-        if self.heard_at - self.made_at > LATE:
-            late = (
-                f" They said so on {_in_kenya(self.made_at)}, and we heard it only at"
-                f" {_in_kenya(self.heard_at)}, because the phone there was offline."
-            )
-        return (
-            f"{said} {amount}{payee}.{late} Look in your own M-Pesa first, not at a message they"
-            " show. Then answer in EasyLocker: it came, or it did not."
-        )
-
-
-def _in_kenya(moment: datetime) -> str:
-    return f"{moment.astimezone(KENYA):%d %b %H:%M}"
+    def was_heard_late(self) -> bool:
+        """The phone at the counter was offline when the recipient said it."""
+        return self.heard_at - self.made_at > LATE
 
 
 @dataclass(frozen=True)
