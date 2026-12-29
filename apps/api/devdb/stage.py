@@ -24,15 +24,18 @@ from fastapi import FastAPI, HTTPException
 
 from app.shared.settings import REPOSITORY_ROOT
 from devdb import schema
+from devdb.buyers import Browser
 from devdb.clock import FrozenClock
 from devdb.cluster import OWNER
 from devdb.fixtures import Database
 from devdb.identity import Person, done
 from devdb.market import WESTLANDS, Trip, opened_market, opened_trip
+from devdb.post import Post
 from devdb.road import Holding
 from devdb.throwaway import throwaway_cluster
 from device_sim.payloads import HolderRef
 
+THE_BUYERS_PHONE = "5678"
 SERVER, STEPS = "FIELD_REAL_SERVER", "FIELD_REAL_STEPS"
 LOOPBACK = "127.0.0.1"
 
@@ -58,6 +61,10 @@ class Stage:
         self.trip = trip
         self._database = database
         self._desk = trip.road.desk(trip.last_hub)
+        self._post = Post(trip.market.service, trip.road.inbox)
+        trip.road.deliver_through(self._post.consumers)
+        trip.market.set("messages.support_phone", "0712 000 999")
+        self._pages: dict[str, Browser] = {}
         self._rider: HolderRef | None = None
         self._shop: tuple[Person, str] | None = None
         self._one_at_a_time = threading.RLock()
@@ -77,6 +84,8 @@ class Stage:
             "cases": lambda body: self._seen_by_support("custody-exceptions", body),
             "reports": lambda body: self._seen_by_support("counter-reports", body),
             "events": self._events,
+            "texts": self._texts,
+            "page": self._page_of_the_buyer,
         }
 
     def play(self, name: str, body: Body) -> dict[str, Any]:
@@ -155,6 +164,23 @@ class Stage:
     def _tries(self, body: Body) -> dict[str, Any]:
         parcel = self._parcel(body["parcel"])
         return {"tries": [parcel["failed_attempts"], parcel["uncounted_visits"]]}
+
+    def _texts(self, _: Body) -> dict[str, Any]:
+        """What the buyer's phone received so far. The network says that all of it arrived."""
+        self._post.work()
+        self._post.arrive()
+        return {"texts": self._post.to(THE_BUYERS_PHONE)}
+
+    def _page_of_the_buyer(self, body: Body) -> dict[str, Any]:
+        """One request of the buyer's browser, which gave the number and the digits."""
+        parcel = body["parcel"]
+        if parcel not in self._pages:
+            page = Browser(self.trip.market.service.client)
+            done(page.open(self._parcel(parcel)["tracking_number"], THE_BUYERS_PHONE))
+            self._pages[parcel] = page
+        answer = self._pages[parcel].send(body["method"], body["path"], body.get("send"))
+        shown: dict[str, Any] = done(answer)
+        return shown
 
     def _seen_by_support(self, what: str, body: Body) -> dict[str, Any]:
         self.trip.sign_staff_in()

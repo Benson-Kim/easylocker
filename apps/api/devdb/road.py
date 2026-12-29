@@ -296,6 +296,10 @@ class Road:
         )
         return Phone(self, device, holder)
 
+    def deliver_through(self, consumers: Consumers) -> None:
+        """Another set of them, such as one that also sends messages."""
+        self._consumers = consumers
+
     def assign(self, parcel: str, rider: "Phone | Holding") -> None:
         body = {"version": self.parcel(parcel)["version"], "rider_id": rider.holder.id}
         done(self.operations.send("POST", f"/parcels/{parcel}/rider", body))

@@ -270,6 +270,106 @@ test(
       refusal_reason: "NOT_SAID",
       refusal_in_doubt: false,
     });
+    expect(await textWith(/refused parcel/)).toMatch(/Call .+ by .+, or it goes back/);
+    await onPage(parcel, "POST", "/not-refused");
+    expect(await step("status", { parcel })).toMatchObject({ refusal_in_doubt: true });
+    expect(await setAside()).toEqual([]);
+  },
+);
+
+/** A shop's phone that nobody has used, with one parcel on its way to its counter. */
+async function newShop() {
+  const shopPhone = await newPhone();
+  const { world, environment } = shopPhone;
+  const { phone, place } = await step<{ phone: string; place: string }>("shop");
+  const app = await signIn(shopPhone, phone);
+  await app.press("Yes, this is our shop");
+  await app.press("Use this phone");
+  await app.press("Next");
+  await app.press("I have read this");
+  await app.press(/^Duka la Kona owner/);
+  await app.see("on duty");
+  cleanup();
+
+  const takeIn = async () => {
+    const coming = await step<{ parcel: string; rider: string; number: string }>("for_shop");
+    const { start } = await servicesFor(environment, environment.address).start();
+    if (start.state !== "READY") throw new Error(start.state);
+    await start.core.record({
+      kind: "TRANSFER",
+      idempotencyKey: `took ${coming.parcel}`,
+      payload: {
+        ...NO_CIRCUMSTANCES,
+        parcel_id: coming.parcel,
+        leg_id: null,
+        from_holder: { kind: "RIDER", id: coming.rider },
+        to_holder: { kind: "LOCATION", id: place },
+        handover_id: crypto.randomUUID(),
+        grant_id: null,
+      },
+    });
+    return { ...coming, core: start.core };
+  };
+  return { world, environment, takeIn };
+}
+
+/** The buyer's browser, on their own page. */
+const onPage = <Answer,>(parcel: string, method: "GET" | "POST", path: string, send?: object) =>
+  step<Answer>("page", { parcel, method, path, send });
+
+/** The last text to the buyer's phone with these words. */
+async function textWith(words: RegExp): Promise<string> {
+  const { texts } = await step<{ texts: readonly string[] }>("texts");
+  const text = texts.findLast((one) => words.test(one));
+  if (text === undefined) throw new Error(`no text with ${String(words)}: ${texts.join(" | ")}`);
+  return text;
+}
+
+const digitsIn = (text: string) => /\b\d{6}\b/.exec(text)?.[0] ?? "";
+
+test(
+  "a buyer lets somebody collect, the shop reads the name, and the code from the SMS opens it",
+  { timeout: 110_000 },
+  async () => {
+    const { world, environment, takeIn } = await newShop();
+    const { parcel, number, core } = await takeIn();
+    expect((await core.sync()).outcome).toBe("IN_SYNC");
+    const code = digitsIn(await textWith(/\b\d{6}\b/));
+
+    await onPage(parcel, "POST", "/phone-checks", { wish: "other_collector" });
+    const proof = digitsIn(await textWith(/on our page to/));
+    await onPage(parcel, "POST", "/phone-checks/answer", { code: proof });
+    await onPage(parcel, "POST", "/collector", { name: "Mary Wanjiku" });
+    expect(await textWith(/somebody else collect/)).not.toContain("Mary");
+
+    const app = onScreen(world, environment);
+    await app.pressTab("Parcels");
+    await vi.waitFor(() => expect(app.text()).toContain("Achieng"), { timeout: 20_000 });
+    await app.press("Scan");
+    await app.show(number);
+    await app.press("Hand it to the customer");
+    await app.see("The buyer lets Mary Wanjiku collect it");
+    await app.press("Someone else collects it");
+    await app.see("Mary Wanjiku collects this");
+    await app.press("They have the digits and the code");
+    await app.press("Achieng types the digits");
+    await app.type("5678");
+    await app.press("Next");
+    await app.see("The code from the SMS");
+    await app.type(code);
+    await app.press("Check");
+    await app.press("Achieng has it");
+    await app.see("Handed over");
+    const status = async () => (await step<{ status: string }>("status", { parcel })).status;
+    await vi.waitFor(async () => expect(await status()).toBe("DELIVERED"), { timeout: 20_000 });
+    const { steps: story } = await onPage<{ steps: readonly { kind: string }[] }>(
+      parcel,
+      "GET",
+      "/parcel",
+    );
+    expect(story[0]?.kind).toBe("HANDED_OVER");
+    const { rows } = await step<{ rows: readonly (readonly string[])[] }>("events");
+    expect(JSON.stringify(rows)).not.toMatch(new RegExp(`Wanjiku|${code}`));
     expect(await setAside()).toEqual([]);
   },
 );
@@ -278,36 +378,9 @@ test(
   "a real shop finds a parcel by its shelf, and says when it is missing and when it turned up",
   { timeout: 110_000 },
   async () => {
-    const shopPhone = await newPhone();
-    const { world, environment } = shopPhone;
-    const { phone, place } = await step<{ phone: string; place: string }>("shop");
-    let app = await signIn(shopPhone, phone);
-    await app.press("Yes, this is our shop");
-    await app.press("Use this phone");
-    await app.press("Next");
-    await app.press("I have read this");
-    await app.press(/^Duka la Kona owner/);
-    await app.see("on duty");
-    cleanup();
-
-    const coming = await step<{ parcel: string; rider: string; number: string }>("for_shop");
-    const { parcel, number } = coming;
-    const { start } = await servicesFor(environment, environment.address).start();
-    if (start.state !== "READY") throw new Error(start.state);
-    await start.core.record({
-      kind: "TRANSFER",
-      idempotencyKey: `took ${parcel}`,
-      payload: {
-        ...NO_CIRCUMSTANCES,
-        parcel_id: parcel,
-        leg_id: null,
-        from_holder: { kind: "RIDER", id: coming.rider },
-        to_holder: { kind: "LOCATION", id: place },
-        handover_id: crypto.randomUUID(),
-        grant_id: null,
-      },
-    });
-    app = onScreen(world, environment);
+    const { world, environment, takeIn } = await newShop();
+    const { parcel, number } = await takeIn();
+    let app = onScreen(world, environment);
     const find = async () => {
       await app.press("Scan");
       await app.show(number);
