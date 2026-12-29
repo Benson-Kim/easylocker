@@ -112,6 +112,7 @@ def test_a_refusal_at_the_door_costs_no_try_is_paid_and_starts_the_way_back(door
 
     shown = door.seen(parcel)
     assert (shown["status"], shown["refusal_reason"]) == ("IN_TRANSIT", "DAMAGED")
+    assert shown["refusal_in_doubt"] is False
     assert (shown["failed_attempts"], shown["uncounted_visits"]) == (0, 0)
     assert door.pay(parcel) == [("REFUSED", "NOT_COUNTED", "DUE")]
     assert door.task(parcel) == []
@@ -152,6 +153,7 @@ def test_a_rider_cannot_send_a_parcel_back_from_the_sofa(door, visit, pay) -> No
     parcel = door.parcel()
     door.refuse(parcel, **visit)
 
+    assert door.seen(parcel)["refusal_in_doubt"] is True
     assert [item["detail"] for item in door.task(parcel)] == ["NOT_SHOWN"]
     assert door.pay(parcel) == [("REFUSED", "NOT_COUNTED", pay)]
     assert door.send_back(24 * 60) == 0

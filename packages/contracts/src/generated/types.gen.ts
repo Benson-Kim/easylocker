@@ -3268,6 +3268,11 @@ export interface ParcelView {
   pickup_deadline: string | null;
   price: PriceView;
   recipient: RecipientOnParcel;
+  /**
+   * Refusal In Doubt
+   * Nobody knows yet whether it is true: the rider's phone did not show it, or the recipient denies it. It goes nowhere until our staff have decided.
+   */
+  refusal_in_doubt: boolean;
   /** Refusal Reason */
   refusal_reason:
     | "NOT_ORDERED"
@@ -3277,7 +3282,7 @@ export interface ParcelView {
     | null;
   /**
    * Refused At
-   * The recipient did not take it. With a reason, it goes back by itself.
+   * The recipient did not take it. With a reason and without a doubt, it goes back by itself.
    */
   refused_at: string | null;
   /** Refused Goods Version */
