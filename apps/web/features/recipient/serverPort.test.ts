@@ -259,7 +259,9 @@ const waiting = {
   },
   door: null,
   money: null,
+  is_sealed: false,
   sealed_goods: null,
+  names_withheld: false,
   wait: { until: "2026-01-02T15:00:00Z", days_left: null },
   expected_on: null,
   is_late: false,
@@ -722,6 +724,7 @@ describe("paying the seller", () => {
     currency: "KES",
     status: "EXPECTED",
     when: "now",
+    name_withheld: false,
     pay_to: till,
     claim: null,
     answered_at: null,
@@ -807,5 +810,86 @@ describe("paying the seller", () => {
       { cookie: open },
     );
     expect(answer.headers.get("location")).toBe("/my-parcel/parcel");
+  });
+});
+
+describe("a parcel whose seller asked for no names", () => {
+  const unnamed = {
+    seller: null,
+    contents: null,
+    sealed_goods: null,
+    is_sealed: true,
+    names_withheld: true,
+  };
+  const isOwner = { "GET /my-parcel": () => Response.json({ standing: "owner" }) };
+  const parcel = (more: object = {}) => ({
+    ...isOwner,
+    "GET /my-parcel/parcel": () => Response.json({ ...waiting, ...unnamed, ...more }),
+  });
+
+  test("is a parcel from the seller, and says how to see more", async () => {
+    const { html } = await visit("parcel", parcel({ status: "READY", wait: null }), {
+      cookie: open,
+    });
+    expect(heading(html)).toBe("The seller is sending you a parcel");
+    expect(html).toContain("The seller asked us not to write it here");
+    expect(html).toContain('value="seeNames"');
+    expect(html).not.toMatch(/>From<|>What it is</);
+    const swahili = await visit("parcel", parcel({ status: "READY", wait: null }), {
+      cookie: `${open}; language=sw`,
+    });
+    expect(heading(swahili.html)).toBe("Muuzaji anakutumia kifurushi");
+  });
+
+  test("one press sends the code, and the right one leads back to the page", async () => {
+    const asked = await visit(
+      "parcel",
+      { ...parcel(), "POST /my-parcel/phone-checks": () => Response.json({ done: true }) },
+      { cookie: open, fields: { do: "seeNames", key: "key-1" } },
+    );
+    expect(heading(asked.html)).toBe("Show that you have the phone");
+    const write = asked.send.mock.calls.find(([, init]) => init?.method === "POST");
+    expect(JSON.parse(String(write?.[1]?.body))).toEqual({ wish: "see", language: "en" });
+    let isHolder = false;
+    const typed = await visit(
+      "parcel",
+      {
+        "GET /my-parcel": () => Response.json({ standing: "owner", holds_the_phone: isHolder }),
+        "POST /my-parcel/phone-checks/answer": () => {
+          isHolder = true;
+          return Response.json({ ...matched, visit_token: null });
+        },
+      },
+      {
+        cookie: open,
+        fields: { do: "typeProof", pressed: "seeNames", pressedKey: "key-1", code: "482916" },
+      },
+    );
+    expect(typed.answer.headers.get("location")).toBe("/my-parcel/parcel");
+  });
+
+  test("still says how much is to be paid, and where to see to whom", async () => {
+    const paid = {
+      as_of: waiting.as_of,
+      amount: "1500.00",
+      currency: "KES",
+      status: "EXPECTED",
+      when: "now",
+      name_withheld: true,
+      pay_to: null,
+      claim: null,
+      answered_at: null,
+      may_say_paid: true,
+      money_back: null,
+    };
+    const { html } = await visit(
+      "payment",
+      { ...parcel(), "GET /my-parcel/payment": () => Response.json(paid) },
+      { cookie: open },
+    );
+    expect(heading(html)).toBe("Paying the seller");
+    expect(html).toMatch(/1,500/);
+    expect(html).toContain("The staff show it to you at the shop");
+    expect(html).not.toContain("We do not know where");
   });
 });

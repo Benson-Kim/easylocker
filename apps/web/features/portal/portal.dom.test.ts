@@ -231,6 +231,7 @@ const parcelView = {
   },
   size: { length_mm: 300, width_mm: 200, height_mm: 100, weight_g: 2000 },
   contents: "Two dresses",
+  is_discreet: true,
   declared_value: "2400.00",
   pay_on_delivery: "2400.00",
   pay_on_delivery_status: "CONFIRMED",

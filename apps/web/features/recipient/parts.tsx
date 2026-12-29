@@ -218,7 +218,7 @@ export function SaidPaid({
   words,
 }: {
   amount: Money;
-  seller: string;
+  seller: string | null;
   words: Words;
 }) {
   return (

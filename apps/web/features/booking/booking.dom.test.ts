@@ -314,6 +314,20 @@ describe("the browser's own Back and Forward", () => {
     await toReview();
   });
 
+  test("name the goods to the buyer unless the seller ticks not to", async () => {
+    open();
+    const tick = screen.getByRole<HTMLInputElement>("checkbox", { name: "Do not name the goods" });
+    expect(tick.checked).toBe(false);
+    expect(screen.queryByText(/Our support can still see it/)).toBeNull();
+    await press(tick);
+    expect(screen.getByText(/Our support can still see it/)).toBeTruthy();
+    await toReview();
+    expect(screen.getByText("Only once they show that they have the phone")).toBeTruthy();
+    await press(button("Confirm booking"));
+    await waitFor(() => expect(port.book).toHaveBeenCalled());
+    expect(port.book.mock.calls[0]?.[0].isDiscreet).toBe(true);
+  });
+
   test("lead from the review back to the form on a wide screen", async () => {
     open();
     await toReview();

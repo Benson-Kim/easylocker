@@ -65,6 +65,7 @@ const payment: SellerPayment = {
   at: "shop",
   amount: { minor: 150_000, currency: "KES" },
   when: "now",
+  isNameWithheld: false,
   payTo: { kind: "till", number: "999999", endsIn: "99", name: null },
   status: "EXPECTED",
   claim: null,

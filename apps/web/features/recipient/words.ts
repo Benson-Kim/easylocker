@@ -26,14 +26,17 @@ export interface Run {
   isStrong: boolean;
 }
 
+/** A seller or goods that may not be named yet are null, and are then called what they are. */
+export type Said = Readonly<Record<string, string | number | null>>;
+
 export interface Words {
   language: Language;
   appName: string;
   contact: Contact;
-  t: (key: RecipientKey, params?: MessageParams) => string;
-  count: (key: CountKey, count: number, params?: MessageParams) => string;
+  t: (key: RecipientKey, params?: Said) => string;
+  count: (key: CountKey, count: number, params?: Said) => string;
   /** A message cut where `**` stands, before anything from the server is put in. */
-  runs: (key: RecipientKey, params?: MessageParams) => readonly Run[];
+  runs: (key: RecipientKey, params?: Said) => readonly Run[];
   /** `14:06`, with the part of the day in Swahili. */
   time: (at: number) => string;
   /** The hour of a shop, from `08:00`. */
@@ -70,12 +73,26 @@ export function createWords(language: Language, contact: Contact = sampleContact
       menu === null && instead in messages ? messages[instead as RecipientKey] : messages[key];
     return text.replace(WITH_OR_WITHOUT_A_CALL, call ? "$1" : "$2");
   };
+  const unnamed = (text: string, params: Said): MessageParams => {
+    const isFirst = (name: string) => new RegExp(`(?:^|[.?!] )\\{${name}\\}`).test(text);
+    const said = (name: string, value: string | number | null) => {
+      if (value !== null) return value;
+      const words = messages[name === "contents" ? "names.goods" : "names.seller"];
+      return isFirst(name) ? words.charAt(0).toUpperCase() + words.slice(1) : words;
+    };
+    return Object.fromEntries(
+      Object.entries(params).map(([name, value]) => [name, said(name, value)]),
+    );
+  };
   const always: MessageParams = menu === null ? {} : { menu };
   const timeZone = DEFAULT_TIME_ZONE;
   const format = createTimeFormat(language, timeZone);
   const plurals = new Intl.PluralRules(language);
   const weekdays = new Intl.DateTimeFormat(locales[language], { timeZone, weekday: "long" });
-  const t: Words["t"] = (key, params) => fill(saying(key), { ...always, ...params });
+  const t: Words["t"] = (key, params) => {
+    const text = saying(key);
+    return fill(text, { ...always, ...unnamed(text, params ?? {}) });
+  };
   const inWords = (clock: string) =>
     t(spoken(Number(clock.slice(0, 2))), { time: clock }).replace(" ", NO_BREAK_SPACE);
   const time = (at: number) => inWords(format.time(at));
@@ -91,14 +108,17 @@ export function createWords(language: Language, contact: Contact = sampleContact
     t,
     count: (key, count, params) =>
       t(`${key}.${plurals.select(count) === "one" ? "one" : "other"}`, { count, ...params }),
-    runs: (key, params) =>
-      saying(key)
+    runs: (key, params) => {
+      const whole = saying(key);
+      const said = { ...always, ...unnamed(whole.replaceAll("**", ""), params ?? {}) };
+      return whole
         .split("**")
         .map((part, index) => ({
-          text: fill(part, { ...always, ...params }),
+          text: fill(part, said),
           isStrong: index % 2 === 1,
         }))
-        .filter(({ text }) => text !== ""),
+        .filter(({ text }) => text !== "");
+    },
     time,
     hour,
     hours: (spans) =>

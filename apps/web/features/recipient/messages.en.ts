@@ -127,7 +127,7 @@ export const messagesEn = {
     "We could not match these. Check the phone that got the SMS. You can try {count} more times.",
   "proof.title": "Show that you have the phone",
   "proof.why":
-    "This decides about the parcel, so the last 4 digits are not enough: other people may know them. If an SMS can reach the phone of this parcel, it has 6 digits on its way there now. We ask this once on each phone.",
+    "The last 4 digits are not enough for this: other people may know them. If an SMS can reach the phone of this parcel, it has 6 digits on its way there now. We ask this once on each phone.",
   "proof.open.why":
     "If this parcel number is right, an SMS with 6 digits is on its way to the phone the parcel was sent to. It opens your parcel here.",
   "proof.code": "The 6 digits from our newest SMS",
@@ -297,6 +297,20 @@ export const messagesEn = {
     "It is gone and cannot be sent again. [Call us|Ask the seller] if you want to know why.",
   "parcel.about": "About this parcel",
   "parcel.from": "From",
+  "names.seller": "the seller",
+  "names.goods": "a parcel",
+  "names.title": "Who sent it, and what is it?",
+  "names.body":
+    "The seller asked us not to write it here. Show that you have the phone of this parcel, and we show you.",
+  "names.none":
+    "Did you order nothing? Look who sent it. You can still refuse it, and you owe us nothing.",
+  "names.show": "Show who sent it",
+  "names.pay": "You pay {amount}. To whom?",
+  "names.pay.shop":
+    "The name you pay tells who the seller is. The staff show it to you at the shop. To see it now, show that you have the phone.",
+  "names.pay.door":
+    "The name you pay tells who the seller is. The rider shows it to you. To see it now, show that you have the phone.",
+  "names.pay.show": "Show where to pay",
   "parcel.what": "What it is",
   "parcel.goingTo": "Going to",
   "parcel.collectAt": "Collect it at",

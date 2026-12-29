@@ -49,7 +49,7 @@ export interface ServerTools {
 /** The second is a button pressed twice: the first press opened it. */
 const linkAnswers = { link_not_found: false, response_not_kept: true } as const;
 
-const WISHES = { refuse: "refuse", otherCollector: "other_collector" } as const;
+const WISHES = { refuse: "refuse", otherCollector: "other_collector", see: "see" } as const;
 /** What this browser was allowed is over, so the page is read again. */
 const CHANGED = [
   "open_your_parcel_first",

@@ -104,6 +104,7 @@ export interface BookingRequest {
   recipient: { name: string; phone: string; phoneAgain: string; email: string | null };
   size: ParcelSize;
   contents: string;
+  isDiscreet: boolean;
   declaredValue: string;
   refusedGoods: RefusedGoodsAnswer;
   /** A staffed point where the seller hands the parcel over. Null when a rider collects it. */

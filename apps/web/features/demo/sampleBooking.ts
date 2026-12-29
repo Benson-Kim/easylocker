@@ -78,6 +78,7 @@ export const sampleAttempt = (confirmedAt: number): NonNullable<Draft["attempt"]
     },
     size: { lengthMm: 550, widthMm: 350, heightMm: 160, weightG: 5_000 },
     contents: sampleForm.contents,
+    isDiscreet: false,
     declaredValue: "2400",
     refusedGoods: { listVersion: 1, contains: [] },
     dropOffId: null,

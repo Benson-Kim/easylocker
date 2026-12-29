@@ -53,6 +53,7 @@ export function formLike(parcel: ParcelDetails): BookingForm {
       weightKg: shown(size.weightG, 1000),
     }),
     contents: parcel.contents,
+    isDiscreet: parcel.isDiscreet,
     declaredValue: declaredValue ? shown(declaredValue.minor, 100) : "",
     kind: destination.kind,
     toArea: destination.address?.area ?? "",

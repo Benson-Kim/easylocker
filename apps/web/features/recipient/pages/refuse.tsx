@@ -4,6 +4,7 @@ import type { Refusal } from "../port";
 import { statusTag } from "../statusTag";
 import type { View } from "../view";
 import { parcelDigits } from "../words";
+import { seeNames, WhoSentIt } from "./names";
 
 /** Shown until the server knows. Pressing again would not help, so nothing asks for it. */
 export function refusalUnknown(sentAt: number, reference: string | null, view: View): Shown {
@@ -30,6 +31,8 @@ export function refusalUnknown(sentAt: number, reference: string | null, view: V
   };
 }
 
+const names = seeNames("refuse");
+
 export const refusePage = definePage<Refusal>({
   id: "refuse",
   needs: "owner",
@@ -44,8 +47,9 @@ export const refusePage = definePage<Refusal>({
       await port.refuseParcel("changedMind", key);
       return { go: "refuse" };
     },
+    ...names.acts,
   },
-  phoneActs: { notOrdered: "refuse", changedMind: "refuse" },
+  phoneActs: { notOrdered: "refuse", changedMind: "refuse", ...names.phoneActs },
   show: (refusal, view) => {
     const { words, href, now } = view;
     const { t } = words;
@@ -58,11 +62,12 @@ export const refusePage = definePage<Refusal>({
             <>
               <Facts
                 facts={[
-                  [t("parcel.from"), refusal.seller],
-                  [t("parcel.what"), refusal.contents],
+                  refusal.seller === null ? null : [t("parcel.from"), refusal.seller],
+                  refusal.contents === null ? null : [t("parcel.what"), refusal.contents],
                   [t("find.number"), parcelDigits(refusal.number).whole],
                 ]}
               />
+              {refusal.seller === null ? <WhoSentIt view={view} /> : null}
               <Note
                 tone="attention"
                 icon="warning"

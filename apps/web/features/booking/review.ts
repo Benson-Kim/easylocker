@@ -118,6 +118,9 @@ export function reviewParts(
       section: "parcel",
       items: [
         { label: t("parcel.contents"), value: form.contents.trim() },
+        ...(form.isDiscreet
+          ? [{ label: t("parcel.discreet"), value: t("parcel.discreet.yes") }]
+          : []),
         ...(size
           ? [
               {

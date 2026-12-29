@@ -12,7 +12,7 @@ import type { Language } from "../../lib/i18n/translate";
 export type Standing = "nobody" | "link" | "reader" | "owner" | "holder";
 
 /** What somebody wants to do that needs the phone. The SMS names it. */
-export type Wish = "refuse" | "otherCollector";
+export type Wish = "refuse" | "otherCollector" | "see";
 
 export const PARCEL_STATUSES = [
   "BOOKED",
@@ -108,11 +108,12 @@ export type MissedReason =
 export type Destination =
   { kind: "shop"; shop: Shop; days: readonly ShopDay[] } | { kind: "door"; address: DoorAddress };
 
+/** Seller and goods are null when the seller asked for it and the phone was not checked yet. */
 export interface Parcel {
   asOf: number;
   number: string;
-  seller: string;
-  contents: string;
+  seller: string | null;
+  contents: string | null;
   status: ParcelStatus;
   destination: Destination | null;
   toPay: Money | null;
@@ -160,7 +161,7 @@ export interface Glimpse {
 export interface Collection {
   asOf: number;
   number: string;
-  seller: string;
+  seller: string | null;
   shop: Shop;
   days: readonly ShopDay[];
   /** Null while the time stands still. Then `daysLeft` is what is left of it. */
@@ -197,10 +198,16 @@ export type CodeState =
   | { kind: "cannotSend"; reference: string; at: number };
 
 export type Refusal =
-  | { kind: "open"; at: "seller" | "shop"; number: string; seller: string; contents: string }
+  | {
+      kind: "open";
+      at: "seller" | "shop";
+      number: string;
+      seller: string | null;
+      contents: string | null;
+    }
   /** `isSent` when it had left already, so it goes back. */
-  | { kind: "refused"; number: string; seller: string; at: number; isSent: boolean }
-  | { kind: "tooLate"; seller: string }
+  | { kind: "refused"; number: string; seller: string | null; at: number; isSent: boolean }
+  | { kind: "tooLate"; seller: string | null }
   | { kind: "alreadyCancelled"; at: number }
   | { kind: "unknown"; sentAt: number; reference: string };
 
@@ -239,7 +246,7 @@ export type SentKind =
 /** What we sent about the parcel. Never the text, because one of them held the code. */
 export interface SentMessages {
   number: string;
-  seller: string;
+  seller: string | null;
   sent: readonly { at: number; kind: SentKind }[];
   waitingAt: { shop: string; collectBy: number } | null;
 }
@@ -361,11 +368,11 @@ export type MoreTime =
     }
   | { kind: "noSpace"; shop: string; lastDay: number; wasGiven: boolean }
   | { kind: "closing"; shop: string; lastDay: number; wasGiven: boolean }
-  | { kind: "mostGiven"; shop: string; seller: string; lastDay: number; wasGiven: boolean }
+  | { kind: "mostGiven"; shop: string; seller: string | null; lastDay: number; wasGiven: boolean }
   | { kind: "passed"; shop: string; endedAt: number }
   | { kind: "paused"; shop: string; daysLeft: number }
   | { kind: "notThere" }
-  | { kind: "goesBack"; seller: string }
+  | { kind: "goesBack"; seller: string | null }
   | { kind: "refused"; shop: string }
   | { kind: "inDoubt" };
 
@@ -398,11 +405,13 @@ export interface PaymentClaim {
 
 export interface SellerPayment {
   asOf: number;
-  seller: string;
+  seller: string | null;
   at: "shop" | "door";
   amount: Money;
   /** `now` while the parcel can be given to them. */
   when: "notYet" | "now" | "over";
+  /** Where to pay would tell who the seller is, so the phone is checked first. */
+  isNameWithheld: boolean;
   /** Only `now`, and never once they said that they paid. */
   payTo: PayTo | null;
   status: "EXPECTED" | "CLAIMED_PAID" | "CONFIRMED" | "DISPUTED" | "WAIVED";

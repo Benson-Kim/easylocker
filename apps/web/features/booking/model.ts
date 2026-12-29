@@ -39,6 +39,8 @@ export interface BookingForm {
   weightKg: string;
   contents: string;
   declaredValue: string;
+  /** Neither the goods nor the seller are named to the buyer before the phone was checked. */
+  isDiscreet: boolean;
   acceptsRule: boolean;
   /** Null until the person has answered. */
   refusedGoods: RefusedGoodsAnswer | null;
@@ -70,6 +72,7 @@ export const emptyForm: BookingForm = {
   weightKg: "",
   contents: "",
   declaredValue: "",
+  isDiscreet: false,
   acceptsRule: false,
   refusedGoods: null,
   fromArea: "",
@@ -264,6 +267,7 @@ const checks: Record<Field, Check> = {
     if ((typedMeasure(weightKg, G_PER_KG) ?? 0) > HEAVIEST_G) return "book.problem.tooHeavy";
     return weight(weightKg) === null ? "book.problem.weight" : null;
   },
+  isDiscreet: () => null,
   contents: ({ contents }) => {
     if (isBlank(contents)) return "book.problem.contents";
     return tooLong(contents, LONGEST.contents);
@@ -404,6 +408,7 @@ export function bookingRequest(
     },
     size,
     contents: form.contents.trim(),
+    isDiscreet: form.isDiscreet,
     declaredValue,
     refusedGoods,
     dropOffId: dropOffOf(form)?.id ?? null,

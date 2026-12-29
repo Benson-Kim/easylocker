@@ -41,6 +41,7 @@ export function parcelDetails(answer: ParcelDto): ParcelDetails {
       weightG: size.weight_g,
     },
     contents: answer.contents,
+    isDiscreet: answer.is_discreet,
     declaredValue:
       answer.declared_value === null ? null : moneyFromApi(answer.declared_value, currency),
     payOnDelivery: due(moneyFromApi(answer.pay_on_delivery, currency)),

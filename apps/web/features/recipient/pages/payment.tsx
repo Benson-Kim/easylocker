@@ -17,6 +17,7 @@ import {
 import type { PaymentClaim, SellerPayment } from "../port";
 import { paymentLooks } from "../statusTag";
 import type { View } from "../view";
+import { seeNames, WhereToPay } from "./names";
 import type { Words } from "../words";
 
 function Standing({ payment, view }: { payment: SellerPayment; view: View }) {
@@ -89,7 +90,11 @@ function expected(payment: SellerPayment, view: View): Shown {
       <>
         {standing}
         <Lead>{t(`pay.when.${at}`)}</Lead>
-        <Where payment={payment} words={view.words} />
+        {payment.isNameWithheld ? (
+          <WhereToPay at={at} amount={amount} view={view} />
+        ) : (
+          <Where payment={payment} words={view.words} />
+        )}
         <Box title={t("pay.how")}>
           <Steps
             steps={[
@@ -275,6 +280,8 @@ function backAgain(payment: SellerPayment, view: View): Shown | null {
   };
 }
 
+const names = seeNames("payment");
+
 export const paymentPage = definePage<SellerPayment>({
   id: "payment",
   needs: "owner",
@@ -286,7 +293,9 @@ export const paymentPage = definePage<SellerPayment>({
       await port.sayPaid(key);
       return { go: "payment" };
     },
+    ...names.acts,
   },
+  phoneActs: names.phoneActs,
   show: (payment, view) => {
     const back = backAgain(payment, view);
     if (back) return back;

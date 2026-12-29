@@ -152,7 +152,7 @@ export function collectionFrom(answer: ParcelAnswer): Collection {
     isLaterForClosing: false,
     ...moneyOf(answer),
     isCodeLocked: answer.is_code_locked,
-    mayLookInside: answer.sealed_goods === null,
+    mayLookInside: !answer.is_sealed,
     trouble: troubleOf(place, wait.days_left, asOf),
     mayAskForTime: wait.until !== null,
     maySendSomeone: true,
@@ -285,6 +285,7 @@ export function paymentFrom(answer: ParcelAnswer, paid: PaymentAnswer): SellerPa
     at: answer.place ? "shop" : "door",
     amount,
     when: WHEN[when],
+    isNameWithheld: paid.name_withheld,
     payTo: pay_to && {
       kind: pay_to.kind === "TILL" ? "till" : "pochi",
       number: pay_to.number,

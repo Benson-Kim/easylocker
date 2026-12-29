@@ -52,6 +52,7 @@ export interface ParcelDetails {
   };
   size: ParcelSize;
   contents: string;
+  isDiscreet: boolean;
   declaredValue: Money | null;
   payOnDelivery: Money | null;
   /** What became of that payment. Null when nothing is due, or nobody has written it down. */

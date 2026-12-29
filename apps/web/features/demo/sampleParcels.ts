@@ -57,6 +57,7 @@ export const inLocker: ParcelDetails = {
   },
   size: { lengthMm: 550, widthMm: 350, heightMm: 160, weightG: 5_000 },
   contents: "2 cotton dresses",
+  isDiscreet: false,
   declaredValue: kes(2_400),
   payOnDelivery: null,
   payOnDeliveryStatus: null,

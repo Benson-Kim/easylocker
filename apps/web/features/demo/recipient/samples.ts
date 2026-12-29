@@ -130,8 +130,11 @@ const refusal = (
   mayDeny: kind === "told",
 });
 
+const UNNAMED = { seller: null, contents: null } as const;
 const parcels: Record<StatesOf<"parcel">, Sample> = {
   atShop: { reads: { parcel: parcel() } },
+  noNames: { reads: { parcel: parcel(UNNAMED) } },
+  noNamesOnWay: { reads: { parcel: { ...booked, ...UNNAMED } } },
   booked: { reads: { parcel: booked }, writes: { acceptParcel: () => "right" } },
   right: { reads: { parcel: { ...booked, acceptedAt: NOW, asOf: NOW } } },
   packed: {
@@ -426,6 +429,7 @@ const refuse: Record<StatesOf<"refuse">, Sample> = {
     reads: { refusal: refusable },
     writes: { refuseParcel: () => "done" },
   },
+  noNames: { reads: { refusal: { ...refusable, ...UNNAMED } } },
   atShop: {
     standing: "holder",
     reads: { refusal: { ...refusable, at: "shop" } },
@@ -840,6 +844,7 @@ const payments: Record<StatesOf<"payment">, Sample> = {
   noName: paying({ payTo: { ...TILL, name: null } }),
   pochi: paying({ payTo: { kind: "pochi", number: null, endsIn: "00", name: "NJERI FABRICS" } }),
   nowhere: paying({ payTo: null }),
+  noNames: paying({ seller: null, payTo: null, isNameWithheld: true }),
   atDoor: paying({ ...kamau, payTo: { ...TILL, name: "KAMAU PHONES" } }),
   later: paying({ when: "notYet", payTo: null, maySayPaid: false, lastDay: null }),
   asking: paid("12-31 14:20", { status: "CLAIMED_PAID", claim: { ...CLAIM, askedAt: null } }),

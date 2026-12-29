@@ -22,6 +22,7 @@ import {
 import type { HistoryStep, Parcel, ShopDay } from "../port";
 import { knownStatus, type Look, statusTag } from "../statusTag";
 import type { View } from "../view";
+import { seeNames, WhoSentIt } from "./names";
 import { parcelDigits, type Run, type Words } from "../words";
 
 interface Told {
@@ -548,8 +549,8 @@ function About({ parcel, view }: { parcel: Parcel; view: View }) {
     <Box title={t("parcel.about")}>
       <Facts
         facts={[
-          [t("parcel.from"), seller],
-          [t("parcel.what"), parcel.contents],
+          seller === null ? null : [t("parcel.from"), seller],
+          parcel.contents === null ? null : [t("parcel.what"), parcel.contents],
           shop && !isThere
             ? [t("parcel.goingTo"), [shop.shop.name, shop.shop.area].join(", ")]
             : null,
@@ -620,6 +621,8 @@ function History({ parcel, words }: { parcel: Parcel; words: Words }) {
   );
 }
 
+const names = seeNames("parcel");
+
 export const parcelPage = definePage<Parcel>({
   id: "parcel",
   needs: "reader",
@@ -640,7 +643,9 @@ export const parcelPage = definePage<Parcel>({
       await port.confirmDoor("given", key);
       return { go: "door" };
     },
+    ...names.acts,
   },
+  phoneActs: names.phoneActs,
   show: (parcel, view) => {
     const { t } = view.words;
     const told = tell(parcel, view);
@@ -673,6 +678,7 @@ export const parcelPage = definePage<Parcel>({
             <AsOf at={parcel.asOf} view={view} />
           </Row>
           {told.next}
+          {parcel.seller === null ? <WhoSentIt view={view} /> : null}
           <About parcel={parcel} view={view} />
           {parcel.toPay && isUnderway(parcel) ? (
             <TextLink to={view.href("payment")}>{t("parcel.pay.how")}</TextLink>

@@ -39,6 +39,8 @@ export const recipientStates = {
     label: { en: "My parcel", sw: "Kifurushi changu" },
     states: {
       booked: { en: "Booked: not left yet", sw: "Kimesajiliwa: hakijaondoka" },
+      noNamesOnWay: { en: "Without names, not left yet", sw: "Bila majina, hakijaondoka" },
+      noNames: { en: "Without names, at the shop", sw: "Bila majina, dukani" },
       right: { en: "You said it is right", sw: "Ulisema ni sahihi" },
       packed: { en: "Ready: packed, not left yet", sw: "Kimefungashwa, hakijaondoka" },
       onWay: { en: "On the way", sw: "Kiko njiani" },
@@ -138,6 +140,7 @@ export const recipientStates = {
     label: { en: "I did not order this", sw: "Sikuagiza hiki" },
     states: {
       ready: { en: "Before you refuse", sw: "Kabla ya kukataa" },
+      noNames: { en: "Without names", sw: "Bila majina" },
       atShop: { en: "It waits at a shop", sw: "Kiko dukani" },
       proof: { en: "Showing that you have the phone", sw: "Kuonyesha una simu" },
       proofWrong: { en: "The digits did not work", sw: "Tarakimu hazikufanya kazi" },
@@ -288,6 +291,7 @@ export const recipientStates = {
       ready: { en: "Before you pay", sw: "Kabla ya kulipa" },
       noName: { en: "The till name is not checked", sw: "Jina la till halijahakikiwa" },
       pochi: { en: "A Pochi la Biashara number", sw: "Nambari ya Pochi la Biashara" },
+      noNames: { en: "Without the seller’s name", sw: "Bila jina la muuzaji" },
       nowhere: { en: "Nobody knows where to pay", sw: "Hajulikani pa kulipa" },
       atDoor: { en: "Paying at the door", sw: "Kulipa mlangoni" },
       later: { en: "Before the parcel is there", sw: "Kabla kifurushi hakijafika" },

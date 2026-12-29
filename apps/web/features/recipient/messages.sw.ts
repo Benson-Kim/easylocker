@@ -131,7 +131,7 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
     "Hazilingani. Angalia simu iliyopokea SMS. Unaweza kujaribu mara {count} zaidi.",
   "proof.title": "Onyesha kwamba una simu",
   "proof.why":
-    "Hili linaamua kuhusu kifurushi, kwa hivyo tarakimu 4 za mwisho hazitoshi: watu wengine wanaweza kuzijua. Ikiwa SMS inaweza kufika kwenye simu ya kifurushi hiki, tarakimu 6 ziko njiani sasa. Tunauliza hivi mara moja kwa kila simu.",
+    "Tarakimu 4 za mwisho hazitoshi kwa hili: watu wengine wanaweza kuzijua. Ikiwa SMS inaweza kufika kwenye simu ya kifurushi hiki, tarakimu 6 ziko njiani sasa. Tunauliza hivi mara moja kwa kila simu.",
   "proof.open.why":
     "Kama nambari ya kifurushi ni sahihi, SMS yenye tarakimu 6 iko njiani kwenda kwenye simu ya kifurushi. Itafungua kifurushi chako hapa.",
   "proof.code": "Tarakimu 6 kutoka kwenye SMS yetu mpya zaidi",
@@ -305,6 +305,20 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
     "Hakipo tena na hakiwezi kutumwa. [Tupigie simu|Mwulize muuzaji] ukitaka kujua sababu.",
   "parcel.about": "Kuhusu kifurushi hiki",
   "parcel.from": "Kutoka",
+  "names.seller": "muuzaji",
+  "names.goods": "kifurushi",
+  "names.title": "Nani alikituma, na kina nini?",
+  "names.body":
+    "Muuzaji alituomba tusiandike hapa. Onyesha kuwa una simu ya kifurushi hiki, kisha tutakuonyesha.",
+  "names.none":
+    "Hukuagiza chochote? Angalia aliyekituma. Bado unaweza kukikataa, na hudaiwi chochote na sisi.",
+  "names.show": "Onyesha aliyekituma",
+  "names.pay": "Unalipa {amount}. Kwa nani?",
+  "names.pay.shop":
+    "Jina unalolipa linamtaja muuzaji. Mhudumu atakuonyesha dukani. Ukitaka kuliona sasa, onyesha kuwa una simu.",
+  "names.pay.door":
+    "Jina unalolipa linamtaja muuzaji. Rider atakuonyesha. Ukitaka kuliona sasa, onyesha kuwa una simu.",
+  "names.pay.show": "Onyesha mahali pa kulipa",
   "parcel.what": "Kilichomo",
   "parcel.goingTo": "Kinakwenda",
   "parcel.collectAt": "Kichukulie",

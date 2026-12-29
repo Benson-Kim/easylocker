@@ -271,6 +271,7 @@ export const payment = (more: Partial<SellerPayment> = {}): SellerPayment => ({
   at: "shop",
   amount: kes(1_500),
   when: "now",
+  isNameWithheld: false,
   payTo: TILL,
   status: "EXPECTED",
   claim: null,

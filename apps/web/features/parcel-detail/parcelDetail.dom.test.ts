@@ -51,6 +51,7 @@ const parcel = (more: Partial<ParcelDetails> = {}): ParcelDetails => ({
   },
   size: { lengthMm: 300, widthMm: 200, heightMm: 105, weightG: 2_500 },
   contents: "Two dresses",
+  isDiscreet: false,
   declaredValue: kes(3_000),
   payOnDelivery: kes(2_400),
   payOnDeliveryStatus: "EXPECTED",

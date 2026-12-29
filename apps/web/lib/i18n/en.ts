@@ -450,6 +450,8 @@ export const en = {
   "parcel.hours": "Opening hours",
   "parcel.parcel": "The parcel",
   "parcel.contents": "Contents",
+  "parcel.discreet": "Named to the buyer",
+  "parcel.discreet.yes": "Only once they show that they have the phone",
   "parcel.size": "Size",
   "parcel.weight": "Weight",
   "parcel.declaredValue": "Declared value",
@@ -572,6 +574,11 @@ export const en = {
   "book.weight": "Weight, kg",
   "book.contents": "What is inside?",
   "book.declaredValue": "What is it worth, in shillings?",
+  "book.discreet": "Do not name the goods",
+  "book.discreet.hint":
+    "For goods that others should not hear of. Our SMS then say “EasyLocker” and “a parcel you ordered”, and not your name. The buyer sees your name and the goods on our page after we have checked their phone.",
+  "book.discreet.who":
+    "Shops and riders are not told what it is, unless the parcel has to be looked into. Our support can still see it. If the buyer pays at the shop, the shop shows them the name you are paid under.",
   "book.acceptsRule":
     "It contains nothing that is not allowed, such as weapons, drugs, cash or anything that can burn or explode.",
   "book.fromArea": "Where do we collect it?",

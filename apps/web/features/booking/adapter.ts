@@ -47,6 +47,7 @@ function bookingBody(request: BookingRequest): BookingDto {
       weight_g: size.weightG,
     },
     contents: request.contents,
+    is_discreet: request.isDiscreet,
     declared_value: request.declaredValue,
     refused_goods: {
       list_version: request.refusedGoods.listVersion,

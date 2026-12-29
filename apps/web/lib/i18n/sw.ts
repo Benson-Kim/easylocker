@@ -457,6 +457,8 @@ const buildDrafts: Omit<Messages, DraftedByDesigners> = {
   "parcel.hours": "Saa za kufungua",
   "parcel.parcel": "Kifurushi",
   "parcel.contents": "Kilichomo",
+  "parcel.discreet": "Kutajwa kwa mnunuzi",
+  "parcel.discreet.yes": "Akionyesha tu kwamba ana simu",
   "parcel.size": "Ukubwa",
   "parcel.weight": "Uzito",
   "parcel.declaredValue": "Thamani iliyotajwa",
@@ -578,6 +580,11 @@ const buildDrafts: Omit<Messages, DraftedByDesigners> = {
   "book.weight": "Uzito, kg",
   "book.contents": "Ndani kuna nini?",
   "book.declaredValue": "Kina thamani gani, kwa shilingi?",
+  "book.discreet": "Usitaje bidhaa",
+  "book.discreet.hint":
+    "Kwa bidhaa ambazo wengine hawapaswi kuzijua. SMS zetu zitasema “EasyLocker” na “kifurushi ulichoagiza”, bila jina lako. Mnunuzi ataona jina lako na bidhaa kwenye ukurasa wetu baada ya kuhakikisha simu yake.",
+  "book.discreet.who":
+    "Maduka na rider hawaambiwi ni nini, isipokuwa kifurushi lazima kikaguliwe. Timu yetu ya msaada bado inaweza kuona. Mnunuzi akilipa dukani, duka linamwonyesha jina unalolipwa nalo.",
   "book.acceptsRule":
     "Hakina kitu kisichoruhusiwa, kama vile silaha, dawa za kulevya, pesa taslimu au kitu kinachoweza kuwaka au kulipuka.",
   "book.fromArea": "Tunakichukua wapi?",

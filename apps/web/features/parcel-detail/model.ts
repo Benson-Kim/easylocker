@@ -108,6 +108,9 @@ function recipientItems(parcel: ParcelDetails, { t }: Words): DetailItem[] {
 function contentItems(parcel: ParcelDetails, { t }: Words): DetailItem[] {
   return [
     { label: t("parcel.contents"), value: parcel.contents },
+    ...(parcel.isDiscreet
+      ? [{ label: t("parcel.discreet"), value: t("parcel.discreet.yes") }]
+      : []),
     { label: t("parcel.size"), value: sizeWords(parcel.size, { t }) },
     { label: t("parcel.weight"), value: weightWords(parcel.size.weightG, { t }) },
     ...(parcel.declaredValue

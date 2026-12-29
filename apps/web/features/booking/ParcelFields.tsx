@@ -230,6 +230,7 @@ export function ParcelFields({ workflow }: { workflow: BookingWorkflow }) {
   const { form, problems, change } = workflow;
   const { t } = useLanguage();
   const ruleProblemId = useId();
+  const discreetId = useId();
   return (
     <div className={styles.fields}>
       <SizeFields workflow={workflow} />
@@ -246,6 +247,19 @@ export function ParcelFields({ workflow }: { workflow: BookingWorkflow }) {
           />
         )}
       </Field>
+      <div>
+        <Checkbox
+          checked={form.isDiscreet}
+          onChange={(event) => change({ isDiscreet: event.target.checked })}
+          aria-describedby={discreetId}
+        >
+          {t("book.discreet")}
+        </Checkbox>
+        <div id={discreetId} className={styles.quiet}>
+          <p>{t("book.discreet.hint")}</p>
+          {form.isDiscreet ? <p>{t("book.discreet.who")}</p> : null}
+        </div>
+      </div>
       <Field
         label={t("book.declaredValue")}
         hint={t("book.declaredValue.hint")}
