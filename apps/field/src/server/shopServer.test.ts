@@ -108,3 +108,22 @@ test("whom to pay is asked with the phone's own signature and without a session"
   expect(headers["Device-Signature"]).toBeTruthy();
   expect(headers["Authorization"]).toBeUndefined();
 });
+
+test("nobody was named, somebody was, and a server that does not say are three answers", async () => {
+  const collector = { name: "Mary Wanjiku", since: "2026-12-31T21:00:00Z" };
+  const { shop } = await shopWith((path) =>
+    path.includes("HERE")
+      ? page([
+          ITEM,
+          { ...ITEM, parcel_id: "p-2", collector: null },
+          { ...ITEM, parcel_id: "p-3", collector },
+        ])
+      : page([]),
+  );
+  const list = await shop.parcels();
+  expect(list.state === "OK" && list.value.map(({ named }) => named)).toEqual([
+    undefined,
+    null,
+    { name: "Mary Wanjiku", sinceMs: Date.UTC(2026, 11, 31, 21) },
+  ]);
+});

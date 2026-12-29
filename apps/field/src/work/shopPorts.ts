@@ -7,6 +7,12 @@ export interface GoesTo {
   readonly name: string | null;
 }
 
+export interface Collector {
+  /** As on their ID. */
+  readonly name: string;
+  readonly sinceMs: number;
+}
+
 /** What only the server knows about a parcel that is at a shop or on its way there. */
 export interface ParcelDetail {
   readonly parcelId: string;
@@ -27,8 +33,8 @@ export interface ParcelDetail {
   readonly isSealed: boolean;
   /** Where it goes, when that is not this shop. */
   readonly goesTo: GoesTo | null;
-  /** Someone the buyer named, whose ID is looked at. */
-  readonly named: string | null;
+  /** Whom the buyer lets collect. Undefined while the server does not say whether there is one. */
+  readonly named?: Collector | null;
 }
 
 /** Parcels that leave with one rider, or with whoever comes from one carrier. */

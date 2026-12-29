@@ -6,7 +6,7 @@ import { TAKE_BACK_MS } from "../../work/takeBack";
 import { Button, Card, Choice, Notice, Row, Words } from "../../ui/basics";
 import { BigFact, Result, Say, sayIn, Screen } from "../../ui/field";
 import { CallSupport, inGroups, Quote, useWhen } from "../../ui/parts";
-import type { ShopProblem } from "../../work/shopPorts";
+import type { Collector, ShopProblem } from "../../work/shopPorts";
 import { type Delivery, ending } from "../handover";
 import { shelfWords } from "./counter";
 
@@ -15,6 +15,7 @@ export function FetchIt(props: {
   readonly delivery: Delivery;
   readonly shelf: string | null;
   readonly pays: boolean;
+  readonly named?: Collector | null | undefined;
   readonly isScanned: boolean;
   readonly onScan: () => void;
   readonly onNotFound: () => void;
@@ -54,6 +55,15 @@ export function FetchIt(props: {
         </Words>
       )}
       {props.pays && <Notice tone="attention" icon="wallet" title={t("door.payFirst")} />}
+      {props.named && (
+        <Notice
+          tone="neutral"
+          icon="person"
+          title={t("out.named.fetch", { name: props.named.name })}
+        >
+          {t("out.named.fetch.line")}
+        </Notice>
+      )}
       <Words>{t("out.hand")}</Words>
       {props.onSomeoneElse && (
         <Button kind="link" label={t("out.someoneElse")} onPress={props.onSomeoneElse} />
@@ -64,20 +74,34 @@ export function FetchIt(props: {
 
 export function SomeoneCollects(props: {
   /** Undefined while the server does not say whether the buyer named anyone. */
-  readonly named: string | null | undefined;
+  readonly named: Collector | null | undefined;
+  /** When the server said so. Given only while it cannot be asked again. */
+  readonly saidAtMs?: number | null;
   readonly onHasCode: () => void;
   readonly onNoCode: () => void;
   readonly onBack: () => void;
 }) {
   const { t } = useText();
-  const { named } = props;
+  const { named, saidAtMs = null } = props;
+  const when = useWhen();
   return (
     <Screen title={t("out.someoneElse")} onBack={props.onBack} footer={<CallSupport />}>
       <Words>{t("out.adult")}</Words>
       {named && (
-        <Notice tone="neutral" icon="person" title={t("out.named", { name: named })}>
-          {t("out.named.line")}
+        <Notice tone="neutral" icon="person" title={t("out.named", { name: named.name })}>
+          <>
+            <Words>{t("out.named.line")}</Words>
+            <Words>{t("out.named.other")}</Words>
+          </>
         </Notice>
+      )}
+      {named === null && (
+        <Notice tone="neutral" icon="info" title={t("out.nobodyNamed")}>
+          {t("out.nobodyNamed.line")}
+        </Notice>
+      )}
+      {named !== undefined && saidAtMs !== null && (
+        <Words>{t("out.named.old", { time: when(saidAtMs) })}</Words>
       )}
       <Row icon="right" title={t("out.hasCode")} onPress={props.onHasCode} />
       <Row icon="question" title={t("out.noCode")} onPress={props.onNoCode} />

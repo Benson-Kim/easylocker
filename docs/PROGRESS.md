@@ -85,3 +85,4 @@ One line per finished prompt.
 - The seller and our staff wait as long as the buyer was promised before a refused parcel goes back (2026-12-29), and read until when. What a buyer refuses themselves goes back at once. Revision 0043.
 - Dev tools (2026-12-29): `python -m devdb.stage` runs the application on a database that disappears, with a second address that moves its clock and plays everybody else, so that the field app can be tested against a server that really runs.
 - A shop reads whom the buyer lets collect (2026-12-29), only for a parcel it has and gives out itself. A refusal that the buyer proves with their phone ends the wait, and the phone still hears of it. The migrations of this branch are 0038 to 0043.
+- Field app, a shop's phone (2026-12-29): whom the buyer lets collect is said when the parcel is fetched. The digits and the code decide, also for somebody else, and without network the page says how old the name is.
