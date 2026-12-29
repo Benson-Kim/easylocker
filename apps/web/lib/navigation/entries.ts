@@ -60,6 +60,7 @@ export const closedPages: readonly PageId[] = [
   "statements",
   "claims",
   "contracts",
+  "notifications",
 ];
 
 /**

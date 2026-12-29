@@ -291,6 +291,13 @@ describe("the session", () => {
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/parcels"));
   });
 
+  test("a role without any page yet hears that, and is not refused a page it never asked for", async () => {
+    server.permissions = ["payments.read", "notifications.read"];
+    open(createElement(HomePage));
+    expect(await screen.findByText("There is no page for your role yet")).toBeTruthy();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
   test("a link to a group of parcels asks for that group only", async () => {
     open(createElement(ParcelsPage, { view: "waiting" }));
     await screen.findByRole("heading", { name: "Parcels" });
