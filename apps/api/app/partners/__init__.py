@@ -183,3 +183,4 @@ MESSAGE_PARTNERS = message_partners(
     sign_in_codes_from_settings,
     live_checks(lambda: CodeSettings().login_code_key_ring),
 )
+BUYER_PARTNERS = buyer_partners(grant_tools_from_settings, MESSAGE_PARTNERS)

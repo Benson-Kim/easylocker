@@ -8,6 +8,9 @@ from uuid import UUID
 WORKS_FOR = timedelta(minutes=10)
 MOST_WRONG = 5
 NOT_AGAIN_WITHIN = timedelta(minutes=1)
+MOST_IN_AN_HOUR = 500
+AN_HOUR = timedelta(hours=1)
+KEPT_FOR = timedelta(days=1)
 
 
 class Wish(str, Enum):
@@ -22,10 +25,11 @@ class Wish(str, Enum):
 @dataclass
 class PhoneCheck:
     """Whoever asked is the only one who can answer: the visit it was asked from, or whoever holds
-    the token when they had no visit yet."""
+    the token when they had no visit yet. Without a parcel nobody is sent anything, and whoever
+    asked is not told."""
 
     id: UUID
-    parcel_id: UUID
+    parcel_id: UUID | None
     visit_id: UUID | None
     token_hash: bytes | None = field(repr=False)
     wish: Wish
@@ -34,6 +38,9 @@ class PhoneCheck:
     used_at: datetime | None
     created_at: datetime
     updated_at: datetime
+    sent_at: datetime | None = None
+    was_held: bool = False
+    """Too many were sent to everybody together."""
 
     def is_live(self, now: datetime, corrected_at: datetime | None) -> bool:
         if self.used_at is not None or self.wrong_tries >= MOST_WRONG or now >= self.expires_at:

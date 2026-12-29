@@ -19,6 +19,7 @@ from app.features.buyers.commands.deciding import Deciding
 from app.features.buyers.commands.entering import Doorkeeper, Entering, OpenVisit
 from app.features.buyers.commands.following import Following
 from app.features.buyers.commands.proving import Proving
+from app.features.buyers.commands.sending_checks import SendingChecks
 from app.features.buyers.commands.throttle import (
     CheckThrottle,
     CodeThrottle,
@@ -115,8 +116,16 @@ def proving(uow: UnitOfWork, partners: BuyerPartners, keys: KeyRing) -> Proving:
         SqlVisits(session),
         RandomVisitTokens(),
         partners.seen(session, uow.context.now()),
-        partners.tells(uow),
+        uow.outbox,
         uow.audit,
+    )
+
+
+def sending_checks(uow: UnitOfWork, partners: BuyerPartners) -> SendingChecks:
+    return SendingChecks(
+        uow.context,
+        SqlPhoneChecks(uow.session),
+        partners.tells(uow),
         lambda: partners.tell_staff_of_many_checks(uow),
     )
 
@@ -131,8 +140,8 @@ def live_phone_check(
     asked for."""
     checks = SqlPhoneChecks(uow.session)
     check = checks.with_id(check_id)
-    newest = checks.newest_of(check.parcel_id) if check else None
-    if check is None or newest is None or newest.id != check.id:
+    newest = checks.newest_of(check.parcel_id) if check and check.parcel_id else None
+    if check is None or check.parcel_id is None or newest is None or newest.id != check.id:
         return None
     if not check.is_live(uow.context.now(), corrected_at(check.parcel_id)):
         return None

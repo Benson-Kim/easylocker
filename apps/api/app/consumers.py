@@ -3,6 +3,7 @@ from functools import lru_cache
 
 from app.features.access_grants.consumers import GrantDelivery, access_grant_consumers
 from app.features.access_grants.events import CODE_LOCKED
+from app.features.buyers.consumers import buyer_consumers
 from app.features.custody.consumers import custody_consumers
 from app.features.devices.consumers import device_consumers
 from app.features.identity.consumers import notice_consumer, sign_in_code_consumer
@@ -17,6 +18,7 @@ from app.features.parcels.consumers import parcel_consumers, recipient_consumers
 from app.features.parcels.events import PARCEL_CHANGED
 from app.features.pay_on_delivery.consumers import pay_on_delivery_consumers
 from app.partners import (
+    BUYER_PARTNERS,
     CUSTODY_PARTNERS,
     MESSAGE_PARTNERS,
     PARCEL_PARTNERS,
@@ -42,6 +44,7 @@ def providers() -> Sequence[SmsProvider]:
 
 CONSUMERS = Consumers(
     [
+        *buyer_consumers(lambda: BUYER_PARTNERS),
         sign_in_code_consumer(QueuedSignInMessages),
         notice_consumer(QueuedSignInMessages),
         *device_consumers(),
