@@ -8,7 +8,7 @@ import type { FieldRecord, RecordableKind } from "../offline/recorder";
 import type { DeviceEvent } from "../offline/wire/deviceEvent";
 import type { GrantRecord } from "../offline/wire/grantBatch";
 import type { HolderRef } from "../offline/wire/holder";
-import { type Circumstances, NO_CIRCUMSTANCES } from "../offline/wire/payloads";
+import { type Circumstances, NO_CIRCUMSTANCES, type TakenBy } from "../offline/wire/payloads";
 import type { Phone } from "../phone/ports";
 import type { ShownRecord } from "../screens/records";
 import type { CodesAnswer, KnownParcel } from "../server/fetchCodes";
@@ -182,9 +182,16 @@ export abstract class WorkDesk<View extends WorkView = WorkView> {
     entry: CodeEntry,
     idempotencyKey: string,
     circumstances: Circumstances,
+    takenBy: TakenBy | null = null,
   ): Promise<{ readonly result: CodeResult; readonly triesLeft: number | null }> {
     try {
-      const result = await this.core.checkCode({ grantId, entry, idempotencyKey, circumstances });
+      const result = await this.core.checkCode({
+        grantId,
+        entry,
+        idempotencyKey,
+        circumstances,
+        takenBy,
+      });
       return { result, triesLeft: await this.core.grants.triesLeft(grantId) };
     } finally {
       await this.refresh();

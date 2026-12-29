@@ -14,8 +14,11 @@ import type { Clock, DurableStore, RecordTransaction } from "./ports";
 import { requireMayRelease } from "./standing";
 import type { DeviceEvent } from "./wire/deviceEvent";
 import { type GrantRecord, toArmedGrant } from "./wire/grantBatch";
+import { serverReads } from "./records";
 import {
   type Circumstances,
+  type TakenBy,
+  WHO_TOOK_IT,
   type FieldEventKind,
   isPayloadOf,
   type Movement,
@@ -38,6 +41,8 @@ export interface CodeCheck {
   readonly entry: CodeEntry;
   readonly idempotencyKey: string;
   readonly circumstances?: Circumstances;
+  /** Left out of the record when nobody was asked, or when the server cannot read it. */
+  readonly takenBy?: TakenBy | null;
 }
 
 export interface CodeResult {
@@ -79,7 +84,10 @@ export class CodeDesk {
         const event = await log.appendWithin(tx, refusal);
         return this.resultOf(tx, event, request.grantId);
       }
-      const payload = provenMovement(grant, request.circumstances ?? NO_CIRCUMSTANCES);
+      const movement = provenMovement(grant, request.circumstances ?? NO_CIRCUMSTANCES);
+      const { takenBy = null } = request;
+      const says = kind === "HANDOVER" && takenBy !== null && (await serverReads(tx, WHO_TOOK_IT));
+      const payload = says ? { ...movement, taken_by: takenBy } : movement;
       if (!isPayloadOf(kind, payload)) {
         throw new OfflineError("BAD_PAYLOAD", "the position or evidence is not usable");
       }

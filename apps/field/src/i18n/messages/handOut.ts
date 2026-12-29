@@ -45,6 +45,14 @@ export const handOut = {
     "If they say so, support can look it up. Without the code the parcel stays here.",
     "Wakisema hivyo, huduma inaweza kuangalia. Bila msimbo kifurushi kinabaki hapa.",
   ),
+  "out.isNamed": m(
+    "It is {name}, with the digits and the code",
+    "Ni {name}, ana tarakimu na msimbo",
+  ),
+  "out.another": m(
+    "Somebody else, with the digits and the code",
+    "Mtu mwingine, ana tarakimu na msimbo",
+  ),
   "out.hasCode": m("They have the digits and the code", "Wana tarakimu na msimbo"),
   "out.noCode": m("They have no code", "Hawana msimbo"),
   "out.noCode.say": m(

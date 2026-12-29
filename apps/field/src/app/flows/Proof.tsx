@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-import type { Circumstances } from "../../offline/wire/payloads";
+import type { Circumstances, TakenBy } from "../../offline/wire/payloads";
 import { NO_CIRCUMSTANCES } from "../../offline/wire/payloads";
 import { Keep, NotMatched, type Obstacle, TypeProof } from "../../screens/handover";
 import { afterCheck, afterFailure } from "../codeOutcome";
@@ -19,6 +19,8 @@ export interface ProofProps {
   readonly grant: () => Grant | null;
   /** One reading of the place, at the moment of the check. */
   readonly circumstances?: () => Promise<Circumstances>;
+  /** Who stands there, when it is not the buyer. */
+  readonly takenBy?: TakenBy | null;
   /** After the record is on the phone, and only then. */
   readonly onAccepted: (atMs: number) => void;
   readonly onNoCode: () => void;
@@ -84,6 +86,7 @@ export function Proof(props: ProofProps) {
         entry,
         key(),
         circumstances,
+        props.takenBy ?? null,
       );
       renew();
       setTriesLeft(left);

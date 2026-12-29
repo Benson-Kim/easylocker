@@ -416,12 +416,13 @@ export const shopStates: Readonly<Record<string, ShopState>> = {
   pa6: s("PA6-Look", () => <out.FetchIt {...fetching} />),
   "pa6-pay": s("PA6-LookPay", () => <out.FetchIt {...fetching} pays isScanned />),
   "pb1-else": s("PB1-States", () => (
-    <out.SomeoneCollects named={undefined} onHasCode={no} onNoCode={no} onBack={no} />
+    <out.SomeoneCollects named={undefined} onNamed={no} onHasCode={no} onNoCode={no} onBack={no} />
   )),
   "pb1-nobody": s("PB1-Name", () => (
     <out.SomeoneCollects
       named={null}
       saidAtMs={at(13, 2)}
+      onNamed={no}
       onHasCode={no}
       onNoCode={no}
       onBack={no}
@@ -433,6 +434,7 @@ export const shopStates: Readonly<Record<string, ShopState>> = {
   "pb1-named": s("PB1-Name", () => (
     <out.SomeoneCollects
       named={{ name: "Otieno Odhiambo", sinceMs: at(9) }}
+      onNamed={no}
       onHasCode={no}
       onNoCode={no}
       onBack={no}

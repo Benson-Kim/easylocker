@@ -2,19 +2,19 @@
 
 The Android app of riders, shops and pickup points. It records every hand-over offline and sends it later. The same app is a rider's or a shop's: the first person who signs in decides it, and a shop's phone then speaks for the shop. The design of the offline core is in [DESIGN.md](DESIGN.md), and what every screen does when something goes wrong is in [SCREENS.md](SCREENS.md).
 
-| Folder           | What is there                                                                                 |
-| ---------------- | --------------------------------------------------------------------------------------------- |
-| `src/offline`    | The offline core. It knows no screen                                                          |
-| `src/work`       | What the phone knows per parcel and per visit, and the ports to what the server cannot do yet |
-| `src/server`     | Sign-in, pairing and fetching codes over HTTPS                                                |
-| `src/phone`      | Camera, position, sound, battery and network, behind one port. `expo/` is the real one        |
-| `src/screens`    | Pages that only show what they are given. No rules                                            |
-| `src/app`        | What riders and shops share: the start, the frame, sign-in, records, scanning, and passing parcels on |
-| `src/shop`       | A shop's phone: who is on duty, shelves, customers on hold, the end of the day               |
-| `src/rider`      | Joins all of it: which page comes next, and what a press records                              |
-| `src/ui`, `src/theme`, `src/i18n`, `src/navigation` | Parts, sizes and colours, words in two languages, the stack of pages |
-| `demo`           | The app for trying out: the real screens, store, keys and camera, with a made-up server in it |
-| `preview`        | Every page in a browser, with made-up work. No build of the app can contain it                |
+| Folder                                              | What is there                                                                                         |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `src/offline`                                       | The offline core. It knows no screen                                                                  |
+| `src/work`                                          | What the phone knows per parcel and per visit, and the ports to what the server cannot do yet         |
+| `src/server`                                        | Sign-in, pairing and fetching codes over HTTPS                                                        |
+| `src/phone`                                         | Camera, position, sound, battery and network, behind one port. `expo/` is the real one                |
+| `src/screens`                                       | Pages that only show what they are given. No rules                                                    |
+| `src/app`                                           | What riders and shops share: the start, the frame, sign-in, records, scanning, and passing parcels on |
+| `src/shop`                                          | A shop's phone: who is on duty, shelves, customers on hold, the end of the day                        |
+| `src/rider`                                         | Joins all of it: which page comes next, and what a press records                                      |
+| `src/ui`, `src/theme`, `src/i18n`, `src/navigation` | Parts, sizes and colours, words in two languages, the stack of pages                                  |
+| `demo`                                              | The app for trying out: the real screens, store, keys and camera, with a made-up server in it         |
+| `preview`                                           | Every page in a browser, with made-up work. No build of the app can contain it                        |
 
 ## Look at the screens in a browser
 
@@ -97,12 +97,12 @@ And as a shop, with a second phone as the rider's:
 
 `startField` is the only way into the core. It returns one of four states, and `startNotice` names the page of the last three.
 
-| State          | Meaning                                                    | What the app may do                                    |
-| -------------- | ---------------------------------------------------------- | ------------------------------------------------------ |
-| `READY`        | Paired, keys and log present                               | Everything                                             |
-| `NOT_PAIRED`   | Nothing shows that this phone was ever paired              | Pair                                                   |
-| `PAIR_AGAIN`   | Paired once, and a secret is gone. The log opens           | Pair as a new device. What was not sent is set aside   |
-| `STORE_LOCKED` | The database is on the phone and its key is gone or wrong  | Nothing. The file stays as it is. Support has to help  |
+| State          | Meaning                                                   | What the app may do                                   |
+| -------------- | --------------------------------------------------------- | ----------------------------------------------------- |
+| `READY`        | Paired, keys and log present                              | Everything                                            |
+| `NOT_PAIRED`   | Nothing shows that this phone was ever paired             | Pair                                                  |
+| `PAIR_AGAIN`   | Paired once, and a secret is gone. The log opens          | Pair as a new device. What was not sent is set aside  |
+| `STORE_LOCKED` | The database is on the phone and its key is gone or wrong | Nothing. The file stays as it is. Support has to help |
 
 It rejects when the phone cannot tell, for example when secure storage refuses to answer. Show "try again", never a pairing screen.
 
@@ -138,7 +138,13 @@ Each step can be repeated after an interruption. Nothing is given up on the way,
 `POST /device-events/left-behind`. It does not exist yet, so today the phone hears 404 and keeps the records.
 
 ```json
-{ "batch_id": "…", "device_id": "the new device", "left_by": "the old device", "sent_at_ms": 0, "events": [] }
+{
+  "batch_id": "…",
+  "device_id": "the new device",
+  "left_by": "the old device",
+  "sent_at_ms": 0,
+  "events": []
+}
 ```
 
 - `Device-Signature` is made as for a sync, with the key of `device_id` and the purpose `left-behind`. No session.
@@ -198,40 +204,40 @@ Nothing here has run on a phone. The tests use fakes for Android and Expo.
 
 Now, with the present key store:
 
-| Test                                                                                       | Pass                                                                       |
-| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
-| Fill the storage, then pair                                                                | An error, never success. Pairing works once there is room                  |
-| Pair, record, kill the app, delete only `field-offline-core-database_key` (rooted)         | `STORE_LOCKED`, file unchanged. Putting the value back opens it            |
-| Pair, record 20 events offline, delete the signing seed (rooted)                           | `PAIR_AGAIN`, paired as a new device in under 10 minutes, 20 older records kept |
-| Restart the Keystore process on Android 11 while the app is open                           | Never `NOT_PAIRED`, never a new database key                               |
-| Open the database with a wrong key in the SQLCipher build                                  | Result code 26, so `STORE_LOCKED` and not a general error                  |
-| First start on a new phone, twice                                                          | One key, one database, and the folder check gives no error                 |
-| Android's transfer, cloud backup and each maker's clone tool to a second phone             | The second phone shows `NOT_PAIRED` and holds no file of the app           |
-| App update, restart, screen lock added, changed and removed, monthly patch                 | `READY`                                                                    |
-| Clear data, uninstall and install again                                                    | `NOT_PAIRED`                                                               |
+| Test                                                                               | Pass                                                                            |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Fill the storage, then pair                                                        | An error, never success. Pairing works once there is room                       |
+| Pair, record, kill the app, delete only `field-offline-core-database_key` (rooted) | `STORE_LOCKED`, file unchanged. Putting the value back opens it                 |
+| Pair, record 20 events offline, delete the signing seed (rooted)                   | `PAIR_AGAIN`, paired as a new device in under 10 minutes, 20 older records kept |
+| Restart the Keystore process on Android 11 while the app is open                   | Never `NOT_PAIRED`, never a new database key                                    |
+| Open the database with a wrong key in the SQLCipher build                          | Result code 26, so `STORE_LOCKED` and not a general error                       |
+| First start on a new phone, twice                                                  | One key, one database, and the folder check gives no error                      |
+| Android's transfer, cloud backup and each maker's clone tool to a second phone     | The second phone shows `NOT_PAIRED` and holds no file of the app                |
+| App update, restart, screen lock added, changed and removed, monthly patch         | `READY`                                                                         |
+| Clear data, uninstall and install again                                            | `NOT_PAIRED`                                                                    |
 
 With the Keystore module as well:
 
-| Test                                                                       | Pass                                                                  |
-| -------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| Create, sign, and name the rung on every phone in the dossier's list       | Works, or goes down a rung and says why                               |
-| 10,000 signatures checked in software, 100,000 on a Unisoc phone           | Every stored signature is right. Wrong ones are counted               |
-| The server's own verifier reads the stored signatures                      | All accepted                                                          |
-| Time to record a hand-over, cold and hot phone, low battery                | 95% under 500 ms                                                      |
-| Stop the Keystore process between `find` and `sign`                        | An error and a working retry. The key is still there                  |
-| Create twice, killing the app in between                                   | One usable key, and it is the one that was reported                   |
-| Create with a challenge, online and offline                                | A chain that the server accepts, or a key without one                 |
-| Copy all app data to another rooted phone                                  | The copy cannot sign                                                  |
+| Test                                                                 | Pass                                                    |
+| -------------------------------------------------------------------- | ------------------------------------------------------- |
+| Create, sign, and name the rung on every phone in the dossier's list | Works, or goes down a rung and says why                 |
+| 10,000 signatures checked in software, 100,000 on a Unisoc phone     | Every stored signature is right. Wrong ones are counted |
+| The server's own verifier reads the stored signatures                | All accepted                                            |
+| Time to record a hand-over, cold and hot phone, low battery          | 95% under 500 ms                                        |
+| Stop the Keystore process between `find` and `sign`                  | An error and a working retry. The key is still there    |
+| Create twice, killing the app in between                             | One usable key, and it is the one that was reported     |
+| Create with a challenge, online and offline                          | A chain that the server accepts, or a key without one   |
+| Copy all app data to another rooted phone                            | The copy cannot sign                                    |
 
 ## Signing requests
 
 The server takes pairing and sync requests only when the device has signed them. `src/offline/wire/deviceRequest.ts` signs them and `adapters/httpSyncTransport.ts` sends the same bytes. `deviceRequest.test.ts` proves it against every `request_signature` in `fixtures/`.
 
-| Request               | Purpose | Key                                            | Also needed                                  |
-| --------------------- | ------- | ---------------------------------------------- | -------------------------------------------- |
-| `POST /devices`       | `pair`  | The new key, the one named in the body         | The person's session and an `Idempotency-Key` |
-| `POST /device-events` | `sync`  | The key of the device named in `device_id`     | Nothing. Send no session                     |
-| `POST /device-grants` | `grants` | The key of the device named in `device_id`    | Nothing. Send no session                     |
+| Request               | Purpose  | Key                                        | Also needed                                   |
+| --------------------- | -------- | ------------------------------------------ | --------------------------------------------- |
+| `POST /devices`       | `pair`   | The new key, the one named in the body     | The person's session and an `Idempotency-Key` |
+| `POST /device-events` | `sync`   | The key of the device named in `device_id` | Nothing. Send no session                      |
+| `POST /device-grants` | `grants` | The key of the device named in `device_id` | Nothing. Send no session                      |
 
 **The header** is `Device-Signature`: 128 characters of lower-case hexadecimal, made as for an event. Ed25519, or P-256 as `r` then low `s`, never DER.
 
@@ -251,11 +257,11 @@ sync
 
 **Replay rule.** There is no nonce, and a request sent again is always safe. The server keeps each event once by device and `sequence`, answers a repeat with the same marks, and never applies it twice. The same key paired again gives the same device. So after a lost answer, send again; a new `batch_id` and signature are fine. When repeating a pairing, use the same `Idempotency-Key` only with the same body.
 
-| Answer | Meaning                                                                 | What the app does                                      |
-| ------ | ----------------------------------------------------------------------- | ------------------------------------------------------ |
-| 401    | No signature, a wrong one, or a device the server does not know         | Keep the log. Do not repeat in a loop; show a problem  |
-| 422    | The body has the wrong shape, or a pairing has no signature at all      | Keep the log and report it                             |
-| 503    | Busy, or a part is not available. Some events may be stored already     | Send the same batch again later, with backoff          |
+| Answer | Meaning                                                             | What the app does                                     |
+| ------ | ------------------------------------------------------------------- | ----------------------------------------------------- |
+| 401    | No signature, a wrong one, or a device the server does not know     | Keep the log. Do not repeat in a loop; show a problem |
+| 422    | The body has the wrong shape, or a pairing has no signature at all  | Keep the log and report it                            |
+| 503    | Busy, or a part is not available. Some events may be stored already | Send the same batch again later, with backoff         |
 
 A revoked or suspended device goes on signing. It gets 200 with its `device_status`, and its events are kept for review.
 
@@ -265,11 +271,12 @@ To test it, `request_signature` in each `batch` line of `fixtures/*.jsonl` is th
 
 A server sets aside for good what it cannot read. So its answer to every batch lists `accepts`, the newer forms it can read, and the phone keeps the last answer. Without a word about a form the phone writes the older one, and where there is none it keeps the matter to itself and says so on the screen.
 
-| Form | With it | Without it |
-|---|---|---|
-| `ATTEMPT_FAILED.visit` | The whole stop: arrival, wait, calls, why the rider left early. Also a silent seller | The reason alone. Leaving early stays on this phone |
-| `RECIPIENT_REFUSED.visit` | A refusal is one, with the visit and whether the rider met the buyer or heard it on the phone. A buyer who gives no reason is recorded as that | The refusal without a visit from a shop, and a failed visit from a rider |
-| `position_hash` | Every record signs a hash of the exact position. The position and its salt go beside the records in the batch, and leave the phone's store once the server has them | The exact position inside the record |
+| Form                      | With it                                                                                                                                                             | Without it                                                               |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `ATTEMPT_FAILED.visit`    | The whole stop: arrival, wait, calls, why the rider left early. Also a silent seller                                                                                | The reason alone. Leaving early stays on this phone                      |
+| `RECIPIENT_REFUSED.visit` | A refusal is one, with the visit and whether the rider met the buyer or heard it on the phone. A buyer who gives no reason is recorded as that                      | The refusal without a visit from a shop, and a failed visit from a rider |
+| `HANDOVER.taken_by`       | When the staff say that it was not the buyer: `NAMED`, with the moment the buyer named them, or `OTHER`. Never the name                                             | The hand-over without it. The buyer is not told who came                 |
+| `position_hash`           | Every record signs a hash of the exact position. The position and its salt go beside the records in the batch, and leave the phone's store once the server has them | The exact position inside the record                                     |
 
 A rider reads their own visits from `GET /visits` and what is asked at a door from `GET /visit-terms`. The last answers stay on the phone. A server without these addresses is said to be one, and the usual numbers in `src/work/visits.ts` are asked. A word that a later server uses is shown as a question for a person, never as a no.
 

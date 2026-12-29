@@ -36,6 +36,7 @@ import {
 import { shelfWords } from "../../screens/shop/counter";
 import { TheyRefuse } from "../../screens/waiting";
 import { Words } from "../../ui/basics";
+import type { TakenBy } from "../../offline/wire/payloads";
 import type { Answer } from "../../work/answer";
 import type { PayToSeller } from "../../work/ports";
 import type { ShopProblem } from "../../work/shopPorts";
@@ -103,6 +104,7 @@ export function HandOut(props: { readonly parcelId: string; readonly scannedAt?:
   const [answeredAtMs, setAnsweredAt] = useState<number | null>(null);
   const saving = useSaving(go.home);
   const scannedAt = useRef(props.scannedAt ?? null);
+  const [takenBy, setTakenBy] = useState<TakenBy | null>(null);
   const isInHand = () =>
     scannedAt.current !== null && phone.elapsedMs() - scannedAt.current < SCAN_COUNTS_MS;
   const grant = useCallback(() => desk.grantFor(parcelId, "HANDOVER"), [desk, parcelId]);
@@ -213,6 +215,15 @@ export function HandOut(props: { readonly parcelId: string; readonly scannedAt?:
     if (!isPayingStill) return { at: "PROOF" };
     return { at: claimedAtMs === null ? "TILL" : "WAIT_SELLER" };
   };
+  const comes = (who: TakenBy, from: "FETCH" | "RIGHT") => {
+    setTakenBy(who);
+    if (!isInHand()) return setStep({ at: "SCAN" });
+    setStep(from === "RIGHT" ? afterLook() : { at: "RIGHT" });
+  };
+  const toElse = (from: "FETCH" | "RIGHT") => () => {
+    setTakenBy(null);
+    setStep({ at: "ELSE", from });
+  };
   const saysPaid = () =>
     save(async () => {
       await desk.record({
@@ -236,7 +247,7 @@ export function HandOut(props: { readonly parcelId: string; readonly scannedAt?:
           onScan={() => setStep({ at: isInHand() ? "RIGHT" : "SCAN" })}
           onNotFound={() => go.swap({ name: "lost", parcelId })}
           onHold={toHold("OTHER")}
-          onSomeoneElse={() => setStep({ at: "ELSE", from: "FETCH" })}
+          onSomeoneElse={toElse("FETCH")}
           onBack={go.back}
         />
       );
@@ -274,10 +285,7 @@ export function HandOut(props: { readonly parcelId: string; readonly scannedAt?:
           onDamaged={() => setStep({ at: "REFUSE" })}
           onBack={() => setStep({ at: "FETCH" })}
         >
-          <WhoElse
-            named={detail?.named}
-            onSomeoneElse={() => setStep({ at: "ELSE", from: "RIGHT" })}
-          />
+          <WhoElse named={detail?.named} onSomeoneElse={toElse("RIGHT")} />
         </RightParcel>
       );
     case "PROOF":
@@ -286,6 +294,7 @@ export function HandOut(props: { readonly parcelId: string; readonly scannedAt?:
           purpose="DELIVER"
           parcelId={parcelId}
           grant={grant}
+          takenBy={takenBy}
           onAccepted={() => setStep({ at: "GIVE" })}
           onNoCode={() => setStep({ at: "NO_CODE", state: "READY" })}
           onGoOn={toHold("SUPPORT")}
@@ -314,10 +323,8 @@ export function HandOut(props: { readonly parcelId: string; readonly scannedAt?:
         <SomeoneCollects
           named={detail?.named}
           saidAtMs={!isOnline && view.details?.state === "OK" ? view.details.asOfMs : null}
-          onHasCode={() => {
-            if (!isInHand()) return setStep({ at: "SCAN" });
-            setStep(step.from === "RIGHT" ? afterLook() : { at: "RIGHT" });
-          }}
+          onNamed={({ sinceMs }) => comes({ who: "NAMED", named_since_ms: sinceMs }, step.from)}
+          onHasCode={() => comes({ who: "OTHER", named_since_ms: null }, step.from)}
           onNoCode={() => setStep({ at: "NO_CODE", state: "READY" })}
           onBack={() => setStep({ at: step.from })}
         />
