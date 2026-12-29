@@ -2852,6 +2852,11 @@ export interface KnownReportView {
    * For the browser that sent it, and for whoever holds the phone.
    */
   reference: string | null;
+  /**
+   * Seller Is Told
+   * Empty where `reference` is.
+   */
+  seller_is_told: boolean | null;
   status: CaseStatus;
 }
 

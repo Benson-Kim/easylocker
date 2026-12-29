@@ -106,6 +106,7 @@ class KnownReportView(BaseModel):
     at: datetime
     status: CaseStatus
     due_at: datetime | None
+    seller_is_told: bool | None = Field(description="Empty where `reference` is.")
 
 
 class KnownReportPage(ReadView):
@@ -149,6 +150,7 @@ def _known(case: KnownCase | None, visit_id: UUID, *, holds_the_phone: bool) -> 
             at=case.created_at,
             status=CaseStatus(case.status),
             due_at=case.due_at,
+            seller_is_told=case.is_for_the_seller if is_named else None,
         )
     }
 

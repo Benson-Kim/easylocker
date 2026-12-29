@@ -67,6 +67,7 @@ Objective: 95% of codes reach the recipient within 2 minutes.
 |---|---|
 | One SMS provider, or silent drops | The second provider sends the same code when the first refuses, does not answer, or has sent no report after `messages.code_report_seconds` (90). A provider rests a minute after three faults of its own in a row. When fewer than half of its last messages arrived it goes last for 15 minutes |
 | Both providers | The message waits and is tried again at least every few minutes, for as long as its code works. After `messages.alarm_after_minutes` (5) there is an alarm and `/messages/summary` says since when nothing gets out. No parcel expires while its recipient has not heard of its code, for at most `grants.locked_holds_hours`, and once they hear they have `pickup.minimum_notice_hours`. Support never reads a code aloud: two people release the parcel. By USSD: not built |
+| The answer to a buyer's report with photos is lost | The page asks what became of it. "Never" is a promise, because the late sending is refused, so the form comes back and is sent again. Until the server says one or the other, the page says that it does not know |
 | The message reached nobody, or nobody knows whether a code did | A task `message_not_delivered` for support, with a last moment (`messages.take_over_minutes`). It ends by itself when a later message arrives |
 | C | Queued in the outbox |
 
