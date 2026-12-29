@@ -1,0 +1,35 @@
+# Runbook: the menu for basic phones
+
+Design: ADR 0021. The code is in `apps/ussd`; the state of a call is `app/features/phone_menu`.
+
+## Setting it up
+
+1. Set `USSD_SECRET` (32 or more random characters) in the environment of this server only. Outside development it does not start without one.
+2. It also needs `DATABASE_URL`, `REDIS_URL`, `ENVIRONMENT`, `LOGIN_CODE_KEYS` and `GRANT_CODE_KEYS`, with the values of the API.
+3. Run `uvicorn --factory ussd_gateway.app:create_app --port 8010` with `--no-access-log`: the access log would hold the secret. The proxy in front must not log the path of `/ussd/` either.
+4. At the gateway, set the callback of the short code to `https://<host>/ussd/africastalking/<USSD_SECRET>`.
+5. Ask the gateway which addresses its calls come from and set `USSD_FROM`, for example `203.0.113.0/28,198.51.100.7/32`.
+
+To change the secret: set the new one, restart, change the callback. Calls in between fail with the gateway's own words.
+
+## Trying it without a short code
+
+```
+python -m ussd_gateway.simulator http://127.0.0.1:8010/ussd/africastalking/<USSD_SECRET> 0712345678
+```
+
+## What people can do
+
+| Item | Who | What it does |
+|---|---|---|
+| Is this SMS real? | Anybody | When we last wrote to this phone, and what sort of message it was. Never what it said |
+| A buyer says they paid | People who may answer for a seller | "It has come" or "It has not come", as on the web. Everybody who may answer hears of it by SMS |
+| Kiswahili, English | Anybody | Also for later messages to this phone |
+
+## When somebody complains
+
+- **"I never answered that."** The payment says `confirmed_by_kind = seller_ussd`. Look at `ussd_session` for the phone and the time: rows are kept for three days. A call that the phone's owner did not make means a borrowed phone, a changed SIM or a leaked secret. For a leaked secret there are calls from many phones that nobody made: change it at once.
+- **"It says something went wrong."** They have a reference. Look for it in the log: `ussd.failed`.
+- **"The network shows its own error."** We did not answer in time or not at all. Look at `duration_ms` of `/ussd/` in the log.
+
+`ussd.step` in the log has the step and which question it came from, so the share of calls that end at each question can be counted. It has no phone and nothing that was typed.

@@ -384,3 +384,38 @@ def has_not_heard_of_the_code(session: Session, parcel_id: UUID) -> datetime | N
     )
     since, arrived = session.execute(within(statement, row, mine)).one()
     return None if arrived else since
+
+
+def sent_to_phone(
+    session: Session,
+    parcel_ids: Collection[UUID],
+    person_id: UUID | None,
+    corrected_at: Mapping[UUID, datetime],
+    since: datetime,
+    at_most: int,
+) -> list[SentCard]:
+    """What really went out to one phone, the newest first: as the recipient of these parcels, and
+    as a person with an account."""
+    row, attempt = MessageRow, MessageAttemptRow
+    left = attempt.status.not_in([AttemptStatus.REFUSED.value, AttemptStatus.SENDING.value])
+    to_recipient = and_(
+        row.kind.in_(_RECIPIENTS),
+        or_(
+            *(
+                and_(_about(parcel_id), _started_since(corrected_at.get(parcel_id)))
+                for parcel_id in parcel_ids
+            ),
+            false(),
+        ),
+    )
+    to_person = row.person_id == person_id if person_id else false()
+    statement = (
+        select(row.kind, attempt.started_at)
+        .join(attempt, attempt.message_id == row.id)
+        .where(left, attempt.started_at >= since)
+        .order_by(attempt.started_at.desc(), attempt.id)
+        .limit(at_most)
+    )
+    reach = or_(to_recipient, to_person)
+    found = session.execute(within(within(statement, row, reach), attempt, true()))
+    return [SentCard(kind, sent_at) for kind, sent_at in found]

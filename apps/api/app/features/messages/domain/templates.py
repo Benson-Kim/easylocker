@@ -498,6 +498,20 @@ TEMPLATES: Mapping[Kind, Template] = MappingProxyType(
                 " {amount}. Angalia M-Pesa yako na ujibu kwenye EasyLocker sasa.",
             ],
         ),
+        Kind.ANSWERED_BY_MENU: _t(
+            [
+                "EasyLocker: by phone menu your account said that {amount} for parcel {parcel}",
+                Piece(" has come. The buyer can have it now.", only_with="came"),
+                Piece(" has not come yet.", only_without="came"),
+                Piece(" Not you? Call {help} now.", 1),
+            ],
+            [
+                "EasyLocker: kwa menyu ya simu akaunti yako imesema {amount} za {parcel}",
+                Piece(" zimefika. Mnunuzi anaweza kukichukua.", only_with="came"),
+                Piece(" hazijafika.", only_without="came"),
+                Piece(" Si wewe? Piga {help} sasa.", 1),
+            ],
+        ),
         Kind.MONEY_TO_PAY_BACK: _t(
             [
                 "EasyLocker: parcel {parcel} did not reach its buyer,",
@@ -655,7 +669,7 @@ def render(
     numbers: Sequence[ParcelNumber] = (),
 ) -> Rendered:
     """`fields` may hold moments and days. Times are always those of the place."""
-    said = {name: _said(value, language, zone) for name, value in fields.items()}
+    said = {name: in_words(value, language, zone) for name, value in fields.items()}
     pieces = TEMPLATES[kind].pieces[language]
     if any(number.is_new or not number.is_warned for number in numbers):
         pieces = _with_no_links(pieces, language)
@@ -706,7 +720,7 @@ def _names_in(text: str) -> list[str]:
     return [part.split("}")[0] for part in text.split("{")[1:]]
 
 
-def _said(value: Any, language: Language, zone: ZoneInfo) -> str | None:
+def in_words(value: Any, language: Language, zone: ZoneInfo) -> str | None:
     if value is None:
         return None
     if isinstance(value, datetime):

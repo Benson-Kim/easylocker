@@ -6,6 +6,7 @@ from pydantic import (
     AfterValidator,
     Field,
     HttpUrl,
+    IPvAnyNetwork,
     PostgresDsn,
     RedisDsn,
     SecretStr,
@@ -22,6 +23,12 @@ Environment = Literal["local", "test", "ci", "staging", "production"]
 SENDER_NAME = r"^[A-Za-z0-9_-]{3,11}$"
 """What Safaricom registers: at most 11 characters and no space."""
 DEVELOPMENT_ENVIRONMENTS = frozenset({"local", "test"})
+
+
+def split_names(value: object) -> object:
+    if isinstance(value, str):
+        return tuple(name.strip() for name in value.split(",") if name.strip())
+    return value
 
 
 class EnvironmentSettings(BaseSettings):
@@ -81,13 +88,32 @@ class MessageSettings(DatabaseSettings):
     @field_validator("sms_providers", mode="before")
     @classmethod
     def split_the_names(cls, value: object) -> object:
-        if isinstance(value, str):
-            return tuple(name.strip() for name in value.split(",") if name.strip())
-        return value
+        return split_names(value)
 
 
-class Settings(CodeSettings, MessageSettings):
+class SharedCounterSettings(CodeSettings):
+    """For limits that every server counts together."""
+
     redis_url: RedisDsn = Field(repr=False)
+
+
+class UssdSettings(SharedCounterSettings):
+    """The gateway that calls us when somebody dials our short code. It signs nothing, so the
+    secret in the address is all that tells it from a stranger."""
+
+    ussd_provider: Literal["africastalking"] = "africastalking"
+    ussd_secret: SecretStr | None = Field(default=None, min_length=32, max_length=128)
+    ussd_from: Annotated[tuple[IPvAnyNetwork, ...], NoDecode] = Field(
+        default=(), description="Where its calls come from. Empty lets every address try."
+    )
+
+    @field_validator("ussd_from", mode="before")
+    @classmethod
+    def split_the_networks(cls, value: object) -> object:
+        return split_names(value)
+
+
+class Settings(SharedCounterSettings, MessageSettings):
     request_hash_keys: Keys
     tax_id_keys: Keys
     tax_id_index_key: Keys

@@ -212,7 +212,7 @@ Payment, grant and unlock columns added by the domain work, to be folded into th
 **message_attempt** — `message_id →`, `number int` (**U** with message), `provider text`, `reference text?` (**U** with provider), `parts int?`, `status text` (sending, accepted, refused, delivered, failed, unknown), `because text?`, `started_at ts`, `answered_at ts?`, `reported_at ts?`.
 **message_early_report** — a report that overtook the provider's answer; removed after 3 days. **message_route** — `provider text` **U**, `faults int`, `rests_until ts?`, `distrusted_until ts?`. **message_outage** — `began_at ts`, `ended_at ts?`; one goes on at most.
 
-**ussd_session** — `session_ref text U`, `phone text I`, `flow text`, `step int`, `state json`, `committed bool`, `expires_at ts`.
+**ussd_session** — `provider text`, `reference text` (**U** with provider), `phone text`, `language text`, `place text?` (the open question; none once it ended), `facts json`, `heard text` (all that was typed), `answer text?` (the screen for that), `committed bool`, `steps int`, `expires_at ts`. Deleted after three days.
 
 **consent_record** **A** — `phone_hash bytes I`, `kind text` (messaging, redirect, proxy_pickup), `granted bool`, `channel text`, `parcel_id →?`, `occurred_at ts`.
 

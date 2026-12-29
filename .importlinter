@@ -3,6 +3,7 @@ root_packages =
     app
     device_sim
     worker
+    ussd_gateway
     devdb
 include_external_packages = True
 
@@ -123,6 +124,28 @@ forbidden_modules =
     app.main
     app.shared.http
     fastapi
+
+[importlinter:contract:the-phone-menu-is-an-adapter]
+name = The phone menu calls commands and queries, and touches no table
+type = forbidden
+source_modules =
+    ussd_gateway
+forbidden_modules =
+    app.features.*.adapters
+    app.features.*.tables
+    app.main
+    devdb
+allow_indirect_imports = True
+
+[importlinter:contract:the-simulator-is-a-tool]
+name = The running phone menu does not know the simulator
+type = forbidden
+source_modules =
+    ussd_gateway.app
+    ussd_gateway.conversation
+    ussd_gateway.flows
+forbidden_modules =
+    ussd_gateway.simulator
 
 [importlinter:contract:development-tools-stay-out]
 name = Running code does not import the development database tools

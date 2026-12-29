@@ -30,7 +30,7 @@ from app.features.identity.tables import (
     SessionRow,
     UserRow,
 )
-from app.shared.access import Permission
+from app.shared.access import Access, Permission
 from app.shared.errors import NotFound, Unauthenticated
 from app.shared.pagination import Page, PageRequest, fetch_page
 from app.shared.request_context import Actor
@@ -435,6 +435,41 @@ def holders_of(database: Database, organisation_id: UUID, permission: Permission
     )
     found = database.scalars(within(statement, MemberRow, Scope.organisation(organisation_id)))
     return list(dict.fromkeys(found))
+
+
+def sellers_people_at(database: Database, phone: str, permission: Permission) -> list[Actor]:
+    """Who the person with this phone is for each seller where they may do this now, and with
+    nothing else that their roles allow. For a channel that knows only which phone calls."""
+    roles = [role.value for role in Role if permission in RULES[role].permissions]
+    statement = (
+        select(MemberRow.user_id, MemberRow.organisation_id)
+        .join(UserRow, UserRow.id == MemberRow.user_id)
+        .join(RoleRow, RoleRow.id == MemberRow.role_id)
+        .join(OrganisationRow, OrganisationRow.id == MemberRow.organisation_id)
+        .where(
+            UserRow.status != UserStatus.DISABLED.value,
+            RoleRow.key.in_(roles),
+            MemberRow.status == MemberStatus.ACTIVE.value,
+            OrganisationRow.kind == OrganisationKind.SELLER.value,
+            OrganisationRow.status != OrganisationStatus.CLOSED.value,
+        )
+        .order_by(MemberRow.organisation_id)
+        .distinct()
+    )
+    for table in (UserRow, MemberRow, OrganisationRow):
+        statement = within(statement, table, UserRow.phone == phone)
+    narrow = Access(own=frozenset({permission, Permission.PARCELS_READ}))
+    return [
+        Actor.person(user_id, organisation_id, access=narrow)
+        for user_id, organisation_id in database.execute(statement)
+    ]
+
+
+def person_with(database: Database, phone: str) -> UUID | None:
+    found: UUID | None = database.scalar(
+        within(select(UserRow.id), UserRow, UserRow.phone == phone)
+    )
+    return found
 
 
 def rides_for(database: Database, user_id: UUID) -> list[UUID]:

@@ -294,7 +294,8 @@ export type Kind =
   | "terms_will_change"
   | "emergency_admin"
   | "many_parcels"
-  | "new_approver";
+  | "new_approver"
+  | "answered_by_menu";
 
 /**
  * KeyProtection

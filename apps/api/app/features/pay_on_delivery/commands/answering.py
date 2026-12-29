@@ -61,12 +61,8 @@ class Answering:
         if not self._records.is_owned(self._policy.answer(self._context.actor), parcel_id):
             raise NotFound("No payment is expected for this parcel.")
 
-    def confirm(self, answer: Answer) -> None:
-        self._decide(
-            answer,
-            "confirmed",
-            lambda record, by, now: record.confirm(ConfirmedBy.SELLER_SESSION, by, now),
-        )
+    def confirm(self, answer: Answer, through: ConfirmedBy = ConfirmedBy.SELLER_SESSION) -> None:
+        self._decide(answer, "confirmed", lambda record, by, now: record.confirm(through, by, now))
 
     def dispute(self, answer: Answer) -> None:
         self._decide(answer, "disputed", lambda record, by, now: record.dispute(by, now))

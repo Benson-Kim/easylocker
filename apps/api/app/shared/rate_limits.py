@@ -17,7 +17,7 @@ from redis.retry import Retry
 from app.shared.clock import Clock
 from app.shared.limits import Limit, Sight
 from app.shared.logs import log_event
-from app.shared.settings import Settings
+from app.shared.settings import SharedCounterSettings
 
 Answer = TypeVar("Answer")
 
@@ -244,6 +244,6 @@ def _ms(time: timedelta) -> int:
     return int(time / timedelta(milliseconds=1))
 
 
-def build_rate_limiter(settings: Settings, clock: Clock) -> SharedRateLimiter:
+def build_rate_limiter(settings: SharedCounterSettings, clock: Clock) -> SharedRateLimiter:
     ring = settings.login_code_key_ring
     return SharedRateLimiter(connect(str(settings.redis_url)), clock, ring.keys[ring.current])

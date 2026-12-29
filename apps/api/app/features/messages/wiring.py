@@ -27,8 +27,8 @@ from app.features.messages.domain.kinds import Kind, Language, Wish
 from app.features.messages.domain.message import About, MessageStatus, Report
 from app.features.messages.domain.numbers import ParcelNumber
 from app.features.messages.domain.opening_words import opening_words
-from app.features.messages.domain.templates import WISHES
-from app.features.messages.domain.wording import safe_name
+from app.features.messages.domain.templates import WISHES, in_words
+from app.features.messages.domain.wording import safe_name, septets
 from app.features.messages.policy import MessagePolicy
 from app.features.messages.ports import (
     NOT_NEEDED,
@@ -47,6 +47,7 @@ from app.features.messages.queries import (
     MessageQueries,
     MessageSummary,
     SentCard,
+    sent_to_phone,
     sent_to_recipient,
 )
 from app.features.settings.queries import SqlSettingValues
@@ -57,6 +58,7 @@ from app.shared.jobs import Job, job_context
 from app.shared.logs import log_event
 from app.shared.pagination import Page, PageRequest
 from app.shared.ports import AuditRecord, Subject
+from app.shared.secret import Secret
 from app.shared.settings import MessageSettings
 from app.shared.uow import Transactions, UnitOfWork
 
@@ -65,13 +67,16 @@ __all__ = [
     "About",
     "Draft",
     "Kind",
+    "Language",
     "NothingCanBeSentError",
     "ParcelNumber",
     "Standing",
     "UnreadableReport",
+    "in_words",
     "opening_words",
     "providers_from",
     "safe_name",
+    "septets",
 ]
 
 logger = logging.getLogger(__name__)
@@ -251,6 +256,33 @@ def show_sent_to_recipient(
     message it was. Never what it said. The caller has let this recipient in."""
     since = partners.recipients(uow).corrected_at([parcel_id]).get(parcel_id)
     return sent_to_recipient(uow.session, parcel_id, since=since)
+
+
+def last_sent_to_phone(
+    uow: UnitOfWork,
+    partners: MessagePartners,
+    parcel_ids: Collection[UUID],
+    person_id: UUID | None,
+    since: datetime,
+    at_most: int,
+) -> Sequence[SentCard]:
+    """For "is this SMS real?" from somebody whose phone the network has named."""
+    corrected = partners.recipients(uow).corrected_at(parcel_ids)
+    return sent_to_phone(uow.session, parcel_ids, person_id, corrected, since, at_most)
+
+
+def language_of(uow: UnitOfWork, phone: Secret) -> Language:
+    """What this phone gets its messages in."""
+    chosen = SqlPreferences(uow.session).of(phone)
+    return chosen.language if chosen else _rules(uow).at(uow.context.now()).language
+
+
+def choose_language(uow: UnitOfWork, phone: Secret, language: Language) -> None:
+    """For every later message. What was stopped stays stopped."""
+    preferences = SqlPreferences(uow.session)
+    before = preferences.of(phone)
+    chosen = Preference(language, before.stopped if before else ())
+    preferences.save(phone, chosen, uow.context.now())
 
 
 def tell_phone_check(uow: UnitOfWork, parcel_id: UUID, check_id: UUID, wish: Wish) -> None:

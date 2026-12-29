@@ -511,6 +511,7 @@ def parcels_ended_without_delivery() -> Select[tuple[UUID]]:
 
 
 DUE_AT_ONCE = 200
+SENT_TO_ONE_PHONE = 50
 
 
 def _with_riders() -> ColumnElement[bool]:
@@ -981,3 +982,12 @@ def phones_corrected_at(session: Session, parcel_ids: Collection[UUID]) -> dict[
     statement = within(select(row.parcel_id, func.max(row.occurred_at)), row, theirs)
     found = session.execute(statement.group_by(row.parcel_id))
     return {parcel_id: at for parcel_id, at in found}
+
+
+def parcels_sent_to(session: Session, phone: str, booked_since: datetime) -> list[UUID]:
+    """Of the person who has this phone now. The number may have belonged to somebody else before,
+    so old parcels are left out."""
+    row = ParcelRow
+    recent = or_(row.created_at >= booked_since, row.status.not_in(sorted(TERMINAL_STATES)))
+    theirs = within(select(row.id), row, and_(row.recipient_phone == phone, recent))
+    return list(session.scalars(theirs.order_by(row.created_at.desc()).limit(SENT_TO_ONE_PHONE)))

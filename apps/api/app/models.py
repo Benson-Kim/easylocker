@@ -8,6 +8,7 @@ from app.features.locations import tables as locations
 from app.features.messages import tables as messages
 from app.features.parcels import tables as parcels
 from app.features.pay_on_delivery import tables as pay_on_delivery
+from app.features.phone_menu import tables as phone_menu
 from app.features.pricing import tables as pricing
 from app.features.settings import tables as settings
 from app.shared import audit, idempotency, outbox
@@ -28,6 +29,7 @@ __all__ = [
     "outbox",
     "parcels",
     "pay_on_delivery",
+    "phone_menu",
     "pricing",
     "settings",
 ]

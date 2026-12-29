@@ -84,7 +84,7 @@ NOTHING: Mapping[str, Any] = MappingProxyType({})
 A_SHOP = {"en": "the pickup shop", "sw": "duka la kuchukua"}
 
 
-def _money(amount: Decimal, currency: str) -> str:
+def money_in_words(amount: Decimal, currency: str) -> str:
     whole = amount == amount.to_integral_value()
     return f"{currency} {amount:,.0f}" if whole else f"{currency} {amount:,.2f}"
 
@@ -190,7 +190,7 @@ class WhatIsTrue:
             return self._place(parcel) if parcel.is_on_its_way else None
         if kind is Kind.PAY_SELLER:
             is_open = paid is not None and paid.status is CodStatus.EXPECTED
-            amount = _money(parcel.pay_on_delivery, parcel.currency)
+            amount = money_in_words(parcel.pay_on_delivery, parcel.currency)
             if not parcel.is_there or not is_open:
                 return None
             return {"amount": amount, "sealed": "sealed" if parcel.is_sealed else None}
@@ -485,6 +485,18 @@ class QueuedParcelNotices:
             telling(self._uow).tell(draft)
 
 
+def tell_answered_by_menu(
+    uow: UnitOfWork, seller_id: UUID, parcel_id: UUID, amount: str, *, came: bool
+) -> None:
+    """To everybody who may answer for the seller. A menu knows only which phone called, so a
+    person has to hear what was done in their name."""
+    fields = {"amount": amount, "came": "yes" if came else None}
+    for person_id in _people_of(uow, seller_id, Permission.PAY_ON_DELIVERY_ANSWER):
+        about = About(parcel_id, (), seller_id, person_id)
+        key = f"answered_by_menu:{parcel_id}:{uow.context.request_id}:{person_id}"
+        telling(uow).tell(Draft(key, Kind.ANSWERED_BY_MENU, about, fields))
+
+
 class NotTakenYet(Unavailable):
     """No provider took the message. The caller tries again."""
 
@@ -512,7 +524,7 @@ class PaymentMessages:
     ) -> Channel | None:
         about = About(notice.parcel_id, (), notice.seller_id, notice.person_id)
         fields = {
-            "amount": _money(notice.expected.amount, notice.expected.currency),
+            "amount": money_in_words(notice.expected.amount, notice.expected.currency),
             "till": notice.paid_to[-2:] if notice.paid_to else None,
             "said_at": notice.made_at if notice.was_heard_late else None,
         }
@@ -524,7 +536,7 @@ class PaymentMessages:
     ) -> Channel | None:
         with self._work.unit_of_work() as uow:
             people = _people_of(uow, notice.seller_id, Permission.PAY_ON_DELIVERY_ANSWER)
-        amount = _money(notice.expected.amount, notice.expected.currency)
+        amount = money_in_words(notice.expected.amount, notice.expected.currency)
         first, others = (people[0], people[1:]) if people else (None, [])
         about = About(notice.parcel_id, (), notice.seller_id, first)
         with self._work.unit_of_work() as uow:
@@ -545,7 +557,7 @@ class PaymentMessages:
     def tell_seller_to_settle(
         self, notice: MoneyToSettle, *, message_id: UUID, timeout: timedelta
     ) -> None:
-        amount = _money(notice.expected.amount, notice.expected.currency)
+        amount = money_in_words(notice.expected.amount, notice.expected.currency)
         about = About(notice.parcel_id, (), notice.seller_id)
         with self._work.unit_of_work() as uow:
             answers = Permission.PAY_ON_DELIVERY_ANSWER
