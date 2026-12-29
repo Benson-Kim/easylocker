@@ -116,7 +116,7 @@ export const parcel = (more: Partial<Parcel> = {}): Parcel => ({
   shopSilentSince: null,
   isShopOut: false,
   isCodeLocked: false,
-  refusedAt: null,
+  refusal: null,
   hasReport: false,
   history: [been.shop, been.left, been.hub, been.collected, been.booked],
   ...more,

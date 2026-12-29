@@ -20,7 +20,7 @@ import {
   TextLink,
 } from "../parts";
 import type { HistoryStep, Parcel, ShopDay } from "../port";
-import { knownStatus, statusTag } from "../statusTag";
+import { knownStatus, type Look, statusTag } from "../statusTag";
 import type { View } from "../view";
 import { parcelDigits, type Run, type Words } from "../words";
 
@@ -46,6 +46,7 @@ function ElseLinks({ view }: { view: View }) {
       <div className="col stack">
         <TextLink to={href("time")}>{words.t("parcel.moreTime")}</TextLink>
         <TextLink to={href("someone")}>{words.t("parcel.someone")}</TextLink>
+        <TextLink to={href("refuse")}>{words.t("parcel.notWanted")}</TextLink>
         <TextLink to={href("report")}>{words.t("parcel.wrong")}</TextLink>
         <TextLink to={href("realSms")}>{words.t("shell.realSms")}</TextLink>
       </div>
@@ -79,20 +80,51 @@ function missedWords({ missed }: Parcel): RecipientKey {
   return `parcel.missed.${missed?.reason ?? "NO_ANSWER"}`;
 }
 
-/** Whoever holds it can have made it up, so this person hears of it and how to stop it. */
-function refused(at: number, parcel: Parcel, view: View): Told {
+/**
+ * Whoever holds it can have made it up, so this person hears of it and how to stop it. What was
+ * said decides what is shown here, whatever state the parcel is in.
+ */
+function refused(refusal: NonNullable<Parcel["refusal"]>, parcel: Parcel, view: View): Told {
   const { words, now } = view;
   const { t, runs } = words;
+  const { at, isTheirs, isInDoubt, mayDeny } = refusal;
+  const { seller } = parcel;
+  const which = isInDoubt ? "doubt" : isTheirs ? "yours" : "told";
   return {
-    title: t("parcel.refused.title"),
-    lead: runs("parcel.refused.lead", { when: words.recent(at, now) }),
+    title: t(`parcel.refused.${which}`),
+    lead: runs(`parcel.refused.${which}.lead`, { when: words.recent(at, now), seller }),
     next: (
       <>
-        <p>{t("parcel.refused.body", { seller: parcel.seller })}</p>
-        <CallUs words={words} />
+        <p>{t(`parcel.refused.${which}.body`, { seller })}</p>
+        {mayDeny && !isTheirs && !isInDoubt ? (
+          <Ask view={view}>
+            <Actions>
+              <Press action="deny" look="main">
+                {t("parcel.refused.deny")}
+              </Press>
+              <CallUs words={words} look="plain" />
+            </Actions>
+          </Ask>
+        ) : (
+          <CallUs words={words} />
+        )}
       </>
     ),
   };
+}
+
+/** The badge never says less than the title: a place that fell silent is only where it was. */
+function badge({ status, refusal, shopSilentSince }: Parcel): readonly [Look, RecipientKey] {
+  if (refusal !== null) {
+    return refusal.isInDoubt
+      ? [statusTag("UNKNOWN"), "status.refusalInDoubt"]
+      : [{ tone: "attention", icon: "stop" }, "status.refused"];
+  }
+  const known = knownStatus(status);
+  if (known === "AT_POINT" && shopSilentSince !== null) {
+    return [statusTag("UNKNOWN"), "status.lastAtPoint"];
+  }
+  return [statusTag(known), `status.${known}`];
 }
 
 function onItsWay(parcel: Parcel, view: View): Told {
@@ -100,7 +132,6 @@ function onItsWay(parcel: Parcel, view: View): Told {
   const { t, runs } = words;
   const shop = shopOf(parcel);
   const door = doorOf(parcel);
-  if (parcel.refusedAt !== null) return refused(parcel.refusedAt, parcel, view);
   if (parcel.missed) {
     const { at } = parcel.missed;
     return {
@@ -329,6 +360,7 @@ export function tell(parcel: Parcel, view: View): Told {
   const { t, runs } = words;
   const { seller, collectBy } = parcel;
   const shop = shopOf(parcel);
+  if (parcel.refusal !== null) return refused(parcel.refusal, parcel, view);
   switch (knownStatus(parcel.status)) {
     case "BOOKED":
     case "READY":
@@ -366,7 +398,6 @@ export function tell(parcel: Parcel, view: View): Told {
         next: <ReportOrCall hasReport={parcel.hasReport} view={view} />,
       };
     case "EXPIRED":
-      if (parcel.refusedAt !== null) return refused(parcel.refusedAt, parcel, view);
       return {
         title: t("parcel.expired.title"),
         lead:
@@ -476,7 +507,8 @@ function openWords(days: readonly ShopDay[], now: number, words: Words): string 
 }
 
 /** The place matters only while the parcel can still get there. */
-const isUnderway = ({ status }: Parcel) =>
+const isUnderway = ({ status, refusal }: Parcel) =>
+  refusal !== null ||
   ["BOOKED", "READY", "IN_TRANSIT", "AT_HUB", "OUT_FOR_DELIVERY", "AT_POINT", "UNKNOWN"].includes(
     knownStatus(status),
   );
@@ -576,6 +608,10 @@ export const parcelPage = definePage<Parcel>({
       await port.acceptParcel(key);
       return { go: "parcel" };
     },
+    deny: async ({ port, key }) => {
+      await port.denyRefusal(key);
+      return { go: "parcel" };
+    },
     confirmDoor: async ({ port, key }) => {
       await port.confirmDoor("given", key);
       return { go: "door" };
@@ -585,6 +621,7 @@ export const parcelPage = definePage<Parcel>({
     const { t } = view.words;
     const told = tell(parcel, view);
     const status = knownStatus(parcel.status);
+    const [look, label] = badge(parcel);
     const isBeforeItLeaves = status === "BOOKED" || status === "READY";
     const mayMove =
       (status === "IN_TRANSIT" || status === "AT_HUB") &&
@@ -608,7 +645,7 @@ export const parcelPage = definePage<Parcel>({
             </p>
           ) : null}
           <Row>
-            <Tag {...statusTag(status)}>{t(`status.${status}`)}</Tag>
+            <Tag {...look}>{t(label)}</Tag>
             <AsOf at={parcel.asOf} view={view} />
           </Row>
           {told.next}

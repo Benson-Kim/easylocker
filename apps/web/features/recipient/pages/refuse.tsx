@@ -36,18 +36,24 @@ export const refusePage = definePage<Refusal>({
   load: (port) => port.refusal(),
   offline: (_, { words }) => words.runs("refuse.offline"),
   acts: {
-    refuse: async ({ port, key }) => {
-      await port.refuseParcel(key);
+    notOrdered: async ({ port, key }) => {
+      await port.refuseParcel("notOrdered", key);
+      return { go: "refuse" };
+    },
+    changedMind: async ({ port, key }) => {
+      await port.refuseParcel("changedMind", key);
       return { go: "refuse" };
     },
   },
+  phoneActs: { notOrdered: "refuse", changedMind: "refuse" },
   show: (refusal, view) => {
     const { words, href, now } = view;
     const { t } = words;
     switch (refusal.kind) {
-      case "open":
+      case "open": {
+        const isAtShop = refusal.at === "shop";
         return {
-          title: t("refuse.title"),
+          title: t(isAtShop ? "refuse.titleShop" : "refuse.title"),
           body: (
             <>
               <Facts
@@ -57,29 +63,44 @@ export const refusePage = definePage<Refusal>({
                   [t("find.number"), parcelDigits(refusal.number).whole],
                 ]}
               />
-              <Note tone="attention" icon="warning" title={t("refuse.warning")}>
-                <p>{t("refuse.warning.body")}</p>
+              <Note
+                tone="attention"
+                icon="warning"
+                title={t(isAtShop ? "refuse.warningShop" : "refuse.warning")}
+              >
+                <p>
+                  {t(isAtShop ? "refuse.warningShop.body" : "refuse.warning.body", {
+                    seller: refusal.seller,
+                  })}
+                </p>
               </Note>
               <Ask view={view}>
                 <Actions>
-                  <Press action="refuse" look="risky">
-                    {t("refuse.yes")}
+                  <Press action="notOrdered" look="risky">
+                    {t(isAtShop ? "refuse.notOrdered" : "refuse.yes")}
                   </Press>
+                  {isAtShop ? (
+                    <Press action="changedMind" look="risky">
+                      {t("refuse.changedMind")}
+                    </Press>
+                  ) : null}
                   <Go to={href("parcel")}>{t("refuse.no")}</Go>
                 </Actions>
               </Ask>
               <p>{t("refuse.home")}</p>
+              <p>{t("proof.before")}</p>
             </>
           ),
         };
+      }
       case "refused":
         return {
-          title: t("refuse.done"),
+          title: t(refusal.isSent ? "refuse.doneShop" : "refuse.done"),
           mark: <Done />,
           body: (
             <>
               <p>
-                {t("refuse.done.body", {
+                {t(refusal.isSent ? "refuse.doneShop.body" : "refuse.done.body", {
                   number: parcelDigits(refusal.number).end,
                   seller: refusal.seller,
                   when: words.recent(refusal.at, now),

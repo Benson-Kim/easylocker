@@ -7,15 +7,24 @@ import {
   type Destination,
   type HistoryStep,
   type MissedReason,
+  type OptionalMessage,
   type Parcel,
   type ParcelStatus,
+  type Preferences,
   RecipientFailure,
+  type Refusal,
+  type SentKind,
+  type SentMessages,
   type ShopDay,
+  type SomeoneElse,
 } from "./port";
 import { noonOf } from "./words";
 
 export type ParcelAnswer = MyParcel.SeeMyParcelMyParcelParcelGet.ResponseBody;
 export type CodeAnswer = MyParcel.WhatBecameOfMyCodeMyParcelCodeGet.ResponseBody;
+export type CollectorAnswer = MyParcel.WhoElseMayCollectMyParcelCollectorGet.ResponseBody;
+export type SentAnswer = MyParcel.WhatWeSentMyParcelMessagesGet.ResponseBody;
+export type ChosenAnswer = MyParcel.WhichMessagesIWantMyParcelPreferencesGet.ResponseBody;
 type Place = NonNullable<ParcelAnswer["place"]>;
 
 const moment = (at: string | null | undefined) => (at ? Date.parse(at) : null);
@@ -101,7 +110,12 @@ export function parcelFrom(answer: ParcelAnswer): Parcel {
     shopSilentSince: place?.is_silent ? moment(place.last_heard_at) : null,
     isShopOut: place !== null && !place.gives_out,
     isCodeLocked: answer.is_code_locked,
-    refusedAt: moment(answer.refused_at),
+    refusal: answer.refusal && {
+      at: Date.parse(answer.refusal.at),
+      isTheirs: answer.refusal.by_themselves,
+      isInDoubt: false,
+      mayDeny: false,
+    },
     hasReport: false,
     history: answer.steps.map((step) =>
       stepOf(step, step.kind === "HANDED_OVER" && !place ? null : towards),
@@ -171,3 +185,93 @@ export function codeFrom(answer: CodeAnswer): CodeState {
       return { kind: answer.kind };
   }
 }
+
+const BEFORE_IT_LEAVES: readonly ParcelAnswer["status"][] = ["BOOKED", "READY"];
+const AT_ITS_SHOP: readonly ParcelAnswer["status"][] = ["AT_POINT", "IN_LOCKER"];
+const ON_THE_ROAD: readonly ParcelAnswer["status"][] = ["IN_TRANSIT", "AT_HUB", "OUT_FOR_DELIVERY"];
+
+/** What can still be refused here, or what came of it. Anything else is for the parcel's page. */
+export function refusalFrom(answer: ParcelAnswer): Refusal {
+  const { status, number, seller, contents, refusal, goes_back } = answer;
+  const early = moment(answer.refused_early_at);
+  if (early !== null) return { kind: "refused", number, seller, at: early, isSent: false };
+  if (refusal?.by_themselves) {
+    return { kind: "refused", number, seller, at: Date.parse(refusal.at), isSent: true };
+  }
+  if (refusal || goes_back) throw new RecipientFailure("changed");
+  if (BEFORE_IT_LEAVES.includes(status)) {
+    return { kind: "open", at: "seller", number, seller, contents };
+  }
+  if (AT_ITS_SHOP.includes(status)) return { kind: "open", at: "shop", number, seller, contents };
+  if (ON_THE_ROAD.includes(status)) return { kind: "tooLate", seller };
+  const cancelled = answer.steps.find(({ kind }) => kind === "CANCELLED");
+  if (status === "CANCELLED" && cancelled) {
+    return { kind: "alreadyCancelled", at: Date.parse(cancelled.at) };
+  }
+  throw new RecipientFailure("changed");
+}
+
+export function someoneFrom(answer: ParcelAnswer, collector: CollectorAnswer): SomeoneElse {
+  const { number, place, wait } = answer;
+  if (!collector.can_be_named || !place) throw new RecipientFailure("changed");
+  if (collector.name !== null) {
+    const until = moment(wait?.until);
+    return { kind: "allowed", number, name: collector.name, shop: place.name, until };
+  }
+  const at = moment(collector.removed_at);
+  const removed = at === null ? null : { at, isCodeNew: collector.code_was_replaced };
+  return { kind: "nobody", number, removed };
+}
+
+const SENT: Readonly<Record<string, SentKind>> = {
+  coming: "LEFT_SELLER",
+  code_at_shop: "CAN_COLLECT",
+  code_for_door: "RIDER_COMING",
+  code_replaced: "CODE_AGAIN",
+  code_locked: "CODE_LOCKED",
+  last_day: "REMINDER",
+  late: "LATE",
+  going_back: "GOES_BACK",
+  refused: "REFUSED",
+  not_sent: "NOT_SENT",
+  other_collector: "OTHER_COLLECTOR",
+  phone_check: "PHONE_CHECK",
+  place_out: "SHOP_OUT",
+  pay_seller: "PAYMENT",
+  payment_waits: "PAYMENT",
+  payment_wait_ended: "PAYMENT",
+  payment_came: "PAYMENT",
+  payment_not_found: "PAYMENT",
+  payment_waived: "PAYMENT",
+  money_to_come_back: "PAYMENT",
+  money_said_repaid: "PAYMENT",
+};
+
+export function sentFrom(answer: ParcelAnswer, sent: SentAnswer): SentMessages {
+  const { number, seller, place, wait } = answer;
+  const until = moment(wait?.until);
+  const isThere = statusOf(answer) === "AT_POINT";
+  return {
+    number,
+    seller,
+    sent: sent.items.map(({ kind, at }) => ({ at: Date.parse(at), kind: SENT[kind] ?? "OTHER" })),
+    waitingAt: place && until !== null && isThere ? { shop: place.name, collectBy: until } : null,
+  };
+}
+
+const OPTIONAL = { leaves: "coming", reminder: "last_day", late: "late" } as const;
+const optional = Object.keys(OPTIONAL) as OptionalMessage[];
+const JUST_SAVED_MS = 5 * 60_000;
+
+export function preferencesFrom(answer: ChosenAnswer): Preferences {
+  const savedAt = moment(answer.saved_at);
+  const isNews = savedAt !== null && Date.parse(answer.as_of) - savedAt < JUST_SAVED_MS;
+  return {
+    language: answer.language,
+    wanted: optional.filter((one) => !answer.stopped.includes(OPTIONAL[one])),
+    savedAt: isNews ? savedAt : null,
+  };
+}
+
+export const stoppedBy = (wanted: readonly OptionalMessage[]) =>
+  optional.filter((one) => !wanted.includes(one)).map((one) => OPTIONAL[one]);

@@ -6,8 +6,12 @@ import type { Money } from "../../lib/format/values";
  * `link`: it holds a link that another phone opened first, so it sees that a parcel exists.
  * `reader`: it opened the link first, so it may read, and gives the last digits before a change.
  * `owner`: it gave the last digits of the phone the parcel was sent to.
+ * `holder`: it typed a code we sent to that phone, so it may decide what costs the parcel.
  */
-export type Standing = "nobody" | "link" | "reader" | "owner";
+export type Standing = "nobody" | "link" | "reader" | "owner" | "holder";
+
+/** What somebody wants to do that needs the phone. The SMS names it. */
+export type Wish = "refuse" | "otherCollector";
 
 export const PARCEL_STATUSES = [
   "BOOKED",
@@ -66,6 +70,8 @@ export type HistoryKind =
   | "WITH_RIDER"
   | "TRIED"
   | "REFUSED"
+  | "REFUSAL_CHECKED"
+  | "WANTED_AFTER_ALL"
   | "HANDED_OVER"
   | "REPORTED"
   | "TIME_ENDED"
@@ -126,8 +132,15 @@ export interface Parcel {
   isShopOut: boolean;
   /** Nobody is given it before a person has checked, so nobody should go there. */
   isCodeLocked: boolean;
-  /** When whoever holds it wrote down that this person does not want it. */
-  refusedAt: number | null;
+  /** It is not wanted, by what was said. It says more than the status does. */
+  refusal: {
+    at: number;
+    /** They said so here. Else whoever holds the parcel wrote it. */
+    isTheirs: boolean;
+    /** They denied it, or nobody could show it. It goes nowhere until a person knows. */
+    isInDoubt: boolean;
+    mayDeny: boolean;
+  } | null;
   hasReport: boolean;
   history: readonly HistoryStep[];
 }
@@ -178,13 +191,14 @@ export type CodeState =
   | { kind: "cannotSend"; reference: string; at: number };
 
 export type Refusal =
-  | { kind: "open"; number: string; seller: string; contents: string }
-  | { kind: "refused"; number: string; seller: string; at: number }
+  | { kind: "open"; at: "seller" | "shop"; number: string; seller: string; contents: string }
+  /** `isSent` when it had left already, so it goes back. */
+  | { kind: "refused"; number: string; seller: string; at: number; isSent: boolean }
   | { kind: "tooLate"; seller: string }
   | { kind: "alreadyCancelled"; at: number }
   | { kind: "unknown"; sentAt: number; reference: string };
 
-export type OptionalMessage = "leaves" | "reminder" | "collected";
+export type OptionalMessage = "leaves" | "reminder" | "late";
 
 export interface Preferences {
   language: "en" | "sw";
@@ -205,6 +219,15 @@ export type SentKind =
   | "NOT_DELIVERED"
   | "COLLECTED"
   | "REPORT"
+  | "PAYMENT"
+  | "LATE"
+  | "GOES_BACK"
+  | "REFUSED"
+  | "NOT_SENT"
+  | "OTHER_COLLECTOR"
+  | "PHONE_CHECK"
+  | "SHOP_OUT"
+  | "CODE_LOCKED"
   | "OTHER";
 
 /** What we sent about the parcel. Never the text, because one of them held the code. */
@@ -328,9 +351,10 @@ export type MoreTime =
   | { kind: "paused"; shop: string; daysLeft: number };
 
 export type SomeoneElse =
-  | { kind: "nobody"; number: string; removed: { name: string; at: number } | null }
-  | { kind: "allowed"; number: string; name: string; shop: string; until: number }
-  | { kind: "collected"; name: string; at: number };
+  /** `isCodeNew` when the one who was named can do nothing with the code they know. */
+  | { kind: "nobody"; number: string; removed: { at: number; isCodeNew: boolean } | null }
+  /** `until` is null before it is there, and while the time stands still. */
+  | { kind: "allowed"; number: string; name: string; shop: string; until: number | null };
 
 export interface SellerPayment {
   asOf: number;
@@ -412,6 +436,12 @@ export interface RecipientPort {
   /** Once it matches, `standing` says so at once, within the same visit. */
   proveItIsMe: (asked: { lastDigits: string }) => Promise<Match>;
   glimpse: () => Promise<Glimpse>;
+  /** Sends a code to the phone of the parcel. It never says whether one was sent. */
+  askForProof: (wish: Wish, key: string) => Promise<void>;
+  proveThePhone: (asked: { code: string }) => Promise<Match>;
+  /** The same for a number that is locked. What it returns goes back with the code. */
+  askToOpen: (asked: { number: string }) => Promise<string>;
+  openWithProof: (asked: { asked: string; code: string }) => Promise<Match>;
 
   parcel: () => Promise<Parcel>;
   acceptParcel: (key: string) => Promise<void>;
@@ -419,7 +449,9 @@ export interface RecipientPort {
   code: () => Promise<CodeState>;
   sendCode: (key: string) => Promise<void>;
   refusal: () => Promise<Refusal>;
-  refuseParcel: (key: string) => Promise<void>;
+  refuseParcel: (why: "notOrdered" | "changedMind", key: string) => Promise<void>;
+  /** Somebody else wrote that it is not wanted, and that is not so. */
+  denyRefusal: (key: string) => Promise<void>;
   preferences: () => Promise<Preferences>;
   savePreferences: (wanted: Omit<Preferences, "savedAt">, key: string) => Promise<void>;
   /** Null when no parcel is open in this browser. */
@@ -437,7 +469,7 @@ export interface RecipientPort {
   moreTime: () => Promise<MoreTime>;
   askForTime: (key: string) => Promise<void>;
   someoneElse: () => Promise<SomeoneElse>;
-  allowSomeone: (name: string, key: string) => Promise<void>;
+  allowSomeone: (name: string, key: string) => Promise<"saved" | "notAName" | "tooOften">;
   removeSomeone: (key: string) => Promise<void>;
 
   sellerPayment: () => Promise<SellerPayment>;

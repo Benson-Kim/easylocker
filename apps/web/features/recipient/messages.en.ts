@@ -63,6 +63,9 @@ export const messagesEn = {
   "status.LOST": "Lost",
   "status.DAMAGED": "Damaged",
   "status.DISPOSED": "Disposed of",
+  "status.refused": "Refused",
+  "status.refusalInDoubt": "Being checked",
+  "status.lastAtPoint": "Last known at the shop",
   "status.UNKNOWN": "Unknown",
   "find.title": "Find my parcel",
   "find.intro": "You need our first SMS, the one that says who is sending you a parcel.",
@@ -99,6 +102,9 @@ export const messagesEn = {
   "locked.body":
     "This keeps other people from guessing. Your parcel is safe and nothing has changed.",
   "locked.now": "Do you need it now?",
+  "locked.byPhone":
+    "We can send 6 digits by SMS to the phone the parcel was sent to. They open it here at once.",
+  "locked.send": "Send them to that phone",
   "locked.dial": "Dial **{menu}** from the phone the parcel was sent to, or call us.",
   "locked.dial.noMenu":
     "You can collect your parcel without this page. The code in our SMS works at the counter. If your parcel is still open on another phone, this page works there.",
@@ -118,6 +124,30 @@ export const messagesEn = {
     "We could not match these. Check the phone that got the SMS. You can try once more.",
   "other.noMatch.other":
     "We could not match these. Check the phone that got the SMS. You can try {count} more times.",
+  "proof.title": "Show that you have the phone",
+  "proof.why":
+    "This decides about the parcel, so the last 4 digits are not enough: other people may know them. If an SMS can reach the phone of this parcel, it has 6 digits on its way there now. We ask this once on each phone.",
+  "proof.open.why":
+    "If this parcel number is right, an SMS with 6 digits is on its way to the phone the parcel was sent to. It opens your parcel here.",
+  "proof.code": 'The 6 digits after the word "type" in our SMS',
+  "proof.hint": "They work for 10 minutes. This is not the code you give at the shop.",
+  "proof.missing": "Write the 6 digits from our SMS.",
+  "proof.noMatch.one": "These digits did not work. You can try 1 more time. Use the newest SMS.",
+  "proof.noMatch.other":
+    "These digits did not work. You can try {count} more times. Use the newest SMS.",
+  "proof.go": "Go on",
+  "proof.never": "Did somebody call and ask you to do this? Stop",
+  "proof.never.body":
+    "We never call to ask for these digits. Whoever has them can decide about your parcel.",
+  "proof.notCome": "No SMS?",
+  "proof.notCome.body":
+    "It can take 2 minutes. We send at most 3 in a day, and only to the phone the parcel was sent to. Without that phone, call us, or collect with the code you have.",
+  "proof.again": "Send another one",
+  "proof.asked": "We got that",
+  "proof.asked.body":
+    "If another SMS can be sent today, it is on its way. The one before it has stopped working.",
+  "proof.before":
+    "The first time, we send 6 digits to the phone of this parcel and ask for them here.",
   "check.title": "First, show us it is you",
   "check.change":
     "You are about to change something about this parcel. We ask this once on each phone.",
@@ -158,6 +188,7 @@ export const messagesEn = {
   "parcel.out.titleNoName": "A rider is bringing your parcel today",
   "parcel.out.lead": "It comes to: {near}.",
   "parcel.out.see": "See who is coming",
+  "parcel.notWanted": "I do not want this parcel",
   "parcel.missed.title": "We could not deliver your parcel today",
   "parcel.missed.titlePast": "We could not deliver your parcel",
   "parcel.missed.NO_ANSWER": "Nobody answered our calls at {time}. You choose what happens next.",
@@ -178,10 +209,19 @@ export const messagesEn = {
   "parcel.maybe.lead":
     "The rider says it is there. The shop has not confirmed it, and we are checking. **Call us before you go.**",
   "parcel.locked.title": "Call us before you go to {place}",
-  "parcel.refused.title": "We were told that you do not want your parcel",
-  "parcel.refused.lead": "That was written down at **{when}**.",
-  "parcel.refused.body":
-    "Is that wrong? Call us now. Your code still works until the parcel leaves to go back to {seller}, and that can be within the hour.",
+  "parcel.refused.told": "We were told that you do not want your parcel",
+  "parcel.refused.told.lead": "That was written down at **{when}**.",
+  "parcel.refused.told.body":
+    "Is that wrong? Tell us now. Your code still works until the parcel leaves to go back to {seller}, and that can be within the hour.",
+  "parcel.refused.yours": "You refused this parcel",
+  "parcel.refused.yours.lead": "You said so here at **{when}**. It goes back to {seller}.",
+  "parcel.refused.yours.body":
+    "Changed your mind? Your code works until it leaves. Was it not you? Call us now.",
+  "parcel.refused.doubt": "We are checking whether you refused this parcel",
+  "parcel.refused.doubt.lead": "It was written down at **{when}**.",
+  "parcel.refused.doubt.body":
+    "It stays where it is until a person has found out. It does not go back to {seller} before that. Your code still works.",
+  "parcel.refused.deny": "I did not refuse it",
   "parcel.unknown.title": "We are checking where your parcel is",
   "parcel.unknown.lead": "We will SMS you as soon as we know.",
   "parcel.at.title": "Your parcel is at {place}",
@@ -266,6 +306,8 @@ export const messagesEn = {
   "history.WITH_RIDER": "Left with a rider",
   "history.TRIED": "Tried to deliver",
   "history.REFUSED": "Written down as not wanted",
+  "history.REFUSAL_CHECKED": "The refusal was looked into",
+  "history.WANTED_AFTER_ALL": "You want it after all",
   "history.HANDED_OVER": "Handed over with your code",
   "history.REPORTED": "You reported a problem",
   "history.TIME_ENDED": "Time to collect ended",
@@ -411,6 +453,15 @@ export const messagesEn = {
   "refuse.yes": "Refuse and cancel this parcel",
   "refuse.no": "Keep it. I want it",
   "refuse.home": "Is it for someone in your home? Ask them first.",
+  "refuse.titleShop": "You do not want this parcel?",
+  "refuse.warningShop": "It will go back to the seller",
+  "refuse.warningShop.body":
+    "It can leave within the hour. Until it does, your code still works. You owe us nothing. Did you pay {seller} already? Settle that with them first.",
+  "refuse.notOrdered": "I did not order it. Send it back",
+  "refuse.changedMind": "I do not want it any more. Send it back",
+  "refuse.doneShop": "Refused. It goes back to the seller",
+  "refuse.doneShop.body":
+    "You refused parcel {number} from {seller} at {when}. Changed your mind? Your code works until it leaves the shop.",
   "refuse.done": "Refused. It will not be sent",
   "refuse.done.body":
     "You refused parcel {number} from {seller} at {when}. We have told them. You owe nothing.",
@@ -442,7 +493,7 @@ export const messagesEn = {
   "messages.about": "SMS about this parcel",
   "messages.leaves": "When it leaves the seller",
   "messages.reminder": "A reminder before the last day",
-  "messages.collected": "When it was collected",
+  "messages.late": "When it is late",
   "messages.always": "The code SMS cannot be turned off",
   "messages.always.body":
     "Without the code nobody can give you the parcel. Messages that need your answer also always come.",
@@ -473,6 +524,15 @@ export const messagesEn = {
   "real.kind.NOT_DELIVERED": "We could not deliver it.",
   "real.kind.COLLECTED": "Your parcel was collected.",
   "real.kind.REPORT": "About your report.",
+  "real.kind.PAYMENT": "About paying the seller. It asks for no money to us.",
+  "real.kind.LATE": "It is late, with the new day.",
+  "real.kind.GOES_BACK": "It goes back to the seller.",
+  "real.kind.REFUSED": "We were told that you refused it.",
+  "real.kind.NOT_SENT": "You refused it, so it is not sent.",
+  "real.kind.OTHER_COLLECTOR": "You let somebody else collect it.",
+  "real.kind.PHONE_CHECK": "6 digits to type on our page. It is not the code to collect.",
+  "real.kind.SHOP_OUT": "The shop cannot give out parcels for now.",
+  "real.kind.CODE_LOCKED": "Your code is locked.",
   "real.kind.OTHER": "Another message about this parcel.",
   "real.codeHidden": "The code is never shown here.",
   "real.notListed": "My SMS is not on this list",
@@ -771,6 +831,8 @@ export const messagesEn = {
   "someone.allowed": "{name} may collect your parcel",
   "someone.allowed.body": "From {shop}, until {when}.",
   "someone.change": "Change the name",
+  "someone.tooOften": "You changed this many times today. Try again tomorrow, or call us.",
+  "someone.allowed.later": "At {shop}, once it is there. We SMS you then.",
   "someone.remove": "Remove {name}",
   "someone.remove.title": "Remove {name}?",
   "someone.remove.body": "{name} can no longer collect with an ID.",
@@ -779,12 +841,12 @@ export const messagesEn = {
   "someone.remove.yes": "Remove and send a new code",
   "someone.remove.no": "Keep {name}",
   "someone.removed": "Only you can collect it now",
-  "someone.removed.body":
-    "We removed {name} at {time} and sent a new code to the phone on this parcel. The old code has stopped working.",
+  "someone.removed.at": "Removed at {time}.",
+  "someone.removed.newCode":
+    "We sent a new code to your phone. The old one stops working, at a shop without network as soon as it has some again.",
+  "someone.removed.oldCode":
+    "No new code was sent. If you already gave them your code, call us before they go.",
   "someone.again": "Allow someone else",
-  "someone.collected": "Your parcel has already been collected",
-  "someone.collected.body": "It was handed over on {when}, to {name}. The staff saw an ID.",
-  "someone.unknown": "I do not know this person",
   "someone.failed.title": "We could not save this name",
   "someone.failed.body": "Nothing was changed. Please try again.",
   "someone.offline":

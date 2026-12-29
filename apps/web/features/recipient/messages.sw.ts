@@ -67,6 +67,9 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "status.LOST": "Kimepotea",
   "status.DAMAGED": "Kimeharibika",
   "status.DISPOSED": "Kimeondolewa kabisa",
+  "status.refused": "Kimekataliwa",
+  "status.refusalInDoubt": "Kinachunguzwa",
+  "status.lastAtPoint": "Mara ya mwisho dukani",
   "status.UNKNOWN": "Bado haijulikani",
   "find.title": "Tafuta kifurushi changu",
   "find.intro": "Unahitaji SMS yetu ya kwanza, ile inayosema nani anakutumia kifurushi.",
@@ -104,6 +107,9 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "locked.body":
     "Hii inazuia watu wengine kubahatisha. Kifurushi chako kiko salama na hakuna kilichobadilika.",
   "locked.now": "Unakihitaji sasa?",
+  "locked.byPhone":
+    "Tunaweza kutuma tarakimu 6 kwa SMS kwenye simu ya kifurushi. Zinakifungua hapa mara moja.",
+  "locked.send": "Zitume kwenye simu hiyo",
   "locked.dial": "Piga **{menu}** kutoka kwenye simu iliyotumiwa kifurushi, au tupigie simu.",
   "locked.dial.noMenu":
     "Unaweza kuchukua kifurushi chako bila ukurasa huu. Msimbo ulio kwenye SMS yetu unafanya kazi kaunta. Kama kifurushi chako bado kimefunguliwa kwenye simu nyingine, ukurasa huu unafanya kazi hapo.",
@@ -122,6 +128,31 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
     "Hazilingani. Angalia simu iliyopokea SMS. Unaweza kujaribu mara moja zaidi.",
   "other.noMatch.other":
     "Hazilingani. Angalia simu iliyopokea SMS. Unaweza kujaribu mara {count} zaidi.",
+  "proof.title": "Onyesha kwamba una simu",
+  "proof.why":
+    "Hili linaamua kuhusu kifurushi, kwa hivyo tarakimu 4 za mwisho hazitoshi: watu wengine wanaweza kuzijua. Ikiwa SMS inaweza kufika kwenye simu ya kifurushi hiki, tarakimu 6 ziko njiani sasa. Tunauliza hivi mara moja kwa kila simu.",
+  "proof.open.why":
+    "Kama nambari ya kifurushi ni sahihi, SMS yenye tarakimu 6 iko njiani kwenda kwenye simu ya kifurushi. Itafungua kifurushi chako hapa.",
+  "proof.code": 'Tarakimu 6 baada ya neno "andika" kwenye SMS yetu',
+  "proof.hint": "Zinatumika dakika 10. Huu si msimbo unaotoa dukani.",
+  "proof.missing": "Andika tarakimu 6 kutoka kwenye SMS yetu.",
+  "proof.noMatch.one":
+    "Tarakimu hizi hazikufanya kazi. Unaweza kujaribu mara 1 zaidi. Tumia SMS mpya zaidi.",
+  "proof.noMatch.other":
+    "Tarakimu hizi hazikufanya kazi. Unaweza kujaribu mara {count} zaidi. Tumia SMS mpya zaidi.",
+  "proof.go": "Endelea",
+  "proof.never": "Kuna mtu amekupigia akuombe ufanye hivi? Acha",
+  "proof.never.body":
+    "Hatupigi simu kuuliza tarakimu hizi. Aliye nazo anaweza kuamua kuhusu kifurushi chako.",
+  "proof.notCome": "Hakuna SMS?",
+  "proof.notCome.body":
+    "Inaweza kuchukua dakika 2. Tunatuma zisizozidi 3 kwa siku, na kwenye simu ya kifurushi tu. Bila simu hiyo, tupigie, au chukua kwa msimbo ulio nao.",
+  "proof.again": "Tuma nyingine",
+  "proof.asked": "Tumepokea ombi lako",
+  "proof.asked.body":
+    "Kama SMS nyingine inaweza kutumwa leo, iko njiani. Ya kabla yake haifanyi kazi tena.",
+  "proof.before":
+    "Mara ya kwanza, tunatuma tarakimu 6 kwenye simu ya kifurushi hiki na kuziuliza hapa.",
   "check.title": "Kwanza, tuonyeshe kuwa ni wewe",
   "check.change":
     "Unakaribia kubadilisha kitu kuhusu kifurushi hiki. Tunauliza hivi mara moja kwa kila simu.",
@@ -163,6 +194,7 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "parcel.out.titleNoName": "Rider anakuletea kifurushi chako leo",
   "parcel.out.lead": "Kinakuja hapa: {near}.",
   "parcel.out.see": "Ona nani anakuja",
+  "parcel.notWanted": "Sitaki kifurushi hiki",
   "parcel.missed.title": "Hatukuweza kufikisha kifurushi chako leo",
   "parcel.missed.titlePast": "Hatukuweza kufikisha kifurushi chako",
   "parcel.missed.NO_ANSWER":
@@ -186,10 +218,19 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "parcel.maybe.lead":
     "Rider anasema kiko huko. Duka halijathibitisha, na tunaangalia. **Tupigie simu kabla ya kwenda.**",
   "parcel.locked.title": "Tupigie simu kabla ya kwenda {place}",
-  "parcel.refused.title": "Tumeambiwa kwamba hutaki kifurushi chako",
-  "parcel.refused.lead": "Hilo liliandikwa **{when}**.",
-  "parcel.refused.body":
-    "Si kweli? Tupigie simu sasa. Msimbo wako bado unafanya kazi hadi kifurushi kiondoke kurudi kwa {seller}, na hilo linaweza kuwa ndani ya saa moja.",
+  "parcel.refused.told": "Tumeambiwa kwamba hutaki kifurushi chako",
+  "parcel.refused.told.lead": "Hilo liliandikwa **{when}**.",
+  "parcel.refused.told.body":
+    "Si kweli? Tuambie sasa. Msimbo wako bado unafanya kazi hadi kifurushi kiondoke kurudi kwa {seller}, na hilo linaweza kuwa ndani ya saa moja.",
+  "parcel.refused.yours": "Umekataa kifurushi hiki",
+  "parcel.refused.yours.lead": "Ulisema hivyo hapa **{when}**. Kinarudi kwa {seller}.",
+  "parcel.refused.yours.body":
+    "Umebadilisha nia? Msimbo wako unafanya kazi hadi kiondoke. Si wewe? Tupigie sasa.",
+  "parcel.refused.doubt": "Tunaangalia kama ulikataa kifurushi hiki",
+  "parcel.refused.doubt.lead": "Iliandikwa **{when}**.",
+  "parcel.refused.doubt.body":
+    "Kinabaki kilipo hadi mtu achunguze. Hakirudi kwa {seller} kabla ya hapo. Msimbo wako bado unafanya kazi.",
+  "parcel.refused.deny": "Sikukikataa",
   "parcel.unknown.title": "Tunaangalia kifurushi chako kiko wapi",
   "parcel.unknown.lead": "Tutakutumia SMS mara tu tutakapojua.",
   "parcel.at.title": "Kifurushi chako kiko {place}",
@@ -274,6 +315,8 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "history.WITH_RIDER": "Kimeondoka na rider",
   "history.TRIED": "Tulijaribu kukifikisha",
   "history.REFUSED": "Imeandikwa kwamba hakitakiwi",
+  "history.REFUSAL_CHECKED": "Kukataliwa kulichunguzwa",
+  "history.WANTED_AFTER_ALL": "Unakitaka baada ya yote",
   "history.HANDED_OVER": "Kilikabidhiwa kwa msimbo wako",
   "history.REPORTED": "Uliripoti tatizo",
   "history.TIME_ENDED": "Muda wa kuchukua uliisha",
@@ -423,6 +466,15 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "refuse.yes": "Kataa na ughairi kifurushi hiki",
   "refuse.no": "Kiache. Nakitaka",
   "refuse.home": "Ni cha mtu wa nyumbani kwako? Muulize kwanza.",
+  "refuse.titleShop": "Hutaki kifurushi hiki?",
+  "refuse.warningShop": "Kitarudi kwa muuzaji",
+  "refuse.warningShop.body":
+    "Kinaweza kuondoka ndani ya saa moja. Hadi hapo, msimbo wako bado unafanya kazi. Hudaiwi chochote na sisi. Ulishalipa {seller}? Malizana nao kwanza.",
+  "refuse.notOrdered": "Sikukiagiza. Kirudisheni",
+  "refuse.changedMind": "Sikitaki tena. Kirudisheni",
+  "refuse.doneShop": "Umekikataa. Kinarudi kwa muuzaji",
+  "refuse.doneShop.body":
+    "Umekataa kifurushi {number} kutoka {seller} {when}. Umebadilisha nia? Msimbo wako unafanya kazi hadi kiondoke dukani.",
   "refuse.done": "Umekikataa. Hakitatumwa",
   "refuse.done.body":
     "Ulikataa kifurushi {number} kutoka {seller} {when}. Tumewaambia. Hudaiwi chochote.",
@@ -453,7 +505,7 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "messages.about": "SMS kuhusu kifurushi hiki",
   "messages.leaves": "Kikiondoka kwa muuzaji",
   "messages.reminder": "Kikumbusho kabla ya siku ya mwisho",
-  "messages.collected": "Kikichukuliwa",
+  "messages.late": "Kikichelewa",
   "messages.always": "SMS ya msimbo haiwezi kuzimwa",
   "messages.always.body":
     "Bila msimbo hakuna anayeweza kukupa kifurushi. Ujumbe unaohitaji jibu lako pia huja kila mara.",
@@ -484,6 +536,15 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "real.kind.NOT_DELIVERED": "Hatukuweza kukifikisha.",
   "real.kind.COLLECTED": "Kifurushi chako kilichukuliwa.",
   "real.kind.REPORT": "Kuhusu ripoti yako.",
+  "real.kind.PAYMENT": "Kuhusu kumlipa muuzaji. Haiombi pesa kwetu.",
+  "real.kind.LATE": "Kimechelewa, pamoja na siku mpya.",
+  "real.kind.GOES_BACK": "Kinarudi kwa muuzaji.",
+  "real.kind.REFUSED": "Tuliambiwa umekikataa.",
+  "real.kind.NOT_SENT": "Umekikataa, kwa hivyo hakitumwi.",
+  "real.kind.OTHER_COLLECTOR": "Umemruhusu mtu mwingine kukichukua.",
+  "real.kind.PHONE_CHECK": "Tarakimu 6 za kuandika kwenye ukurasa wetu. Si msimbo wa kuchukua.",
+  "real.kind.SHOP_OUT": "Duka haliwezi kutoa vifurushi kwa sasa.",
+  "real.kind.CODE_LOCKED": "Msimbo wako umefungwa.",
   "real.kind.OTHER": "Ujumbe mwingine kuhusu kifurushi hiki.",
   "real.codeHidden": "Msimbo hauonyeshwi hapa kamwe.",
   "real.notListed": "SMS yangu haiko kwenye orodha hii",
@@ -787,6 +848,8 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "someone.allowed": "{name} anaweza kuchukua kifurushi chako",
   "someone.allowed.body": "Kutoka {shop}, hadi {when}.",
   "someone.change": "Badilisha jina",
+  "someone.tooOften": "Umebadilisha hili mara nyingi leo. Jaribu tena kesho, au tupigie.",
+  "someone.allowed.later": "Dukani {shop}, kikifika. Tutakutumia SMS wakati huo.",
   "someone.remove": "Mwondoe {name}",
   "someone.remove.title": "Umwondoe {name}?",
   "someone.remove.body": "{name} hataweza tena kuchukua kwa kitambulisho.",
@@ -795,12 +858,12 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "someone.remove.yes": "Mwondoe na utume msimbo mpya",
   "someone.remove.no": "Mwache {name}",
   "someone.removed": "Ni wewe tu unayeweza kukichukua sasa",
-  "someone.removed.body":
-    "Tulimwondoa {name} saa {time} na kutuma msimbo mpya kwenye simu ya kifurushi hiki. Msimbo wa zamani haufanyi kazi tena.",
+  "someone.removed.at": "Ameondolewa {time}.",
+  "someone.removed.newCode":
+    "Tumetuma msimbo mpya kwenye simu yako. Wa zamani unaacha kufanya kazi, na katika duka lisilo na mtandao mara tu linapoupata tena.",
+  "someone.removed.oldCode":
+    "Hakuna msimbo mpya uliotumwa. Kama ulishampa msimbo wako, tupigie kabla hajaenda.",
   "someone.again": "Mruhusu mtu mwingine",
-  "someone.collected": "Kifurushi chako tayari kimechukuliwa",
-  "someone.collected.body": "Kilikabidhiwa {when}, kwa {name}. Mhudumu aliona kitambulisho.",
-  "someone.unknown": "Simjui mtu huyu",
   "someone.failed.title": "Hatukuweza kuhifadhi jina hili",
   "someone.failed.body": "Hakuna kilichobadilika. Tafadhali jaribu tena.",
   "someone.offline":

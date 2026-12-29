@@ -52,7 +52,7 @@ const parcel = (more: Partial<Parcel> = {}): Parcel => ({
   shopSilentSince: null,
   isShopOut: false,
   isCodeLocked: false,
-  refusedAt: null,
+  refusal: null,
   hasReport: false,
   history: [],
   ...more,
@@ -200,7 +200,7 @@ describe("finding a parcel", () => {
     const { answer, html } = await open("find", { port, fields: LOOKING });
     expect(answer.status).toBe(429);
     expect(words(html)).toContain("Try again after 14:35");
-    expect(html).not.toContain("<form");
+    expect(html).not.toContain('name="digits"');
   });
 
   test("what was typed never gets into an address", async () => {

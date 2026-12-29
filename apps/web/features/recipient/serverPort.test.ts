@@ -261,7 +261,8 @@ const waiting = {
   is_late: false,
   accepted_at: null,
   missed: null,
-  refused_at: null,
+  refusal: null,
+  refused_early_at: null,
   steps: [
     {
       kind: "AT_POINT",
@@ -302,7 +303,11 @@ describe("the parcel on the server", () => {
     ["it lies in a locker", { status: "IN_LOCKER" }, "Your parcel is at Mama Njeri Shop"],
     [
       "somebody wrote that it is not wanted",
-      { status: "EXPIRED", wait: null, refused_at: "2025-12-31T10:00:00Z" },
+      {
+        status: "EXPIRED",
+        wait: null,
+        refusal: { at: "2025-12-31T10:00:00Z", by_themselves: false },
+      },
       "We were told that you do not want your parcel",
     ],
   ])("says so when %s", async (_, more, title) => {
@@ -395,5 +400,206 @@ describe("the code on the server", () => {
   ])("%j", async (answer, words) => {
     const { html } = await visit("code", { ...owner, ...state(answer) }, { cookie: open });
     expect(html).toContain(words);
+  });
+});
+
+describe("deciding with the phone", () => {
+  const holder = {
+    "GET /my-parcel": () =>
+      Response.json({ as_of: waiting.as_of, standing: "owner", holds_the_phone: true }),
+  };
+  const ok = () => Response.json({ done: true });
+  const parcelIs = (more: object = {}) => ({
+    "GET /my-parcel/parcel": () => Response.json({ ...waiting, ...more }),
+  });
+  const sentTo = (send: Awaited<ReturnType<typeof visit>>["send"], path: string) =>
+    send.mock.calls
+      .filter(([input]) => new URL(String(input)).pathname === `/my-parcel${path}`)
+      .map(([, init]) => ({
+        body: JSON.parse(String(init?.body)) as Record<string, unknown>,
+        key: new Headers(init?.headers).get("idempotency-key"),
+      }));
+  const refusing = { do: "notOrdered", key: "key-1" };
+
+  test("one press asks for the code, and nothing is refused before it was typed", async () => {
+    const { html, send } = await visit(
+      "refuse",
+      { ...owner, ...parcelIs(), "POST /my-parcel/phone-checks": ok },
+      { cookie: open, fields: refusing },
+    );
+    expect(heading(html)).toBe("Show that you have the phone");
+    expect(sentTo(send, "/phone-checks").map(({ body }) => body)).toEqual([{ wish: "refuse" }]);
+    expect(sentTo(send, "/refuse")).toEqual([]);
+    expect(html).toContain('name="pressed" value="notOrdered"');
+    expect(html).toContain('name="pressedKey" value="key-1"');
+  });
+
+  test("the right code does what was pressed, once and under its own key", async () => {
+    let isHolder = false;
+    const { answer, send } = await visit(
+      "refuse",
+      {
+        ...parcelIs(),
+        "GET /my-parcel": () => (isHolder ? holder : owner)["GET /my-parcel"](),
+        "POST /my-parcel/phone-checks/answer": () => {
+          isHolder = true;
+          return Response.json({ ...matched, visit_token: null });
+        },
+        "POST /my-parcel/refuse": ok,
+      },
+      {
+        cookie: open,
+        fields: { do: "typeProof", pressed: "notOrdered", pressedKey: "key-1", code: "482 916" },
+      },
+    );
+    expect([answer.status, answer.headers.get("location")]).toEqual([303, "/my-parcel/refuse"]);
+    expect(sentTo(send, "/phone-checks/answer")[0]?.body).toEqual({ code: "482916" });
+    expect(sentTo(send, "/refuse")).toEqual([{ body: { reason: "NOT_ORDERED" }, key: "key-1" }]);
+  });
+
+  test("a wrong code keeps what was pressed and refuses nothing", async () => {
+    const { html, send } = await visit(
+      "refuse",
+      {
+        ...owner,
+        ...parcelIs(),
+        "POST /my-parcel/phone-checks/answer": () =>
+          Response.json({ result: "no_match", standing: null, tries_left: 3, visit_token: null }),
+      },
+      {
+        cookie: open,
+        fields: { do: "typeProof", pressed: "notOrdered", pressedKey: "key-1", code: "000000" },
+      },
+    );
+    expect(html).toContain("You can try 3 more times");
+    expect(html).toContain('name="pressed" value="notOrdered"');
+    expect(sentTo(send, "/refuse")).toEqual([]);
+  });
+
+  test("another code is asked for in the same words as the first", async () => {
+    const { html, send } = await visit(
+      "someone",
+      {
+        ...owner,
+        "POST /my-parcel/phone-checks": ok,
+      },
+      {
+        cookie: open,
+        fields: { do: "sendProof", pressed: "allow", pressedKey: "key-1", name: "Mary Wanjiku" },
+      },
+    );
+    expect(sentTo(send, "/phone-checks")[0]?.body).toEqual({ wish: "other_collector" });
+    expect(html).toContain('name="name" value="Mary Wanjiku"');
+    expect(html).toContain("If another SMS can be sent today");
+  });
+
+  test("whoever typed it once is not asked again", async () => {
+    const { answer, send } = await visit(
+      "refuse",
+      { ...holder, ...parcelIs(), "POST /my-parcel/refuse": ok },
+      { cookie: open, fields: { do: "changedMind", key: "key-2" } },
+    );
+    expect(answer.status).toBe(303);
+    expect(sentTo(send, "/phone-checks")).toEqual([]);
+    expect(sentTo(send, "/refuse")[0]?.body).toEqual({ reason: "CHANGED_MIND" });
+  });
+
+  test("a locked number opens with the phone", async () => {
+    const locked = await visit(
+      "find",
+      { "POST /my-parcel/open": () => refused(429, "too_many_tries", { "Retry-After": "600" }) },
+      { fields: looking },
+    );
+    expect(locked.html).toContain('value="askToOpen"');
+    expect(locked.html).not.toContain('value="0000"');
+    const asked = await visit(
+      "find",
+      { "POST /my-parcel/phone-checks/locked-number": () => Response.json({ check_token: LINK }) },
+      { fields: { do: "askToOpen", number: NUMBER } },
+    );
+    expect(asked.html).toContain(`name="asked" value="${LINK}"`);
+    expect(asked.html).toContain("If this parcel number is right");
+    const opened = await visit(
+      "find",
+      { "POST /my-parcel/phone-checks/locked-number/answer": () => Response.json(matched) },
+      { fields: { do: "openWithProof", number: NUMBER, asked: LINK, code: "482916" } },
+    );
+    expect(opened.answer.headers.get("location")).toBe("/my-parcel/parcel");
+    expect(opened.kept).toContain(TOKEN);
+  });
+
+  test.each([
+    [{ status: "BOOKED", wait: null }, "You did not order this?"],
+    [{}, "You do not want this parcel?"],
+    [{ status: "IN_TRANSIT", wait: null }, "It has already left the seller"],
+    [
+      { status: "CANCELLED", wait: null, refused_early_at: "2025-12-31T10:00:00Z" },
+      "Refused. It will not be sent",
+    ],
+    [
+      { status: "EXPIRED", refusal: { at: "2025-12-31T10:00:00Z", by_themselves: true } },
+      "Refused. It goes back to the seller",
+    ],
+  ])("refusing says what is possible: %j", async (more, title) => {
+    const { html } = await visit("refuse", { ...holder, ...parcelIs(more) }, { cookie: open });
+    expect(heading(html)).toBe(title);
+  });
+
+  test("a name that is none comes back to be corrected", async () => {
+    const { answer, html } = await visit(
+      "someone",
+      {
+        ...holder,
+        ...parcelIs(),
+        "GET /my-parcel/collector": () =>
+          Response.json({
+            as_of: waiting.as_of,
+            name: null,
+            since: null,
+            removed_at: null,
+            code_was_replaced: false,
+            can_be_named: true,
+          }),
+        "POST /my-parcel/collector": () => refused(422, "invalid_name"),
+      },
+      { cookie: open, fields: { do: "allow", name: "Mary www.x.co" } },
+    );
+    expect(answer.status).toBe(200);
+    expect(html).toContain("Write at least two names");
+  });
+
+  test("what we sent is listed by kind, and without a parcel only the advice is there", async () => {
+    const messages = {
+      "GET /my-parcel/messages": () =>
+        Response.json({
+          as_of: waiting.as_of,
+          items: [
+            { kind: "phone_check", at: "2025-12-31T10:00:00Z" },
+            { kind: "something_new", at: "2025-12-31T09:00:00Z" },
+          ],
+        }),
+    };
+    const listed = await visit(
+      "realSms",
+      { ...owner, ...parcelIs(), ...messages },
+      { cookie: open },
+    );
+    expect(listed.html).toContain("It is not the code to collect");
+    expect(listed.html).toContain("Another message about this parcel");
+    expect((await visit("realSms", {})).html).toContain("Find your parcel first");
+  });
+});
+
+describe("the badge and the title say the same", () => {
+  const badgeIn = (html: string) =>
+    /<span class="tag[^"]*"[^>]*>(?:<svg.*?<\/svg>)?(.*?)<\/span>/s.exec(html)?.[1];
+  test.each([
+    [{ status: "EXPIRED", refusal: { at: waiting.as_of, by_themselves: false } }, "Refused"],
+    [{ status: "IN_TRANSIT", refusal: { at: waiting.as_of, by_themselves: false } }, "Refused"],
+    [{ place: { ...place, is_silent: true } }, "Last known at the shop"],
+    [{ status: "EXPIRED", wait: null }, "Expired"],
+    [{}, "At pickup point"],
+  ])("%j", async (more, badge) => {
+    expect(badgeIn((await see("parcel", more)).html)).toContain(badge);
   });
 });

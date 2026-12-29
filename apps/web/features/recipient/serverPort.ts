@@ -3,11 +3,19 @@ import { type MyParcel, parseProblem } from "@easylocker/contracts";
 import { clientAddress } from "../../lib/bff/clientAddress";
 import type { ProxySettings } from "../../lib/bff/settings";
 import {
+  type ChosenAnswer,
   type CodeAnswer,
   codeFrom,
   collectionFrom,
+  type CollectorAnswer,
   type ParcelAnswer,
   parcelFrom,
+  preferencesFrom,
+  refusalFrom,
+  type SentAnswer,
+  sentFrom,
+  someoneFrom,
+  stoppedBy,
 } from "./fromServer";
 import { notBuiltPort } from "./notBuilt";
 import { type Match, RecipientFailure, type RecipientPort } from "./port";
@@ -21,6 +29,7 @@ const SECOND = 1000;
 
 type Entered = MyParcel.OpenMyParcelMyParcelOpenPost.ResponseBody;
 type Standing = MyParcel.HowFarThisBrowserIsMyParcelGet.ResponseBody;
+type Asked = MyParcel.AskForTheWayInPastALockMyParcelPhoneChecksLockedNumberPost.ResponseBody;
 type Glimpse = MyParcel.GlimpseMyParcelGlimpseGet.ResponseBody;
 
 export interface ServerTools {
@@ -36,14 +45,13 @@ export interface ServerTools {
 /** The second is a button pressed twice: the first press opened it. */
 const linkAnswers = { link_not_found: false, response_not_kept: true } as const;
 
-/** The page that is read next says what is so: locked, too often, or not there any more. */
-const saidByThePage = [
-  "code_locked",
-  "not_there_yet",
-  "no_code_needed",
-  "asked_too_often",
-  "already_left",
-  "response_not_kept",
+const WISHES = { refuse: "refuse", otherCollector: "other_collector" } as const;
+/** What this browser was allowed is over, so the page is read again. */
+const CHANGED = [
+  "open_your_parcel_first",
+  "phone_check_needed",
+  "digits_needed",
+  "not_for_collecting",
 ];
 const NO_WORD_FROM_THE_SERVER = [502, 504];
 
@@ -51,6 +59,7 @@ const NO_WORD_FROM_THE_SERVER = [502, 504];
 class Refused extends Error {
   constructor(
     readonly code: string,
+    readonly status: number,
     readonly reference: string | null,
     readonly waitMs: number,
   ) {
@@ -116,7 +125,7 @@ export function serverPort(tools: ServerTools) {
       const { code, reference, recognised } = parseProblem({ status, bodyText });
       if (!recognised || status >= 500) throw new RecipientFailure("failed", reference);
       const wait = Number(response.headers.get("Retry-After"));
-      throw new Refused(code, reference, Number.isFinite(wait) ? wait * SECOND : 0);
+      throw new Refused(code, status, reference, Number.isFinite(wait) ? wait * SECOND : 0);
     }
     try {
       return JSON.parse(bodyText) as Body;
@@ -141,10 +150,11 @@ export function serverPort(tools: ServerTools) {
   }
 
   /** Under the key of the press, so that pressing again after no answer does nothing twice. */
-  async function press(path: string, key: string): Promise<void> {
-    await unlessRefused(call("POST", path, {}, key, true), ({ code }) => {
-      if (code === "open_your_parcel_first") throw new RecipientFailure("changed");
-      return saidByThePage.includes(code) ? "seen" : null;
+  async function press(path: string, key: string, body: object = {}): Promise<void> {
+    await unlessRefused(call("POST", path, body, key, true), ({ code, status }) => {
+      if (CHANGED.includes(code)) throw new RecipientFailure("changed");
+      // Whatever is not possible any more is told by the page that is read next.
+      return status === 409 || code === "asked_too_often" ? "seen" : null;
     });
   }
 
@@ -175,9 +185,10 @@ export function serverPort(tools: ServerTools) {
     ...notBuiltPort,
     standing: async () => {
       if (!token) return "nobody";
-      const { standing } = await unlessRefused(call<Standing>("GET", ""));
+      const answer = await unlessRefused(call<Standing>("GET", ""));
+      const { standing, holds_the_phone } = answer;
       if (standing === "nobody") token = null;
-      return standing;
+      return standing === "owner" && holds_the_phone ? "holder" : standing;
     },
     openLink: async (key) => {
       if (!linkToken) return false;
@@ -194,6 +205,42 @@ export function serverPort(tools: ServerTools) {
     glimpse: async () => {
       const { as_of, progress } = await unlessRefused(call<Glimpse>("GET", "/glimpse"));
       return { asOf: Date.parse(as_of), progress };
+    },
+    askForProof: (wish, key) => press("/phone-checks", key, { wish: WISHES[wish] }),
+    proveThePhone: ({ code }) => matching("/phone-checks/answer", { code }),
+    askToOpen: async ({ number }) => {
+      const path = "/phone-checks/locked-number";
+      const { check_token } = await unlessRefused(call<Asked>("POST", path, { number }));
+      return check_token;
+    },
+    openWithProof: ({ asked, code }) =>
+      matching("/phone-checks/locked-number/answer", { check_token: asked, code }),
+    refusal: async () => refusalFrom(await read<ParcelAnswer>("/parcel")),
+    refuseParcel: (why, key) =>
+      press("/refuse", key, { reason: why === "notOrdered" ? "NOT_ORDERED" : "CHANGED_MIND" }),
+    someoneElse: async () =>
+      someoneFrom(await read<ParcelAnswer>("/parcel"), await read<CollectorAnswer>("/collector")),
+    allowSomeone: async (name, key) => {
+      const answer = await unlessRefused(
+        call("POST", "/collector", { name }, key, true).then(() => "saved" as const),
+        ({ code, status }) => {
+          if (code === "invalid_name") return "notAName" as const;
+          if (status === 429) return "tooOften" as const;
+          if (CHANGED.includes(code)) throw new RecipientFailure("changed");
+          return null;
+        },
+      );
+      return answer;
+    },
+    removeSomeone: (key) => press("/collector/remove", key),
+    preferences: async () => preferencesFrom(await read<ChosenAnswer>("/preferences")),
+    savePreferences: ({ language, wanted }, key) =>
+      press("/preferences", key, { language, stopped: stoppedBy(wanted) }),
+    sentMessages: async () => {
+      if (!token) return null;
+      const { standing } = await unlessRefused(call<Standing>("GET", ""));
+      if (standing === "nobody" || standing === "link") return null;
+      return sentFrom(await read<ParcelAnswer>("/parcel"), await read<SentAnswer>("/messages"));
     },
     parcel: async () => parcelFrom(await read<ParcelAnswer>("/parcel")),
     collection: async () => collectionFrom(await read<ParcelAnswer>("/parcel")),

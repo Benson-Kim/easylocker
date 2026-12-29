@@ -47,6 +47,8 @@ export type Problem =
     }
   | { kind: "noMatch"; triesLeft: number }
   | { kind: "locked"; until: number }
+  /** A code is on its way to the phone, or was asked for once more. */
+  | { kind: "proofAsked"; asked: string | null }
   | { kind: "photo"; why: "large" | "many" | "kind"; name: string };
 
 export interface View {

@@ -187,12 +187,28 @@ const parcels: Record<StatesOf<"parcel">, Sample> = {
     reads: {
       parcel: parcel({
         status: "EXPIRED",
-        refusedAt: at("12-31 13:40"),
+        refusal: { at: at("12-31 13:40"), isTheirs: false, isInDoubt: false, mayDeny: true },
         history: [been.refused, been.shop, been.left],
       }),
     },
   },
   locked: { leads: { collect: "locked" }, reads: { parcel: parcel({ isCodeLocked: true }) } },
+  refusedByMe: {
+    reads: {
+      parcel: parcel({
+        status: "EXPIRED",
+        refusal: { at: at("12-31 13:40"), isTheirs: true, isInDoubt: false, mayDeny: false },
+        history: [been.refused, been.shop, been.left],
+      }),
+    },
+  },
+  refusalChecked: {
+    reads: {
+      parcel: doorParcel({
+        refusal: { at: at("12-31 13:40"), isTheirs: false, isInDoubt: true, mayDeny: false },
+      }),
+    },
+  },
   shopOut: { leads: { collect: "outOfUse" }, reads: { parcel: parcel({ isShopOut: true }) } },
   stands: {
     leads: { collect: "stands" },
@@ -363,15 +379,53 @@ const code: Record<StatesOf<"code">, Sample> = {
 
 const refusable = {
   kind: "open",
+  at: "seller",
   number: FIRST,
   seller: NJERI,
   contents: "2 dresses",
 } as const;
 const refuse: Record<StatesOf<"refuse">, Sample> = {
-  ready: { reads: { refusal: refusable }, writes: { refuseParcel: () => "done" } },
+  ready: {
+    standing: "holder",
+    reads: { refusal: refusable },
+    writes: { refuseParcel: () => "done" },
+  },
+  atShop: {
+    standing: "holder",
+    reads: { refusal: { ...refusable, at: "shop" } },
+    writes: { refuseParcel: () => "doneAtShop" },
+  },
+  proof: {
+    reads: { refusal: refusable },
+    writes: { askForProof: () => "proof" },
+    typed: { do: "notOrdered" },
+  },
+  proofWrong: {
+    reads: { refusal: refusable },
+    writes: { askForProof: () => "proof" },
+    match: { kind: "noMatch", triesLeft: 4 },
+    typed: { do: "typeProof", pressed: "notOrdered", pressedKey: "k", code: "000000" },
+  },
   done: {
     reads: {
-      refusal: { kind: "refused", number: FIRST, seller: NJERI, at: at("12-31 14:07") },
+      refusal: {
+        kind: "refused",
+        number: FIRST,
+        seller: NJERI,
+        at: at("12-31 14:07"),
+        isSent: false,
+      },
+    },
+  },
+  doneAtShop: {
+    reads: {
+      refusal: {
+        kind: "refused",
+        number: FIRST,
+        seller: NJERI,
+        at: at("12-31 14:07"),
+        isSent: true,
+      },
     },
   },
   tooLate: { reads: { refusal: { kind: "tooLate", seller: NJERI } } },
@@ -385,7 +439,7 @@ const refuse: Record<StatesOf<"refuse">, Sample> = {
 
 const wanted: Preferences = {
   language: "en",
-  wanted: ["leaves", "reminder", "collected"],
+  wanted: ["leaves", "reminder", "late"],
   savedAt: null,
 };
 const messages: Record<StatesOf<"messages">, Sample> = {
@@ -713,13 +767,8 @@ const someone: Record<StatesOf<"someone">, Sample> = {
   removed: {
     now: at("12-31 14:15"),
     reads: {
-      someoneElse: { ...nobody, removed: { name: OTIENO, at: at("12-31 14:15") } },
+      someoneElse: { ...nobody, removed: { at: at("12-31 14:15"), isCodeNew: true } },
     },
-  },
-  collected: {
-    leads: { parcel: "delivered" },
-    now: at("01-02 15:00"),
-    reads: { someoneElse: { kind: "collected", name: OTIENO, at: at("01-02 14:05") } },
   },
   loading,
   error: { ...naming, writes: { allowSomeone: failed }, typed: { do: "allow", name: OTIENO } },

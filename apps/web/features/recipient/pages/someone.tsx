@@ -11,8 +11,10 @@ async function allow({ port, form, key, view }: Asked): Promise<Outcome> {
   const name = form.text("name").trim().replace(/\s+/g, " ");
   const names = name.split(" ").filter((part) => /\p{L}{2}/u.test(part));
   if (names.length < 2) return wrong("name", view.words.t("someone.nameShort"));
-  await port.allowSomeone(name, key);
-  return { go: "someone" };
+  const answer = await port.allowSomeone(name, key);
+  if (answer === "saved") return { go: "someone" };
+  const why = answer === "notAName" ? "someone.nameShort" : "someone.tooOften";
+  return wrong("name", view.words.t(why));
 }
 
 function Needs({ title, number, words }: { title: string; number: string; words: Words }) {
@@ -52,12 +54,13 @@ function nameForm(number: string, before: string, view: View): Shown {
         </Ask>
         <Needs title={t("someone.needs")} number={number} words={words} />
         <p>{t("someone.still")}</p>
+        <p>{t("proof.before")}</p>
       </>
     ),
   };
 }
 
-function removed(gone: { name: string; at: number }, view: View): Shown {
+function removed(gone: { at: number; isCodeNew: boolean }, view: View): Shown {
   const { words, href, now } = view;
   const { t } = words;
   return {
@@ -65,10 +68,11 @@ function removed(gone: { name: string; at: number }, view: View): Shown {
     mark: <Done />,
     body: (
       <>
-        <p>{t("someone.removed.body", { name: gone.name, time: words.recent(gone.at, now) })}</p>
+        <p>{t("someone.removed.at", { time: words.recent(gone.at, now) })}</p>
+        <p>{t(gone.isCodeNew ? "someone.removed.newCode" : "someone.removed.oldCode")}</p>
         <Actions>
-          <Go to={href("collect")} look="main">
-            {t("parcel.howToCollect")}
+          <Go to={href("parcel")} look="main">
+            {t("seeParcel")}
           </Go>
           <Go to={href("someone", { step: "name" })}>{t("someone.again")}</Go>
         </Actions>
@@ -90,6 +94,7 @@ export const someonePage = definePage<SomeoneElse>({
       return { go: "someone" };
     },
   },
+  phoneActs: { allow: "otherCollector", remove: "otherCollector" },
   show: (someone, view) => {
     const { words, href, step, attempt } = view;
     const { t } = words;
@@ -129,7 +134,11 @@ export const someonePage = definePage<SomeoneElse>({
           mark: <Done />,
           body: (
             <>
-              <p>{t("someone.allowed.body", { shop, when: words.moment(until) })}</p>
+              <p>
+                {until === null
+                  ? t("someone.allowed.later", { shop })
+                  : t("someone.allowed.body", { shop, when: words.moment(until) })}
+              </p>
               <Needs title={t("someone.needsName", short)} number={number} words={words} />
               <Actions>
                 <Go to={href("someone", { step: "name" })} icon="edit">
@@ -143,26 +152,6 @@ export const someonePage = definePage<SomeoneElse>({
           ),
         };
       }
-      case "collected":
-        return {
-          title: t("someone.collected"),
-          body: (
-            <>
-              <p>
-                {t("someone.collected.body", {
-                  when: words.moment(someone.at),
-                  name: someone.name,
-                })}
-              </p>
-              <Actions>
-                <Go to={href("report", { step: "not-me" })} look="main">
-                  {t("someone.unknown")}
-                </Go>
-                <Go to={href("parcel")}>{t("seeParcel")}</Go>
-              </Actions>
-            </>
-          ),
-        };
     }
   },
 });

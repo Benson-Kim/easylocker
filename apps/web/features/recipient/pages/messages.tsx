@@ -3,7 +3,7 @@ import { definePage } from "../page";
 import { Ask, Box, Choices, Note, Press, TextLink } from "../parts";
 import type { OptionalMessage, Preferences } from "../port";
 
-const OPTIONAL: readonly OptionalMessage[] = ["leaves", "reminder", "collected"];
+const OPTIONAL: readonly OptionalMessage[] = ["leaves", "reminder", "late"];
 
 export const messagesPage = definePage<Preferences>({
   id: "messages",

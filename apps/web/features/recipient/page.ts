@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import type { Language } from "../../lib/i18n/translate";
 import type { RecipientKey } from "./messages.en";
-import type { RecipientPort, Standing } from "./port";
+import type { RecipientPort, Standing, Wish } from "./port";
 import type { PageId, Problem, Step, View } from "./view";
 import type { Run } from "./words";
 
@@ -50,6 +50,8 @@ export interface Page<Data> {
   leadsTo?: Readonly<Record<string, { go: PageId; step?: Step }>>;
   /** Acts that a browser may do that opened the link and has not given the digits. */
   readerActs?: readonly string[];
+  /** Acts that can cost this person the parcel, so they need its phone, and what the SMS says. */
+  phoneActs?: Readonly<Record<string, Wish>>;
 }
 
 /** A page whose data only the page itself looks at. */
