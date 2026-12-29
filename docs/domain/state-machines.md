@@ -194,20 +194,6 @@ A provider callback never settles a payment by itself. It is stored as evidence 
 
 **Bill** (`fee_bill`): the price of 1 to 50 parcels of one seller. `OPEN → PAID` when a payment for it settles; `OPEN → CLOSED` when the seller chooses its parcels for another bill and nothing is underway; `CLOSED → PAID` when money comes after all and no other bill holds its parcels. A parcel is on one open or paid bill at a time. When a bill is paid each of its parcels gets `confirm_fee`; the money of one that was cancelled by then goes back.
 
-**Refund** (`refund_order`, ADR 0025), besides the refund's own `payment`:
-
-| From | Trigger | To |
-|---|---|---|
-| — | A paid parcel was cancelled before it travelled | `DUE` |
-| — | Finance asks, up to `payment.refund_alone_up_to` of one payment | `DUE` |
-| — | Finance asks for more | `WAITS_FOR_SECOND` |
-| `WAITS_FOR_SECOND` | Another person of finance agrees | `DUE` |
-| `WAITS_FOR_SECOND` | One of finance declines, or whoever asked takes it back | `DECLINED` |
-| `DUE`, by M-Pesa | M-Pesa's result says that it went | `DONE` |
-| `DUE`, by M-Pesa | M-Pesa refuses | `FAILED`, and a new one by hand is `DUE` |
-| `DUE`, by M-Pesa | No result for an hour | stays `DUE`; a person may record the receipt they find in the portal. After `payment.unknown_deadline_hours` it is a finance case |
-| `DUE`, by hand | Finance records the receipt of the return | `DONE` |
-
 ## 9. Pay-on-delivery record
 
 | From | Command | Guard | To | Who |
@@ -317,3 +303,19 @@ Statement: `OPEN → CLOSED` at period end; unique on `(organisation, period)`.
 ## 19. Approval
 
 `OPEN → APPROVED → USED`; `OPEN → DECLINED`; `OPEN → LAPSED` when nobody decided in time. The person who asks is the first of the two; a different one approves, in their own session. It is for one step on one record and is used once.
+
+## 20. Refund
+
+Who wanted money to go back and who agreed (`refund_order`, ADR 0025). The refund has a `payment` of its own besides, in the states of section 8.
+
+| From | Trigger | To |
+|---|---|---|
+| — | A paid parcel was cancelled before it travelled | `DUE` |
+| — | Finance asks, up to `payment.refund_alone_up_to` of one payment | `DUE` |
+| — | Finance asks for more | `WAITS_FOR_SECOND` |
+| `WAITS_FOR_SECOND` | Another person of finance agrees | `DUE` |
+| `WAITS_FOR_SECOND` | One of finance declines, or whoever asked takes it back | `DECLINED` |
+| `DUE`, by M-Pesa | M-Pesa's result says that it went | `DONE` |
+| `DUE`, by M-Pesa | M-Pesa refuses | `FAILED`, and a new one by hand is `DUE` |
+| `DUE`, by M-Pesa | No result for an hour | stays `DUE`; a person may record the receipt they find in the portal. After `payment.unknown_deadline_hours` it is a finance case |
+| `DUE`, by hand | Finance records the receipt of the return | `DONE` |
