@@ -71,7 +71,8 @@ const designerDrafts = {
   "status.parcel.RETURNED.label": "Kimerudishwa",
   "status.parcel.IN_CUSTODY.label": "Tumekishikilia",
   "status.parcel.SEIZED.label": "Kiko kwa mamlaka",
-  "status.parcel.SEIZED.meaning": "Mamlaka imekichukua kutoka kwetu. Wasiliana na huduma kwa wateja kujua zaidi.",
+  "status.parcel.SEIZED.meaning":
+    "Mamlaka imekichukua kutoka kwetu. Wasiliana na huduma kwa wateja kujua zaidi.",
   "status.parcel.CANCELLED.label": "Kimeghairiwa",
   "status.parcel.LOST.label": "Kimepotea",
   "status.parcel.DAMAGED.label": "Kimeharibika",
