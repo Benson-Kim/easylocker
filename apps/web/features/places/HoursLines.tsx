@@ -1,7 +1,7 @@
 "use client";
 
 import { DetailList } from "../../components/DetailList";
-import { openingHoursLines } from "../../lib/format/openingHours";
+import { hoursWords, openingHoursLines } from "../../lib/format/openingHours";
 import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import type { Schedule } from "./port";
@@ -20,7 +20,7 @@ export function HoursLines({ schedule }: { schedule: Schedule }) {
         ...lines.map(({ days, hours }) => ({ label: days, value: hours })),
         ...schedule.days.map(({ date, hours }) => ({
           label: format.date(noonOf(date)),
-          value: hours ? `${hours.opens}–${hours.closes}` : t("place.hours.closed"),
+          value: hours ? hoursWords(hours, language) : t("place.hours.closed"),
         })),
       ]}
     />

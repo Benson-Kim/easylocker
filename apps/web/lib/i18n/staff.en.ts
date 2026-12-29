@@ -441,6 +441,8 @@ export const staffEn = {
   "story.code.tries": "Wrong tries: {count} of {allowed}",
   "story.code.until": "Works until {when}",
   "story.code.hidden": "Codes are never shown to anyone here.",
+  "story.codesNow": "Codes now",
+  "story.codesNow.none": "No code can be used at this moment.",
   "story.problem.asked": "Someone has to look at this",
   "story.problem.raised": "A record did not agree",
   "story.problem.accepted": "Decided: the record counts",
@@ -694,7 +696,7 @@ export const staffEn = {
   "places.empty.body": "Choose another status or kind.",
   "place.now": "What it does now",
   "place.now.fault":
-    "It takes no new parcels. Tell the people there to hand nothing over until it is safe. Last days to collect go on running.",
+    "It takes no new parcels and gives none out. Its phones forget their codes until the fault is over. Time to collect stands still and is given back afterwards.",
   "place.now.suspended":
     "A licence or permit ran out. It takes no new parcels until a new one is on record.",
   "place.now.offline":
@@ -767,22 +769,27 @@ export const staffEn = {
   "place.held.more": "There are more than 50. Older ones are not shown here.",
   "place.reportFault": "Report a fault",
   "place.reportFault.title": "Stop {name} because of a fault?",
-  "place.reportFault.change": "It takes no new parcels, at once.",
+  "place.reportFault.change":
+    "It takes no new parcels, at once. It gives none out either: its phones forget their codes as soon as they are online.",
   "place.reportFault.change2":
-    "The system does not stop hand-overs there. Tell the people there to hand nothing over until it is safe.",
+    "Time to collect stands still for every parcel that waits there. The lost time is given back when the fault is over.",
   "place.reportFault.stay":
-    "Every parcel stays where it is, and last days to collect go on running.",
+    "Every parcel stays where it is. A parcel given out all the same stays on record, and support has to check who has it.",
+  "place.reportFault.told":
+    "Everyone whose parcel waits there gets a message that it cannot be collected for now.",
   "place.reportFault.safe": "It works, go back",
   "place.reportFault.done.title": "It is stopped",
   "place.reportFault.done.body":
     "There is no room for what is wrong yet. Tell operations yourself.",
   "place.clearFault": "The fault is over",
   "place.clearFault.title": "Is {name} safe to use again?",
-  "place.clearFault.change": "Sellers can choose it for new parcels again, at once.",
+  "place.clearFault.change":
+    "It takes new parcels again, at once. Its phones get codes again when they are next online.",
   "place.clearFault.change2":
-    "It shows as active, also if we could not hear from it before the fault.",
+    "Everyone whose parcel waits there gets the lost time added to the last day.",
   "place.clearFault.stay":
-    "Nobody got more time to collect because of the fault. Look at parcels whose last day passed.",
+    "What was given out during the fault stays on record. It shows as active, also if we could not hear from it before.",
+  "place.clearFault.told": "The same people get a message with their new last day.",
   "place.clearFault.safe": "Not yet",
   "place.clearFault.done.title": "It works again",
   "place.clearFault.done.body": "Parcels can go in and out.",

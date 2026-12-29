@@ -417,7 +417,7 @@ export function PlacePage({ port, placeId }: PlacePageProps) {
                 consequence={{
                   changes: [t(`place.${step}.change`), t(`place.${step}.change2`)],
                   stays: [t(`place.${step}.stay`)],
-                  told: [t("staff.happen.nobody")],
+                  told: [t(step === "close" ? "staff.happen.nobody" : `place.${step}.told`)],
                 }}
                 safe={t(`place.${step}.safe`)}
                 confirm={t(`place.${step}`)}

@@ -442,6 +442,8 @@ export const staffSw: Record<keyof typeof staffEn, string> = {
   "story.code.tries": "Majaribio yasiyo sahihi: {count} kati ya {allowed}",
   "story.code.until": "Unafanya kazi hadi {when}",
   "story.code.hidden": "Misimbo haionyeshwi kwa yeyote hapa.",
+  "story.codesNow": "Misimbo sasa",
+  "story.codesNow.none": "Hakuna msimbo unaoweza kutumika kwa sasa.",
   "story.problem.asked": "Mtu anahitaji kuangalia hili",
   "story.problem.raised": "Rekodi haikulingana",
   "story.problem.accepted": "Imeamuliwa: rekodi inahesabika",
@@ -697,7 +699,7 @@ export const staffSw: Record<keyof typeof staffEn, string> = {
   "places.empty.body": "Chagua hali au aina nyingine.",
   "place.now": "Inachofanya sasa",
   "place.now.fault":
-    "Hapapokei vifurushi vipya. Waambie waliopo wasikabidhi chochote hadi pawe salama. Siku za mwisho za kuchukua zinaendelea kuhesabiwa.",
+    "Hapapokei vifurushi vipya wala hapatoi. Simu za hapo zinasahau misimbo hadi hitilafu iishe. Muda wa kuchukua umesimama na utarudishwa baadaye.",
   "place.now.suspended":
     "Leseni au kibali kimeisha. Hapapokei vifurushi vipya hadi kipya kirekodiwe.",
   "place.now.offline":
@@ -769,22 +771,27 @@ export const staffSw: Record<keyof typeof staffEn, string> = {
   "place.held.more": "Kuna zaidi ya 50. Vya zamani havionyeshwi hapa.",
   "place.reportFault": "Ripoti hitilafu",
   "place.reportFault.title": "Usimamishe {name} kwa sababu ya hitilafu?",
-  "place.reportFault.change": "Hapapokei vifurushi vipya, mara moja.",
+  "place.reportFault.change":
+    "Hapapokei vifurushi vipya, mara moja. Hapatoi pia: simu za hapo zinasahau misimbo mara zinapopata mtandao.",
   "place.reportFault.change2":
-    "Mfumo hauzuii makabidhiano hapo. Waambie waliopo wasikabidhi chochote hadi pawe salama.",
+    "Muda wa kuchukua unasimama kwa kila kifurushi kinachosubiri hapo. Muda uliopotea unarudishwa hitilafu ikiisha.",
   "place.reportFault.stay":
-    "Kila kifurushi kinabaki kilipo, na siku za mwisho za kuchukua zinaendelea kuhesabiwa.",
+    "Kila kifurushi kinabaki kilipo. Kifurushi kilichotolewa hata hivyo kinabaki kwenye rekodi, na huduma kwa wateja lazima wathibitishe nani anacho.",
+  "place.reportFault.told":
+    "Kila ambaye kifurushi chake kinasubiri hapo anapata ujumbe kwamba hakiwezi kuchukuliwa kwa sasa.",
   "place.reportFault.safe": "Panafanya kazi, rudi",
   "place.reportFault.done.title": "Pamesimamishwa",
   "place.reportFault.done.body":
     "Bado hakuna nafasi ya kueleza tatizo. Waambie uendeshaji mwenyewe.",
   "place.clearFault": "Hitilafu imeisha",
   "place.clearFault.title": "Je, {name} ni salama kutumika tena?",
-  "place.clearFault.change": "Wauzaji wanaweza kupachagua tena kwa vifurushi vipya, mara moja.",
+  "place.clearFault.change":
+    "Panapokea vifurushi vipya tena, mara moja. Simu za hapo zinapata misimbo tena zinapopata mtandao.",
   "place.clearFault.change2":
-    "Panaonyesha panafanya kazi, hata kama hatukupasikia kabla ya hitilafu.",
+    "Kila ambaye kifurushi chake kinasubiri hapo anaongezewa muda uliopotea kwenye siku yake ya mwisho.",
   "place.clearFault.stay":
-    "Hakuna aliyepewa muda zaidi wa kuchukua kwa sababu ya hitilafu. Angalia vifurushi ambavyo siku yao ya mwisho imepita.",
+    "Kilichotolewa wakati wa hitilafu kinabaki kwenye rekodi. Panaonyesha panafanya kazi, hata kama hatukupasikia kabla.",
+  "place.clearFault.told": "Watu hao hao wanapata ujumbe wenye siku yao mpya ya mwisho.",
   "place.clearFault.safe": "Bado",
   "place.clearFault.done.title": "Panafanya kazi tena",
   "place.clearFault.done.body": "Vifurushi vinaweza kuingia na kutoka.",

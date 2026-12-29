@@ -95,6 +95,20 @@ describe("one place", () => {
     expect(screen.queryByRole("button", { name: "Close it down" })).toBeNull();
   });
 
+  test("a fault stops the codes and the time to collect, and the recipients hear of it", async () => {
+    await open(PlacePage, place, { role: "maintenance" });
+    await press(button("Report a fault"));
+    const asked = await dialog();
+    expect(asked.getByText(/its phones forget their codes/)).toBeTruthy();
+    expect(asked.getByText(/^Time to collect stands still/)).toBeTruthy();
+    expect(asked.getByText(/^Everyone whose parcel waits there gets a message/)).toBeTruthy();
+    expect(asked.queryByText(/^Nobody is told/)).toBeNull();
+    cleanup();
+    await open(PlacePage, { ...place, status: "fault" }, { role: "maintenance" });
+    await press(button("The fault is over"));
+    expect((await dialog()).getByText(/gets the lost time added to the last day/)).toBeTruthy();
+  });
+
   test("a place without its records leads to a second person, with what is missing said", async () => {
     await open(PlacePage, { ...place, status: "planned" });
     port.open.mockRejectedValue(

@@ -65,6 +65,15 @@ test("days with the same hours are joined", () => {
   ]);
 });
 
+test("a place that never closes is open all day, and one that closes at midnight is not", () => {
+  const day = (opens: string) => ({ weekday: 0, opens, closes: "00:00:00" });
+  const hoursOf = (opens: string, language: "en" | "sw") =>
+    openingHoursLines([day(opens)], language).map(({ hours }) => hours);
+  expect(hoursOf("00:00:00", "en")).toEqual(["All day"]);
+  expect(hoursOf("00:00:00", "sw")).toEqual(["Siku nzima"]);
+  expect(hoursOf("08:00:00", "en")).toEqual(["08:00–00:00"]);
+});
+
 test("a charge this page has never heard of still gets a name", () => {
   expect(priceLineLabel("fuel")).toBe("price.line.unknown");
   expect(priceLineLabel("constructor")).toBe("price.line.unknown");

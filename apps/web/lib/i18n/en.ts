@@ -361,6 +361,7 @@ export const en = {
   "service.NEXT_DAY": "Next day",
   "service.STANDARD": "Standard",
 
+  "hours.allDay": "All day",
   "hours.line": "{days}: {hours}",
 
   "price.line.collect": "Collection from you",
