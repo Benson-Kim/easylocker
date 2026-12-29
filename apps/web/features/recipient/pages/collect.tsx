@@ -2,7 +2,19 @@ import type { ReactNode } from "react";
 
 import { closingWords, dayName, isTomorrow, type ShopNow, shopAt, shopLine } from "../hours";
 import { definePage, type Shown } from "../page";
-import { Actions, Box, CallUs, Facts, Go, Lead, Note, Rich, Steps, TextLink } from "../parts";
+import {
+  Actions,
+  Box,
+  CallUs,
+  Facts,
+  Go,
+  Lead,
+  Note,
+  Rich,
+  SaidPaid,
+  Steps,
+  TextLink,
+} from "../parts";
 import type { Collection, Shop } from "../port";
 import type { View } from "../view";
 import { localClock, parcelDigits, type Words } from "../words";

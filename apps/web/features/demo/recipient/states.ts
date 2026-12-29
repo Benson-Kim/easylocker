@@ -101,7 +101,10 @@ export const recipientStates = {
       stands: { en: "The time stands still", sw: "Muda umesimama" },
       lastDay: { en: "The last day", sw: "Siku ya mwisho" },
       locked: { en: "The code is locked", sw: "Msimbo umefungwa" },
-      pay: { en: "The seller must be paid, and it stays closed", sw: "Muuzaji alipwe, na hakifunguliwi" },
+      pay: {
+        en: "The seller must be paid, and it stays closed",
+        sw: "Muuzaji alipwe, na hakifunguliwi",
+      },
       look: { en: "You may look inside first", sw: "Unaweza kuangalia ndani" },
       loading: { en: "Loading", sw: "Inapakia" },
       error: { en: "Error", sw: "Hitilafu" },

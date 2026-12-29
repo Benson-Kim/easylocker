@@ -315,7 +315,8 @@ export const messagesEn = {
   "collect.said.body":
     "You said that you paid {amount}. The shop can give you the parcel only once {seller} confirms it. We SMS you when that happens, so wait for it before you go.",
   "collect.sealed": "This parcel stays closed until you give the code",
-  "collect.sealed.body": "The seller marked it as goods that nobody else can use once they were opened. If you do not want it like that, tell the staff and do not give your code.",
+  "collect.sealed.body":
+    "The seller marked it as goods that nobody else can use once they were opened. If you do not want it like that, tell the staff and do not give your code.",
   "collect.map": "Show the way in my map app",
   "collect.closedNow": "Closed now. Opens {day} at {time}",
   "collect.closedNow.later": "Closed now. Opens today at {time}",

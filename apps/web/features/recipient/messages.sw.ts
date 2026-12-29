@@ -322,7 +322,8 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "collect.said.body":
     "Ulisema umelipa {amount}. Duka linaweza kukupa kifurushi tu {seller} akithibitisha. Tutakutumia SMS hilo likifanyika, kwa hivyo isubiri kabla ya kwenda.",
   "collect.sealed": "Kifurushi hiki hakifunguliwi hadi utoe msimbo",
-  "collect.sealed.body": "Muuzaji amesema ni bidhaa ambazo mtu mwingine hawezi kuzitumia zikishafunguliwa. Kama huzitaki hivyo, waambie wahudumu na usitoe msimbo wako.",
+  "collect.sealed.body":
+    "Muuzaji amesema ni bidhaa ambazo mtu mwingine hawezi kuzitumia zikishafunguliwa. Kama huzitaki hivyo, waambie wahudumu na usitoe msimbo wako.",
   "collect.map": "Nionyeshe njia kwenye programu ya ramani",
   "collect.closedNow": "Pamefungwa sasa. Patafunguliwa {day} {time}",
   "collect.closedNow.later": "Pamefungwa sasa. Patafunguliwa leo {time}",

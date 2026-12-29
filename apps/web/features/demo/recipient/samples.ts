@@ -320,7 +320,10 @@ const collect: Record<StatesOf<"collect">, Sample> = {
     },
   },
   lastDay: { now: at("01-02 09:01"), reads: { collection: collection() } },
-  pay: { leads: { parcel: "atShopPay" }, reads: { collection: collection({ toPay: kes(1_500), mayLookInside: false }) } },
+  pay: {
+    leads: { parcel: "atShopPay" },
+    reads: { collection: collection({ toPay: kes(1_500), mayLookInside: false }) },
+  },
   look: {
     leads: { parcel: "atShopPay" },
     reads: { collection: collection({ toPay: kes(1_500), mayLookInside: true }) },

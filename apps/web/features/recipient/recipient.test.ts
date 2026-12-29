@@ -717,7 +717,7 @@ describe("a shop that closes at midnight, after it, or never", () => {
       number: "4821709344156",
       seller: "Njeri Fabrics",
       isCodeLocked: false,
-  mayLookInside: false,
+      mayLookInside: false,
       mayAskForTime: false,
       maySendSomeone: false,
     };
