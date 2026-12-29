@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 
 import { formatReference } from "../../lib/format/reference";
+import type { Money } from "../../lib/format/values";
 import type { Tone } from "../../theme/tokens";
 import { contact } from "./contact";
 import { drawnToTheEdge, type IconName, icons } from "./icons";
