@@ -104,6 +104,18 @@ describe("writing down who has a parcel", () => {
     expect(screen.getByText(/^You are not in this list/)).toBeTruthy();
   });
 
+  test("a rider without a working phone can really have it, so the words do not send you away", async () => {
+    const [first, ...others] = facts.riders ?? [];
+    if (!first) throw new Error("There are riders");
+    await open({ riders: [{ ...first, canFetchCodes: false }, ...others] });
+    fireEvent.click(screen.getByLabelText(/^A rider/));
+    await pick("Which rider?", /431$/);
+    expect(
+      screen.getByText(/^It may be lost or on hold\. If they really have the parcel/),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Choose somebody else/)).toBeNull();
+  });
+
   test("nothing is asked before the recipient was called, and a payment is named first", async () => {
     const unpaid = {
       ...old,
@@ -221,6 +233,7 @@ describe("giving a parcel to a rider", () => {
     await screen.findByText("You are not in this list. A colleague names you.");
     await pick("A rider", /431$/);
     expect(screen.getByText("We know of no working phone of this rider")).toBeTruthy();
+    expect(screen.getByText(/Choose somebody else/)).toBeTruthy();
   });
 
   test("support cannot", async () => {

@@ -139,5 +139,7 @@ export const holdersSw: Record<keyof typeof holdersEn, string> = {
   "rider.own": "Wewe humo kwenye orodha hii. Mwenzako ndiye anakutaja.",
   "rider.noPhone.title": "Hatujui simu ya mwendeshaji huyu inayofanya kazi",
   "rider.noPhone.body":
-    "Huenda imesimamishwa, au haikuwahi kuunganishwa hapa. Hapo haiwezi kuchukua msimbo, na hawezi kuchukua kifurushi. Angalia Vifaa kwanza.",
+    "Huenda imesimamishwa, au haikuwahi kuunganishwa hapa. Hapo haiwezi kuchukua msimbo, na hawezi kuchukua kifurushi. Chagua mwingine, au angalia Vifaa kwanza.",
+  "holder.rider.noPhone":
+    "Huenda imepotea au imesimamishwa. Kama kweli ana kifurushi, andika hivyo: rekodi inasema ukweli ulivyo. Hawezi kukipitisha kwa simu hiyo, kwa hiyo mpigie.",
 };

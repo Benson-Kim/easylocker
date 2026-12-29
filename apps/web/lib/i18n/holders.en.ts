@@ -137,5 +137,7 @@ export const holdersEn = {
   "rider.own": "You are not in this list. A colleague names you.",
   "rider.noPhone.title": "We know of no working phone of this rider",
   "rider.noPhone.body":
-    "It may be on hold, or was never set up here. Then it can fetch no code, and they cannot take the parcel. Look under Devices first.",
+    "It may be on hold, or was never set up here. Then it can fetch no code, and they cannot take the parcel. Choose somebody else, or look under Devices first.",
+  "holder.rider.noPhone":
+    "It may be lost or on hold. If they really have the parcel, write it down all the same: the record says what is true. They cannot pass it on with that phone, so call them.",
 } as const;

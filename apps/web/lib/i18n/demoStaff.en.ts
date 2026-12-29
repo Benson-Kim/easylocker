@@ -224,6 +224,7 @@ export const demoStaffEn = {
   "demo.screen.correctHolder": "Staff: write down who has it",
   "demo.screen.giveToRider": "Staff: give it to a rider",
   "demo.staff.holderPlace": "Another place",
+  "demo.staff.holderRiderPhone": "A rider without a working phone",
   "demo.staff.holderRider": "A rider",
   "demo.staff.holderBuyer": "The recipient",
   "demo.staff.holderPayOpen": "The recipient, and the payment is open",

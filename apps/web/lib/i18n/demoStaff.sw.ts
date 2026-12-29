@@ -225,6 +225,7 @@ export const demoStaffSw: Record<keyof typeof demoStaffEn, string> = {
   "demo.screen.correctHolder": "Wafanyakazi: andika nani anacho",
   "demo.screen.giveToRider": "Wafanyakazi: mpe mwendeshaji",
   "demo.staff.holderPlace": "Kituo kingine",
+  "demo.staff.holderRiderPhone": "Mwendeshaji asiye na simu inayofanya kazi",
   "demo.staff.holderRider": "Mwendeshaji",
   "demo.staff.holderBuyer": "Mpokeaji",
   "demo.staff.holderPayOpen": "Mpokeaji, na malipo yako wazi",

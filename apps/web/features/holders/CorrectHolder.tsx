@@ -174,6 +174,14 @@ function CorrectionForm({ facts, port, kinds, onAsked }: FormProps) {
             />
           )
         ) : null}
+        {kind === "RIDER" && rider?.canFetchCodes === false ? (
+          <Notice
+            tone="neutral"
+            Icon={WarningOutlined}
+            title={t("rider.noPhone.title")}
+            body={t("holder.rider.noPhone")}
+          />
+        ) : null}
         {kind === "RIDER" && facts.riders?.some(({ id }) => isMe(id)) ? (
           <OffWhy>{t("holder.rider.own")}</OffWhy>
         ) : null}

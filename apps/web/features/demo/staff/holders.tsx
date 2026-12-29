@@ -28,7 +28,7 @@ const rider = (id: string, name: string, detail: string, phoneEnd: string): Choi
 const CARRIER = "Mwendo Carriers";
 const riders = [
   rider("d0000001", "Brian Mutiso", CARRIER, "431"),
-  rider("d0000002", "Faith Akinyi", "Mfano Parcels", "455"),
+  { ...rider("d0000002", "Faith Akinyi", "Mfano Parcels", "455"), canFetchCodes: false },
   rider("d0000003", "Kevin Otieno", CARRIER, "977"),
   rider("d0000004", "Kevin Otieno", CARRIER, "520"),
 ];
@@ -48,6 +48,7 @@ const correctStates = {
   ready: { label: "demo.state.ready" },
   holderPlace: { label: "demo.staff.holderPlace" },
   holderRider: { label: "demo.staff.holderRider" },
+  holderRiderPhone: { label: "demo.staff.holderRiderPhone" },
   holderBuyer: { label: "demo.staff.holderBuyer" },
   holderPayOpen: { label: "demo.staff.holderPayOpen" },
   holderEveryPlace: { label: "demo.staff.holderEveryPlace" },
@@ -94,6 +95,10 @@ const asked = [...toPlace, ...known("2026-12-23")];
 const correctActs: Partial<Record<CorrectState, readonly DemoAct[]>> = {
   holderPlace: toPlace,
   holderRider: toRider,
+  holderRiderPhone: [
+    { choose: "holder.kind.RIDER" },
+    { pick: "holder.rider", line: "Faith Akinyi" },
+  ],
   holderBuyer: toBuyer,
   holderPayOpen: toBuyer,
   holderEveryPlace: toPlace,
@@ -213,6 +218,7 @@ export const correctHolderScreen = demoScreen({
 const giveStates = {
   ready: { label: "demo.state.ready" },
   riderAsk: { label: "demo.staff.riderAsk" },
+  riderPhone: { label: "demo.staff.holderRiderPhone" },
   riderDone: { label: "demo.staff.riderDone" },
   riderNoLeg: { label: "demo.staff.riderNoLeg" },
   riderNotNow: { label: "demo.staff.riderNotNow" },
@@ -232,6 +238,7 @@ const give: readonly DemoAct[] = [
 const given: readonly DemoAct[] = [...give, { press: "rider.ask.confirm" }];
 const giveActs: Partial<Record<GiveState, readonly DemoAct[]>> = {
   riderAsk: give,
+  riderPhone: [{ pick: "holder.kind.RIDER", line: "Faith Akinyi" }],
   riderDone: given,
   riderNoLeg: given,
   answerLost: given,
