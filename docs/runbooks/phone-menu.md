@@ -1,6 +1,6 @@
 # Runbook: the menu for basic phones
 
-Design: ADR 0021. The code is in `apps/ussd`; the state of a call is `app/features/phone_menu`.
+Design: ADR 0022. The code is in `apps/ussd`; the state of a call is `app/features/phone_menu`.
 
 ## Setting it up
 

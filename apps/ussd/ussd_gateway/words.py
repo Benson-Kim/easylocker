@@ -22,7 +22,7 @@ WORDS = MappingProxyType(
         "help": ("Help {phone}", "Msaada {phone}"),
         "back": ("0 Back", "0 Rudi"),
         "mine.which": ("Which parcel?", "Kifurushi kipi?"),
-        "mine.more": ("Older ones: call us", "Vya zamani: tupigie"),
+        "mine.more": ("Others: call us", "Vingine: tupigie"),
         "mine.a_seller": ("a seller", "muuzaji"),
         "parcel": ("Parcel {number}, {seller}", "Kifurushi {number}, {seller}"),
         "where.none": (

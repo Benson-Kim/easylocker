@@ -22,4 +22,4 @@
 | [0018](0018-payment-methods.md) | Payment methods: M-Pesa, Airtel Money, bank or PesaLink, crypto |
 | [0019](0019-points-before-lockers.md) | Launch: staffed points first, lockers wait for an anchor customer |
 | [0020](0020-two-sms-providers.md) | SMS through Africa's Talking first and Infobip second |
-| [0021](0021-a-menu-for-basic-phones.md) | A menu for basic phones, where the phone that calls is the proof |
+| [0022](0022-a-menu-for-basic-phones.md) | A menu for basic phones, where the phone that calls is the proof |

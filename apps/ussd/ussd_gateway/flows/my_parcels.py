@@ -35,12 +35,14 @@ Open = Callable[[Turn, Mine], Shown]
 
 
 def mine(turn: Turn, wanted: Callable[[ParcelToTellAbout], bool]) -> list[Mine]:
-    """The newest first. Only those that go to this phone now: a number can be corrected."""
+    """What waits comes first, because its days run, then what is on its way. Only
+    those that go to this phone now: a number can be corrected."""
     database = turn.uow.session
     since = turn.uow.context.now() - BOOKED_WITHIN
     ids = parcels_sent_to(database, turn.phone.reveal(), since)
     found = parcels_to_tell_about(database, ids)
     kept = [found[parcel_id] for parcel_id in ids if wanted(found[parcel_id])]
+    kept.sort(key=_how_far)
     names = organisation_names(database, [parcel.seller_id for parcel in kept])
     return [
         Mine(
@@ -51,6 +53,12 @@ def mine(turn: Turn, wanted: Callable[[ParcelToTellAbout], bool]) -> list[Mine]:
         )
         for parcel in kept
     ]
+
+
+def _how_far(parcel: ParcelToTellAbout) -> int:
+    if parcel.is_there:
+        return 0
+    return 1 if parcel.is_on_its_way else 2
 
 
 def ask_which(turn: Turn, parcels: list[Mine], place: str, open_one: Open) -> Shown:

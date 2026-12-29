@@ -30,9 +30,9 @@ def _ask_why(turn: Turn, parcel: Mine) -> Shown:
         name,
         turn.say(does),
         turn.say("refuse.for_good"),
+        Extra(turn.say("refuse.money")),
         *(f"{n} {turn.say(f'refuse.{reason}')}" for n, reason in enumerate(REASONS, 1)),
         turn.say("back"),
-        Extra(turn.say("refuse.money")),
     )
     return Shown(lines, WHY, {"parcel": str(parcel.id), "does": does})
 

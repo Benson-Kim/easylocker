@@ -122,6 +122,16 @@ def test_what_was_handed_over_is_told_when_nothing_else_is_there(trip, waiting, 
     assert "The seller still has it" in ask(phone, WHERE)
 
 
+def test_what_waits_is_on_the_list_however_many_came_after_it(trip, waiting, phone) -> None:
+    for _ in range(5):
+        trip.book()
+    on_the_way = trip.at_hub(trip.book())
+    listed = ask(phone, WHERE).splitlines()
+    assert ends(trip, waiting) in listed[1]
+    assert ends(trip, on_the_way) in listed[2]
+    assert "Others: call us" in listed
+
+
 def test_a_stranger_finds_nothing(waiting, menu) -> None:
     stranger = menu.phone("+254799000111")
     assert "No parcel is on its way" in ask(stranger, WHERE)
