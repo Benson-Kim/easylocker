@@ -3967,6 +3967,11 @@ export interface PaymentHere {
   /** Null once somebody said that it was paid, so that nobody pays twice, and on a parcel that was booked before payees were kept. */
   payee: PayeeInFull | null;
   /**
+   * Said Paid At
+   * When the buyer said that they paid, at the counter or on their own page. Set while the seller has not answered.
+   */
+  said_paid_at: string | null;
+  /**
    * Sealed Goods
    * Null: let the buyer look inside before they pay. Else say why they cannot, and that they may refuse it unopened.
    */
