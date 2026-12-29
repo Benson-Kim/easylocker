@@ -2612,7 +2612,7 @@ export interface MyParcelView {
   /** Number */
   number: string;
   /** Where it is collected. */
-  place: AppFeaturesBuyersRouterPlaceView | null;
+  place: WaitingPlaceView | null;
   /**
    * Refused At
    * Whoever holds it wrote that the recipient does not want it. Their code still works.
@@ -4025,6 +4025,30 @@ export interface PinRequest {
    * @max 180
    */
   longitude: number;
+}
+
+/** PlaceView */
+export interface PlaceView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Kept Until
+   * @format date-time
+   */
+  kept_until: string;
+  /**
+   * Location Id
+   * @format uuid
+   */
+  location_id: string;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
 }
 
 /** PlatformKey */
@@ -6113,6 +6137,35 @@ export interface WaitView {
   until: string | null;
 }
 
+/** WaitingPlaceView */
+export interface WaitingPlaceView {
+  /** Area */
+  area: string;
+  /**
+   * Days
+   * Two weeks from today on.
+   */
+  days: DayView[];
+  /**
+   * Gives Out
+   * False while no parcel can be collected there.
+   */
+  gives_out: boolean;
+  /**
+   * Is Silent
+   * Nobody heard from it although it was open for hours, so the news may be old.
+   */
+  is_silent: boolean;
+  /** Landmark */
+  landmark: string | null;
+  /** Last Heard At */
+  last_heard_at: string | null;
+  /** Name */
+  name: string;
+  /** Out Since */
+  out_since: string | null;
+}
+
 /** WaiverRequest */
 export interface WaiverRequest {
   /**
@@ -6157,35 +6210,6 @@ export interface WeekdayHoursModel {
    * @max 6
    */
   weekday: number;
-}
-
-/** PlaceView */
-export interface AppFeaturesBuyersRouterPlaceView {
-  /** Area */
-  area: string;
-  /**
-   * Days
-   * Two weeks from today on.
-   */
-  days: DayView[];
-  /**
-   * Gives Out
-   * False while no parcel can be collected there.
-   */
-  gives_out: boolean;
-  /**
-   * Is Silent
-   * Nobody heard from it although it was open for hours, so the news may be old.
-   */
-  is_silent: boolean;
-  /** Landmark */
-  landmark: string | null;
-  /** Last Heard At */
-  last_heard_at: string | null;
-  /** Name */
-  name: string;
-  /** Out Since */
-  out_since: string | null;
 }
 
 /** LocationView */
@@ -6274,30 +6298,6 @@ export interface AppFeaturesParcelsRouterViewsLocationView {
   opening_hours: OpeningHoursView[];
   /** Status */
   status: string;
-}
-
-/** PlaceView */
-export interface AppFeaturesParcelsRouterViewsPlaceView {
-  /**
-   * As Of
-   * @format date-time
-   */
-  as_of: string;
-  /**
-   * Kept Until
-   * @format date-time
-   */
-  kept_until: string;
-  /**
-   * Location Id
-   * @format uuid
-   */
-  location_id: string;
-  /**
-   * Parcel Id
-   * @format uuid
-   */
-  parcel_id: string;
 }
 
 /** LiabilityCap */
@@ -9236,7 +9236,7 @@ export namespace Parcels {
        */
       "x-expected-organisation"?: string | null;
     };
-    export type ResponseBody = AppFeaturesParcelsRouterViewsPlaceView;
+    export type ResponseBody = PlaceView;
   }
 
   /**

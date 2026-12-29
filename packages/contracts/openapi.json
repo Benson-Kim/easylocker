@@ -5444,7 +5444,7 @@
           "place": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/app__features__buyers__router__PlaceView"
+                "$ref": "#/components/schemas/WaitingPlaceView"
               },
               {
                 "type": "null"
@@ -9021,6 +9021,38 @@
           "longitude"
         ],
         "title": "PinRequest",
+        "type": "object"
+      },
+      "PlaceView": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "kept_until": {
+            "format": "date-time",
+            "title": "Kept Until",
+            "type": "string"
+          },
+          "location_id": {
+            "format": "uuid",
+            "title": "Location Id",
+            "type": "string"
+          },
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "parcel_id",
+          "location_id",
+          "kept_until"
+        ],
+        "title": "PlaceView",
         "type": "object"
       },
       "PlatformKey": {
@@ -13826,6 +13858,83 @@
         "title": "WaitView",
         "type": "object"
       },
+      "WaitingPlaceView": {
+        "properties": {
+          "area": {
+            "title": "Area",
+            "type": "string"
+          },
+          "days": {
+            "description": "Two weeks from today on.",
+            "items": {
+              "$ref": "#/components/schemas/DayView"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "gives_out": {
+            "description": "False while no parcel can be collected there.",
+            "title": "Gives Out",
+            "type": "boolean"
+          },
+          "is_silent": {
+            "description": "Nobody heard from it although it was open for hours, so the news may be old.",
+            "title": "Is Silent",
+            "type": "boolean"
+          },
+          "landmark": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Landmark"
+          },
+          "last_heard_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Heard At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "out_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Out Since"
+          }
+        },
+        "required": [
+          "name",
+          "area",
+          "landmark",
+          "days",
+          "gives_out",
+          "out_since",
+          "last_heard_at",
+          "is_silent"
+        ],
+        "title": "WaitingPlaceView",
+        "type": "object"
+      },
       "WaiveReason": {
         "enum": [
           "PAID_ANOTHER_WAY",
@@ -13907,83 +14016,6 @@
           "weekday"
         ],
         "title": "WeekdayHoursModel",
-        "type": "object"
-      },
-      "app__features__buyers__router__PlaceView": {
-        "properties": {
-          "area": {
-            "title": "Area",
-            "type": "string"
-          },
-          "days": {
-            "description": "Two weeks from today on.",
-            "items": {
-              "$ref": "#/components/schemas/DayView"
-            },
-            "title": "Days",
-            "type": "array"
-          },
-          "gives_out": {
-            "description": "False while no parcel can be collected there.",
-            "title": "Gives Out",
-            "type": "boolean"
-          },
-          "is_silent": {
-            "description": "Nobody heard from it although it was open for hours, so the news may be old.",
-            "title": "Is Silent",
-            "type": "boolean"
-          },
-          "landmark": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Landmark"
-          },
-          "last_heard_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Heard At"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "out_since": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Out Since"
-          }
-        },
-        "required": [
-          "name",
-          "area",
-          "landmark",
-          "days",
-          "gives_out",
-          "out_since",
-          "last_heard_at",
-          "is_silent"
-        ],
-        "title": "PlaceView",
         "type": "object"
       },
       "app__features__locations__router__LocationView": {
@@ -14207,38 +14239,6 @@
           "opening_hours"
         ],
         "title": "LocationView",
-        "type": "object"
-      },
-      "app__features__parcels__router__views__PlaceView": {
-        "properties": {
-          "as_of": {
-            "format": "date-time",
-            "title": "As Of",
-            "type": "string"
-          },
-          "kept_until": {
-            "format": "date-time",
-            "title": "Kept Until",
-            "type": "string"
-          },
-          "location_id": {
-            "format": "uuid",
-            "title": "Location Id",
-            "type": "string"
-          },
-          "parcel_id": {
-            "format": "uuid",
-            "title": "Parcel Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "as_of",
-          "parcel_id",
-          "location_id",
-          "kept_until"
-        ],
-        "title": "PlaceView",
         "type": "object"
       },
       "app__features__pricing__router__LiabilityCap": {
@@ -23600,7 +23600,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/app__features__parcels__router__views__PlaceView"
+                  "$ref": "#/components/schemas/PlaceView"
                 }
               }
             },

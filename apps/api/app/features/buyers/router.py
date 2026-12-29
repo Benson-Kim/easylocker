@@ -162,7 +162,7 @@ class DayView(BaseModel):
     is_unusual: bool = Field(description="Set for this date alone, as for a holiday.")
 
 
-class PlaceView(SpotView):
+class WaitingPlaceView(SpotView):
     landmark: str | None
     days: list[DayView] = Field(description="Two weeks from today on.")
     gives_out: bool = Field(description="False while no parcel can be collected there.")
@@ -212,7 +212,7 @@ class MyParcelView(ReadView):
     is_in_doubt: bool = Field(
         description="Somebody looks into whether the place really has it. Do not send anyone there."
     )
-    place: PlaceView | None = Field(description="Where it is collected.")
+    place: WaitingPlaceView | None = Field(description="Where it is collected.")
     door: DoorView | None = Field(description="Where it is brought.")
     money: MoneyView | None = Field(description="What the recipient pays the seller.")
     sealed_goods: str | None = Field(description="Stays shut until the code was given.")
@@ -258,7 +258,7 @@ def _spot(spot: Spot | None) -> SpotView | None:
     return SpotView(name=spot.name, area=spot.area) if spot else None
 
 
-def _place(place: Place) -> PlaceView:
+def _place(place: Place) -> WaitingPlaceView:
     days = [
         DayView(
             on=day.on,
@@ -267,7 +267,7 @@ def _place(place: Place) -> PlaceView:
         )
         for day in place.days
     ]
-    return PlaceView(**{**vars(place), "days": days})
+    return WaitingPlaceView(**{**vars(place), "days": days})
 
 
 def _wait(wait: Wait) -> WaitView:
