@@ -29,6 +29,7 @@ const handoff = (from: Party, to: Party, more: Partial<Handoff> = {}): Handoff =
   isUnconfirmed: false,
   isOnPaper: false,
   isCorrection: false,
+  correctionId: null,
   ...more,
 });
 const parcel = (more: Partial<ParcelDetails> = {}): ParcelDetails => ({
@@ -71,6 +72,7 @@ const parcel = (more: Partial<ParcelDetails> = {}): ParcelDetails => ({
   canCancel: false,
   refundOnCancel: null,
   canRequestReturn: false,
+  askedBack: null,
   needsContentsCheck: false,
   isDroppedOff: false,
   collectedFrom: "Westlands",
@@ -82,6 +84,7 @@ const port = {
   cancel: vi.fn<ParcelDetailPort["cancel"]>(),
   requestReturn: vi.fn<ParcelDetailPort["requestReturn"]>(),
   keepPlace: vi.fn<ParcelDetailPort["keepPlace"]>(),
+  denyAsking: vi.fn<ParcelDetailPort["denyAsking"]>(),
 };
 const open = (online = true, canKeepPlace = true) =>
   showPage(createElement(ParcelDetail, { port, parcelId: "p1", online, canKeepPlace }));
@@ -394,6 +397,59 @@ describe("what the person may do", () => {
     expect(port.requestReturn).toHaveBeenCalledTimes(1);
     expect(await screen.findByText("The return is planned")).toBeTruthy();
     expect(button("Ask for a return")).toBeTruthy();
+  });
+});
+
+describe("a parcel that comes back", () => {
+  const openBack = (askedBack: ParcelDetails["askedBack"], canDeny = true) => {
+    port.load.mockResolvedValue(parcel({ status: "RETURNING", askedBack }));
+    showPage(
+      createElement(ParcelDetail, {
+        ...{ port, parcelId: "p1", online: true, canKeepPlace: true, canDeny },
+      }),
+    );
+  };
+  const ourWord = { by: "OUR_STAFF", staffReason: "SELLER_ASKED" } as const;
+  const deny = async () => {
+    await press(await screen.findByRole("button", { name: "Nobody of us asked for that" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    await press(dialog.getByRole("button", { name: "Nobody asked for it" }));
+    return dialog;
+  };
+
+  test("a seller who never asked says so once", async () => {
+    port.denyAsking.mockResolvedValue({});
+    openBack(ourWord);
+    await deny();
+    expect(port.denyAsking).toHaveBeenCalledExactlyOnceWith({ parcelId: "p1" }, expect.any(String));
+    expect(await screen.findByText("You told us that nobody asked for it")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Nobody of us asked for that" })).toBeNull();
+  });
+
+  test("a colleague of the seller who said it before is told so", async () => {
+    port.denyAsking.mockRejectedValue(refused(409, "already_said"));
+    openBack(ourWord);
+    const dialog = await deny();
+    expect(await dialog.findByText("Your shop told us already")).toBeTruthy();
+    expect(dialog.queryByRole("button", { name: "Nobody asked for it" })).toBeNull();
+  });
+
+  test.each([
+    [{ by: "SELLER", staffReason: null }, "Your shop asked for this parcel back"],
+    [
+      { by: "OUR_STAFF", staffReason: "PLACE_CLOSES" },
+      "It comes back to you, because the place closes",
+    ],
+  ] as const)("another reason is only said", async (askedBack, words) => {
+    openBack(askedBack);
+    expect(await screen.findByText(words)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Nobody of us asked for that" })).toBeNull();
+  });
+
+  test("whoever may not ask for it back is not offered to deny it", async () => {
+    openBack(ourWord, false);
+    expect(await screen.findByText(/because your shop asked for it$/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Nobody of us asked for that" })).toBeNull();
   });
 });
 

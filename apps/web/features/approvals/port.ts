@@ -106,6 +106,8 @@ export interface CorrectionFacts {
   evidence: string;
   hasAskedBuyer: boolean;
   isMade: boolean;
+  /** Whoever would have it has no work phone in use, so they cannot pass it on. */
+  takerHasNoPhone: boolean;
   /** How many corrections whoever asked wanted in the last 30 days. Null when nobody can tell. */
   askedLately: number | null;
 }

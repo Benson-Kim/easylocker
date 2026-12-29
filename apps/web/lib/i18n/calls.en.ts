@@ -26,5 +26,36 @@ export const callsEn = {
   "calls.parcels.count": "Every parcel in the list counts as one you have opened.",
   "calls.parcels.none": "None by our record.",
   "calls.parcels.more": "There are more than these.",
+  "problem.objection.holder.title": "They say that they never had this parcel",
+  "problem.objection.holder.question": "Who is right?",
+  "problem.objection.holder.help":
+    "Two of our staff wrote down that this person or shop has the parcel. They say that they never had it. Nobody takes money from them for it until you have looked.",
+  "problem.objection.holder.wrote": "What two of our staff wrote down",
+  "problem.objection.holder.do":
+    "Call whoever objects, and then whoever had it before. If the record is wrong, write down who really has it. A colleague has to agree to that as well. Then close this with what you found.",
+  "problem.objection.seller.title": "The seller says that they never asked for this back",
+  "problem.objection.seller.question": "Why did it go back?",
+  "problem.objection.seller.help":
+    "One of our staff sent the parcel back and wrote that its seller had asked. The seller says that nobody of theirs did.",
+  "problem.objection.seller.wrote": "What one of our staff wrote down",
+  "problem.objection.seller.do":
+    "Ask the colleague who asked them, and how. Then call the seller on the number that we have. The parcel does not turn round. Close this with what you found, and pass it up if nobody can explain it.",
+  "problem.objection.before": "Had it before",
+  "problem.objection.since": "Has it by our word",
+  "problem.objection.at": "It got there",
+  "problem.objection.evidence": "What it rests on",
+  "problem.objection.who": "Written and agreed by",
+  "problem.objection.open": "Open what they agreed to",
+  "problem.objection.unread":
+    "We could not read what was written down. Open the parcel, or refresh the page.",
+  "problem.objection.reason": "The reason that was given",
+  "problem.objection.sentBy": "Sent back by",
+  "problem.objection.person": "Open this person",
+  "problem.objection.do": "What to do",
+  "problem.objection.part": "You had a part in this, so somebody else has to look at it.",
+  "problem.unlike.to": "A correction names somebody else as the one who got it",
+  "problem.unlike.from": "A correction says that somebody else had it",
+  "problem.unlike.body":
+    "Two of our staff wrote down who has this parcel before this record came. The two do not agree. Ask both sides before you decide which one counts.",
   "calls.parcels.failed": "We could not get the list. Press again to try.",
 } as const;

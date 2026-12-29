@@ -52,6 +52,14 @@ export function needsTwoPeople({ kind, records }: Pick<ProblemDetails, "kind" | 
     records.some((record) => TO_ITS_END.has(record.kind ?? ""))
   );
 }
+/** Nobody looks again at what they wrote, agreed to or did themselves. */
+export function hadAPart(
+  { objection, wrote, personId }: Pick<ProblemDetails, "objection" | "wrote" | "personId">,
+  isMe: (id: string | null) => boolean,
+): boolean {
+  if (objection === "seller") return personId !== null && isMe(personId);
+  return objection === "holder" && (wrote?.people ?? []).some(({ id }) => isMe(id));
+}
 export const isGap = ({ kind }: Pick<Problem, "kind">) => kind === "sequence_gap";
 
 export const problemHref = (id: string) => `/problems/${encodeURIComponent(id)}`;
@@ -72,7 +80,15 @@ export function problemsHref({ status, kind }: ProblemFilter): string {
   return text ? `/problems?${text}` : "/problems";
 }
 
-export function problemTitle({ kind, missing }: Pick<Problem, "kind" | "missing">, { t }: Words) {
+export function problemTitle(
+  {
+    kind,
+    missing,
+    objection,
+  }: Pick<Problem, "kind" | "missing"> & Partial<Pick<Problem, "objection">>,
+  { t }: Words,
+) {
+  if (objection) return t(`problem.objection.${objection}.title`);
   if (!missing) return t(`problem.kind.${kind}.title`);
   const { first, last } = missing;
   return first === last

@@ -1,7 +1,8 @@
 import type { Wait } from "../../lib/api/failure";
 import type { ExceptionStatus } from "@easylocker/contracts";
 
-import type { Handoff } from "../parcel-detail/port";
+import type { Choice, Holder } from "../holders/port";
+import type { AskedBack, Handoff } from "../parcel-detail/port";
 
 export type ProblemStatus = ExceptionStatus;
 
@@ -58,6 +59,11 @@ export interface Problem {
   missing: { first: number; last: number } | null;
   /** Whom it is about, such as a rider who does not answer. */
   personId: string | null;
+  /** Somebody says that what our own staff wrote down is wrong: whoever is written down as having
+   * the parcel, or a seller who never asked for it back. */
+  objection: "holder" | "seller" | null;
+  /** The record names another giver or taker than a correction that two of us made. */
+  unlikeCorrection: "from" | "to" | null;
   reviewerId: string | null;
   raisedAt: number;
   /** By when somebody has to decide. */
@@ -98,6 +104,18 @@ export interface DeviceRecord {
   said: string | null;
 }
 
+/** The newest correction of a parcel, for whoever has to look at it again. */
+export interface WhatWeWrote {
+  from: Holder;
+  to: Holder;
+  names: Readonly<Record<string, Choice>>;
+  happenedAt: number;
+  evidence: string;
+  /** Everybody who wrote it, agreed to it or put it on the record. */
+  people: readonly { id: string; name: string | null }[];
+  approvalId: string | null;
+}
+
 export interface ProblemDetails extends Problem {
   asOf: number;
   records: readonly DeviceRecord[];
@@ -109,6 +127,7 @@ export interface ProblemDetails extends Problem {
     trackingNumber: string;
     status: string;
     lastHandoff: Handoff | null;
+    askedBack: AskedBack | null;
   } | null;
   device: {
     id: string;
@@ -119,6 +138,8 @@ export interface ProblemDetails extends Problem {
     completeThrough: number;
     lastNumber: number;
   } | null;
+  /** What an objection is against. Null when it could not be read. */
+  wrote: WhatWeWrote | null;
   /** The latest request to a second person about this record, while it can still be used. */
   second: { id: string; isApproved: boolean } | null;
   /** The names of places, by id. Empty for whoever may not read places. */

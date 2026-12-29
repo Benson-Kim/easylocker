@@ -34,6 +34,9 @@ const problem: ProblemDetails = {
   deviceId: "device-1",
   missing: null,
   personId: null,
+  objection: null,
+  unlikeCorrection: null,
+  wrote: null,
   reviewerId: ME,
   raisedAt: Date.now() - 3_600_000,
   dueAt: null,
@@ -109,6 +112,64 @@ const handOver: ProblemDetails = {
     },
   ],
 };
+
+describe("somebody says that what we wrote down is wrong", () => {
+  const wrote = {
+    ...{ from: { kind: "LOCATION", id: "a" }, to: { kind: "RIDER", id: "r" }, names: {} },
+    ...{ happenedAt: Date.now(), evidence: "Mary read it to me", approvalId: "r1" },
+    people: [
+      { id: COLLEAGUE, name: "Paul Gitonga" },
+      { id: "third", name: "Ruth Wambui" },
+    ],
+  };
+  const objected: ProblemDetails = { ...problem, kind: "unconfirmed", objection: "holder", wrote };
+  const denied: ProblemDetails = {
+    ...{ ...problem, kind: "unconfirmed", objection: "seller", personId: COLLEAGUE },
+    parcel: {
+      ...{ id: "parcel", trackingNumber: "4820991763414", status: "RETURNING" },
+      lastHandoff: null,
+      askedBack: { by: "OUR_STAFF", staffReason: "SELLER_ASKED" },
+    },
+  };
+
+  test("a third person reads who wrote and agreed to what, and how to put it right", async () => {
+    await open(objected);
+    expect(
+      screen.getByRole("heading", { name: "They say that they never had this parcel" }),
+    ).toBeTruthy();
+    expect(screen.getByText("Paul Gitonga, Ruth Wambui")).toBeTruthy();
+    expect(screen.getByText("Mary read it to me")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Someone else has it" }).getAttribute("href")).toBe(
+      "/parcels/parcel/correct",
+    );
+    type(/^What did you find/, "The rider never came to the shop.");
+    await press(button("See what will happen"));
+    const dialog = within(await screen.findByRole("dialog"));
+    await press(dialog.getByRole("button", { name: "Close the problem" }));
+    expect(calls.settle.mock.calls[0]?.[0]).toMatchObject({ ruling: "noted" });
+  });
+
+  test("nobody who had a part in it decides", async () => {
+    await open({ ...objected, wrote: { ...wrote, people: [{ id: ME, name: null }] } });
+    expect(screen.getByText(/^You had a part in this/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "See what will happen" })).toBeNull();
+    cleanup();
+    await open({ ...denied, personId: ME });
+    expect(screen.getByText(/^You had a part in this/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "See what will happen" })).toBeNull();
+  });
+
+  test("a colleague who sent it back is not taken for somebody with parcels", async () => {
+    await open(denied);
+    expect(screen.getByText("The seller asked for it")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "List their parcels" })).toBeNull();
+  });
+});
+
+test("a late record that differs from a correction says in what", async () => {
+  await open({ ...problem, kind: "not_holder", unlikeCorrection: "to" });
+  expect(screen.getByText("A correction names somebody else as the one who got it")).toBeTruthy();
+});
 
 describe("a hand-over without a checked code", () => {
   test("is not one person’s to count: the first one asks", async () => {

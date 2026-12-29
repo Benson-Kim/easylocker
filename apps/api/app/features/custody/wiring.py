@@ -46,6 +46,7 @@ from app.features.custody.ports import (
 )
 from app.features.custody.queries import (
     ExceptionQueries,
+    NumberEnds,
     PutDowns,
     SyncQueries,
     open_tasks_about_parcels,
@@ -95,6 +96,7 @@ class CustodyPartners:
     is_own: IsOwn
     answering: Callable[[UnitOfWork], Answering]
     spoken_for: Callable[[Session, UUID], Sequence[Holder]]
+    number_ends: NumberEnds
 
 
 @dataclass(frozen=True)
@@ -234,7 +236,8 @@ def objecting(uow: UnitOfWork, partners: CustodyPartners) -> Objecting:
 def put_down_to_me(
     session: Session, partners: CustodyPartners, person_id: UUID, request: PageRequest
 ) -> PutDowns:
-    return put_down_to(session, partners.spoken_for(session, person_id), request)
+    holders = partners.spoken_for(session, person_id)
+    return put_down_to(session, holders, partners.number_ends, request)
 
 
 def reviewers_who_left(uow: UnitOfWork) -> ReviewersWhoLeft:

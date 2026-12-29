@@ -250,6 +250,29 @@ function Facts({ screen }: { screen: ParcelScreen }) {
   );
 }
 
+/** Why it comes back, so that a seller who never asked for that can say so. */
+function AskedBackNotice({
+  screen,
+  onDeny,
+}: {
+  screen: ParcelScreen;
+  onDeny: (() => void) | null;
+}) {
+  const { t } = useLanguage();
+  const { askedBack } = screen;
+  if (!askedBack) return null;
+  const isOurWord = askedBack.staffReason === "SELLER_ASKED";
+  return (
+    <Notice
+      tone={isOurWord ? "attention" : "neutral"}
+      Icon={RollbackOutlined}
+      title={t(`askedBack.${askedBack.staffReason ?? askedBack.by}`)}
+      body={t(isOurWord ? "askedBack.SELLER_ASKED.body" : "askedBack.follow")}
+      action={isOurWord && onDeny ? <Button onClick={onDeny}>{t("deny.open")}</Button> : undefined}
+    />
+  );
+}
+
 /** The server does not say whether the place is still kept, so this is offered at any time. */
 function PlaceSection({ place, name }: { place: ParcelDetailWorkflow["place"]; name: string }) {
   const { t } = useLanguage();
@@ -277,6 +300,7 @@ function PlaceSection({ place, name }: { place: ParcelDetailWorkflow["place"]; n
 
 export function ParcelDetailView(workflow: ParcelDetailWorkflow) {
   const { state, screen, reload, online, staleAfter, done, place, dialog, links } = workflow;
+  const { canDeny } = workflow;
   const { t } = useLanguage();
   const opener = useRef<HTMLElement | null>(null);
   const page = useRef<HTMLDivElement>(null);
@@ -353,6 +377,10 @@ export function ParcelDetailView(workflow: ParcelDetailWorkflow) {
         </div>
       ) : null}
       <PaymentFacts screen={screen} href={links.payment} />
+      <AskedBackNotice
+        screen={screen}
+        onDeny={canDeny && done !== "deny" ? () => start("deny") : null}
+      />
       <Facts screen={screen} />
       <div className={styles.columns}>
         <div className={styles.column}>
@@ -378,6 +406,7 @@ export function ParcelDetailView(workflow: ParcelDetailWorkflow) {
       </div>
       <ParcelActionDialog dialog={dialog} action="cancel" onClosed={returnFocus} />
       <ParcelActionDialog dialog={dialog} action="return" onClosed={returnFocus} />
+      <ParcelActionDialog dialog={dialog} action="deny" onClosed={returnFocus} />
     </div>
   );
 }

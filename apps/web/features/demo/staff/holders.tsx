@@ -56,6 +56,7 @@ const correctStates = {
   holderMissing: { label: "demo.staff.holderMissing" },
   holderFuture: { label: "demo.staff.holderFuture" },
   holderAsk: { label: "demo.staff.holderAsk" },
+  holderBeforeLast: { label: "demo.staff.holderBeforeLast" },
   holderRight: { label: "demo.staff.holderRight" },
   holderWaiting: { label: "demo.staff.holderWaiting" },
   holderAgreed: { label: "demo.staff.holderAgreed" },
@@ -106,6 +107,7 @@ const correctActs: Partial<Record<CorrectState, readonly DemoAct[]>> = {
   holderMissing: [...toBuyer, { press: "staff.save" }],
   holderFuture: [...toPlace, ...known("2027-01-01")],
   holderAsk: asked,
+  holderBeforeLast: [...toPlace, ...known("2026-12-22")],
   holderRight: [...asked, { press: "setting.ask" }],
   holderOwn: [{ choose: "holder.kind.RIDER" }],
   holderUnread: [{ choose: "holder.kind.RIDER" }],
@@ -238,7 +240,7 @@ const give: readonly DemoAct[] = [
 const given: readonly DemoAct[] = [...give, { press: "rider.ask.confirm" }];
 const giveActs: Partial<Record<GiveState, readonly DemoAct[]>> = {
   riderAsk: give,
-  riderPhone: [{ pick: "holder.kind.RIDER", line: "Faith Akinyi" }],
+  riderPhone: [{ pick: "holder.kind.RIDER", line: "Faith Akinyi" }, { press: "staff.save" }],
   riderDone: given,
   riderNoLeg: given,
   answerLost: given,

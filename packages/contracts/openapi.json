@@ -8708,6 +8708,11 @@
               }
             ]
           },
+          "parcel_ends_in": {
+            "description": "The last five digits of its number, to hold against a label.",
+            "title": "Parcel Ends In",
+            "type": "string"
+          },
           "parcel_id": {
             "format": "uuid",
             "title": "Parcel Id",
@@ -8726,6 +8731,7 @@
         "required": [
           "id",
           "parcel_id",
+          "parcel_ends_in",
           "to_kind",
           "to_id",
           "happened_at",

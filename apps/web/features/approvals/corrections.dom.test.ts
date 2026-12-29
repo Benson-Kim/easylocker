@@ -26,7 +26,7 @@ const correction: CorrectionFacts = {
   from: { kind: "LOCATION", id: "nakuru" },
   to: { kind: "LOCATION", id: "park" },
   names: { nakuru: named("nakuru", "Nakuru"), park: named("park", "Bus Park") },
-  ...{ hasAskedBuyer: false, isMade: false, askedLately: 6 },
+  ...{ hasAskedBuyer: false, isMade: false, askedLately: 6, takerHasNoPhone: false },
 };
 const request: RequestDetails = {
   ...{ id: "r", version: 1, about: "correct_holder", subjectId: "c", subjectName: null },
@@ -74,6 +74,15 @@ describe("a second person looks at a correction", () => {
     expect(screen.getAllByText("Bus Park").length).toBeGreaterThan(0);
     expect(screen.getByText(/After this, Nakuru does not answer for the parcel/)).toBeTruthy();
     expect(screen.getByText(/asked for 6 corrections in the last 30 days/)).toBeTruthy();
+  });
+
+  test("is told when it goes against the last hand-over, or to a rider without a phone", async () => {
+    await open();
+    expect(screen.queryByText("This is from before the last hand-over on record")).toBeNull();
+    cleanup();
+    await open({ happenedAt: 1, takerHasNoPhone: true, to: { kind: "RIDER", id: "r" } });
+    expect(screen.getByText("This is from before the last hand-over on record")).toBeTruthy();
+    expect(screen.getByText("We know of no working phone of this rider")).toBeTruthy();
   });
 
   test("agreeing puts exactly the correction that was read on the record", async () => {

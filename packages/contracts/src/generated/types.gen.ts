@@ -3878,6 +3878,11 @@ export interface PutDownView {
   id: string;
   objection: ExceptionStatus | null;
   /**
+   * Parcel Ends In
+   * The last five digits of its number, to hold against a label.
+   */
+  parcel_ends_in: string;
+  /**
    * Parcel Id
    * @format uuid
    */

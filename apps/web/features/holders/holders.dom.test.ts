@@ -13,7 +13,7 @@ import { disagreeing, parcel, story } from "../demo/staff/story";
 import { holdersAdapter } from "./adapter";
 import { CorrectHolder } from "./CorrectHolder";
 import { GiveToRider } from "./GiveToRider";
-import { choiceWords, correctableTo, momentOf } from "./model";
+import { choiceWords, correctableTo, momentOf, notBefore } from "./model";
 import type { Choice, HolderFacts, HoldersPort } from "./port";
 
 vi.mock("next/navigation", () => ({
@@ -66,7 +66,14 @@ const review = async () => {
   await press(button("See what will happen"));
   return within(await screen.findByRole("dialog"));
 };
-const old = { ...parcel, bookedAt: Date.parse("2026-01-01T06:00:00Z") };
+const old = {
+  ...parcel,
+  bookedAt: Date.parse("2026-01-01T06:00:00Z"),
+  handoffs: parcel.handoffs.map((one, at) => ({
+    ...one,
+    occurredAt: Date.parse("2026-01-02T06:00:00Z") + at,
+  })),
+};
 
 beforeEach(() => {
   setScreen("wide");
@@ -91,6 +98,7 @@ describe("writing down who has a parcel", () => {
       happenedAt: Date.parse("2026-01-05T06:30:00Z"),
       evidence: "I have seen a photo of the label. Mary read it to me",
       hasAskedBuyer: false,
+      correctsLastHandoff: false,
     });
     expect(onAsked).toHaveBeenCalledWith("a");
   });
@@ -142,6 +150,34 @@ describe("writing down who has a parcel", () => {
     await press(button("See what will happen"));
     expect(screen.getByText(words)).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  test("a time before the last hand-over is asked about, and only then said to be wrong", async () => {
+    const late = old.handoffs.map((one) => ({
+      ...one,
+      occurredAt: Date.parse("2026-01-05T06:30:20Z") + 3_600_000,
+    }));
+    await open({ story: { ...facts.story, parcel: { ...old, handoffs: late } } });
+    fireEvent.click(screen.getByLabelText(/^A place/));
+    await pick("Which place?", /^Bus Park/);
+    fill();
+    expect(screen.getByText("The record says that it changed hands after that")).toBeTruthy();
+    await press(button("See what will happen"));
+    expect(screen.getByText(/^Correct the time, or say that/)).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByLabelText(/^That last hand-over is itself wrong/));
+    const dialog = await review();
+    expect(dialog.getByText(/^It says as well that the last hand-over/)).toBeTruthy();
+    port.write.mockResolvedValue({ approvalId: "a" });
+    await press(dialog.getByRole("button", { name: "Ask a colleague" }));
+    expect(port.write.mock.calls[0]?.[0]).toMatchObject({ correctsLastHandoff: true });
+  });
+
+  test("the same minute as the last hand-over is not before it", () => {
+    const last = Date.parse("2026-01-05T06:30:20.500Z");
+    expect(notBefore(Date.parse("2026-01-05T06:30:00Z"), last)).toBe(last + 1);
+    expect(notBefore(Date.parse("2026-01-05T06:29:00Z"), last)).toBeLessThan(last);
+    expect(notBefore(last + 60_000, last)).toBe(last + 60_000);
   });
 
   test("two at once are kept apart: the one that waits comes first", async () => {
@@ -233,7 +269,9 @@ describe("giving a parcel to a rider", () => {
     await screen.findByText("You are not in this list. A colleague names you.");
     await pick("A rider", /431$/);
     expect(screen.getByText("We know of no working phone of this rider")).toBeTruthy();
-    expect(screen.getByText(/Choose somebody else/)).toBeTruthy();
+    await press(button("See what will happen"));
+    expect(screen.getByText("This rider cannot be sent now. Choose somebody else.")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   test("support cannot", async () => {
@@ -306,11 +344,12 @@ describe("what is asked of the server", () => {
     const { write: ask } = adapter(false);
     const word = {
       ...{ parcelId: "p", to: { kind: "RIDER", id: "u1" }, happenedAt: 0 },
-      ...{ evidence: "Seen", hasAskedBuyer: false },
+      ...{ evidence: "Seen", hasAskedBuyer: false, correctsLastHandoff: true },
     };
     expect(await ask(word, "k")).toEqual({ approvalId: "a9" });
     const sent = write.mock.calls.map(([, path, key]) => `${String(path)} ${String(key)}`);
     expect(sent).toEqual(["/custody-corrections k-write", "/approvals k-ask"]);
+    expect(write.mock.calls[0]?.[3]).toMatchObject({ corrects_last_handoff: true });
     expect(write.mock.calls[1]?.[3]).toMatchObject({ kind: "correct_holder", subject_id: "c9" });
   });
 });

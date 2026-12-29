@@ -73,6 +73,8 @@ export const demoSw: Record<keyof typeof demoEn, string> = {
   "demo.state.booked": "Kimesajiliwa, kinaweza kufutwa",
   "demo.state.cancelAsk": "Kabla ya kufuta",
   "demo.state.returnAsk": "Kabla ya kurudisha",
+  "demo.state.comesBack": "Kinarudi kwa neno letu",
+  "demo.state.denyAsk": "Kabla ya kusema hakuna aliyeomba",
   "demo.state.unconfirmed": "Upande mmoja haujathibitisha",
   "demo.state.notFound": "Hakijapatikana",
   "demo.state.cancelled": "Kimefutwa",

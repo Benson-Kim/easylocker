@@ -29,6 +29,7 @@ function handoff(
     isUnconfirmed: false,
     isOnPaper: false,
     isCorrection: false,
+    correctionId: null,
     ...more,
   };
 }
@@ -88,6 +89,7 @@ export const inLocker: ParcelDetails = {
   canCancel: false,
   refundOnCancel: null,
   canRequestReturn: true,
+  askedBack: null,
   needsContentsCheck: false,
   isDroppedOff: false,
   collectedFrom: "River Road",

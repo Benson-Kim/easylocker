@@ -6,7 +6,7 @@ import { placeLine } from "../../lib/format/place";
 import { formatMoney, formatTrackingNumber, type TimeFormat } from "../../lib/format/values";
 import type { MessageKey, Translator } from "../../lib/i18n/translate";
 import { hasEnded } from "../../lib/status/parcelStates";
-import type { ParcelDetails, Party } from "./port";
+import type { AskedBack, ParcelDetails, Party } from "./port";
 
 type Words = Pick<Translator, "t" | "plural" | "language">;
 
@@ -161,6 +161,7 @@ export interface ParcelScreen {
   cancelled: { reason: string; note: string | null } | null;
   canCancel: boolean;
   canRequestReturn: boolean;
+  askedBack: AskedBack | null;
   needsContentsCheck: boolean;
   /** The point or locker, while the seller still has the parcel and a place can run out. */
   placeToKeep: string | null;
@@ -218,6 +219,7 @@ export function parcelScreen(
     },
     canCancel: parcel.canCancel,
     canRequestReturn: parcel.canRequestReturn,
+    askedBack: parcel.askedBack,
     needsContentsCheck: parcel.needsContentsCheck && isStillWithSeller(parcel),
     placeToKeep: place && isStillWithSeller(parcel) ? parcel.destination.name : null,
     canPrintLabel: isStillWithSeller(parcel),
@@ -229,6 +231,7 @@ export type ActionProblem =
   | { kind: "tooLate" }
   | { kind: "placeFull" }
   | { kind: "placeClosed" }
+  | { kind: "alreadySaid" }
   | { kind: "unknown" }
   | { kind: "broken"; reference: string | null };
 
@@ -242,7 +245,9 @@ export function actionProblem(state: MutationState): ActionProblem | null {
   if (state.kind !== "failed") return null;
   const { problem, isRefusal } = state.failure;
   if (!isRefusal) return { kind: "unknown" };
-  if (problem.code === "stale_version") return { kind: "changed" };
+  if (problem.code === "stale_version" || problem.code === "nobody_said_so")
+    return { kind: "changed" };
+  if (problem.code === "already_said") return { kind: "alreadySaid" };
   if (problem.code === "no_capacity") return { kind: "placeFull" };
   if (problem.code === "location_unavailable") return { kind: "placeClosed" };
   return TOO_LATE.has(problem.code)

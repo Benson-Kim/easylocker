@@ -1,4 +1,4 @@
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
@@ -312,12 +312,16 @@ def parcel_of_correction(session: Session, correction_id: UUID) -> UUID | None:
     return found
 
 
+NumberEnds = Callable[[Session, Collection[UUID]], Mapping[UUID, str]]
+
+
 @dataclass(frozen=True)
 class PutDown:
     """What our staff wrote down about whoever reads it. Not who wrote it, nor why."""
 
     id: UUID
     parcel_id: UUID
+    parcel_ends_in: str
     to_kind: str
     to_id: UUID
     happened_at: datetime
@@ -331,7 +335,9 @@ class PutDowns:
     next_cursor: str | None
 
 
-def put_down_to(session: Session, holders: Collection[Holder], request: PageRequest) -> PutDowns:
+def put_down_to(
+    session: Session, holders: Collection[Holder], ends_of: NumberEnds, request: PageRequest
+) -> PutDowns:
     row, task = CustodyCorrectionRow, CustodyExceptionRow
     theirs = or_(*(and_(row.to_kind == one.kind, row.to_id == UUID(one.id)) for one in holders))
     statement = within(select(row).where(row.applied_at.is_not(None)), row, theirs)
@@ -346,10 +352,12 @@ def put_down_to(session: Session, holders: Collection[Holder], request: PageRequ
             within(select(task.device_event_ids, task.status), task, objected)
         )
     }
+    ends = ends_of(session, [one.parcel_id for one in page.items])
     items = [
         PutDown(
             one.id,
             one.parcel_id,
+            ends[one.parcel_id],
             one.to_kind,
             one.to_id,
             one.happened_at,

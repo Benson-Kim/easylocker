@@ -19,6 +19,12 @@ export const correctionsSw: Record<keyof typeof correctionsEn, string> = {
   "approval.correct.check.title": "Uliza upande wa pili mwenyewe",
   "approval.correct.check.body":
     "Mpigie aliye nacho sasa, kwa nambari uliyokuwa nayo awali. Baada ya hili, {from} hawajibiki tena kwa kifurushi, kwa hiyo upotevu unaweza kufichwa kwa njia hii.",
+  "approval.correct.last.title": "Hili ni la kabla ya makabidhiano ya mwisho kwenye rekodi",
+  "approval.correct.last.body":
+    "Mwenzako anasema makabidhiano ya mwisho yenyewe si sahihi. Pande zote mbili ziliyarekodi, kwa hiyo uliza zote kabla hujakubali.",
+  "approval.correct.noPhone.title": "Hatujui simu ya mwendeshaji huyu inayofanya kazi",
+  "approval.correct.noPhone.body":
+    "Hawezi kukipitisha kifurushi wala kurekodi anachofanya nacho. Kama kweli anacho, kubali hata hivyo, na uhakikishe kwamba mtu anakichukua.",
   "approval.correct.lately.one":
     "Mwenzako huyu aliomba marekebisho {count} katika siku 30 zilizopita.",
   "approval.correct.lately.other":
@@ -46,12 +52,9 @@ export const correctionsSw: Record<keyof typeof correctionsEn, string> = {
   "staff.refused.correction_refused.title": "Mmekubali, lakini rekodi haikuweza kubadilika",
   "staff.refused.correction_refused.body":
     "Ama malipo bado yako wazi, au kifurushi kingeisha kama kilichorudishwa kabla ya mtu kukirudisha. Malizeni hilo kwanza. Makubaliano yanabaki, na huduma kwa wateja wanaweza kumalizia hapa.",
-  "staff.refused.correction_moved.title": "Kifurushi kiko na mtu mwingine sasa",
+  "staff.refused.correction_moved.title": "Kifurushi kimebadilisha mikono tangu hapo",
   "staff.refused.correction_moved.body":
-    "Hakuna kilichobadilika. Angalia historia yake, na uandike marekebisho mapya kama bado si sahihi.",
-  "staff.refused.own_parcel.title": "Mwenzako lazima afanye hili",
-  "staff.refused.own_parcel.body":
-    "Aliye na kifurushi, au aliyekuwa nacho, hawezi kuwa mmoja wa wawili wanaokubali. Hakuna kilichobadilika.",
+    "Mtu alikipitisha baada ya hili kuandikwa, na labda kilirudi. Hakuna kilichobadilika. Angalia historia yake, na uandike marekebisho mapya kama bado si sahihi.",
   "staff.refused.already_corrected.title": "Hili tayari liko kwenye rekodi",
   "staff.refused.already_corrected.body": "Mwenzako aliwahi. Ukurasa sasa unalionyesha.",
 };

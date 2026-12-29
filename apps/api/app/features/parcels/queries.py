@@ -646,6 +646,14 @@ def parcel_labels(
     return {parcel_id: ParcelLabel(*label) for parcel_id, *label in found}
 
 
+def number_ends(session: Session, parcel_ids: Collection[UUID]) -> Mapping[UUID, str]:
+    """The last five digits, to hold against a label. The page for recipients asks for all 13."""
+    row = ParcelRow
+    statement = select(row.id, row.tracking_number).where(row.id.in_(parcel_ids))
+    found = session.execute(within(statement, row, EVERY_PARCEL))
+    return {parcel_id: number[-5:] for parcel_id, number in found}
+
+
 def refused_since(session: Session, moment: datetime) -> Sequence[UUID]:
     """Refused with a reason, and nobody has planned the way back."""
     row, leg = ParcelRow, ParcelLegRow

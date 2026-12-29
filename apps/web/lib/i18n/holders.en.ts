@@ -57,6 +57,13 @@ export const holdersEn = {
   "holder.when.missing": "Say on which day and at what time.",
   "holder.when.future": "That is still to come.",
   "holder.when.early": "That is before the parcel was booked.",
+  "holder.last.title": "The record says that it changed hands after that",
+  "holder.last.body":
+    "{from} gave it to {to}, {when}, and both sides recorded it. If your time is wrong, change it above.",
+  "holder.last.wrong": "That last hand-over is itself wrong",
+  "holder.last.wrong.help":
+    "It never happened, or not with this parcel. Say below how you know it.",
+  "holder.last.problem": "Correct the time, or say that the last hand-over is wrong.",
   "holder.proof": "What this rests on",
   "holder.how": "How do you know?",
   "holder.how.CALLED": "I called whoever has it",
@@ -69,6 +76,7 @@ export const holdersEn = {
   "holder.ask.title": "Ask a colleague to agree: {to} has it?",
   "holder.ask.change": "A request waits under Approvals. A colleague of support answers it.",
   "holder.ask.then": "If they agree, {to} answers for this parcel, and {from} does not any more.",
+  "holder.ask.last": "It says as well that the last hand-over on record is wrong.",
   "holder.ask.stay": "Until then the record says: {from}.",
   "holder.ask.safe": "Do not ask yet",
   "rider.open": "Give it to a rider",
@@ -135,6 +143,15 @@ export const holdersEn = {
   "staff.refused.rider_not_found.title": "This person does not ride any more",
   "staff.refused.rider_not_found.body": "Nothing changed. Choose somebody else.",
   "rider.own": "You are not in this list. A colleague names you.",
+  "rider.noPhone.problem": "This rider cannot be sent now. Choose somebody else.",
+  "staff.refused.rider_has_no_phone.title": "This rider cannot be sent now",
+  "staff.refused.rider_has_no_phone.body":
+    "They have no phone in use that can show codes, so nobody could give them the parcel. Nothing changed. Choose somebody else.",
+  "staff.refused.before_the_booking.title": "The parcel was not booked yet then",
+  "staff.refused.before_the_booking.body": "Nothing was written down. Correct the time.",
+  "staff.refused.before_the_last_handoff.title": "It changed hands after that",
+  "staff.refused.before_the_last_handoff.body":
+    "Both sides recorded it. Nothing was written down. Correct the time, or refresh the page and say that the last hand-over is wrong.",
   "rider.noPhone.title": "We know of no working phone of this rider",
   "rider.noPhone.body":
     "It may be on hold, or was never set up here. Then it can fetch no code, and they cannot take the parcel. Choose somebody else, or look under Devices first.",

@@ -1,6 +1,11 @@
 "use client";
 
-import { CloseCircleFilled, QuestionCircleOutlined, SyncOutlined } from "@ant-design/icons";
+import {
+  CheckCircleFilled,
+  CloseCircleFilled,
+  QuestionCircleOutlined,
+  SyncOutlined,
+} from "@ant-design/icons";
 
 import { Notice } from "../../components/Notice";
 import { formatReference } from "../../lib/format/reference";
@@ -18,6 +23,7 @@ export function ProblemNotice({ problem }: { problem: ActionProblem }) {
     tooLate: CloseCircleFilled,
     placeFull: CloseCircleFilled,
     placeClosed: CloseCircleFilled,
+    alreadySaid: CheckCircleFilled,
     unknown: QuestionCircleOutlined,
     broken: CloseCircleFilled,
   } as const;
@@ -26,6 +32,7 @@ export function ProblemNotice({ problem }: { problem: ActionProblem }) {
     tooLate: "failed",
     placeFull: "failed",
     placeClosed: "failed",
+    alreadySaid: "done",
     unknown: "unknown",
     broken: "failed",
   } as const;

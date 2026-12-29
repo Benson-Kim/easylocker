@@ -14,6 +14,7 @@ import { DecisionDialog } from "../../components/staff/DecisionDialog";
 import { DecisionNews } from "../../components/staff/DecisionNews";
 import { OffWhy } from "../../components/staff/OffWhy";
 import { OldAndNew } from "../../components/staff/OldAndNew";
+import { OwnParcelNote } from "../../components/staff/OwnParcelNote";
 import { RecordPage } from "../../components/staff/RecordPage";
 import styles from "../../components/staff/Staff.module.css";
 import { useStaff } from "../../components/staff/StaffContext";
@@ -31,7 +32,7 @@ import { formatTrackingNumber } from "../../lib/format/values";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { parcelHref, placeHref, settingHref } from "../../lib/navigation/staffPaths";
 import { canAgree } from "../people/model";
-import { sideWords } from "../holders/model";
+import { lastCertain, sideWords } from "../holders/model";
 import { missingWords } from "../places/words";
 import { comparedSides, problemHref, problemTitle, recordFacts } from "../problems/model";
 import { dayWords } from "../settings/History";
@@ -268,6 +269,10 @@ export function ApprovalPage({ port, group, requestId }: ApprovalPageProps) {
         const end = correction?.to.kind;
         const finalWords =
           end === "RECIPIENT" || end === "SELLER" ? [t(`approval.correct.final.${end}`)] : [];
+        const isAboutParcel =
+          evidence.kind === "parcel" ||
+          evidence.kind === "problem" ||
+          evidence.kind === "correction";
         const isDoneAtOnce =
           about !== "extra_code" && about !== "take_custody" && about !== "accept_hand_over";
         return (
@@ -302,6 +307,11 @@ export function ApprovalPage({ port, group, requestId }: ApprovalPageProps) {
                     correction={evidence.correction}
                     reason={request.reason}
                     isOpen={isOpen}
+                    isBeforeLast={
+                      evidence.story !== null &&
+                      evidence.correction.happenedAt <
+                        (lastCertain(evidence.story.parcel)?.occurredAt ?? 0)
+                    }
                   />
                   {evidence.story ? (
                     <ParcelEvidence story={evidence.story} readContact={port.contact} />
@@ -421,6 +431,7 @@ export function ApprovalPage({ port, group, requestId }: ApprovalPageProps) {
             {status === "open" || off === "over" || off === "unagreed" ? (
               <Section title={t("approval.answer")}>
                 {offKey ? <OffWhy>{t(offKey)}</OffWhy> : <p>{t("approval.may")}</p>}
+                {isAboutParcel && isOpen && off === null ? <OwnParcelNote /> : null}
                 {isOpen ? (
                   <div className={styles.pair}>
                     {off === null && !isAboutMe ? (

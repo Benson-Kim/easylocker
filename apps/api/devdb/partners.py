@@ -4,6 +4,7 @@ from typing import Any
 from app.features.custody.fakes import FakeCustodyPartners
 from app.features.custody.wiring import CustodyPartners
 from app.features.parcels.fakes import FakePartners
+from app.features.parcels.queries import number_ends
 from app.features.parcels.wiring import ParcelPartners
 from app.partners import PARCEL_FACTS, PARCEL_PARTNERS
 from app.partners.answering import PeopleWhoAnswer, holders_spoken_for
@@ -65,4 +66,5 @@ def custody_stand_ins(fakes: FakeCustodyPartners) -> CustodyPartners:
         is_own=is_own_parcel,
         answering=PeopleWhoAnswer,
         spoken_for=holders_spoken_for,
+        number_ends=number_ends,
     )

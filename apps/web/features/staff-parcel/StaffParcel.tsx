@@ -12,6 +12,7 @@ import { DecisionDialog } from "../../components/staff/DecisionDialog";
 import { DecisionNews } from "../../components/staff/DecisionNews";
 import { NoteField } from "../../components/staff/NoteField";
 import { OffWhy } from "../../components/staff/OffWhy";
+import { OwnParcelNote } from "../../components/staff/OwnParcelNote";
 import { RecordPage } from "../../components/staff/RecordPage";
 import styles from "../../components/staff/Staff.module.css";
 import { useStaff } from "../../components/staff/StaffContext";
@@ -172,7 +173,8 @@ export function StaffParcel({ port, parcelId, approvalId }: StaffParcelProps) {
   const messages = useLanguage();
   const { t, plural } = messages;
   const format = useTimeFormat();
-  const { online, onLoaded } = useStaff();
+  const { online, onLoaded, may } = useStaff();
+  const mayAct = may("access_grants.manage") || may("parcels.return") || may("parcels.dispatch");
   const load = useCallback((signal: AbortSignal) => port.load(parcelId, signal), [port, parcelId]);
   const record = useRecord({ load, online, onLoaded });
   const { state } = record;
@@ -290,6 +292,7 @@ export function StaffParcel({ port, parcelId, approvalId }: StaffParcelProps) {
             <div className={styles.columns}>
               <div className={styles.main}>
                 <HolderNow story={current} />
+                {mayAct ? <OwnParcelNote /> : null}
                 <CodesNow story={current} decisions={decisions} />
                 <WhatYouCan story={current} sendBack={sendBack} onTakeIn={takeIn.open} />
               </div>

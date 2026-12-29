@@ -37,6 +37,8 @@ function problem(first: string, change: Partial<Problem>): Problem {
     deviceId: PHONE,
     missing: null,
     personId: null,
+    objection: null,
+    unlikeCorrection: null,
     reviewerId: null,
     raisedAt: DEMO_NOW - 5 * HOUR,
     dueAt: null,
@@ -108,6 +110,7 @@ const details: ProblemDetails = {
   ...problem("00000004", { status: "in_review", version: 2, reviewerId: ME }),
   asOf: DEMO_NOW,
   second: null,
+  wrote: null,
   records: [record],
   parcel: {
     id: PARCEL,
@@ -122,7 +125,9 @@ const details: ProblemDetails = {
       isUnconfirmed: false,
       isOnPaper: false,
       isCorrection: false,
+      correctionId: null,
     },
+    askedBack: null,
   },
   device: {
     id: PHONE,
@@ -251,6 +256,10 @@ const oneStates = {
   riderNumbers: { label: "demo.staff.riderNumbers" },
   riderFound: { label: "demo.staff.riderFound" },
   leftParcels: { label: "demo.staff.leftParcels" },
+  objection: { label: "demo.staff.objection" },
+  objectionPart: { label: "demo.staff.objectionPart" },
+  sellerDenies: { label: "demo.staff.sellerDenies" },
+  unlikeCorrection: { label: "demo.staff.unlikeCorrection" },
   gap: { label: "demo.staff.gap" },
   gapAsk: { label: "demo.staff.gapAsk" },
   gapYoung: { label: "demo.staff.gapYoung" },
@@ -298,6 +307,39 @@ function shown(state: OneState): ProblemDetails {
           { ...record, movement: null, said: null, deviceTime: null, number: null, kind: null },
         ],
       };
+    case "objection":
+    case "objectionPart":
+      return {
+        ...{ ...details, kind: "unconfirmed", objection: "holder", records: [] },
+        ...{ deviceId: null, device: null, dueAt: DEMO_NOW + 20 * HOUR },
+        wrote: {
+          from: { kind: "LOCATION", id: NAKURU },
+          to: { kind: "LOCATION", id: LANET },
+          names: {
+            [NAKURU]: { id: NAKURU, name: "Nakuru", detail: "Nakuru", phoneEnd: null },
+            [LANET]: { id: LANET, name: "Lanet", detail: "Nakuru", phoneEnd: null },
+          },
+          happenedAt: DEMO_NOW - DAY,
+          evidence: "The place looked at its shelf. Mary read the label to me.",
+          people: [
+            { id: state === "objectionPart" ? ME : COLLEAGUE, name: "Paul Gitonga" },
+            { id: id("b1000005"), name: "Ruth Wambui" },
+          ],
+          approvalId: id("a9900031"),
+        },
+      };
+    case "sellerDenies":
+      return {
+        ...{ ...details, kind: "unconfirmed", objection: "seller", records: [] },
+        ...{ deviceId: null, device: null, personId: COLLEAGUE, dueAt: DEMO_NOW + 20 * HOUR },
+        parcel: details.parcel && {
+          ...details.parcel,
+          status: "RETURNING",
+          askedBack: { by: "OUR_STAFF", staffReason: "SELLER_ASKED" },
+        },
+      };
+    case "unlikeCorrection":
+      return { ...details, unlikeCorrection: "to" };
     case "riderSilent":
     case "riderNumbers":
     case "riderFound":

@@ -10,6 +10,7 @@ import { Section } from "../../components/Section";
 import { DecisionDialog } from "../../components/staff/DecisionDialog";
 import { DecisionNews } from "../../components/staff/DecisionNews";
 import { OffWhy } from "../../components/staff/OffWhy";
+import { OwnParcelNote } from "../../components/staff/OwnParcelNote";
 import { RecordPage } from "../../components/staff/RecordPage";
 import styles from "../../components/staff/Staff.module.css";
 import { useStaff } from "../../components/staff/StaffContext";
@@ -63,6 +64,7 @@ export function GiveToRider({ port, parcelId }: GiveToRiderProps) {
       {({ story, riders: everyone, version }) => {
         const riders = everyone?.filter(({ id }) => !isMe(id)) ?? null;
         const rider = riders?.find(({ id }) => id === riderId) ?? null;
+        const hasNoPhone = rider?.canFetchCodes === false;
         const name = rider ? choiceWords(rider, riders ?? [], messages) : "";
         return (
           <>
@@ -86,11 +88,19 @@ export function GiveToRider({ port, parcelId }: GiveToRiderProps) {
                   label={t("holder.kind.RIDER")}
                   choices={riders}
                   value={rider?.id ?? null}
-                  problem={isAsked && !rider ? t("holder.choose.problem") : null}
+                  problem={
+                    !isAsked
+                      ? null
+                      : hasNoPhone
+                        ? t("rider.noPhone.problem")
+                        : rider
+                          ? null
+                          : t("holder.choose.problem")
+                  }
                   onChange={setRiderId}
                 />
                 {everyone?.some(({ id }) => isMe(id)) ? <OffWhy>{t("rider.own")}</OffWhy> : null}
-                {rider?.canFetchCodes === false ? (
+                {hasNoPhone ? (
                   <Notice
                     tone="attention"
                     Icon={WarningOutlined}
@@ -98,13 +108,14 @@ export function GiveToRider({ port, parcelId }: GiveToRiderProps) {
                     body={t("rider.noPhone.body")}
                   />
                 ) : null}
+                <OwnParcelNote />
                 <div className={styles.actions}>
                   <Button
                     type="primary"
                     disabled={!online}
                     onClick={() => {
                       setIsAsked(true);
-                      if (rider) giving.open();
+                      if (rider && !hasNoPhone) giving.open();
                     }}
                   >
                     {t("staff.save")}

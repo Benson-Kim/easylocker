@@ -28,6 +28,7 @@ import {
 import { problemScreen, problemsScreen } from "../staff/problems";
 import { sellerScreen, sellersScreen } from "../staff/sellers";
 import { noticesScreen } from "../staff/notices";
+import { withMeScreen } from "../staff/withMe";
 import { correctHolderScreen, giveToRiderScreen } from "../staff/holders";
 import { askRoleScreen, peopleScreen, personScreen } from "../staff/people";
 import { settingScreen, settingsScreen } from "../staff/settings";
@@ -74,6 +75,7 @@ export const demoScreens = {
   person: personScreen,
   askRole: askRoleScreen,
   notices: noticesScreen,
+  withMe: withMeScreen,
 } as const satisfies Record<string, DemoScreen>;
 
 export type DemoScreenId = keyof typeof demoScreens;

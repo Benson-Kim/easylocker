@@ -17,6 +17,12 @@ export const correctionsEn = {
   "approval.correct.check.title": "Ask the other side yourself",
   "approval.correct.check.body":
     "Call whoever has it now, on a number you had before. After this, {from} does not answer for the parcel any more, so a loss could be hidden this way.",
+  "approval.correct.last.title": "This is from before the last hand-over on record",
+  "approval.correct.last.body":
+    "Your colleague says that the last hand-over is itself wrong. Both sides recorded it, so ask both before you agree.",
+  "approval.correct.noPhone.title": "We know of no working phone of this rider",
+  "approval.correct.noPhone.body":
+    "They cannot pass the parcel on or record what they do with it. If they really have it, agree all the same, and see to it that somebody fetches the parcel.",
   "approval.correct.lately.one": "This colleague asked for {count} correction in the last 30 days.",
   "approval.correct.lately.other":
     "This colleague asked for {count} corrections in the last 30 days.",
@@ -30,7 +36,7 @@ export const correctionsEn = {
   "approval.approve.stay.correct_holder":
     "What stood there before stays in the story. This is marked as corrected.",
   "approval.correct.told":
-    "The seller sees it in the parcel. The recipient gets a message only if it can be collected now.",
+    "Whoever has it from then on is told, and can say that they never had it. The seller sees it in the parcel. The recipient gets a message only if it can be collected now.",
   "approval.correct.done.title": "It is on the record",
   "approval.correct.done.body": "The story of the parcel shows it, marked as corrected later.",
   "approval.correct.left": "Two people agreed, and the record has not changed yet.",
@@ -39,12 +45,9 @@ export const correctionsEn = {
   "staff.refused.correction_refused.title": "Agreed, but the record could not change",
   "staff.refused.correction_refused.body":
     "Either a payment is still open, or a parcel should end as returned before anybody sent it back. Settle that first. The agreement stays, and support can finish from here.",
-  "staff.refused.correction_moved.title": "The parcel is with someone else by now",
+  "staff.refused.correction_moved.title": "The parcel has changed hands since",
   "staff.refused.correction_moved.body":
-    "Nothing changed. Look at its story, and write a new correction if it is still wrong.",
-  "staff.refused.own_parcel.title": "A colleague has to do this",
-  "staff.refused.own_parcel.body":
-    "Whoever has the parcel, or had it, cannot be one of the two who agree. Nothing changed.",
+    "Somebody passed it on after this was written down, and perhaps it came back. Nothing changed. Look at its story, and write a new correction if it is still wrong.",
   "staff.refused.already_corrected.title": "This is on the record already",
   "staff.refused.already_corrected.body": "A colleague was faster. The page now shows it.",
 } as const;

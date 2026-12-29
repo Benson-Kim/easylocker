@@ -25,6 +25,8 @@ export interface Handoff {
   isOnPaper: boolean;
   /** No device reported it: two people of support wrote it down later. */
   isCorrection: boolean;
+  /** What two people of support wrote down. Null for what a device reported. */
+  correctionId: string | null;
 }
 
 export const CANCEL_REASONS = [
@@ -35,6 +37,12 @@ export const CANCEL_REASONS = [
   "OTHER",
 ] as const;
 export type CancelReason = (typeof CANCEL_REASONS)[number];
+
+/** Who asked for the way back, and why when it was our own staff. */
+export interface AskedBack {
+  by: "SELLER" | "OUR_STAFF";
+  staffReason: "SELLER_ASKED" | "SELLER_NOT_REACHED" | "PLACE_CLOSES" | "NOT_DELIVERABLE" | null;
+}
 
 export interface ParcelDetails {
   id: string;
@@ -71,6 +79,8 @@ export interface ParcelDetails {
   /** What the server says comes back on cancelling. Null while it says nothing about that. */
   refundOnCancel: Money | null;
   canRequestReturn: boolean;
+  /** Null when nobody asked, as after a refusal, and when the server does not know. */
+  askedBack: AskedBack | null;
   /** Whoever takes the parcel has to see what is inside before it is sealed. */
   needsContentsCheck: boolean;
   isDroppedOff: boolean;
@@ -91,4 +101,6 @@ export interface ParcelDetailPort {
   /** Takes a place at the point or locker again. Harmless while one is still kept. */
   keepPlace: (request: { parcelId: string }, key: string) => Promise<{ keptUntil: number }>;
   requestReturn: (request: { parcelId: string; version: number }, key: string) => Promise<unknown>;
+  /** The seller says that none of theirs asked for the parcel back. */
+  denyAsking: (request: { parcelId: string }, key: string) => Promise<unknown>;
 }

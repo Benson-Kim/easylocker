@@ -58,6 +58,12 @@ export const holdersSw: Record<keyof typeof holdersEn, string> = {
   "holder.when.missing": "Sema siku gani na saa ngapi.",
   "holder.when.future": "Huo ni wakati ujao.",
   "holder.when.early": "Huo ni wakati wa kabla kifurushi hakijaagizwa.",
+  "holder.last.title": "Rekodi inasema kilibadilisha mikono baada ya hapo",
+  "holder.last.body":
+    "{from} alimpa {to}, {when}, na pande zote mbili zilirekodi. Kama saa yako si sahihi, ibadilishe hapo juu.",
+  "holder.last.wrong": "Makabidhiano hayo ya mwisho yenyewe si sahihi",
+  "holder.last.wrong.help": "Hayakutokea, au hayakuwa ya kifurushi hiki. Sema hapo chini unajuaje.",
+  "holder.last.problem": "Sahihisha saa, au sema kwamba makabidhiano ya mwisho si sahihi.",
   "holder.proof": "Hili linategemea nini",
   "holder.how": "Unajuaje?",
   "holder.how.CALLED": "Nilimpigia aliye nacho",
@@ -70,6 +76,7 @@ export const holdersSw: Record<keyof typeof holdersEn, string> = {
   "holder.ask.title": "Umwombe mwenzako akubali: {to} anacho?",
   "holder.ask.change": "Ombi linasubiri kwenye Idhini. Mwenzako wa huduma kwa wateja analijibu.",
   "holder.ask.then": "Akikubali, {to} anawajibika kwa kifurushi hiki, na {from} hawajibiki tena.",
+  "holder.ask.last": "Linasema pia kwamba makabidhiano ya mwisho kwenye rekodi si sahihi.",
   "holder.ask.stay": "Hadi hapo rekodi inasema: {from}.",
   "holder.ask.safe": "Usiombe bado",
   "rider.open": "Mpe mwendeshaji",
@@ -137,6 +144,15 @@ export const holdersSw: Record<keyof typeof holdersEn, string> = {
   "staff.refused.rider_not_found.title": "Mtu huyu haendeshi tena",
   "staff.refused.rider_not_found.body": "Hakuna kilichobadilika. Chagua mwingine.",
   "rider.own": "Wewe humo kwenye orodha hii. Mwenzako ndiye anakutaja.",
+  "rider.noPhone.problem": "Mwendeshaji huyu hawezi kutumwa sasa. Chagua mwingine.",
+  "staff.refused.rider_has_no_phone.title": "Mwendeshaji huyu hawezi kutumwa sasa",
+  "staff.refused.rider_has_no_phone.body":
+    "Hana simu inayotumika inayoweza kuonyesha msimbo, kwa hiyo hakuna anayeweza kumpa kifurushi. Hakuna kilichobadilika. Chagua mwingine.",
+  "staff.refused.before_the_booking.title": "Kifurushi hakikuwa kimesajiliwa wakati huo",
+  "staff.refused.before_the_booking.body": "Hakuna kilichoandikwa. Sahihisha saa.",
+  "staff.refused.before_the_last_handoff.title": "Kilibadilisha mikono baada ya hapo",
+  "staff.refused.before_the_last_handoff.body":
+    "Pande zote mbili zilirekodi. Hakuna kilichoandikwa. Sahihisha saa, au onyesha ukurasa upya na useme kwamba makabidhiano ya mwisho si sahihi.",
   "rider.noPhone.title": "Hatujui simu ya mwendeshaji huyu inayofanya kazi",
   "rider.noPhone.body":
     "Huenda imesimamishwa, au haikuwahi kuunganishwa hapa. Hapo haiwezi kuchukua msimbo, na hawezi kuchukua kifurushi. Chagua mwingine, au angalia Vifaa kwanza.",

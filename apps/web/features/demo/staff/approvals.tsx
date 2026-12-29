@@ -131,6 +131,7 @@ const correction = {
   evidence: correcting.reason,
   hasAskedBuyer: false,
   isMade: false,
+  takerHasNoPhone: false,
   askedLately: 6,
 } as const;
 const correctionEvidence = { kind: "correction", correction, story, wait: null } as const;
@@ -247,6 +248,7 @@ const oneStates = {
   forYouMove: { label: "demo.staff.forYouMove" },
   forYouCorrection: { label: "demo.staff.forYouCorrection" },
   correctionBuyer: { label: "demo.staff.correctionBuyer" },
+  correctionBeforeLast: { label: "demo.staff.correctionBeforeLast" },
   correctionOwn: { label: "demo.staff.correctionOwn" },
   correctionAsk: { label: "demo.staff.correctionAsk" },
   correctionDone: { label: "demo.staff.correctionDone" },
@@ -334,6 +336,20 @@ function shown(state: OneState): RequestDetails {
             to: { kind: "RECIPIENT", id: PARCEL_ID },
             evidence: "I called whoever has it. She has had it since yesterday.",
             hasAskedBuyer: true,
+          },
+        },
+      };
+    case "correctionBeforeLast":
+      return {
+        ...correcting,
+        asOf: DEMO_NOW,
+        evidence: {
+          ...correctionEvidence,
+          correction: {
+            ...correction,
+            to: { kind: "RIDER", id: them },
+            happenedAt: DEMO_NOW - 3 * DAY,
+            takerHasNoPhone: true,
           },
         },
       };

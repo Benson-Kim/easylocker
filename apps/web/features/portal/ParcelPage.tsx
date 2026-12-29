@@ -30,6 +30,7 @@ export function ParcelPage({ parcelId, approvalId = null }: ParcelPageProps) {
         parcelId={parcelId}
         online={online}
         canKeepPlace={canBook}
+        canDeny={permissions.includes("parcels.return")}
         promisesRefund={switches.refundPromise}
         links={{
           ...(canBook ? { label: labelHref(parcelId) } : {}),

@@ -50,6 +50,8 @@ export interface WrittenCorrection {
   happenedAt: number;
   evidence: string;
   hasAskedBuyer: boolean;
+  /** The newest hand-over on record is itself wrong, so this may be from before it. */
+  correctsLastHandoff: boolean;
 }
 
 export interface RiderGiven {

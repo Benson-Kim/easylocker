@@ -107,6 +107,14 @@ export const staffEn = {
   "staff.refused.activation_already_requested.title": "Someone asked to open this place already",
   "staff.refused.activation_already_requested.body":
     "Their request is still waiting. You can answer it under Approvals.",
+  "staff.ownParcel":
+    "Is this parcel for you or for somebody close to you, or from a seller you work or worked for? Then leave it to a colleague. We know it only from the numbers and sellers on record, so say it yourself.",
+  "staff.refused.own_parcel.title": "A colleague has to do this",
+  "staff.refused.own_parcel.body":
+    "You have a part in this parcel: it is for you, from a seller you work or worked for, or it names you. Nothing changed.",
+  "staff.refused.third_person_needed.title": "Somebody who had no part in it has to decide",
+  "staff.refused.third_person_needed.body":
+    "This is about something that you wrote, agreed to or did yourself. Nothing changed. Pass it to a colleague.",
   "staff.refused.own_device.title": "A colleague has to decide this",
   "staff.refused.own_device.body": "This device is yours, or you paired it.",
   "staff.refused.own_organisation.title": "A colleague has to decide this",
@@ -127,7 +135,7 @@ export const staffEn = {
   "staff.refused.close_the_gap.title": "Close the gap instead",
   "staff.refused.close_the_gap.body":
     "Missing records end only by arriving, or by closing the gap.",
-  "staff.refused.holder_moved_on.title": "The parcel is with someone else now",
+  "staff.refused.holder_moved_on.title": "The parcel has changed hands since",
   "staff.refused.holder_moved_on.body":
     "This record can no longer count, because whoever it says gave the parcel away does not hold it any more.",
   "staff.refused.movement_refused.title": "The parcel’s own rules forbid this",

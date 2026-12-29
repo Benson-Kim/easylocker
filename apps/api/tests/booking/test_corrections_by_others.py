@@ -213,6 +213,7 @@ def test_a_rider_hears_that_they_answer_for_a_parcel_and_can_object(trip, desk, 
     [mine] = done(victim.person.get("/account/corrections"))["items"]
     assert (mine["parcel_id"], mine["objection"]) == (parcel, None)
     assert not {"evidence", "written_by", "applied_by"} & mine.keys()
+    assert mine["parcel_ends_in"] == trip.road.parcel(parcel)["tracking_number"][-5:]
     assert done(trip.rider.person.get("/account/corrections"))["items"] == []
     assert objection(trip.rider.person, written["id"]).status_code == 404
 

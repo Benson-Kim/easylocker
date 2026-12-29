@@ -268,6 +268,7 @@ export function approvalsAdapter(
         evidence: found.evidence,
         hasAskedBuyer: found.recipient_agrees,
         isMade: found.applied_at !== null,
+        takerHasNoPhone: found.taker_has_no_device,
         askedLately: lately,
       },
     };

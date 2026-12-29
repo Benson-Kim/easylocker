@@ -15,6 +15,7 @@ import { DecisionNews } from "../../components/staff/DecisionNews";
 import { NoteField } from "../../components/staff/NoteField";
 import { OffWhy } from "../../components/staff/OffWhy";
 import { Options } from "../../components/staff/Options";
+import { OwnParcelNote } from "../../components/staff/OwnParcelNote";
 import { RecordPage } from "../../components/staff/RecordPage";
 import styles from "../../components/staff/Staff.module.css";
 import { useStaff } from "../../components/staff/StaffContext";
@@ -22,8 +23,10 @@ import { useDecision } from "../../components/staff/useDecision";
 import { useKept } from "../../components/staff/useKept";
 import { useNote } from "../../components/staff/useNote";
 import { useRecord } from "../../components/staff/useRecord";
+import { momentWords } from "../../components/staff/words";
 import { StatusTag } from "../../components/StatusTag";
 import { useNow } from "../../lib/clock/ClockProvider";
+import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
 import { formatTrackingNumber } from "../../lib/format/values";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { hasEnded } from "../../lib/status/parcelStates";
@@ -32,7 +35,8 @@ import { problemHref } from "../problems/model";
 import { HolderNow } from "../staff-parcel/StaffParcel";
 import { holderNow, isUnsettled } from "../staff-parcel/model";
 import { ChoiceField } from "./ChoiceField";
-import { choiceWords, correctableTo, momentOf } from "./model";
+import { describeParty } from "../parcel-detail/model";
+import { choiceWords, correctableTo, lastCertain, momentOf, notBefore } from "./model";
 import type { HolderFacts, HolderKind, HoldersPort, WrittenCorrection } from "./port";
 
 const WAYS_TO_KNOW = ["CALLED", "COUNTED", "PHOTO", "PAPER"] as const;
@@ -51,6 +55,7 @@ interface FormProps {
 function CorrectionForm({ facts, port, kinds, onAsked }: FormProps) {
   const messages = useLanguage();
   const { t } = messages;
+  const format = useTimeFormat();
   const now = useNow();
   const { online, isMe } = useStaff();
   const { story, places, hasEveryPlace } = facts;
@@ -63,6 +68,7 @@ function CorrectionForm({ facts, port, kinds, onAsked }: FormProps) {
   const [time, setTime] = useKept(`${here}:time`, "");
   const [how, setHow] = useKept<WayToKnow | null>(`${here}:how`, null);
   const [hasAskedBuyer, setHasAskedBuyer] = useState(false);
+  const [isLastWrong, setIsLastWrong] = useState(false);
   const note = useNote(here);
   const [isAsked, setIsAsked] = useState(false);
   const [ready, setReady] = useState<WrittenCorrection | null>(null);
@@ -80,13 +86,19 @@ function CorrectionForm({ facts, port, kinds, onAsked }: FormProps) {
   const riders = facts.riders?.filter(({ id }) => !isMe(id)) ?? null;
   const place = places.find(({ id }) => id === placeId) ?? null;
   const rider = riders?.find(({ id }) => id === riderId) ?? null;
-  const at = momentOf(day, time);
+  const last = lastCertain(parcel);
+  const typed = momentOf(day, time);
+  const at =
+    typed === null
+      ? null
+      : notBefore(notBefore(typed, parcel.bookedAt), last?.occurredAt ?? parcel.bookedAt);
+  const isBeforeLast = at !== null && last !== null && at < last.occurredAt;
   const whenProblem =
     at === null
       ? "holder.when.missing"
       : at > now
         ? "holder.when.future"
-        : at < parcel.bookedAt - 60_000
+        : at < parcel.bookedAt
           ? "holder.when.early"
           : null;
   const chosen = kind === "LOCATION" ? place : kind === "RIDER" ? rider : null;
@@ -117,8 +129,12 @@ function CorrectionForm({ facts, port, kinds, onAsked }: FormProps) {
     const said = note.checked();
     const isMissingBuyer = kind === "RECIPIENT" && !hasAskedBuyer;
     if (!to || at === null || whenProblem || !how || said === null || isMissingBuyer) return;
+    if (isBeforeLast && !isLastWrong) return;
     const evidence = t("holder.evidence.said", { how: t(`holder.how.${how}`), note: said });
-    setReady({ parcelId: parcel.id, to, happenedAt: at, evidence, hasAskedBuyer });
+    setReady({
+      ...{ parcelId: parcel.id, to, happenedAt: at, evidence, hasAskedBuyer },
+      correctsLastHandoff: isBeforeLast,
+    });
     asking.open();
   };
 
@@ -236,6 +252,30 @@ function CorrectionForm({ facts, port, kinds, onAsked }: FormProps) {
             />
           )}
         </Field>
+        {isBeforeLast && !whenProblem ? (
+          <div className={styles.stack}>
+            <Notice
+              tone="attention"
+              Icon={WarningOutlined}
+              title={t("holder.last.title")}
+              body={t("holder.last.body", {
+                from: describeParty(last.from, messages),
+                to: describeParty(last.to, messages),
+                when: momentWords(last.occurredAt, format, messages),
+              })}
+            />
+            <Checkbox
+              className={styles.option ?? ""}
+              checked={isLastWrong}
+              onChange={(event) => setIsLastWrong(event.target.checked)}
+            >
+              <span className={styles.strong}>{t("holder.last.wrong")}</span>
+              <br />
+              {t("holder.last.wrong.help")}
+            </Checkbox>
+            {isAsked && !isLastWrong ? <ProblemText>{t("holder.last.problem")}</ProblemText> : null}
+          </div>
+        ) : null}
       </Section>
       <Section title={t("holder.proof")}>
         <Options
@@ -263,7 +303,11 @@ function CorrectionForm({ facts, port, kinds, onAsked }: FormProps) {
         title={t("holder.ask.title", { to: toName })}
         lookAt="/approvals"
         consequence={{
-          changes: [t("holder.ask.change"), t("holder.ask.then", { to: toName, from })],
+          changes: [
+            t("holder.ask.change"),
+            t("holder.ask.then", { to: toName, from }),
+            ...(isBeforeLast ? [t("holder.ask.last")] : []),
+          ],
           stays: [t("holder.ask.stay", { from })],
           told: [t("story.ask.told")],
         }}
@@ -352,6 +396,7 @@ export function CorrectHolder({ port, parcelId, onAsked }: CorrectHolderProps) {
                   />
                 ) : null}
                 {waiting === null ? <OffWhy>{t("holder.waiting.unread")}</OffWhy> : null}
+                <OwnParcelNote />
                 <CorrectionForm facts={facts} port={port} kinds={kinds} onAsked={onAsked} />
               </>
             )}

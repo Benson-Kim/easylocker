@@ -563,6 +563,9 @@ class PutDownView(BaseModel):
 
     id: UUID
     parcel_id: UUID
+    parcel_ends_in: str = Field(
+        description="The last five digits of its number, to hold against a label."
+    )
     to_kind: str
     to_id: UUID
     happened_at: datetime

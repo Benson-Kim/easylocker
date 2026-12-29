@@ -120,19 +120,21 @@ export function holdersAdapter(api: ApiClient, reader: HoldersReader): HoldersPo
     forCorrection: (parcelId, signal) => facts(parcelId, signal, { isCorrection: true }),
     forRider: (parcelId, signal) => facts(parcelId, signal, { isCorrection: false }),
     contact: (parcelId, signal) => staff.contact(parcelId, signal),
-    write: async ({ parcelId, to, happenedAt, evidence, hasAskedBuyer }, key) => {
-      const written = await staff.writeCorrection(
+    write: async (written, key) => {
+      const { parcelId, to, happenedAt, evidence, hasAskedBuyer, correctsLastHandoff } = written;
+      const { id } = await staff.writeCorrection(
         {
           parcel_id: parcelId,
           to_holder: { kind: to.kind as "RIDER", id: to.id },
           happened_at: new Date(happenedAt).toISOString(),
           evidence,
           recipient_agrees: hasAskedBuyer,
+          corrects_last_handoff: correctsLastHandoff,
         },
         `${key}-write`,
       );
       const asked = await staff.askApproval(
-        { kind: "correct_holder", subject_id: written.id, reason: evidence },
+        { kind: "correct_holder", subject_id: id, reason: evidence },
         `${key}-ask`,
       );
       return { approvalId: asked.id };

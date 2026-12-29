@@ -5,6 +5,7 @@ import { sellerEn } from "./seller.en";
 import type { invitedEn } from "./invited.en";
 import type { correctionsEn } from "./corrections.en";
 import type { holdersEn } from "./holders.en";
+import type { withMeEn } from "./withMe.en";
 import type { peopleEn } from "./people.en";
 import type { placeWordsEn } from "./placeWords.en";
 import type { settingNamesEn } from "./settingNames.en";
@@ -557,6 +558,25 @@ export const en = {
   "return.confirm": "Bring it back",
   "return.done.title": "The return is planned",
   "return.done.body": "You can follow it on this page until it is back with you.",
+  "askedBack.follow": "The history on this page shows how far it is.",
+  "askedBack.SELLER": "Your shop asked for this parcel back",
+  "askedBack.SELLER_ASKED": "It comes back to you, because your shop asked for it",
+  "askedBack.SELLER_ASKED.body":
+    "That is what one of our staff wrote down. If nobody of your shop asked for it, tell us.",
+  "askedBack.SELLER_NOT_REACHED": "It comes back to you, because we could not reach you",
+  "askedBack.PLACE_CLOSES": "It comes back to you, because the place closes",
+  "askedBack.NOT_DELIVERABLE": "It comes back to you, because it cannot be delivered",
+  "askedBack.OUR_STAFF": "It comes back to you. Our staff decided that",
+  "deny.open": "Nobody of us asked for that",
+  "deny.title": "Did nobody of your shop ask for this parcel back?",
+  "deny.consequence":
+    "Somebody of ours who had no part in it looks at who sent it back, and why. Ask your colleagues first. The parcel goes on back to you meanwhile. You can say this once.",
+  "deny.keep": "I ask my colleagues first",
+  "deny.confirm": "Nobody asked for it",
+  "deny.done.title": "You told us that nobody asked for it",
+  "deny.done.body": "Somebody of ours who had no part in it looks at this.",
+  "parcel.action.alreadySaid.title": "Your shop told us already",
+  "parcel.action.alreadySaid.body": "Somebody of ours looks at it. Nothing else is needed.",
 
   "book.title": "Book a parcel",
   "book.step": "Step {step} of {total}",
@@ -804,6 +824,7 @@ export type MessageKey =
   | keyof typeof staffEn
   | keyof typeof correctionsEn
   | keyof typeof holdersEn
+  | keyof typeof withMeEn
   | keyof typeof peopleEn
   | keyof typeof invitedEn
   | keyof typeof demoStaffEn;

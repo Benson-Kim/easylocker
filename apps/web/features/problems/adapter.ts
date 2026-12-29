@@ -12,6 +12,7 @@ import {
   type ProblemsPort,
   RULINGS,
   TO_CALL,
+  type WhatWeWrote,
 } from "./port";
 import { urgentProblems } from "./urgent";
 
@@ -19,6 +20,14 @@ const PAGE_SIZE = 50;
 const URGENT_SHOWN = 10;
 const PARCELS_SHOWN = 25;
 const HAND_OVER = "accept_hand_over";
+const OBJECTIONS: Readonly<Record<string, Problem["objection"]>> = {
+  HOLDER_OBJECTS: "holder",
+  SELLER_DID_NOT_ASK: "seller",
+};
+const UNLIKE: Readonly<Record<string, Problem["unlikeCorrection"]>> = {
+  CORRECTED_FROM_ANOTHER: "from",
+  CORRECTED_TO_ANOTHER: "to",
+};
 
 type ProblemDto = Awaited<ReturnType<StaffApi["problems"]>>["items"][number];
 type RecordDto = Awaited<ReturnType<StaffApi["problem"]>>["events"][number];
@@ -41,6 +50,8 @@ export function problemOf(item: ProblemDto): Problem {
     deviceId: item.device_id,
     missing: first !== null && last !== null ? { first, last } : null,
     personId: item.person_id,
+    objection: OBJECTIONS[item.detail ?? ""] ?? null,
+    unlikeCorrection: UNLIKE[item.detail ?? ""] ?? null,
     reviewerId: item.reviewer_id,
     raisedAt: Date.parse(item.created_at),
     dueAt: instant(item.due_at),
@@ -121,6 +132,40 @@ export function problemsAdapter(api: ApiClient, reader: ProblemReader): Problems
     return null;
   }
 
+  /** The task does not name the correction, so it is the newest one in the parcel's history. */
+  async function whatWeWrote(correctionId: string, signal: AbortSignal): Promise<WhatWeWrote> {
+    const [found, agreed] = await Promise.all([
+      staff.correction(correctionId, signal),
+      beside(
+        reader.seesApprovals,
+        () => staff.approvals({ status: "used", kind: "correct_holder", limit: PAGE_SIZE }, signal),
+        signal,
+      ),
+    ]);
+    const request = agreed?.items.find((one) => one.subject_id === correctionId);
+    const people = [
+      ...(request
+        ? [
+            { id: request.requested_by, name: request.requested_by_name },
+            { id: request.decided_by, name: request.decided_by_name },
+          ]
+        : []),
+      { id: found.written_by, name: null },
+      { id: found.applied_by, name: null },
+    ].flatMap(({ id, name }) => (id === null ? [] : [{ id, name }]));
+    return {
+      from: { kind: found.from_kind, id: found.from_id },
+      to: { kind: found.to_kind, id: found.to_id },
+      names: Object.fromEntries(
+        found.holders.map(({ id, name, area }) => [id, { id, name, detail: area, phoneEnd: null }]),
+      ),
+      happenedAt: Date.parse(found.happened_at),
+      evidence: found.evidence,
+      people: people.filter(({ id }, at) => people.findIndex((one) => one.id === id) === at),
+      approvalId: request?.id ?? null,
+    };
+  }
+
   return {
     list: async ({ status, kind }, cursor, signal) => {
       const isStart = status === "open" && kind === null && cursor === null;
@@ -172,9 +217,22 @@ export function problemsAdapter(api: ApiClient, reader: ProblemReader): Problems
           signal,
         ),
       ]);
+      const correctionId =
+        problem.objection === "holder"
+          ? (parcel?.handoffs
+              .map((one) => one.correction_id)
+              .filter((one) => one !== null)
+              .at(-1) ?? null)
+          : null;
+      const wrote = await beside(
+        correctionId !== null,
+        () => whatWeWrote(correctionId ?? "", signal),
+        signal,
+      );
       return {
         ...problem,
         second,
+        wrote,
         asOf: Date.parse(found.as_of),
         records,
         wait,
@@ -183,6 +241,7 @@ export function problemsAdapter(api: ApiClient, reader: ProblemReader): Problems
           trackingNumber: parcel.tracking_number,
           status: parcel.status,
           lastHandoff: parcelDetails(parcel).handoffs.at(-1) ?? null,
+          askedBack: parcelDetails(parcel).askedBack,
         },
         device: device && {
           id: device.id,

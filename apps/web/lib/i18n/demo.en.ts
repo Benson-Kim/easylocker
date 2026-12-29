@@ -71,6 +71,8 @@ export const demoEn = {
   "demo.state.booked": "Booked, can be cancelled",
   "demo.state.cancelAsk": "Before cancelling",
   "demo.state.returnAsk": "Before a return",
+  "demo.state.comesBack": "Comes back by our word",
+  "demo.state.denyAsk": "Before nobody asked",
   "demo.state.unconfirmed": "One side has not confirmed",
   "demo.state.notFound": "Not found",
   "demo.state.cancelled": "Cancelled",

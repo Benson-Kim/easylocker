@@ -4,11 +4,16 @@ import type { correctionsEn } from "../../lib/i18n/corrections.en";
 import type { holdersEn } from "../../lib/i18n/holders.en";
 import type { peopleEn } from "../../lib/i18n/people.en";
 import type { staffEn } from "../../lib/i18n/staff.en";
+import type { withMeEn } from "../../lib/i18n/withMe.en";
 
 type RefusedCode<Key> = Key extends `staff.refused.${infer Code}.title` ? Code : never;
 /** Refusals that say what to do next. Any other one shows its reference. */
 export type KnownRefusal = RefusedCode<
-  keyof typeof staffEn | keyof typeof peopleEn | keyof typeof holdersEn | keyof typeof correctionsEn
+  | keyof typeof staffEn
+  | keyof typeof peopleEn
+  | keyof typeof holdersEn
+  | keyof typeof correctionsEn
+  | keyof typeof withMeEn
 >;
 
 export type Trouble =
@@ -49,6 +54,7 @@ const MOVED_ON: ReadonlySet<string> = new Set<KnownRefusal>([
   "return_not_possible",
   "return_already_planned",
   "no_leg_to_give",
+  "already_said",
 ]);
 
 export function troubleOf(

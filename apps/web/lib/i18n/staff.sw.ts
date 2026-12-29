@@ -105,6 +105,14 @@ export const staffSw: Record<keyof typeof staffEn, string> = {
   "staff.refused.activation_already_requested.title": "Mtu ameshaomba kufungua mahali hapa",
   "staff.refused.activation_already_requested.body":
     "Ombi lao bado linasubiri. Unaweza kulijibu kwenye Idhini.",
+  "staff.ownParcel":
+    "Je, kifurushi hiki ni chako au cha mtu wako wa karibu, au kinatoka kwa muuzaji unayemfanyia kazi au uliyemfanyia? Basi mwachie mwenzako. Tunalijua tu kutokana na nambari na wauzaji walio kwenye rekodi, kwa hiyo sema mwenyewe.",
+  "staff.refused.own_parcel.title": "Mwenzako lazima afanye hili",
+  "staff.refused.own_parcel.body":
+    "Unahusika na kifurushi hiki: ni chako, kinatoka kwa muuzaji unayemfanyia kazi au uliyemfanyia, au kinakutaja. Hakuna kilichobadilika.",
+  "staff.refused.third_person_needed.title": "Mtu ambaye hakuhusika lazima aamue",
+  "staff.refused.third_person_needed.body":
+    "Hili linahusu jambo ambalo wewe mwenyewe uliliandika, ulilikubali au ulilifanya. Hakuna kilichobadilika. Mpe mwenzako.",
   "staff.refused.own_device.title": "Mwenzako lazima aamue hili",
   "staff.refused.own_device.body": "Kifaa hiki ni chako, au wewe ndiye uliyekiunganisha.",
   "staff.refused.own_organisation.title": "Mwenzako lazima aamue hili",
@@ -126,7 +134,7 @@ export const staffSw: Record<keyof typeof staffEn, string> = {
   "staff.refused.close_the_gap.title": "Funga pengo badala yake",
   "staff.refused.close_the_gap.body":
     "Rekodi zinazokosekana huisha kwa kufika tu, au kwa kufunga pengo.",
-  "staff.refused.holder_moved_on.title": "Kifurushi kiko na mtu mwingine sasa",
+  "staff.refused.holder_moved_on.title": "Kifurushi kimebadilisha mikono tangu hapo",
   "staff.refused.holder_moved_on.body":
     "Rekodi hii haiwezi kuhesabika tena, kwa sababu anayesemekana kutoa kifurushi hana tena.",
   "staff.refused.movement_refused.title": "Kanuni za kifurushi zinakataza hili",

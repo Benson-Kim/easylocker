@@ -15,6 +15,7 @@ from app.features.capacity.wiring import capacity_commands
 from app.features.custody.wiring import CustodyPartners, objecting
 from app.features.devices.wiring import DeviceRegistry
 from app.features.parcels.ports import Objections
+from app.features.parcels.queries import number_ends
 from app.features.parcels.wiring import ParcelPartners
 from app.features.pay_on_delivery.wiring import CounterPartners, PayeePartners, claiming
 from app.features.settings.queries import SqlSettingValues
@@ -119,6 +120,7 @@ def custody_partners(tools: Callable[[], AccessGrantTools]) -> CustodyPartners:
         is_own=is_own_parcel,
         answering=PeopleWhoAnswer,
         spoken_for=holders_spoken_for,
+        number_ends=number_ends,
     )
 
 

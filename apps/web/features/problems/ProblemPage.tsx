@@ -19,6 +19,7 @@ import { DecisionNews } from "../../components/staff/DecisionNews";
 import { NoteField } from "../../components/staff/NoteField";
 import { OffWhy } from "../../components/staff/OffWhy";
 import { Options } from "../../components/staff/Options";
+import { OwnParcelNote } from "../../components/staff/OwnParcelNote";
 import { RecordPage } from "../../components/staff/RecordPage";
 import styles from "../../components/staff/Staff.module.css";
 import { useStaff } from "../../components/staff/StaffContext";
@@ -39,9 +40,11 @@ import { approvalHref, deviceHref } from "../../lib/navigation/staffPaths";
 import "../../lib/i18n/calls";
 import { DeviceTag } from "../devices/DeviceTag";
 import { TheirParcels, WhomToCall } from "./CallThem";
+import { Objection } from "./Objection";
 import {
   comparedSides,
   gapView,
+  hadAPart,
   holderName,
   isAboutMovement,
   isGap,
@@ -572,12 +575,14 @@ function Owner({ problem, steps }: PartProps & { steps: Steps }) {
 function Content({ port, problem, steps }: PartProps & { port: ProblemsPort; steps: Steps }) {
   const { t } = useLanguage();
   const { may, isMe } = useStaff();
-  const { kind, status, device, personId } = problem;
+  const { kind, status, device, personId, objection, unlikeCorrection, parcelId } = problem;
   const isOpen = status !== "resolved";
   const mayDecide = may("custody_exceptions.resolve");
   const isOwn =
     (device?.userId != null && isMe(device.userId)) ||
     isRefusedAs(steps.settle.problem, "own_device");
+  const isInvolved =
+    hadAPart(problem, isMe) || isRefusedAs(steps.settle.problem, "third_person_needed");
   const canDecide = isOpen && mayDecide && status !== "open" && !isGap(problem);
   const news = (["take", "passUp", "askSecond", "settle", "closeGap"] as const).map((step) => {
     const words = {
@@ -603,8 +608,24 @@ function Content({ port, problem, steps }: PartProps & { port: ProblemsPort; ste
       {news}
       {isOpen ? (
         <>
-          <p className={styles.question}>{t(`problem.kind.${kind}.question`)}</p>
-          <p>{t(`problem.kind.${kind}.help`)}</p>
+          <p className={styles.question}>
+            {t(
+              objection
+                ? `problem.objection.${objection}.question`
+                : `problem.kind.${kind}.question`,
+            )}
+          </p>
+          <p>
+            {t(objection ? `problem.objection.${objection}.help` : `problem.kind.${kind}.help`)}
+          </p>
+          {unlikeCorrection ? (
+            <Notice
+              tone="attention"
+              Icon={InfoCircleOutlined}
+              title={t(`problem.unlike.${unlikeCorrection}`)}
+              body={t("problem.unlike.body")}
+            />
+          ) : null}
           {isAboutMovement(problem) ? (
             <Notice
               tone="neutral"
@@ -620,14 +641,21 @@ function Content({ port, problem, steps }: PartProps & { port: ProblemsPort; ste
           {isOpen && mayDecide && kind === "rider_silent" ? (
             <WhomToCall port={port} problem={problem} />
           ) : null}
-          {isOpen && personId && may("parcels.read") ? (
+          {isOpen && personId && !objection && may("parcels.read") ? (
             <TheirParcels port={port} personId={personId} />
           ) : null}
           <Settled problem={problem} />
-          {personId ? null : <Evidence problem={problem} />}
+          <Objection problem={problem} />
+          {personId || objection ? null : <Evidence problem={problem} />}
           {isGap(problem) && isOpen ? <Gap problem={problem} steps={steps} /> : null}
           {canDecide && isOwn ? <OffWhy>{t("problem.own")}</OffWhy> : null}
-          {canDecide && !isOwn ? <Decide problem={problem} steps={steps} /> : null}
+          {canDecide && isInvolved ? <OffWhy>{t("problem.objection.part")}</OffWhy> : null}
+          {canDecide && !isOwn && !isInvolved ? (
+            <>
+              {parcelId ? <OwnParcelNote /> : null}
+              <Decide problem={problem} steps={steps} />
+            </>
+          ) : null}
         </div>
         <div className={styles.aside}>
           {isOpen ? <Owner problem={problem} steps={steps} /> : null}

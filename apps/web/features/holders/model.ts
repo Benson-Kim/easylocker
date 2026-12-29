@@ -2,7 +2,7 @@ import type { Words } from "../../components/staff/words";
 import { DEFAULT_TIME_ZONE } from "../../lib/format/defaults";
 import { startOfDay } from "../../lib/format/days";
 import { hasEnded } from "../../lib/status/parcelStates";
-import type { ParcelDetails } from "../parcel-detail/port";
+import type { Handoff, ParcelDetails } from "../parcel-detail/port";
 import type { Choice, Holder, HolderKind } from "./port";
 
 const MINUTE = 60_000;
@@ -49,6 +49,14 @@ export function momentOf(day: string, time: string): number | null {
   if (start === null || !clock) return null;
   return start + (Number(clock[1]) * 60 + Number(clock[2])) * MINUTE;
 }
+
+/** The newest hand-over that nobody doubts. Nothing true about now can be from before it. */
+export const lastCertain = ({ handoffs }: ParcelDetails): Handoff | null =>
+  handoffs.filter(({ isUnconfirmed }) => !isUnconfirmed).at(-1) ?? null;
+
+/** A time is typed to the minute and recorded to the second, so the same minute is not earlier. */
+export const notBefore = (at: number, start: number) =>
+  at <= start && start - at < MINUTE ? start + 1 : at;
 
 const isTwin = (one: Choice, all: readonly Choice[]) =>
   all.some(({ id, name, detail }) => id !== one.id && name === one.name && detail === one.detail);
