@@ -445,7 +445,7 @@ const wordFor = <Word extends string, Ours, Unknown>(
 
 export function reportingFrom(answer: ParcelAnswer, { report }: KnownReportAnswer): Reporting {
   const handedOver = answer.steps.find(({ kind }) => kind === "HANDED_OVER");
-  const spot = handedOver?.spot;
+  const spot = handedOver?.spot ?? answer.place;
   return {
     seller: answer.seller,
     handedOver: handedOver
