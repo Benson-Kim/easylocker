@@ -3,9 +3,11 @@ import { type ReactNode, useState } from "react";
 import { useText } from "../i18n/translate";
 import { Button, Card, Facts, Notice, Pair, Points, Row, useIsTight, Words } from "../ui/basics";
 import { BigFact, DigitPad, Result, Say, sayIn, Screen } from "../ui/field";
-import { CallSupport, Quote, useWhen } from "../ui/parts";
+import { CallSupport, Quote, useWhen, WhatItMeans } from "../ui/parts";
 import { color } from "../theme/tokens";
 import type { PayToSeller } from "../work/ports";
+import { lookOf } from "../ui/answers";
+import type { RecordState } from "../work/recordState";
 
 /** The parcel and its person, as far as this phone knows them. */
 export interface Delivery {
@@ -462,7 +464,7 @@ export function Keep(props: {
 export function GiveIt(props: {
   readonly delivery: Delivery;
   readonly atMs: number;
-  readonly isSent: boolean;
+  readonly answer: RecordState;
   readonly onGave: () => unknown;
   readonly onStillHere: () => unknown;
 }) {
@@ -486,11 +488,10 @@ export function GiveIt(props: {
       }
     >
       <Result
-        tone={props.isSent ? "done" : "attention"}
-        icon={props.isSent ? "right" : "upload"}
+        {...lookOf(props.answer)}
         title={t("give.now", { name: first })}
         line={t("give.codeRight", { time: when(props.atMs) })}
-        isSaved={props.isSent ? "SENT" : "WAITING"}
+        answer={props.answer}
       />
       <BigFact label={t("scan.ending")} value={ending(props.delivery.number)} />
       <Words>{t("give.wait", { name: first })}</Words>
@@ -576,7 +577,7 @@ export function Given(props: {
   readonly delivery: Delivery;
   readonly takenAtMs: number;
   readonly gaveAtMs: number;
-  readonly isSent: boolean;
+  readonly answer: RecordState;
   readonly onNext: () => void;
   /** Shown while the parcel can still be taken back on record. */
   readonly onProblem?: () => void;
@@ -584,7 +585,7 @@ export function Given(props: {
 }) {
   const { t } = useText();
   const when = useWhen();
-  const { delivery, isSent } = props;
+  const { delivery } = props;
   return (
     <Screen
       title={t("door.title")}
@@ -598,11 +599,10 @@ export function Given(props: {
       }
     >
       <Result
-        tone={isSent ? "done" : "attention"}
-        icon={isSent ? "right" : "upload"}
+        {...lookOf(props.answer)}
         title={t("given.title")}
         line={when(props.gaveAtMs)}
-        isSaved={isSent ? "SENT" : "WAITING"}
+        answer={props.answer}
       />
       <Card>
         <Facts
@@ -617,7 +617,7 @@ export function Given(props: {
         />
       </Card>
       {props.children}
-      <Words>{t(isSent ? "given.done" : "given.proof")}</Words>
+      <WhatItMeans answer={props.answer} done="given.done" saved="given.proof" />
     </Screen>
   );
 }

@@ -14,7 +14,7 @@ import {
   ToCollect,
 } from "../../screens/collect";
 import { Button } from "../../ui/basics";
-import { useApp, useDesk, useFeel, useStatus } from "../useApp";
+import { useApp, useDesk, useFeel, useAnswer } from "../useApp";
 import { Proof } from "../../app/flows/Proof";
 import { Scan } from "../../app/flows/Scan";
 
@@ -42,7 +42,6 @@ export function Collect(props: CollectProps) {
   const { t, times } = useText();
   const feel = useFeel();
   const view = useDesk();
-  const { pendingCount } = useStatus();
   const isReturn = purpose === "RETURN";
   const jobs = view.work?.state === "OK" ? view.work.value.jobs : [];
   const job = jobs.find(({ id }) => id === props.jobId) ?? null;
@@ -58,6 +57,7 @@ export function Collect(props: CollectProps) {
     props.parcelId === null ? { at: "SCAN" } : firstStep(props.parcelId),
   );
   const parcelId = "parcelId" in step ? step.parcelId : null;
+  const answer = useAnswer("parcelId" in step ? [step.parcelId] : []);
   const grant = useCallback(
     () => (parcelId === null ? null : desk.grantFor(parcelId, purpose)),
     [desk, parcelId, purpose],
@@ -184,7 +184,7 @@ export function Collect(props: CollectProps) {
             by: null,
           }}
           at={times.clock(step.atMs)}
-          isSent={pendingCount === 0}
+          answer={answer}
           isReturn={isReturn}
           onNext={toScan}
           onDone={go.home}

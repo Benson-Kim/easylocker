@@ -16,6 +16,7 @@ import type { HandInAnswer } from "../server/handInLeft";
 import type { AppRecords } from "../work/appRecords";
 import { type Book, type Custody, ParcelBook, recordLines } from "../work/parcelBook";
 import type { ServerWork, VisitsPort } from "../work/ports";
+import type { RecordState } from "../work/recordState";
 import type { ShopPort } from "../work/shopPorts";
 import type { Ticket } from "../work/ticket";
 
@@ -38,6 +39,8 @@ export interface WorkView {
   readonly codes: CodesAnswer | null;
   readonly handIn: HandInAnswer | null;
   readonly notSent: number;
+  /** What became of the last record about each parcel. */
+  readonly answers: ReadonlyMap<string, RecordState>;
 }
 
 export const NOTHING_READ: WorkView = {
@@ -51,6 +54,7 @@ export const NOTHING_READ: WorkView = {
   codes: null,
   handIn: null,
   notSent: 0,
+  answers: new Map(),
 };
 
 export interface DeskOptions {
@@ -83,6 +87,7 @@ export abstract class WorkDesk<View extends WorkView = WorkView> {
   protected readonly book: ParcelBook;
   private readonly listeners = new Set<() => void>();
   private waking: Promise<void> | null = null;
+  private isAskedAgain = false;
 
   constructor(
     protected readonly options: DeskOptions,
@@ -131,12 +136,23 @@ export abstract class WorkDesk<View extends WorkView = WorkView> {
     return () => stops.forEach((stop) => stop());
   }
 
-  /** Send, then fetch what the server has for this phone. A call during a run joins it. */
+  /**
+   * Send, then fetch what the server has for this phone. A call during a run gets one more run
+   * after it: whatever was recorded meanwhile may have missed the sending of the first.
+   */
   wake(): Promise<void> {
-    this.waking ??= this.sendAndFetch().finally(() => {
+    this.isAskedAgain = true;
+    this.waking ??= this.untilNobodyAsks().finally(() => {
       this.waking = null;
     });
     return this.waking;
+  }
+
+  private async untilNobodyAsks(): Promise<void> {
+    while (this.isAskedAgain) {
+      this.isAskedAgain = false;
+      await this.sendAndFetch();
+    }
   }
 
   private async sendAndFetch(): Promise<void> {
@@ -307,7 +323,8 @@ export abstract class WorkDesk<View extends WorkView = WorkView> {
       this.view = { ...this.view, parcels, grants };
       const own = await this.readOwn(book);
       const { pendingCount: notSent } = this.core.status.getSnapshot();
-      this.update({ ...own, isRead: true, isCurrent: true, notSent } as Partial<View>);
+      const { answers } = book;
+      this.update({ ...own, answers, isRead: true, isCurrent: true, notSent } as Partial<View>);
     } catch (error) {
       if (!(error instanceof OfflineError)) throw error;
       this.update({ isRead: true, isCurrent: false } as Partial<View>);

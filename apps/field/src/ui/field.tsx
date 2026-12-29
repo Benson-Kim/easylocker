@@ -13,7 +13,19 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import type { MessageKey } from "../i18n/messages";
 import { type Language, type PlainKey, translator, useText } from "../i18n/translate";
 import { color, font, radius, size, space, text, type Tone, tone } from "../theme/tokens";
-import { Button, Card, Icon, Tag, useIsTight, useOnePress, useTextScale, Words } from "./basics";
+import {
+  Button,
+  Card,
+  Icon,
+  Tag,
+  useIsTight,
+  useOnePress,
+  useTextScale,
+  Words,
+  Notice,
+} from "./basics";
+import { lookOf, stateLooks } from "./answers";
+import type { RecordState } from "../work/recordState";
 import type { IconName } from "./icons";
 import { Shell } from "./shell";
 import type { SyncWords } from "./syncWords";
@@ -370,11 +382,14 @@ export function Result(props: {
   readonly icon: IconName;
   readonly title: string;
   readonly line?: string | null;
-  readonly isSaved?: "SENT" | "WAITING" | null;
+  /** What the server said about the record of it. A refused one is never shown as done. */
+  readonly answer?: RecordState | null;
 }) {
-  const look = tone[props.tone];
+  const { answer = null } = props;
+  const isRefused = answer === "REFUSED";
+  const look = tone[isRefused ? "failed" : props.tone];
   const { t } = useText();
-  return (
+  const result = (
     <View
       style={{
         alignItems: "center",
@@ -387,18 +402,23 @@ export function Result(props: {
         borderRadius: radius.card,
       }}
     >
-      <Icon name={props.icon} tint={look.mark} px={size.iconResult} />
+      <Icon name={isRefused ? "wrong" : props.icon} tint={look.mark} px={size.iconResult} />
       <Words kind="result" isCentred isHeading isAnnounced>
         {props.title}
       </Words>
       {props.line ? <Words isCentred>{props.line}</Words> : null}
-      {props.isSaved === "SENT" && (
-        <Tag isCentred tone="sent" icon="tick" label={t("record.sent")} />
-      )}
-      {props.isSaved === "WAITING" && (
-        <Tag isCentred tone="attention" icon="upload" label={t("record.waiting")} />
-      )}
+      {answer !== null && <Tag isCentred {...lookOf(answer)} label={t(stateLooks[answer].label)} />}
     </View>
+  );
+  return isRefused ? (
+    <>
+      {result}
+      <Notice tone="failed" icon="phone" title={t("answer.refused")} isAnnounced>
+        {t("answer.refused.line")}
+      </Notice>
+    </>
+  ) : (
+    result
   );
 }
 

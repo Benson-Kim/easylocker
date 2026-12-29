@@ -14,7 +14,7 @@ import {
 import { Button, Words } from "../../ui/basics";
 import { MOST_ON_A_TICKET, readTicket, type Ticket, writeTicket } from "../../work/ticket";
 import type { Met } from "../desk";
-import { useFeel, useStatus, useView, useWork } from "../useWork";
+import { useFeel, useView, useWork, useAnswer } from "../useWork";
 import { useSaving } from "./CommonPages";
 import { Scan } from "./Scan";
 
@@ -45,13 +45,13 @@ export function TakeOver(props: TakeOverProps) {
   const { t, count } = useText();
   const feel = useFeel();
   const view = useView();
-  const { pendingCount } = useStatus();
   const first = props.ticket === undefined ? null : offerIn(props.ticket, side, desk.me.id);
   const [ticket, setTicket] = useState<Ticket | null>(
     first !== null && !("kind" in first) ? first : null,
   );
   const [odd, setOdd] = useState<Odd | null>(first !== null && "kind" in first ? first : null);
   const [scanned, setScanned] = useState<readonly KnownParcel[]>([]);
+  const answer = useAnswer(scanned.map(({ parcelId }) => parcelId));
   const [step, setStep] = useState<Step>("SCAN");
   const [met, setMet] = useState<readonly Met[]>([]);
   const [round, setRound] = useState(0);
@@ -120,7 +120,7 @@ export function TakeOver(props: TakeOverProps) {
         from={ticket.from.name}
         parcels={scanned}
         square={writeTicket({ step: "TAKEN", handoverId, from, parcels: scanned })}
-        isSent={pendingCount === 0}
+        answer={answer}
         footer={footer}
       >
         {body}

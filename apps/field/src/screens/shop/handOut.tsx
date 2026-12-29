@@ -9,6 +9,8 @@ import { CallSupport, inGroups, Quote, useWhen } from "../../ui/parts";
 import type { Collector, ShopProblem } from "../../work/shopPorts";
 import { type Delivery, ending } from "../handover";
 import { shelfWords } from "./counter";
+import { stateLooks } from "../../ui/answers";
+import type { RecordState } from "../../work/recordState";
 
 /** On every page where a parcel is first in the hand, because one that was scanned skips the shelf. */
 export function WhoElse(props: {
@@ -216,7 +218,7 @@ export function AfterProblem(props: {
   readonly isBack: boolean;
   /** The number of the case, or null while nobody can open one from here. */
   readonly reference: string | null;
-  readonly isSent: boolean;
+  readonly answer: RecordState;
   readonly onNext: () => void;
 }) {
   const { t } = useText();
@@ -238,11 +240,11 @@ export function AfterProblem(props: {
       {isBack && (
         <>
           <Result
-            tone={props.isSent ? "done" : "attention"}
+            tone={stateLooks[props.answer].tone}
             icon="box"
             title={t("after.back")}
             line={props.number === null ? null : inGroups(props.number)}
-            isSaved={props.isSent ? "SENT" : "WAITING"}
+            answer={props.answer}
           />
           <Words>{t("after.asItIs")}</Words>
           <Words>{t("after.back.line")}</Words>
@@ -265,7 +267,7 @@ export function AfterProblem(props: {
 
 export function GoesBack(props: {
   readonly number: string | null;
-  readonly isSent: boolean;
+  readonly answer: RecordState;
   readonly onNext: () => void;
 }) {
   const { t } = useText();
@@ -279,7 +281,7 @@ export function GoesBack(props: {
         icon="turnBack"
         title={t("notWanted.saved")}
         line={props.number === null ? null : inGroups(props.number)}
-        isSaved={props.isSent ? "SENT" : "WAITING"}
+        answer={props.answer}
       />
       <Words>{t("notWanted.saved.line")}</Words>
       <Say to="customer" words={sayIn("notWanted.say")} />

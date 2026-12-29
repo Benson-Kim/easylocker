@@ -6,6 +6,7 @@ import type { PayToSeller } from "../work/ports";
 import { VISIT_RULES } from "../work/visits";
 import { type Delivery, ending } from "./handover";
 import { WaitClock } from "./waiting";
+import type { RecordState } from "../work/recordState";
 
 /**
  * With no network no answer can arrive, so the buyer is asked not to pay. No till is shown. The same
@@ -202,7 +203,7 @@ export function SellerAnswered(props: {
 
 export function LeftUnpaid(props: {
   readonly delivery: Delivery;
-  readonly isSent: boolean;
+  readonly answer: RecordState;
   readonly onNext: () => void;
 }) {
   const { t } = useText();
@@ -213,7 +214,7 @@ export function LeftUnpaid(props: {
         icon="box"
         title={t("pay.left")}
         line={t("door.parcelEnding", { ending: ending(props.delivery.number) })}
-        isSaved={props.isSent ? "SENT" : "WAITING"}
+        answer={props.answer}
       />
       <Card title={t("whatNext")}>
         <Points isNumbered items={[t("pay.left.1"), t("pay.left.2")]} />
