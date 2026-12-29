@@ -63,6 +63,7 @@ have a receipt that somebody named, so it gets longer. Should it be listed later
 sweep finds it."""
 LIST_REACHES_BACK = timedelta(hours=47)
 MOST_PAGES = 20
+NO_LINES: tuple[object, ...] = ("[[]]", [[]], [])
 FOR_THE_LIST = timedelta(seconds=10)
 
 OK = "0"
@@ -303,6 +304,8 @@ class Daraja:
                 raise ListUnavailable
             code = _text(reply.body, "ResponseCode")
             if code == "1001":
+                return
+            if reply.body.get("Transaction") in NO_LINES:
                 return
             pages = reply.body.get("Response")
             if code != "1000" or not isinstance(pages, list):

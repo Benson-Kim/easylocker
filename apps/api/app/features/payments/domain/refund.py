@@ -49,6 +49,8 @@ class RefundOrder:
     payment_id: UUID | None = None
     received_id: UUID | None = None
     parcel_id: UUID | None = None
+    follows: UUID | None = None
+    """The one that the provider did not take."""
     asked_by: UUID | None = None
     standing: RefundStanding = RefundStanding.DUE
     decided_by: UUID | None = None

@@ -2155,6 +2155,14 @@ export interface GivenBackItem {
   receipt: string | null;
 }
 
+/** GivenBeforeItem */
+export interface GivenBeforeItem {
+  /** Count */
+  count: number;
+  /** Total */
+  total: string;
+}
+
 /**
  * GrantItem
  * `held_by` says who receives the code. The code itself is never shown to anyone here.
@@ -4768,6 +4776,8 @@ export interface RefundItem {
   due_at: string;
   /** Ended At */
   ended_at: string | null;
+  /** What the one who asks gave back to this seller in the 30 days before. Show it to whoever agrees. */
+  given_before: GivenBeforeItem | null;
   /**
    * Id
    * @format uuid

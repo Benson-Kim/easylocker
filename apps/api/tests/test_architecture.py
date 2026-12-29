@@ -1,5 +1,6 @@
 import ast
 import importlib
+import re
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -7,6 +8,7 @@ import pytest
 from devdb.sample.consumers import SAMPLE_CONSUMERS
 
 from app.consumers import CONSUMERS
+from app.features.payments.domain.terms import PaymentKind
 from app.shared.ports import Topic
 from app.shared.settings import REPOSITORY_ROOT
 
@@ -229,3 +231,71 @@ def test_only_the_clock_reads_the_time() -> None:
     ]
     assert offenders == []
     assert clock_reads(CLOCK.read_text())
+
+
+TAKES_FROM_A_CARRIER = re.compile(
+    r"penalt|deduct|set_?off|clawback|withh[eo]ld_(pay|money|amount)|recover_from|passed_on|charge_(rider|shop"
+    r"|carrier|host)",
+    re.IGNORECASE,
+)
+"""Words for taking money from a rider, a shop or their pay."""
+WORDS_ONLY = {"features/payments/domain/terms.py", "features/payments/tables.py"}
+"""They name the kinds of money and take none."""
+TAKES_NOTHING_FROM_THEM = {
+    PaymentKind.CARRIAGE: "A seller pays it.",
+    PaymentKind.STORAGE_EXTENSION: "A seller or a buyer pays it.",
+    PaymentKind.SUBSCRIPTION: "A seller pays it.",
+    PaymentKind.SITE_RENT: "By contract, and for no parcel.",
+    PaymentKind.REFUND: "It goes back to whoever paid.",
+}
+MAY_TAKE_FROM_THEM = {PaymentKind.PENALTY}
+
+
+def takes_without_asking(source: str) -> list[str]:
+    """Names in code that take money from whoever carries, unless the file asks whether an
+    objection is open."""
+    names = set()
+    for node in ast.walk(ast.parse(source)):
+        for field in ("name", "id", "attr", "arg"):
+            value = getattr(node, field, None)
+            if isinstance(value, str):
+                names.add(value)
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            names.update([node.value] if node.value.isidentifier() else [])
+    if "objection_is_open" in names:
+        return []
+    return sorted(name for name in names if TAKES_FROM_A_CARRIER.search(name))
+
+
+def test_nothing_takes_money_from_a_carrier_while_an_objection_is_open() -> None:
+    """Their page promises it. Whoever adds a deduction, a set-off or a claim that is passed on
+    calls `custody.queries.objection_is_open` in the same file, and takes nothing while it says
+    yes."""
+    offenders = {
+        str(path.relative_to(APP)): names
+        for path in (*APP.rglob("*.py"), *WORKER.rglob("*.py"))
+        if (names := takes_without_asking(path.read_text()))
+        and (APP not in path.parents or str(path.relative_to(APP)) not in WORDS_ONLY)
+    }
+    assert offenders == {}
+
+
+def test_every_kind_of_money_says_whether_it_takes_from_a_carrier() -> None:
+    """A new kind has to be sorted here before it can be used. One that may take from them comes
+    with a test that nothing is taken while an objection is open."""
+    assert set(PaymentKind) == set(TAKES_NOTHING_FROM_THEM) | MAY_TAKE_FROM_THEM
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("def settle(pay): return pay.less(self.deduction)", ["deduction"]),
+        ("PaymentTerms(kind=PaymentKind.PENALTY)", ["PENALTY"]),
+        ("LINES = {'set_off': 1}", ["set_off"]),
+        ("def charge_rider(parcel): ...", ["charge_rider"]),
+        ("def charge_rider(parcel):\n    if objection_is_open(session, parcel): return", []),
+        ("def pay(rider): ...", []),
+    ],
+)
+def test_the_search_for_deductions_finds_them(source: str, expected: list[str]) -> None:
+    assert takes_without_asking(source) == expected

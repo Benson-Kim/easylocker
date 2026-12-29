@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from uuid import uuid4
 
+import httpx2
 import pytest
 from devdb.daraja import Fate, reversal_result
 from devdb.fixtures import Database
@@ -135,6 +136,10 @@ def test_what_is_cancelled_before_it_travels_goes_back_by_itself(till, seller, p
     assert query(ORDERS) == [("cancelled", "provider", "done")]
     assert query(PAYMENTS) == [("in", "refunded", PRICE), ("out", "paid", PRICE)]
     assert query(CASES) == []
+    [told] = till.told.refunds
+    assert (str(told.amount), told.phone_ends_in) == (PRICE, "99")
+    assert told.parcel_ends_in == (bill["parcels"][0]["tracking_number"][-5:],)
+    assert str(told.seller_id) == bill["seller_id"]
     till.pass_time(26 * 60, step=60)
     assert len(till.daraja.reversals) == 1
 
@@ -466,3 +471,73 @@ def test_no_log_or_audit_holds_a_phone_or_a_receipt(
         assert secret not in told
         assert secret not in kept
         assert secret not in sent
+
+
+def down(till, times: int):
+    """M-Pesa cannot be reached for that many reversals. No request leaves."""
+    ask, left = till.daraja.answer, [times]
+
+    def answer(request):
+        if request.url.path == "/mpesa/reversal/v1/request" and left[0]:
+            left[0] -= 1
+            raise httpx2.ConnectError("no route", request=request)
+        return ask(request)
+
+    client = httpx2.Client(transport=httpx2.MockTransport(answer))
+    till.provider._client = client
+
+
+@pytest.mark.parametrize("times", [1, 2])
+def test_when_m_pesa_was_down_the_system_tries_once_more(
+    till, seller, paid, finance, query, times
+) -> None:
+    bill = paid()
+    down(till, times)
+    cancel(seller, bill["parcels"][0]["parcel_id"])
+    till.work()
+    assert query(ORDERS) == [
+        ("cancelled", "provider", "failed"),
+        ("cancelled", "provider", "due"),
+    ]
+    till.pass_time(50, step=10)
+    assert till.daraja.reversals == []
+    till.pass_time(20, step=10)
+    assert len(till.daraja.reversals) == 2 - times
+    if times == 2:
+        assert [one["way"] for one in refunds(finance)] == ["by_hand"]
+
+
+def test_many_small_refunds_in_a_day_take_a_second_person(
+    till, market, seller, paid, finance, second, execute, query
+) -> None:
+    """Each is below the limit for one payment."""
+    market.set("payment.refund_alone_in_a_day", "250.00")
+    bills = [paid(), paid(), paid()]
+    execute("UPDATE parcel SET status = 'IN_TRANSIT'")
+    standings = []
+    for bill in bills:
+        parcel = bill["parcels"][0]["parcel_id"]
+        path = f"/finance/parcels/{parcel}/give-back"
+        standings.append(done(finance.send("POST", path, {"amount": "100.00"}))["standing"])
+    assert standings == ["due", "due", "waits_for_second"]
+    [waiting] = [one for one in refunds(second) if one["standing"] == "waits_for_second"]
+    assert waiting["given_before"] == {"count": 2, "total": "200.00"}
+    done(second.send("POST", f"/finance/refunds/{waiting['id']}/approve", {}))
+    other = bills[0]["parcels"][0]["parcel_id"]
+    path = f"/finance/parcels/{other}/give-back"
+    assert done(second.send("POST", path, {"amount": "30.00"}))["standing"] == "due"
+
+
+def test_many_at_once_do_not_slip_under_the_limit_of_a_day(
+    till, market, paid, finance, execute
+) -> None:
+    market.set("payment.refund_alone_in_a_day", "250.00")
+    parcels = [paid()["parcels"][0]["parcel_id"] for _ in range(4)]
+    execute("UPDATE parcel SET status = 'IN_TRANSIT'")
+
+    def give(parcel: str) -> str:
+        path = f"/finance/parcels/{parcel}/give-back"
+        return done(finance.send("POST", path, {"amount": "100.00"}))["standing"]
+
+    with ThreadPoolExecutor(4) as pool:
+        assert sorted(pool.map(give, parcels)) == ["due", "due", *["waits_for_second"] * 2]

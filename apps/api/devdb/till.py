@@ -3,12 +3,14 @@
 from datetime import timedelta
 from decimal import Decimal
 from typing import Any
+from uuid import UUID
 
 from fastapi.testclient import TestClient
 from httpx2 import Response
 
 from app.features.payments.adapters.daraja import SANDBOX, Daraja, DarajaAccount
 from app.features.payments.consumers import payment_consumers
+from app.features.payments.ports import RefundNotice
 from app.features.payments.wiring import PLACE_RECEIVED, WATCH_PAYMENTS, PaymentDesk, start_sweep
 from app.partners import CARRIAGE_TERMS
 from app.partners.payments import confirm_fee
@@ -23,9 +25,20 @@ PAYBILL = "600100"
 PAYER = "0712000999"
 
 
+class Told:
+    """What the seller would have read."""
+
+    def __init__(self) -> None:
+        self.refunds: list[RefundNotice] = []
+
+    def refunded(self, notice: RefundNotice, *, message_id: UUID, timeout: timedelta) -> None:
+        self.refunds.append(notice)
+
+
 class Till:
     def __init__(self, service: Service, *, can_refund: bool = True) -> None:
         self.service = service
+        self.told = Told()
         self.daraja = PretendDaraja(service.clock.now)
         account = DarajaAccount(
             SANDBOX,
@@ -40,7 +53,9 @@ class Till:
         self.provider = Daraja(self.daraja.client(), account, service.clock)
         self.desk = PaymentDesk(self.provider, REPORT_SECRET, (), PAYBILL, CARRIAGE_TERMS)
         service.app.state.payment_desk = self.desk
-        self.consumers = Consumers(payment_consumers(lambda: self.provider, confirm_fee))
+        self.consumers = Consumers(
+            payment_consumers(lambda: self.provider, confirm_fee, lambda: self.told)
+        )
 
     def ask(self, seller: Person, *parcels: str, phone: str = PAYER, **changes: Any) -> Response:
         due = {item["id"]: item for item in done(seller.get("/fees/due?limit=100"))["items"]}
@@ -57,7 +72,7 @@ class Till:
         transactions, clock = self.service.kernel.transactions, self.service.clock
         lanes = [
             LaneWorker(transactions, self.consumers, clock, lane=lane)
-            for lane in (Lane.PAYMENT, Lane.BULK, Lane.DEFAULT)
+            for lane in (Lane.PAYMENT, Lane.BULK, Lane.MESSAGE, Lane.DEFAULT)
         ]
         while any([lane.deliver_next() for lane in lanes]):
             pass

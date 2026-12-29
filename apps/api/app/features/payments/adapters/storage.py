@@ -59,6 +59,7 @@ from app.features.payments.tables import (
 )
 from app.features.settings.queries import (
     PAYMENT_CALLBACK_WAIT_SECONDS,
+    PAYMENT_REFUND_ALONE_IN_A_DAY,
     PAYMENT_REFUND_ALONE_UP_TO,
     PAYMENT_UNKNOWN_DEADLINE_HOURS,
     SqlSettingValues,
@@ -643,6 +644,7 @@ class SqlRefundOrders:
                 payment_id=order.payment_id,
                 received_money_id=order.received_id,
                 parcel_id=order.parcel_id,
+                follows_id=order.follows,
                 amount=order.money.amount,
                 currency=order.money.currency,
                 reason=order.reason.value,
@@ -681,7 +683,14 @@ class SqlRefundOrders:
     def alone(self, payment_id: UUID | None, received_id: UUID | None) -> Money | None:
         row = RefundOrderRow
         of_it = row.payment_id == payment_id if payment_id else row.received_money_id == received_id
-        return self._sum(of_it, row.asked_by_id.is_not(None), row.decided_by_id.is_(None))
+        return self._sum(of_it, row.asked_by_id.is_not(None), *_ALONE)
+
+    def alone_since(self, person_id: UUID, moment: datetime) -> Money | None:
+        self._session.execute(
+            select(func.pg_advisory_xact_lock(func.hashtext(f"refunds_of:{person_id}")))
+        )
+        row = RefundOrderRow
+        return self._sum(row.asked_by_id == person_id, row.created_at > moment, *_ALONE)
 
     def for_parcel(self, parcel_id: UUID) -> Money | None:
         return self._sum(RefundOrderRow.parcel_id == parcel_id)
@@ -716,6 +725,11 @@ _COUNTS = [
     if standing not in (RefundStanding.DECLINED, RefundStanding.FAILED)
 ]
 
+_ALONE = (
+    RefundOrderRow.decided_by_id.is_(None),
+    RefundOrderRow.standing != RefundStanding.WAITS_FOR_SECOND.value,
+)
+
 
 def _how_far(order: RefundOrder) -> dict[str, Any]:
     return {
@@ -742,6 +756,10 @@ class RefundLimitFromSettings:
 
     def alone_up_to(self, moment: datetime) -> Decimal:
         found: Decimal = self._values.value(PAYMENT_REFUND_ALONE_UP_TO, at=moment)
+        return found
+
+    def alone_in_a_day(self, moment: datetime) -> Decimal:
+        found: Decimal = self._values.value(PAYMENT_REFUND_ALONE_IN_A_DAY, at=moment)
         return found
 
 

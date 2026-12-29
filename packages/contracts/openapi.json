@@ -4311,6 +4311,24 @@
         "title": "GivenBackItem",
         "type": "object"
       },
+      "GivenBeforeItem": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "total"
+        ],
+        "title": "GivenBeforeItem",
+        "type": "object"
+      },
       "GrantItem": {
         "description": "`held_by` says who receives the code. The code itself is never shown to anyone here.",
         "properties": {
@@ -10596,6 +10614,17 @@
             ],
             "title": "Ended At"
           },
+          "given_before": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GivenBeforeItem"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the one who asks gave back to this seller in the 30 days before. Show it to whoever agrees."
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -10706,7 +10735,8 @@
           "paid_amount",
           "paid_receipt",
           "receipt",
-          "steps"
+          "steps",
+          "given_before"
         ],
         "title": "RefundItem",
         "type": "object"

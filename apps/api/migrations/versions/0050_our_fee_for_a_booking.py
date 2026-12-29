@@ -274,6 +274,7 @@ def upgrade() -> None:
     sa.Column('payment_id', sa.Uuid(), nullable=True),
     sa.Column('received_money_id', sa.Uuid(), nullable=True),
     sa.Column('parcel_id', sa.Uuid(), nullable=True),
+    sa.Column('follows_id', sa.Uuid(), nullable=True),
     sa.Column('amount', AMOUNT, nullable=False),
     sa.Column('currency', sa.CHAR(length=3), nullable=False),
     sa.Column('reason', sa.Text(), nullable=False),
@@ -297,6 +298,7 @@ def upgrade() -> None:
     sa.CheckConstraint('amount > 0', name=op.f('ck_refund_order_amount')),
     sa.CheckConstraint('num_nonnulls(payment_id, received_money_id) = 1', name=op.f('ck_refund_order_of_one_thing')),
     sa.ForeignKeyConstraint(['asked_by_id'], ['user.id'], name=op.f('fk_refund_order_asked_by_id_user')),
+    sa.ForeignKeyConstraint(['follows_id'], ['refund_order.id'], name=op.f('fk_refund_order_follows_id_refund_order')),
     sa.ForeignKeyConstraint(['decided_by_id'], ['user.id'], name=op.f('fk_refund_order_decided_by_id_user')),
     sa.ForeignKeyConstraint(['parcel_id'], ['parcel.id'], name=op.f('fk_refund_order_parcel_id_parcel')),
     sa.ForeignKeyConstraint(['payment_id'], ['payment.id'], name=op.f('fk_refund_order_payment_id_payment')),
@@ -305,6 +307,7 @@ def upgrade() -> None:
     sa.PrimaryKeyConstraint('id', name=op.f('pk_refund_order'))
     )
     op.create_index('ix_refund_order_open', 'refund_order', ['created_at', 'id'], unique=False, postgresql_where=sa.text('ended_at IS NULL'))
+    op.create_index(op.f('ix_refund_order_asked_by_id_created_at'), 'refund_order', ['asked_by_id', 'created_at'], unique=False)
     op.create_index(op.f('ix_refund_order_parcel_id'), 'refund_order', ['parcel_id'], unique=False)
     op.create_index(op.f('ix_refund_order_payment_id'), 'refund_order', ['payment_id'], unique=False)
     op.create_index('uq_refund_order_receipt', 'refund_order', ['receipt'], unique=True, postgresql_where=sa.text('receipt IS NOT NULL'))

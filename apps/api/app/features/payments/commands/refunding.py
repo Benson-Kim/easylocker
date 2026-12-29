@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field, replace
+from datetime import timedelta
 from uuid import UUID, uuid4
 
 from app.features.payments.commands import refusals
@@ -21,6 +22,7 @@ from app.features.payments.domain.payment import (
     has_gone_silent,
 )
 from app.features.payments.domain.provider import (
+    Because,
     PromptAccepted,
     PromptReply,
     ProviderEvent,
@@ -33,7 +35,7 @@ from app.features.payments.domain.refund import (
     RefundWay,
 )
 from app.features.payments.domain.terms import PaymentMethod, PaymentSubject, SubjectKind
-from app.features.payments.events import REFUND_DUE
+from app.features.payments.events import REFUND_DUE, REFUNDED
 from app.features.payments.policy import PaymentPolicy
 from app.features.payments.ports import (
     Bills,
@@ -48,6 +50,10 @@ from app.features.payments.ports import (
 from app.shared.ports import AuditRecord, AuditTrail, Outbox, Subject
 from app.shared.request_context import RequestContext
 from app.shared.uninvolved import Uninvolved
+
+A_DAY = timedelta(hours=24)
+LATER = timedelta(hours=1)
+"""When M-Pesa is asked once more, after it was down."""
 
 
 @dataclass(frozen=True)
@@ -149,7 +155,9 @@ class Refunding:
 
     def send_if_due(self, order: RefundOrder) -> None:
         if order.standing is RefundStanding.DUE and order.way is RefundWay.PROVIDER:
-            self._outbox.enqueue(REFUND_DUE, {}, subject=Subject("payment", order.id))
+            at = order.created_at + LATER if order.follows else None
+            subject = Subject("payment", order.id)
+            self._outbox.enqueue(REFUND_DUE, {}, subject=subject, available_at=at)
 
     def begin_sending(self, refund_id: UUID) -> RefundRequest | None:
         """None when it was sent before. Then nobody knows how it ended, and it is not sent
@@ -197,6 +205,11 @@ class Refunding:
             self._follow(held, refund, order)
         return True
 
+    def tell_seller(self, order: RefundOrder) -> None:
+        """Nobody knows whose the money was that fits no bill."""
+        if order.payment_id is not None:
+            self._outbox.enqueue(REFUNDED, {}, subject=Subject("refund_order", order.id))
+
     def note(self, action: str, order: RefundOrder) -> None:
         facts = {
             "reason": order.reason.value,
@@ -215,8 +228,8 @@ class Refunding:
             self._cases.open(refund.id, FinanceCaseReason.UNRESOLVED, self._context.now())
 
     def _follow(self, held: HeldBill, refund: Payment, order: RefundOrder) -> None:
-        """What the end of the refund means for its order. Where the provider refuses, a person
-        returns it."""
+        """What the end of the refund means for its order. When the provider was down and nothing
+        can have reached it, it is asked once more, later. Otherwise a person returns it."""
         now, receipt = self._context.now(), refund.evidence.receipt
         if order.standing is not RefundStanding.DUE or refund.is_open:
             return
@@ -224,6 +237,7 @@ class Refunding:
             order.returned(receipt, None, now)
             self._orders.save(order)
             self.note("refund.returned", order)
+            self.tell_seller(order)
             return
         order.fail(now)
         self._orders.save(order)
@@ -231,15 +245,18 @@ class Refunding:
         original = held.find(refund.terms.refund_of)
         if original is None:
             return
-        by_hand = replace(
+        was_down = refund.failed_because is Because.PROVIDER_DOWN and order.follows is None
+        way = RefundWay.PROVIDER if was_down else RefundWay.BY_HAND
+        next_one = replace(
             order,
             id=uuid4(),
-            way=RefundWay.BY_HAND,
+            way=way,
             created_at=now,
             standing=RefundStanding.DUE,
+            follows=order.id,
             ended_at=None,
         )
-        self.begin(held, original, by_hand, f"{refund.terms.idempotency_key}:by-hand")
+        self.begin(held, original, next_one, f"{refund.terms.idempotency_key}:{way.value}")
 
     def _find(self, refund_id: UUID) -> tuple[HeldBill, Payment, RefundOrder] | None:
         held = self._settling.hold(self._payments.subject_of(refund_id))
@@ -394,6 +411,7 @@ class RefundDesk:
         if order.received_id is not None:
             self._received.end(order.received_id, None, self._person())
         self._refunding.note("refund.returned", order)
+        self._refunding.tell_seller(order)
 
     def _ask(
         self,
@@ -425,10 +443,14 @@ class RefundDesk:
         return order
 
     def _check_limit(self, order: RefundOrder) -> None:
-        """Counts what went back of the same money before, so that nobody splits it."""
-        before = self._orders.alone(order.payment_id, order.received_id)
-        total = order.money.plus(before) if before else order.money
-        if total.amount > self._limits.alone_up_to(self._context.now()):
+        """Counts what went back of the same money before, so that nobody splits it, and what this
+        person gave back in a day, so that nobody does it many times."""
+        now = self._context.now()
+        of_it = self._orders.alone(order.payment_id, order.received_id)
+        in_a_day = self._orders.alone_since(self._person(), now - A_DAY)
+        if _with(order.money, of_it).amount > self._limits.alone_up_to(now) or _with(
+            order.money, in_a_day
+        ).amount > self._limits.alone_in_a_day(now):
             order.ask_a_second_person()
 
     def _of_order(self, order_id: UUID) -> tuple[HeldBill | None, RefundOrder]:
@@ -453,6 +475,10 @@ class RefundDesk:
         if person is None:
             raise refusals.not_found()
         return person
+
+
+def _with(money: Money, before: Money | None) -> Money:
+    return money.plus(before) if before else money
 
 
 def _text(value: UUID | None) -> str | None:

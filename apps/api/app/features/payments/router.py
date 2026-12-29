@@ -518,6 +518,13 @@ def accept_late_money(case_id: UUID, writes: SignedInWrites) -> Any:
     )
 
 
+class GivenBeforeItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    count: int
+    total: Decimal
+
+
 class RefundItem(BaseModel):
     """`by_hand`: a person returns it in M-Pesa's own portal, by the receipt in `paid_receipt`, and
     then records the receipt of that. `provider`: M-Pesa was asked for it and answers by itself."""
@@ -546,6 +553,10 @@ class RefundItem(BaseModel):
     paid_receipt: str | None
     receipt: str | None
     steps: list[RefundStep]
+    given_before: GivenBeforeItem | None = Field(
+        description="What the one who asks gave back to this seller in the 30 days before. Show it"
+        " to whoever agrees."
+    )
 
 
 class RefundPage(ReadView):

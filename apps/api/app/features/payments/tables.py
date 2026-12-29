@@ -314,6 +314,7 @@ class RefundOrderRow(Identified, Updated, Base):
         ),
         Index(None, "payment_id"),
         Index(None, "parcel_id"),
+        Index(None, "asked_by_id", "created_at"),
         Index(
             "uq_refund_order_received_money",
             "received_money_id",
@@ -336,6 +337,7 @@ class RefundOrderRow(Identified, Updated, Base):
     payment_id: Mapped[UUID | None] = mapped_column(ForeignKey("payment.id"))
     received_money_id: Mapped[UUID | None] = mapped_column(ForeignKey("received_money.id"))
     parcel_id: Mapped[UUID | None] = mapped_column(ForeignKey("parcel.id"))
+    follows_id: Mapped[UUID | None] = mapped_column(ForeignKey("refund_order.id"))
     amount: Mapped[Decimal] = mapped_column(AMOUNT)
     currency: Mapped[str] = mapped_column(CHAR(3))
     reason: Mapped[str] = mapped_column(Text)
@@ -491,6 +493,7 @@ def order_of(row: RefundOrderRow) -> RefundOrder:
         payment_id=row.payment_id,
         received_id=row.received_money_id,
         parcel_id=row.parcel_id,
+        follows=row.follows_id,
         asked_by=row.asked_by_id,
         standing=RefundStanding(row.standing),
         decided_by=row.decided_by_id,

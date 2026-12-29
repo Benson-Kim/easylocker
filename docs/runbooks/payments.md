@@ -8,7 +8,7 @@ Design: ADR 0023, ADR 0024 and `app/features/payments/DESIGN.md`. Nothing here i
 2. Set `PAYMENT_PROVIDER=mpesa`, `MPESA_SHORTCODE`, `MPESA_CONSUMER_KEY`, `MPESA_CONSUMER_SECRET`, `MPESA_PASSKEY`, `PUBLIC_API_URL`, `PAYMENT_REPORT_SECRET` (for example from `openssl rand -hex 24`) and `PAYMENT_REPORTS_FROM` (Safaricom's published addresses, research 11 section 1.7). `MPESA_IS_LIVE=true` leaves the sandbox.
 3. M-Pesa refuses callback addresses with words such as `mpesa` or `query`. The worker says so when it starts.
 4. Register the address for payments by hand at Safaricom: `https://<host>/payment-reports/<PAYMENT_REPORT_SECRET>/transfer`, with `ResponseType` `Completed`. The one for prompts, `…/prompt`, goes out with each prompt.
-5. Ask Safaricom to switch on Pull Transactions for the PayBill. Without it nobody can check a payment by hand.
+5. Ask Safaricom to switch on Pull Transactions for the PayBill, and register it once with their "Register Pull" call (short code, `Pull`, a number of ours, a callback address). Without it nobody can check a payment by hand. The list has only money that came in, and reaches back 48 hours.
 6. The proxy must not log paths under `/payment-reports/`.
 
 Without a provider the web server starts, logs `payments.nobody_can_pay` and answers `no_provider`. The worker does not start outside development.
@@ -22,6 +22,7 @@ In development the pretend till takes no money. The last two digits of the phone
 ## When somebody complains
 
 - **"I paid and it says not paid."** Find the bill, then its rows in `payment` and `payment_event`. `checking` means that we ask M-Pesa again by ourselves, up to a day. Never mark anything paid: no route and no command can, and a message on a phone proves nothing.
+- **"I was told of a refund that I did not get", or did not expect.** Find it at `GET /finance/refunds?is_open=false`. Look its receipt up in the portal. Somebody else than the one who recorded it should look.
 - **"I paid twice."** `finance_case` has `paid_twice`, `paid_after_closing` or `paid_for_nothing` for the second payment. Finance gives it back with `POST /finance/cases/{id}/give-back`.
 - **"I typed the wrong account."** `GET /finance/received` has it, with what was typed, and with the parcel if they typed its number. Compare receipt, amount and time with what the person shows. Finance gives it to the bill with `POST /finance/received/{id}/assign`. That works only when M-Pesa's list has it and the amount is the same.
 - **Everything stays `checking`.** Look for `payment.asked_about` with `undecided`. M-Pesa is down, or the list cannot be read.
@@ -38,7 +39,7 @@ A case `unresolved` can be asked about again (`…/ask-again`). A case `paid_aft
 
 - `record`: return it in M-Pesa's portal, looking it up by `paid_receipt`. Then write down the receipt that M-Pesa made for the return with `POST /finance/refunds/{id}/returned`. Record it at once: until then a colleague could return it again.
 - If the portal cannot return a part of a payment, send the amount from our account to the number that `GET /finance/refunds/{id}/payer` shows, and to no other. Reading it leaves a record. For a payment by hand there is no whole number: ask M-Pesa's business support, and never take a number that somebody tells you.
-- `approve` and `decline`: above KES 1,000 somebody else than the one who asked.
+- `approve` and `decline`: above KES 1,000 for one payment, or KES 5,000 a day for one person, somebody else than the one who asked. Look at `given_before` first: what that person gave back to this seller in 30 days.
 - No steps: M-Pesa is returning it. After an hour of silence `record` appears. Look in the portal first: when it was reversed there, record that receipt.
 
 `MPESA_INITIATOR` and `MPESA_SECURITY_CREDENTIAL` let M-Pesa return whole payments by itself. The initiator needs the role for reversals and nothing more. Without them everything is returned by hand. Before you switch it on, reverse one small payment of your own, and look at what the result says.

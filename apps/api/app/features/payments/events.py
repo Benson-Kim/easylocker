@@ -12,6 +12,10 @@ SWEEP_DUE = Topic("payments.sweep_due")
 REFUND_DUE = Topic("payments.refund_due")
 """Money has to go back through the provider. The subject is the refund's own payment."""
 
+REFUNDED = Topic("payments.refunded")
+"""Money went back. For the seller, who notices first when it should not have. The subject is the
+refund order."""
+
 FEE_SETTLED = Topic("payments.fee_settled")
 """The provider confirmed the money for a bill. One message for each parcel on it, which is the
 subject."""

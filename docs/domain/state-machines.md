@@ -311,11 +311,12 @@ Who wanted money to go back and who agreed (`refund_order`, ADR 0025). The refun
 | From | Trigger | To |
 |---|---|---|
 | — | A paid parcel was cancelled before it travelled | `DUE` |
-| — | Finance asks, up to `payment.refund_alone_up_to` of one payment | `DUE` |
+| — | Finance asks, up to `payment.refund_alone_up_to` of one payment and `payment.refund_alone_in_a_day` for this person | `DUE` |
 | — | Finance asks for more | `WAITS_FOR_SECOND` |
 | `WAITS_FOR_SECOND` | Another person of finance agrees | `DUE` |
 | `WAITS_FOR_SECOND` | One of finance declines, or whoever asked takes it back | `DECLINED` |
 | `DUE`, by M-Pesa | M-Pesa's result says that it went | `DONE` |
-| `DUE`, by M-Pesa | M-Pesa refuses | `FAILED`, and a new one by hand is `DUE` |
+| `DUE`, by M-Pesa | M-Pesa could not be reached, the first time | `FAILED`, and a new one by M-Pesa is `DUE` an hour later |
+| `DUE`, by M-Pesa | M-Pesa refuses, or could not be reached again | `FAILED`, and a new one by hand is `DUE` |
 | `DUE`, by M-Pesa | No result for an hour | stays `DUE`; a person may record the receipt they find in the portal. After `payment.unknown_deadline_hours` it is a finance case |
 | `DUE`, by hand | Finance records the receipt of the return | `DONE` |

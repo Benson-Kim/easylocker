@@ -114,6 +114,24 @@ class ListUnavailable(Exception):
     """The list could not be read to its end, which says nothing about what is in it."""
 
 
+@dataclass(frozen=True)
+class RefundNotice:
+    """For the seller. It is also how a wrong refund is noticed. `parcel_ends_in` has the last five
+    digits of each parcel it was for, and `phone_ends_in` two, or nothing for a payment by hand."""
+
+    refund_id: UUID
+    seller_id: UUID
+    amount: Decimal
+    currency: str
+    parcel_ends_in: tuple[str, ...]
+    phone_ends_in: str | None
+    returned_at: datetime
+
+
+class SellerMoneyNotices(Protocol):
+    def refunded(self, notice: RefundNotice, *, message_id: UUID, timeout: timedelta) -> None: ...
+
+
 class UnreadableReport(Exception):
     """A callback that is not in the form the provider documents."""
 
@@ -296,6 +314,10 @@ class RefundOrders(Protocol):
     def alone(self, payment_id: UUID | None, received_id: UUID | None) -> Money | None:
         """What people have sent back of this so far without a second person."""
 
+    def alone_since(self, person_id: UUID, moment: datetime) -> Money | None:
+        """What this person sent back since then without a second person. Nobody else can ask in
+        their name until the transaction ends, so that two at once do not both fit."""
+
     def for_parcel(self, parcel_id: UUID) -> Money | None:
         """What went back for this parcel, or is about to."""
 
@@ -309,8 +331,12 @@ class ParcelStandings(Protocol):
 
 
 class RefundLimits(Protocol):
+    """What one person of finance may send back without a second."""
+
     def alone_up_to(self, moment: datetime) -> Decimal:
-        """What one person of finance may send back without a second."""
+        """Of one payment."""
+
+    def alone_in_a_day(self, moment: datetime) -> Decimal: ...
 
 
 @dataclass(frozen=True)

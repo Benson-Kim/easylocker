@@ -7,7 +7,7 @@ from itertools import pairwise
 from uuid import UUID
 
 from sqlalchemy import ColumnElement, and_, exists, func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from app.features.parcels.queries import (
     UnpaidParcel,
@@ -24,6 +24,7 @@ from app.features.payments.domain.provider import Because
 from app.features.payments.domain.refund import RefundReason, RefundStanding, RefundWay
 from app.features.payments.domain.terms import Direction, PaymentMethod, SubjectKind
 from app.features.payments.policy import PaymentPolicy
+from app.features.payments.ports import RefundNotice
 from app.features.payments.tables import (
     FeeBillLineRow,
     FeeBillRow,
@@ -46,6 +47,9 @@ from easylocker_rules import parse_tracking_number
 EVERYONE = Scope.all_organisations()
 LIST_REACHES_BACK = timedelta(hours=47)
 GAPS_LOOKED_FOR = 1000
+PARCEL_DIGITS = 5
+BEFORE = timedelta(days=30)
+"""How far back whoever agrees to a refund sees what the other one gave back."""
 SETTLED_WITHIN = timedelta(days=1)
 """How long finance has for a refund before it is late."""
 OVERDUE = timedelta(minutes=2)
@@ -405,6 +409,15 @@ class RefundStep(str, Enum):
 
 
 @dataclass(frozen=True)
+class GivenBefore:
+    """What the same person gave back to the same seller in the 30 days before, however it was
+    agreed. Somebody who shares money with a seller shows here."""
+
+    count: int
+    total: Decimal
+
+
+@dataclass(frozen=True)
 class RefundCard:
     """`paid_receipt` is what to look for in the portal, and `receipt` what the refund got."""
 
@@ -430,6 +443,7 @@ class RefundCard:
     paid_receipt: str | None = field(repr=False)
     receipt: str | None = field(repr=False)
     steps: list[RefundStep]
+    given_before: GivenBefore | None
 
 
 @dataclass(frozen=True)
@@ -486,6 +500,7 @@ class FinanceQueries:
         money = self._received([o.received_money_id for o in orders if o.received_money_id])
         parcels = [order.parcel_id for order in orders if order.parcel_id]
         numbers = parcel_labels(self._session, EVERYONE, parcels)
+        before = self._given_before([order.id for order in orders])
         cards = []
         for order in orders:
             original = payments.get(order.payment_id) if order.payment_id else None
@@ -518,9 +533,40 @@ class FinanceQueries:
                     paid_receipt=_receipt_of(original, came),
                     receipt=order.receipt,
                     steps=_refund_steps(order, sent.get(order.id), self._now),
+                    given_before=_before(order, before),
                 )
             )
         return Page(cards, page.next_cursor)
+
+    def _given_before(self, order_ids: Collection[UUID]) -> Mapping[UUID, GivenBefore]:
+        """Counted for those that a person asked for and that go to a known seller."""
+        this, other = aliased(RefundOrderRow), aliased(RefundOrderRow)
+        its, others = aliased(PaymentRow), aliased(PaymentRow)
+        statement = (
+            select(this.id, func.count(), func.sum(other.amount))
+            .join(its, its.id == this.payment_id)
+            .join(
+                other,
+                and_(
+                    other.asked_by_id == this.asked_by_id,
+                    other.id != this.id,
+                    other.standing.in_(["due", "done"]),
+                    other.created_at <= this.created_at,
+                    other.created_at > this.created_at - BEFORE,
+                ),
+            )
+            .join(
+                others,
+                and_(others.id == other.payment_id, others.organisation_id == its.organisation_id),
+            )
+            .where(this.id.in_(order_ids))
+            .group_by(this.id)
+        )
+        scoped = within(within(statement, its, EVERYONE), others, EVERYONE)
+        return {
+            order_id: GivenBefore(count, total)
+            for order_id, count, total in self._session.execute(scoped)
+        }
 
     def payer_of(self, actor: Actor, order_id: UUID) -> PayerCard:
         """The number that a prompt went to. Of money by hand M-Pesa shows us only a part."""
@@ -679,6 +725,12 @@ def _is_nobodys() -> ColumnElement[bool]:
     return and_(row.payment_id.is_(None), row.ended_at.is_(None), ~exists(going_back))
 
 
+def _before(order: RefundOrderRow, known: Mapping[UUID, GivenBefore]) -> GivenBefore | None:
+    if order.asked_by_id is None or order.payment_id is None:
+        return None
+    return known.get(order.id, GivenBefore(0, Decimal(0)))
+
+
 def _receipt_of(payment: PaymentRow | None, money: ReceivedMoneyRow | None) -> str | None:
     if payment is not None:
         return payment.confirmed_receipt or payment.reported_receipt
@@ -695,3 +747,29 @@ def _refund_steps(
     is_by_hand = order.way == RefundWay.BY_HAND.value
     is_silent = sent is not None and has_gone_silent(payment_of(sent), now)
     return [RefundStep.RECORD] if is_by_hand or is_silent else []
+
+
+def refund_notice(session: Session, order_id: UUID) -> RefundNotice | None:
+    """None when it has not gone back, or when nobody knows whose the money was."""
+    order = session.get(RefundOrderRow, order_id)
+    if order is None or order.payment_id is None or order.ended_at is None or not order.receipt:
+        return None
+    row, line = PaymentRow, FeeBillLineRow
+    wanted = within(select(row).where(row.id == order.payment_id), row, EVERYONE)
+    paid = session.scalars(wanted).one()
+    on_bill = select(line.parcel_id).where(line.fee_bill_id == paid.subject_id)
+    parcels = (
+        [order.parcel_id]
+        if order.parcel_id
+        else session.scalars(within(on_bill, line, EVERYONE)).all()
+    )
+    labels = parcel_labels(session, EVERYONE, parcels)
+    return RefundNotice(
+        order.id,
+        paid.organisation_id,
+        order.amount,
+        order.currency,
+        tuple(sorted(label.tracking_number[-PARCEL_DIGITS:] for label in labels.values())),
+        paid.payer_phone[-2:] if paid.payer_phone else None,
+        order.ended_at,
+    )

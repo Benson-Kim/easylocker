@@ -3,14 +3,17 @@ from datetime import datetime, timedelta
 from uuid import UUID
 
 from app.features.parcels.events import PARCEL_CANCELLED
+from app.features.payments.adapters.notices import money_notices_from_settings
 from app.features.payments.events import (
     FEE_SETTLED,
     PROMPT_DUE,
     QUERY_DUE,
     REFUND_DUE,
+    REFUNDED,
     SWEEP_DUE,
 )
-from app.features.payments.ports import PaymentProvider
+from app.features.payments.ports import PaymentProvider, SellerMoneyNotices
+from app.features.payments.queries import refund_notice
 from app.features.payments.wiring import (
     ConfirmFee,
     ask_provider,
@@ -28,7 +31,9 @@ PROMPTS_TRIED_FOR = timedelta(minutes=5)
 
 
 def payment_consumers(
-    provider: Callable[[], PaymentProvider], confirm: ConfirmFee
+    provider: Callable[[], PaymentProvider],
+    confirm: ConfirmFee,
+    notices: Callable[[], SellerMoneyNotices] = money_notices_from_settings,
 ) -> list[Consumer]:
     def prompt(message: Message, work: Work) -> None:
         send_prompt(work, provider(), _subject(message))
@@ -51,6 +56,13 @@ def payment_consumers(
     def sweep(message: Message, work: Work) -> None:
         since = datetime.fromisoformat(message.payload["since"])
         sweep_list(work, provider(), _subject(message), since)
+
+    def refunded(message: Message, work: Work) -> None:
+        sender = notices()
+        with work.unit_of_work() as uow:
+            notice = refund_notice(uow.session, _subject(message))
+        if notice is not None:
+            sender.refunded(notice, message_id=message.id, timeout=work.time_left())
 
     return [
         Consumer(
@@ -85,6 +97,13 @@ def payment_consumers(
             lane=Lane.PAYMENT,
             timeout=FOR_ONE_PAYMENT,
             prepare=provider,
+        ),
+        Consumer(
+            "payments.tell_refunded",
+            (REFUNDED,),
+            refunded,
+            lane=Lane.MESSAGE,
+            prepare=notices,
         ),
         Consumer("payments.fee_settled", (FEE_SETTLED,), settled, prepare=provider),
         Consumer("payments.refund_cancelled", (PARCEL_CANCELLED,), cancelled, prepare=provider),
