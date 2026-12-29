@@ -15,11 +15,13 @@ import {
   Words,
 } from "../ui/basics";
 import { Field, Result, Say, sayIn, Screen } from "../ui/field";
-import { CallSupport, inGroups, Quote } from "../ui/parts";
+import { CallSupport, inGroups, Quote, WhatItMeans } from "../ui/parts";
 import { space } from "../theme/tokens";
 import { ThingPicture } from "../ui/things";
 import type { JobParcel } from "../work/ports";
 import { inBagsOfFlour, mustMeasure, type Thing, THINGS } from "../work/sizes";
+import { lookOf } from "../ui/answers";
+import type { RecordState } from "../work/recordState";
 
 export function ToCollect(props: {
   readonly parcels: readonly JobParcel[];
@@ -333,13 +335,13 @@ export function Collected(props: {
     readonly by: string | null;
   };
   readonly at: string;
-  readonly isSent: boolean;
+  readonly answer: RecordState;
   readonly isReturn?: boolean;
   readonly onNext: () => void;
   readonly onDone: () => void;
 }) {
   const { t } = useText();
-  const { parcel, isSent } = props;
+  const { parcel } = props;
   if (props.isReturn) {
     return (
       <Screen
@@ -347,13 +349,12 @@ export function Collected(props: {
         footer={<Button label={t("done")} onPress={props.onDone} />}
       >
         <Result
-          tone={isSent ? "done" : "attention"}
-          icon={isSent ? "right" : "upload"}
+          {...lookOf(props.answer)}
           title={t("return.done")}
           line={props.at}
-          isSaved={isSent ? "SENT" : "WAITING"}
+          answer={props.answer}
         />
-        <Words>{t(isSent ? "given.done" : "given.proof")}</Words>
+        <WhatItMeans answer={props.answer} done="given.done" saved="given.proof" />
       </Screen>
     );
   }
@@ -369,11 +370,10 @@ export function Collected(props: {
       }
     >
       <Result
-        tone={isSent ? "done" : "attention"}
-        icon={isSent ? "right" : "upload"}
+        {...lookOf(props.answer)}
         title={t("collect.youHaveIt")}
         line={props.at}
-        isSaved={isSent ? "SENT" : "WAITING"}
+        answer={props.answer}
       />
       <Card>
         <Facts

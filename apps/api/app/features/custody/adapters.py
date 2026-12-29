@@ -406,6 +406,7 @@ class SqlChain:
                 resolver_user_id=link.resolver_id,
                 correction_id=link.correction_id,
                 taken_by=link.taken_by,
+                id_seen=link.id_seen,
                 created_at=link.recorded_at,
             )
         )

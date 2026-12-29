@@ -80,6 +80,14 @@ export const shopHandOffs = {
   ),
   "take.done.one": m("You have {n} parcel", "Una kifurushi {n}"),
   "take.done.other": m("You have {n} parcels", "Una vifurushi {n}"),
+  "take.saved.SHOP": m(
+    "This phone recorded that they are at this shop. Our system has not settled it yet.",
+    "Simu hii imerekodi kwamba viko katika duka hili. Mfumo wetu bado haujakamilisha.",
+  ),
+  "take.saved.RIDER": m(
+    "This phone recorded that they are with you. Our system has not settled it yet.",
+    "Simu hii imerekodi kwamba viko nawe. Mfumo wetu bado haujakamilisha.",
+  ),
   "take.done.SHOP": m(
     "On record they are at this shop now. Something wrong with one? Call support.",
     "Kwenye rekodi sasa viko katika duka hili. Kuna tatizo na kimoja? Piga simu ya huduma.",

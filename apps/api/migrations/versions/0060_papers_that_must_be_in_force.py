@@ -1,7 +1,7 @@
 """The papers of places, carriers and riders
 
 Revision ID: 0060
-Revises: 0044
+Revises: 0045
 """
 
 import sqlalchemy as sa
@@ -11,7 +11,7 @@ from sqlalchemy.dialects import postgresql
 from app.shared.table_access import allow_insert_update
 
 revision = "0060"
-down_revision = "0044"
+down_revision = "0045"
 branch_labels = None
 depends_on = None
 

@@ -4,11 +4,13 @@ import type { PlainKey } from "../i18n/translate";
 import { useText } from "../i18n/translate";
 import { Button, Card, Check, Notice, Points, Row, Tag, Words } from "../ui/basics";
 import { Result, Screen } from "../ui/field";
-import { CallSupport, inGroups, useWhen } from "../ui/parts";
+import { CallSupport, inGroups, useWhen, WhatItMeans } from "../ui/parts";
 import { Square } from "../ui/square";
 import type { KnownParcel } from "../server/fetchCodes";
 import { MOST_ON_A_TICKET } from "../work/ticket";
 import { ending } from "./handover";
+import { lookOf } from "../ui/answers";
+import type { RecordState } from "../work/recordState";
 
 /** Who holds this phone. The other side of every hand-off here is the other one. */
 export type Side = "RIDER" | "SHOP";
@@ -133,22 +135,25 @@ export function TookThem(props: {
   readonly from: string;
   readonly parcels: readonly KnownParcel[];
   readonly square: string;
-  readonly isSent: boolean;
+  readonly answer: RecordState;
   readonly footer: ReactNode;
   readonly children?: ReactNode;
 }) {
   const { t, count } = useText();
-  const { parcels, isSent } = props;
+  const { parcels } = props;
   return (
     <Screen title={t("take.title")} footer={props.footer}>
       <Result
-        tone={isSent ? "done" : "attention"}
-        icon={isSent ? "right" : "upload"}
+        {...lookOf(props.answer)}
         title={count("take.done", parcels.length)}
         line={t("take.from", { name: props.from })}
-        isSaved={isSent ? "SENT" : "WAITING"}
+        answer={props.answer}
       />
-      <Words>{t(`take.done.${props.side}`)}</Words>
+      <WhatItMeans
+        answer={props.answer}
+        done={`take.done.${props.side}`}
+        saved={`take.saved.${props.side}`}
+      />
       {props.children}
       <Card title={t("take.show")}>
         <Square text={props.square} label={t("take.show")} />
@@ -291,7 +296,7 @@ export function PassedOn(props: {
   readonly atMs: number;
   /** The other phone showed its square. It says that they have it, and the server still decides. */
   readonly isSaidByBoth: boolean;
-  readonly isSent: boolean;
+  readonly answer: RecordState;
   readonly onDone: () => void;
 }) {
   const { t, count } = useText();
@@ -307,7 +312,7 @@ export function PassedOn(props: {
         icon={isSaidByBoth ? "swap" : "question"}
         title={isSaidByBoth ? t("pass.given", { name: to }) : t("pass.given.open")}
         line={t("pass.given.line", { n: props.given, time: when(props.atMs) })}
-        isSaved={props.isSent ? "SENT" : "WAITING"}
+        answer={props.answer}
       />
       <Words>{isSaidByBoth ? t("pass.given.both") : t("pass.given.open.line", { name: to })}</Words>
       {props.left > 0 && (

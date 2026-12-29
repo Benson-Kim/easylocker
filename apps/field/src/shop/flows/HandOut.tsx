@@ -5,7 +5,7 @@ import { Proof } from "../../app/flows/Proof";
 import { Scan } from "../../app/flows/Scan";
 import { SellerClock } from "../../app/flows/SellerClock";
 import { Loading } from "../../app/flows/Small";
-import { useFeel, useKey, useOnline, useStatus } from "../../app/useWork";
+import { useFeel, useKey, useOnline, useAnswer } from "../../app/useWork";
 import { useText } from "../../i18n/translate";
 import {
   type Delivery,
@@ -68,6 +68,8 @@ type Step =
   | { readonly at: "SCAN_BACK"; readonly what: ShopProblem }
   | { readonly at: "PROBLEM"; readonly isBack: boolean; readonly reference: string | null };
 
+/** Said only where somebody else could have been chosen by name on the same page. */
+const THE_BUYER: TakenBy = { who: "RECIPIENT", named_since_ms: null, id_seen: null };
 const UNKNOWN = { state: "UNKNOWN" } as const;
 const ANSWER_POLL_MS = 30_000;
 /** After this long another parcel can lie on the counter, and it is scanned again. */
@@ -81,7 +83,7 @@ export function HandOut(props: { readonly parcelId: string; readonly scannedAt?:
   const feel = useFeel();
   const view = useCounter();
   const isOnline = useOnline();
-  const { pendingCount } = useStatus();
+  const answer = useAnswer([parcelId]);
   const claim = useKey();
   const refusal = useKey();
   const putBack = useKey();
@@ -153,7 +155,6 @@ export function HandOut(props: { readonly parcelId: string; readonly scannedAt?:
 
   if (step.at === "WRONG" || step.at === "SCAN_BACK" || step.at === "PROBLEM") return problem();
   if (custody && release?.isProven && !isBack) {
-    const isSent = release.recordState !== "WAITING";
     const gave = () =>
       save(async () => {
         await desk.gave(parcelId);
@@ -171,7 +172,7 @@ export function HandOut(props: { readonly parcelId: string; readonly scannedAt?:
           delivery={delivery}
           takenAtMs={custody.takenAtMs}
           gaveAtMs={release.gaveAtMs}
-          isSent={isSent}
+          answer={release.recordState}
           onNext={go.home}
           onProblem={() => setStep({ at: "WRONG" })}
         >
@@ -198,14 +199,14 @@ export function HandOut(props: { readonly parcelId: string; readonly scannedAt?:
       <GiveIt
         delivery={delivery}
         atMs={release.atMs}
-        isSent={isSent}
+        answer={release.recordState}
         onGave={gave}
         onStillHere={still}
       />
     );
   }
   if (step.at === "GOES_BACK") {
-    return <GoesBack number={delivery.number} isSent={pendingCount === 0} onNext={go.home} />;
+    return <GoesBack number={delivery.number} answer={answer} onNext={go.home} />;
   }
   if (step.at === "GIVE" || !view.isRead) return <Loading title={t("door.title")} />;
 
@@ -280,7 +281,10 @@ export function HandOut(props: { readonly parcelId: string; readonly scannedAt?:
           delivery={delivery}
           isSealed={detail?.isSealed ?? null}
           mustPay={isPayingStill}
-          onNext={() => setStep(afterLook())}
+          onNext={() => {
+            if (takenBy === null && detail?.named) setTakenBy(THE_BUYER);
+            setStep(afterLook());
+          }}
           onNotOrdered={() => setStep({ at: "REFUSE" })}
           onDamaged={() => setStep({ at: "REFUSE" })}
           onBack={() => setStep({ at: "FETCH" })}
@@ -323,8 +327,12 @@ export function HandOut(props: { readonly parcelId: string; readonly scannedAt?:
         <SomeoneCollects
           named={detail?.named}
           saidAtMs={!isOnline && view.details?.state === "OK" ? view.details.asOfMs : null}
-          onNamed={({ sinceMs }) => comes({ who: "NAMED", named_since_ms: sinceMs }, step.from)}
-          onHasCode={() => comes({ who: "OTHER", named_since_ms: null }, step.from)}
+          onNamed={({ sinceMs }, seen) =>
+            comes({ who: "NAMED", named_since_ms: sinceMs, id_seen: seen }, step.from)
+          }
+          onOther={(seen) =>
+            comes({ who: "OTHER", named_since_ms: null, id_seen: seen }, step.from)
+          }
           onNoCode={() => setStep({ at: "NO_CODE", state: "READY" })}
           onBack={() => setStep({ at: step.from })}
         />
@@ -448,7 +456,7 @@ export function HandOut(props: { readonly parcelId: string; readonly scannedAt?:
           number={delivery.number}
           isBack={step.isBack}
           reference={step.reference}
-          isSent={pendingCount === 0}
+          answer={answer}
           onNext={go.home}
         />
       );

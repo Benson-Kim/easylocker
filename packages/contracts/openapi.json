@@ -13028,6 +13028,18 @@
           "how": {
             "$ref": "#/components/schemas/GivenOutHow"
           },
+          "id_seen": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether they showed an ID. Empty when nobody was asked, which is not a no.",
+            "title": "Id Seen"
+          },
           "parcel_id": {
             "format": "uuid",
             "title": "Parcel Id",
@@ -13042,6 +13054,7 @@
             "anyOf": [
               {
                 "enum": [
+                  "RECIPIENT",
                   "NAMED",
                   "OTHER"
                 ],
@@ -13051,7 +13064,7 @@
                 "type": "null"
               }
             ],
-            "description": "Who collected it. `NAMED` is whom the recipient let collect. Empty when nobody was asked: that is no answer, and not the recipient by itself.",
+            "description": "Who collected it, as the staff said. `NAMED` is whom the recipient let collect. Staff are asked only when somebody was named, so this is often empty. Empty is no answer: do not read it as the recipient.",
             "title": "Taken By"
           },
           "to_kind": {
@@ -13075,7 +13088,8 @@
           "how",
           "clock_in_doubt",
           "correction_id",
-          "taken_by"
+          "taken_by",
+          "id_seen"
         ],
         "title": "ReceiptView",
         "type": "object"

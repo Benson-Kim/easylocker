@@ -4,7 +4,7 @@ import { View } from "react-native";
 import type { FieldStatus } from "../offline/statusFeed";
 import type { PlainKey } from "../i18n/translate";
 import { useText } from "../i18n/translate";
-import { space, type Tone } from "../theme/tokens";
+import { space } from "../theme/tokens";
 import {
   Button,
   Card,
@@ -18,13 +18,12 @@ import {
   Words,
 } from "../ui/basics";
 import { CountCard, Field, Result, Screen } from "../ui/field";
-import type { IconName } from "../ui/icons";
+import { stateLooks } from "../ui/answers";
 import { AsOfTime, CallSupport, useWhen } from "../ui/parts";
 import { Shell } from "../ui/shell";
 import type { HandInAnswer } from "../server/handInLeft";
 import type { RecordLine } from "../work/parcelBook";
 import type { Told } from "../work/ports";
-import type { RecordState } from "../work/recordState";
 import { ending } from "./handover";
 import { PhoneNumberOfDevice } from "./start";
 
@@ -49,16 +48,6 @@ const kindWords: Readonly<Record<string, PlainKey>> = {
   MANUAL: "kind.MANUAL",
 };
 const kindOf = ({ event }: RecordLine): PlainKey => kindWords[event.kind] ?? "kind.OTHER";
-
-export const stateLooks: Readonly<
-  Record<RecordState, { tone: Tone; icon: IconName; label: PlainKey }>
-> = {
-  WAITING: { tone: "attention", icon: "upload", label: "record.waiting" },
-  SENT: { tone: "sent", icon: "tick", label: "record.sent" },
-  CONFIRMED: { tone: "done", icon: "right", label: "record.confirmed" },
-  UNCONFIRMED: { tone: "unknown", icon: "question", label: "record.unconfirmed" },
-  REFUSED: { tone: "failed", icon: "wrong", label: "record.refused" },
-};
 
 const HOUR = 3_600_000;
 const OLD_MS = 12 * HOUR;

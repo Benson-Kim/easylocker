@@ -50,6 +50,17 @@ export interface Book {
   readonly refused: readonly Custody[];
   /** Given with a code, and the rider said so. */
   readonly given: readonly Custody[];
+  /** What became of the last record about each parcel, whatever it was about. */
+  readonly answers: ReadonlyMap<string, RecordState>;
+}
+
+interface LastRecord {
+  readonly parcelId: string;
+  readonly sequence: number;
+  readonly log?: string;
+  readonly kind: string;
+  /** Nobody else has to say the same: a code was used, or this phone's side took it. */
+  readonly standsAlone: boolean;
 }
 
 interface Cursor {
@@ -85,7 +96,9 @@ export class ParcelBook {
       );
       for (const { parcelId, release } of all) {
         const isOver = release?.recordState === "CONFIRMED" && release.atMs < newestMs - KEPT_MS;
-        if (isOver) await tx.delete("app_custody", parcelId);
+        if (!isOver) continue;
+        await tx.delete("app_custody", parcelId);
+        await tx.delete("app_last", parcelId);
       }
       const open = all.filter(({ release }) => release === null);
       const refused = all.filter(({ release }) => release?.recordState === "REFUSED");
@@ -110,6 +123,7 @@ export class ParcelBook {
         stillHere,
         refused,
         given: all.filter(({ release }) => release?.isProven && release.gaveAtMs !== null),
+        answers: await this.answers(tx),
       };
     });
   }
@@ -177,16 +191,21 @@ export class ParcelBook {
 
   private async follow(tx: RecordTransaction, event: DeviceEvent): Promise<void> {
     const { payload, sequence, occurred_at_ms: atMs, kind } = event;
+    if (typeof payload["parcel_id"] !== "string") return;
     const parcelId = idOf(payload);
     const known = await readIn<Custody>(tx, "app_custody", parcelId);
     const save = (custody: Custody) =>
       tx.put("app_custody", parcelId, JSON.stringify(custody satisfies Custody));
     const from = payload["from_holder"] as unknown as HolderRef;
     const to = payload["to_holder"] as unknown as HolderRef;
+    const isTaken = this.isMe(to);
+    const standsAlone = isTaken || (payload["grant_id"] ?? null) !== null;
+    const last: LastRecord = { parcelId, sequence, kind, standsAlone };
+    await tx.put("app_last", parcelId, JSON.stringify(last));
     if (kind === "ATTEMPT_FAILED" || kind === "RECIPIENT_REFUSED") {
       const reason = kind === "RECIPIENT_REFUSED" ? "REFUSED" : String(payload["reason"]);
       if (known) await save({ ...known, lastTry: { atMs, reason } });
-    } else if (this.isMe(to)) {
+    } else if (isTaken) {
       await save({
         parcelId,
         takenAtMs: atMs,
@@ -219,21 +238,21 @@ export class ParcelBook {
     }
   }
 
+  private async answers(tx: RecordTransaction): Promise<ReadonlyMap<string, RecordState>> {
+    const states = await this.states(tx);
+    const last = await allIn<LastRecord>(tx, "app_last");
+    return new Map(
+      await Promise.all(
+        last.map(
+          async ({ parcelId, sequence, log, kind, standsAlone }) =>
+            [parcelId, await states(sequence, log, kind, standsAlone)] as const,
+        ),
+      ),
+    );
+  }
+
   private async judged(tx: RecordTransaction, custody: Custody): Promise<Custody> {
-    const { acknowledgedThrough } = await readStanding(tx);
-    const left = await readLeftLogs(tx);
-    const stateOf = async (
-      sequence: number,
-      log: string | undefined,
-      kind: string,
-      isProven: boolean,
-    ) => {
-      const outcome = await readIn<Outcome>(tx, "app_outcomes", outcomeKey(sequence, log));
-      const event = { kind, payload: { grant_id: isProven ? "proven" : null } };
-      const old = left.find(({ deviceId }) => deviceId === log);
-      const through = log === undefined ? acknowledgedThrough : (old?.acknowledgedThrough ?? 0);
-      return recordState(event as unknown as DeviceEvent, sequence <= through, outcome);
-    };
+    const stateOf = await this.states(tx);
     const takeState = await stateOf(custody.takeSequence, custody.takeLog, "COLLECT", true);
     const { release } = custody;
     if (release === null) return { ...custody, takeState };
@@ -242,6 +261,18 @@ export class ParcelBook {
       ...custody,
       takeState,
       release: { ...release, recordState: await stateOf(sequence, log, kind, isProven) },
+    };
+  }
+
+  private async states(tx: RecordTransaction) {
+    const { acknowledgedThrough } = await readStanding(tx);
+    const left = await readLeftLogs(tx);
+    return async (sequence: number, log: string | undefined, kind: string, isProven: boolean) => {
+      const outcome = await readIn<Outcome>(tx, "app_outcomes", outcomeKey(sequence, log));
+      const event = { kind, payload: { grant_id: isProven ? "proven" : null } };
+      const old = left.find(({ deviceId }) => deviceId === log);
+      const through = log === undefined ? acknowledgedThrough : (old?.acknowledgedThrough ?? 0);
+      return recordState(event as unknown as DeviceEvent, sequence <= through, outcome);
     };
   }
 }
@@ -262,6 +293,10 @@ async function turnPage(tx: RecordTransaction, log: string): Promise<void> {
       release: release && { ...release, log: release.log ?? log },
     };
     await tx.put("app_custody", custody.parcelId, JSON.stringify(next));
+  }
+  for (const last of await allIn<LastRecord>(tx, "app_last")) {
+    const kept: LastRecord = { ...last, log: last.log ?? log };
+    await tx.put("app_last", last.parcelId, JSON.stringify(kept));
   }
   for (const outcome of await allIn<Outcome>(tx, "app_outcomes")) {
     if (outcome.log !== undefined) continue;

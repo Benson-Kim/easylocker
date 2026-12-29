@@ -23,3 +23,4 @@
 | [0019](0019-points-before-lockers.md) | Launch: staffed points first, lockers wait for an anchor customer |
 | [0020](0020-two-sms-providers.md) | SMS through Africa's Talking first and Infobip second |
 | [0021](0021-positions-beside-the-signed-record.md) | Exact positions lie beside the signed record and are deleted after 90 days |
+| [0024](0024-who-collected-is-said-only-when-asked.md) | Who collected a parcel is on record only where the staff were asked |

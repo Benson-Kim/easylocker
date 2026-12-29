@@ -22,7 +22,7 @@ from app.shared.schema_revision import REQUIRED_REVISION, SchemaState, schema_st
 from app.shared.settings import Settings
 
 MOMENT = datetime(2030, 3, 4, tzinfo=timezone.utc)
-RESERVED: set[int] = set(range(45, 60))
+RESERVED: set[int] = set(range(46, 60))
 """Numbers another branch has taken and not merged yet."""
 
 

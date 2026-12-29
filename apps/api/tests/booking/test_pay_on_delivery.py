@@ -168,7 +168,8 @@ def test_cod_never_creates_payment(counter, query) -> None:
     done(counter.answer(counter.book(), "confirm"))
 
     assert not any("delivery" in kind.value or "cod" in kind.value for kind in PaymentKind)
-    assert not any("payment" in table for table in metadata.tables)
+    paid_by_us = {"claim_payment"}
+    assert not {table for table in metadata.tables if "payment" in table} - paid_by_us
     columns = {column.name for column in metadata.tables["cod_record"].columns}
     assert not {name for name in columns if "balance" in name or "received" in name}
     assert query("SELECT count(*) FROM outbox WHERE lane = 'payment'") == [(0,)]

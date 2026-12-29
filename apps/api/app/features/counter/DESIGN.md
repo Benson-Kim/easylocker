@@ -44,7 +44,11 @@ A report freezes nothing and proves nothing. The buyer's own refusal, before the
 
 ## Who took it
 
-When the staff say that somebody else than the buyer collects, the hand-over says so in `taken_by`: `NAMED` with the moment since when, or `OTHER`. It never holds the name. The right code is what opens the parcel in each case, and nobody is refused for a name: people have married names, short names and no ID with them. The buyer gets an SMS. It names the person only when the moment is that of the name in force, because a shop without network may have read an earlier one.
+When the staff were asked who collects, the hand-over says so in `taken_by`: `RECIPIENT`, `NAMED` with the moment since when, or `OTHER`. It never holds the name. `id_seen` says whether they saw an ID, and nothing else about it. Both are empty when nobody was asked: most parcels go to their buyer, and a question that is asked each time is answered without looking.
+
+The shop is not asked for an ID because a parcel is worth much. That question alone would tell everybody at the counter which parcels to steal, and the list does not show a value for the same reason.
+
+The right code is what opens the parcel in each case, and nobody is refused for a name: people have married names, short names and no ID with them. The buyer gets an SMS. It names the person only when the moment is that of the name in force, because a shop without network may have read an earlier one.
 
 ## Left for later
 

@@ -2,12 +2,13 @@
 // @vitest-environment-options { "settings": { "fetch": { "disableSameOriginPolicy": true } } }
 import { afterEach, expect, test, vi } from "vitest";
 
-import { cleanup, onScreen } from "../preview/onScreen";
+import { cleanup, onScreen, squareOn } from "../preview/onScreen";
 import { sampleWorld } from "../preview/sample/world";
 import { MemoryDisk } from "./offline/testing/memoryStore";
 import { TestPhone } from "./offline/testing/phone";
 import { NO_CIRCUMSTANCES } from "./offline/wire/payloads";
 import { servicesFor } from "./app/services";
+import { AppRecords } from "./work/appRecords";
 import { notYetAvailable } from "./work/notYetAvailable";
 
 vi.mock("@noble/curves/ed25519.js", () => import("./offline/testing/nativeEd25519"));
@@ -49,6 +50,7 @@ const fresh = { bytes: (length: number) => crypto.getRandomValues(new Uint8Array
 
 /** A phone that nobody has used, on the clock of the server. */
 async function newPhone() {
+  await step("morning");
   const world = await sampleWorld({ server: notYetAvailable });
   const device = new TestPhone(new MemoryDisk(), fresh as never);
   const sameTime = async () => {
@@ -79,7 +81,7 @@ async function newPhone() {
     world.phone.setOnline(now);
   };
 
-  return { world, device, environment, pass, setOnline };
+  return { world, device, environment, pass, sameTime, setOnline };
 }
 
 type NewPhone = Awaited<ReturnType<typeof newPhone>>;
@@ -96,7 +98,7 @@ async function signIn({ world, environment }: NewPhone, phone: string) {
 
 async function newRider() {
   const fresh = await newPhone();
-  const { world, environment, pass, setOnline } = fresh;
+  const { world, environment } = fresh;
   const app = await signIn(fresh, (await step<{ phone: string }>("phone")).phone);
   await app.press("Use this phone");
   await app.press("Next");
@@ -105,8 +107,11 @@ async function newRider() {
   await app.see("You are holding nothing");
   cleanup();
 
-  const take = async () => {
-    const ready = await step<{ parcel: string; hub: string; rider: string }>("ready");
+  const take = async () => (await takeOne()).parcel;
+  const takeOne = async () => {
+    const ready = await step<{ parcel: string; hub: string; rider: string; number: string }>(
+      "ready",
+    );
     const { start } = await servicesFor(environment, environment.address).start();
     if (start.state !== "READY") throw new Error(start.state);
     await start.core.record({
@@ -122,7 +127,7 @@ async function newRider() {
         grant_id: null,
       },
     });
-    return ready.parcel;
+    return ready;
   };
   const atTheDoor = async () => {
     const app = onScreen(world, environment);
@@ -133,7 +138,7 @@ async function newRider() {
     await app.see("of 8 minutes");
     return app;
   };
-  return { world, environment, pass, setOnline, take, atTheDoor };
+  return { ...fresh, take, takeOne, atTheDoor };
 }
 
 const seen = async (parcel: string) => (await step<Shown>("visits", { parcel })).items;
@@ -291,26 +296,39 @@ async function newShop() {
   await app.see("on duty");
   cleanup();
 
-  const takeIn = async () => {
-    const coming = await step<{ parcel: string; rider: string; number: string }>("for_shop");
+  const coming = (more: object = {}) =>
+    step<{ parcel: string; rider: string; number: string }>("for_shop", more);
+  const takeIn = async (more: object = {}, known?: Awaited<ReturnType<typeof coming>>) => {
+    const one = known ?? (await coming(more));
+    const handover = crypto.randomUUID();
     const { start } = await servicesFor(environment, environment.address).start();
     if (start.state !== "READY") throw new Error(start.state);
     await start.core.record({
       kind: "TRANSFER",
-      idempotencyKey: `took ${coming.parcel}`,
+      idempotencyKey: `took ${one.parcel}`,
       payload: {
         ...NO_CIRCUMSTANCES,
-        parcel_id: coming.parcel,
+        parcel_id: one.parcel,
         leg_id: null,
-        from_holder: { kind: "RIDER", id: coming.rider },
+        from_holder: { kind: "RIDER", id: one.rider },
         to_holder: { kind: "LOCATION", id: place },
-        handover_id: crypto.randomUUID(),
+        handover_id: handover,
         grant_id: null,
       },
     });
-    return { ...coming, core: start.core };
+    return { ...one, handover, core: start.core };
   };
-  return { world, environment, takeIn };
+  /** The app with this parcel in the hand and its buyer at the counter. */
+  const serve = async (number: string) => {
+    const app = onScreen(world, environment);
+    await app.pressTab("Parcels");
+    await vi.waitFor(() => expect(app.text()).toContain("Achieng"), { timeout: 20_000 });
+    await app.press("Scan");
+    await app.show(number);
+    await app.press("Hand it to the customer");
+    return app;
+  };
+  return { ...shopPhone, coming, takeIn, serve };
 }
 
 /** The buyer's browser, on their own page. */
@@ -318,13 +336,41 @@ const onPage = <Answer,>(parcel: string, method: "GET" | "POST", path: string, s
   step<Answer>("page", { parcel, method, path, send });
 
 /** The last text to the buyer's phone with these words. It names its parcel by the end of the number. */
-async function textAbout(parcel: string, words: RegExp): Promise<string> {
-  const { texts } = await step<{ texts: readonly string[] }>("texts");
+async function textAbout(parcel: string, words: RegExp, to = "buyer"): Promise<string> {
+  const { texts } = await step<{ texts: readonly string[] }>("texts", { to });
   const { tracking_number: number } = await step<{ tracking_number: string }>("status", { parcel });
   const text = texts.filter((one) => one.includes(number.slice(-5)) && words.test(one)).at(-1);
   if (text === undefined) throw new Error(`no text with ${String(words)}: ${texts.join(" | ")}`);
   return text;
 }
+
+const typeProof = async (app: ReturnType<typeof onScreen>, code: string) => {
+  await app.type("5678");
+  await app.press("Next");
+  await app.see("The code from the SMS");
+  await app.type(code);
+  await app.press("Check");
+};
+
+interface ParcelNow {
+  readonly status: string;
+  readonly refusal_in_doubt: boolean;
+  readonly buyer_may_object_until: string | null;
+  readonly handoffs: readonly {
+    readonly movement: string;
+    readonly occurred_at: string;
+    readonly unconfirmed: boolean;
+    readonly from_party: { readonly kind: string };
+    readonly to_party: { readonly kind: string };
+  }[];
+}
+const now = (parcel: string) => step<ParcelNow>("status", { parcel });
+const isDelivered = (parcel: string) =>
+  vi.waitFor(async () => expect((await now(parcel)).status).toBe("DELIVERED"), { timeout: 20_000 });
+
+/** One request of the seller or of our own staff. */
+const as = <Answer,>(who: string, method: "GET" | "POST", path: string, send?: object) =>
+  step<Answer>("as", { who, method, path, send });
 
 const digitsIn = (text: string) => /\b\d{6}\b/.exec(text)?.[0] ?? "";
 
@@ -352,7 +398,7 @@ test(
     await app.see("The buyer lets Mary Wanjiku collect it");
     await app.press("Someone else collects it");
     await app.see("Mary Wanjiku collects this");
-    await app.press("It is Mary Wanjiku, with the digits and the code");
+    await app.press("Mary Wanjiku, and I saw the ID");
     await app.type("5678");
     await app.press("Next");
     await app.see("The code from the SMS");
@@ -371,6 +417,279 @@ test(
     expect(await textAbout(parcel, /collected parcel/)).toMatch(/Mary Wanjiku .+ as you allowed/);
     const { rows } = await step<{ rows: readonly (readonly string[])[] }>("events");
     expect(JSON.stringify(rows)).not.toMatch(new RegExp(`Wanjiku|${code}`));
+    expect(await setAside()).toEqual([]);
+  },
+);
+
+test(
+  "a refusal at the shop that the buyer denies waits for a person, and then they get their parcel",
+  { timeout: 110_000 },
+  async () => {
+    const { takeIn, serve } = await newShop();
+    const { parcel, number, core } = await takeIn();
+    await core.sync();
+    const code = digitsIn(await textAbout(parcel, /\b\d{6}\b/));
+    let app = await serve(number);
+    await app.press("Not what they ordered");
+    await app.choose("It is not what I ordered");
+    await app.press("Next");
+    await app.see("It goes back to the seller");
+    await vi.waitFor(async () => expect((await now(parcel)).status).toBe("EXPIRED"), {
+      timeout: 20_000,
+    });
+    cleanup();
+    expect(await textAbout(parcel, /refused parcel/)).toMatch(/or it goes back/);
+
+    await onPage(parcel, "POST", "/not-refused");
+    await step("advance", { minutes: 90 });
+    await step("work");
+    expect(await now(parcel)).toMatchObject({ status: "EXPIRED", refusal_in_doubt: true });
+    const path = `/custody-exceptions?parcel_id=${parcel}&kind=refusal_in_doubt`;
+    const { items } = await as<{ items: readonly { id: string; version: number }[] }>(
+      "support",
+      "GET",
+      path,
+    );
+    const [task] = items;
+    await as("support", "POST", `/custody-exceptions/${task?.id}/resolve`, {
+      version: task?.version,
+      ruling: "resumed",
+      resolution: "The buyer wants it",
+    });
+    expect(await now(parcel)).toMatchObject({ status: "AT_POINT", refusal_in_doubt: false });
+
+    app = await serve(number);
+    await app.press("Achieng types the digits");
+    await typeProof(app, code);
+    await app.press("Achieng has it");
+    await app.see("Handed over");
+    await isDelivered(parcel);
+    expect(await setAside()).toEqual([]);
+  },
+);
+
+test(
+  "a shop without network from the arrival to the hand-over serves its buyer, and the server has it all after",
+  { timeout: 110_000 },
+  async () => {
+    const { world, device, environment, setOnline, pass, coming, takeIn } = await newShop();
+    const expected = await coming();
+    onScreen(world, environment);
+    const { parcel, number } = expected;
+    await vi.waitFor(
+      async () => {
+        const list = await new AppRecords(device.store).read("app_state", "shop_details");
+        expect(JSON.stringify(list)).toContain(parcel);
+      },
+      { timeout: 20_000 },
+    );
+    cleanup();
+    setOnline(false);
+    const { handover } = await takeIn({}, expected);
+    await step("rider_gives", { parcel, handover });
+    expect((await now(parcel)).status).toBe("AT_POINT");
+    const code = digitsIn(await textAbout(parcel, /\b\d{6}\b/));
+
+    await pass(30);
+    const app = onScreen(world, environment);
+    await app.press("Scan");
+    await app.show(number);
+    await app.press("Hand it to the customer");
+    await app.press("Achieng types the digits");
+    await typeProof(app, code);
+    await app.press("Achieng has it");
+    await app.see("Handed over");
+    const { ms: gaveAtMs } = await step<{ ms: number }>("now");
+    cleanup();
+    await pass(240);
+    expect((await now(parcel)).status).toBe("AT_POINT");
+
+    setOnline(true);
+    onScreen(world, environment);
+    await isDelivered(parcel);
+    const { handoffs } = await now(parcel);
+    const last = handoffs.at(-1);
+    expect(last).toMatchObject({ movement: "HANDOVER", unconfirmed: false });
+    expect(Date.parse(last?.occurred_at ?? "")).toBe(gaveAtMs);
+    expect(handoffs.filter(({ unconfirmed }) => unconfirmed)).toEqual([]);
+    const { items } = await step<{ items: readonly unknown[] }>("cases", { parcel });
+    expect(items).toEqual([]);
+    expect(await setAside()).toEqual([]);
+  },
+);
+
+test(
+  "a hand-over that does not fit is not shown as settled, and lets nobody off",
+  { timeout: 110_000 },
+  async () => {
+    const { world, environment, setOnline, takeIn, serve } = await newShop();
+    const { parcel, number, core } = await takeIn();
+    await core.sync();
+    const code = digitsIn(await textAbout(parcel, /\b\d{6}\b/));
+    let app = onScreen(world, environment);
+    await app.pressTab("Parcels");
+    await vi.waitFor(() => expect(app.text()).toContain("Achieng"), { timeout: 20_000 });
+    cleanup();
+    setOnline(false);
+    await step("desk_takes", { parcel, from: "shop" });
+
+    app = await serve(number);
+    await app.press("Achieng types the digits");
+    await typeProof(app, code);
+    await app.press("Achieng has it");
+    await app.see("Handed over");
+    await app.see("Saved on this phone, not sent");
+    setOnline(true);
+    await vi.waitFor(() => expect(app.text()).toContain("has not settled it yet"), {
+      timeout: 20_000,
+    });
+    expect(app.text()).toContain("Unconfirmed");
+    expect(app.text()).not.toMatch(/no longer (with the shop|answer for)/);
+    expect((await now(parcel)).status).not.toBe("DELIVERED");
+  },
+);
+
+test(
+  "the seller answers late about the money, and the shop serves the buyer who waited",
+  { timeout: 110_000 },
+  async () => {
+    const { world, environment, takeIn, serve } = await newShop();
+    const { parcel, number, core } = await takeIn({ pay: "500" });
+    await core.sync();
+    await step("work");
+    let app = await serve(number);
+    await app.press("Next: they pay the seller");
+    await app.see("55501");
+    await app.press("The buyer says they have paid");
+    await app.press(/^On hold: serve someone else/);
+    const claimed = () =>
+      as<{ status: string; version: number }>("seller", "GET", `/pay-on-delivery/${parcel}`);
+    await vi.waitFor(async () => expect((await claimed()).status).toBe("CLAIMED_PAID"), {
+      timeout: 20_000,
+    });
+    cleanup();
+    await step("advance", { minutes: 75 });
+    await step("work");
+    const { version } = await claimed();
+    await as("seller", "POST", `/pay-on-delivery/${parcel}/confirm`, { version });
+    const code = digitsIn(await textAbout(parcel, /\b\d{6}\b/));
+
+    app = onScreen(world, environment);
+    await app.press(/customer on hold/);
+    await app.press(/^Achieng/);
+    await app.see("The seller says you may hand over");
+    await app.press("Scan the parcel");
+    await app.show(number);
+    await app.press("Achieng types the digits");
+    await typeProof(app, code);
+    await app.press("Achieng has it");
+    await app.see("Handed over");
+    await isDelivered(parcel);
+    expect(await setAside()).toEqual([]);
+  },
+);
+
+test(
+  "a rider comes in vain, comes again and gives the parcel to its buyer with the code",
+  { timeout: 110_000 },
+  async () => {
+    const { world, environment, pass, takeOne, atTheDoor } = await newRider();
+    const { parcel, number } = await takeOne();
+    let app = await atTheDoor();
+    await pass(9);
+    await app.press("Record: nobody answered");
+    await app.press("Save it");
+    await vi.waitFor(async () => expect(await seen(parcel)).toHaveLength(1), { timeout: 20_000 });
+    cleanup();
+    expect(await step("tries", { parcel })).toEqual({ tries: [1, 0] });
+    const { missed } = await onPage<{ missed: { reason: string } | null }>(
+      parcel,
+      "GET",
+      "/parcel",
+    );
+    expect(missed?.reason).toBe("NOT_ANSWERING");
+
+    await pass(20 * 60);
+    const code = digitsIn(await textAbout(parcel, /\b\d{6}\b/));
+    app = onScreen(world, environment);
+    await app.pressTab("Holding");
+    await app.press(/\d{4} \d{4} \d{5}/);
+    await app.press("I am at the door");
+    await app.press("Scan the parcel");
+    await app.show(number);
+    await app.press(/types the digits$/);
+    await typeProof(app, code);
+    await app.press(/has it$/);
+    await isDelivered(parcel);
+    const { steps: story } = await onPage<{ steps: readonly { kind: string }[] }>(
+      parcel,
+      "GET",
+      "/parcel",
+    );
+    expect(story.map(({ kind }) => kind).slice(0, 2)).toEqual(["HANDED_OVER", "TRIED"]);
+    expect(await setAside()).toEqual([]);
+  },
+);
+
+test(
+  "a parcel that nobody wants goes from the shop over a rider back to its seller",
+  { timeout: 110_000 },
+  async () => {
+    const rider = await newRider();
+    const shop = await newShop();
+    const { parcel, number, core } = await shop.takeIn();
+    await core.sync();
+    await textAbout(parcel, /\b\d{6}\b/);
+    let app = await shop.serve(number);
+    await app.press("Not what they ordered");
+    await app.choose("It is not what I ordered");
+    await app.press("Next");
+    await app.see("It goes back to the seller");
+    await vi.waitFor(async () => expect((await now(parcel)).status).toBe("EXPIRED"), {
+      timeout: 20_000,
+    });
+    cleanup();
+    await textAbout(parcel, /refused parcel/);
+    const { ms: nowMs } = await step<{ ms: number }>("now");
+    const untilMs = Date.parse((await now(parcel)).buyer_may_object_until ?? "");
+    await shop.pass(Math.ceil((untilMs - nowMs) / MINUTE) + 15);
+    await rider.sameTime();
+    await step("work");
+    await step("assign", { parcel });
+
+    app = onScreen(shop.world, shop.environment);
+    await app.press(/^Duka la Kona owner.*since/);
+    await app.pressTab("Riders");
+    await app.press(/^Asha/);
+    await app.press("Show the square for 1 parcel");
+    const square = squareOn("They scan this square");
+    cleanup();
+    app = onScreen(rider.world, rider.environment);
+    await app.press("Scan a parcel");
+    await app.show(square);
+    await app.see("From Duka la Kona");
+    await app.show(number);
+    await app.press("I have this parcel");
+    await vi.waitFor(
+      async () => {
+        const last = (await now(parcel)).handoffs.at(-1);
+        expect([last?.from_party.kind, last?.to_party.kind]).toEqual(["LOCATION", "RIDER"]);
+      },
+      { timeout: 20_000 },
+    );
+    await app.see("On record they are with you now");
+    cleanup();
+
+    const code = digitsIn(await textAbout(parcel, /\b\d{6}\b/, "seller"));
+    app = onScreen(rider.world, rider.environment);
+    await app.press("Scan a parcel");
+    await app.show(number);
+    await app.press("Give it back to the seller");
+    await app.type(code);
+    await app.press("Check");
+    await vi.waitFor(async () => expect((await now(parcel)).status).toBe("RETURNED"), {
+      timeout: 20_000,
+    });
     expect(await setAside()).toEqual([]);
   },
 );

@@ -5,7 +5,7 @@ from uuid import uuid4
 
 from devdb.identity import done, moment, refusal
 
-from device_sim.payloads import HolderRef
+from device_sim.payloads import HolderRef, TakenBy
 
 
 def receipt(person, parcel):
@@ -93,3 +93,16 @@ def test_goods_that_came_back_were_not_given_out(trip) -> None:
     trip.shop.device.record_unchecked("PUT_BACK", said)
     assert trip.shop.sync()[-1] == ("APPLIED", None)
     assert refusal(receipt(support, parcel)) == (404, "not_given_out")
+
+
+def test_who_came_is_said_only_where_somebody_was_asked(trip) -> None:
+    support = trip.support()
+    asked, silent = trip.at_point(trip.book()), trip.at_point(trip.book())
+    came = TakenBy(who="RECIPIENT", id_seen=False)
+    trip.shop.enter(asked, trip.road.code(asked, "handover"), taken_by=came)
+    trip.shop.enter(silent, trip.road.code(silent, "handover"))
+    trip.shop.sync()
+    seen = done(receipt(support, asked))
+    assert (seen["taken_by"], seen["id_seen"]) == ("RECIPIENT", False)
+    seen = done(receipt(support, silent))
+    assert (seen["taken_by"], seen["id_seen"]) == (None, None)

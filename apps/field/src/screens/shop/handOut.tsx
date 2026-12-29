@@ -9,6 +9,8 @@ import { CallSupport, inGroups, Quote, useWhen } from "../../ui/parts";
 import type { Collector, ShopProblem } from "../../work/shopPorts";
 import { type Delivery, ending } from "../handover";
 import { shelfWords } from "./counter";
+import { stateLooks } from "../../ui/answers";
+import type { RecordState } from "../../work/recordState";
 
 /** On every page where a parcel is first in the hand, because one that was scanned skips the shelf. */
 export function WhoElse(props: {
@@ -88,9 +90,9 @@ export function SomeoneCollects(props: {
   readonly named: Collector | null | undefined;
   /** When the server said so. Given only while it cannot be asked again. */
   readonly saidAtMs?: number | null;
-  readonly onNamed: (named: Collector) => void;
-  /** Somebody else. The code is right for them as well. */
-  readonly onHasCode: () => void;
+  /** One press says who it is and whether they showed an ID. Neither keeps anybody out. */
+  readonly onNamed: (named: Collector, idSeen: boolean) => void;
+  readonly onOther: (idSeen: boolean) => void;
   readonly onNoCode: () => void;
   readonly onBack: () => void;
 }) {
@@ -100,6 +102,7 @@ export function SomeoneCollects(props: {
   return (
     <Screen title={t("out.someoneElse")} onBack={props.onBack} footer={<CallSupport />}>
       <Words>{t("out.adult")}</Words>
+      <Words>{t("out.askId")}</Words>
       {named && (
         <Notice tone="neutral" icon="person" title={t("out.named", { name: named.name })}>
           <>
@@ -116,18 +119,23 @@ export function SomeoneCollects(props: {
       {named !== undefined && saidAtMs !== null && (
         <Words>{t("out.named.old", { time: when(saidAtMs) })}</Words>
       )}
-      {named && (
+      {named &&
+        ([true, false] as const).map((idSeen) => (
+          <Row
+            key={String(idSeen)}
+            icon="person"
+            title={t(idSeen ? "out.isNamed.id" : "out.isNamed.noId", { name: named.name })}
+            onPress={() => props.onNamed(named, idSeen)}
+          />
+        ))}
+      {([true, false] as const).map((idSeen) => (
         <Row
-          icon="person"
-          title={t("out.isNamed", { name: named.name })}
-          onPress={() => props.onNamed(named)}
+          key={String(idSeen)}
+          icon={idSeen ? "right" : "dash"}
+          title={t(idSeen ? "out.another.id" : "out.another.noId")}
+          onPress={() => props.onOther(idSeen)}
         />
-      )}
-      <Row
-        icon="right"
-        title={t(named ? "out.another" : "out.hasCode")}
-        onPress={props.onHasCode}
-      />
+      ))}
       <Row icon="question" title={t("out.noCode")} onPress={props.onNoCode} />
       <Say to="customer" words={sayIn("out.noCode.say")} />
       {named === undefined && (
@@ -210,7 +218,7 @@ export function AfterProblem(props: {
   readonly isBack: boolean;
   /** The number of the case, or null while nobody can open one from here. */
   readonly reference: string | null;
-  readonly isSent: boolean;
+  readonly answer: RecordState;
   readonly onNext: () => void;
 }) {
   const { t } = useText();
@@ -232,11 +240,11 @@ export function AfterProblem(props: {
       {isBack && (
         <>
           <Result
-            tone={props.isSent ? "done" : "attention"}
+            tone={stateLooks[props.answer].tone}
             icon="box"
             title={t("after.back")}
             line={props.number === null ? null : inGroups(props.number)}
-            isSaved={props.isSent ? "SENT" : "WAITING"}
+            answer={props.answer}
           />
           <Words>{t("after.asItIs")}</Words>
           <Words>{t("after.back.line")}</Words>
@@ -259,7 +267,7 @@ export function AfterProblem(props: {
 
 export function GoesBack(props: {
   readonly number: string | null;
-  readonly isSent: boolean;
+  readonly answer: RecordState;
   readonly onNext: () => void;
 }) {
   const { t } = useText();
@@ -273,7 +281,7 @@ export function GoesBack(props: {
         icon="turnBack"
         title={t("notWanted.saved")}
         line={props.number === null ? null : inGroups(props.number)}
-        isSaved={props.isSent ? "SENT" : "WAITING"}
+        answer={props.answer}
       />
       <Words>{t("notWanted.saved.line")}</Words>
       <Say to="customer" words={sayIn("notWanted.say")} />

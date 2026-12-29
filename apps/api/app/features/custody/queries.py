@@ -451,6 +451,8 @@ class Receipt:
     correction_id: UUID | None
     taken_by: str | None
     """Who collected it, when the staff said so. None: nobody was asked, which is no answer."""
+    id_seen: bool | None
+    """None: nobody was asked whether they showed an ID. That is not a no."""
 
 
 def receipt_of(session: Session, parcel_id: UUID) -> Receipt | None:
@@ -480,6 +482,7 @@ def receipt_of(session: Session, parcel_id: UUID) -> Receipt | None:
         "CLOCK_SUSPECT" in flags,
         link.correction_id,
         link.taken_by,
+        link.id_seen,
     )
 
 

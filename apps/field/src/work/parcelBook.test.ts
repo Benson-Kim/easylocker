@@ -43,7 +43,7 @@ class JudgingServer extends FakeServer {
   override async exchange(...args: Parameters<FakeServer["exchange"]>) {
     const answer = await super.exchange(...args);
     const results = args[0].events.map(({ sequence }) => {
-      const [outcome, reason] = this.says.get(sequence) ?? ["applied", null];
+      const [outcome, reason] = this.says.get(sequence) ?? ["APPLIED", null];
       return { sequence, outcome, reason };
     });
     return { ...answer, body: { ...(answer.body as object), results } };
@@ -78,7 +78,7 @@ test("a hand-in stays the rider's until the other side has recorded it", async (
   await core.record(give("a"));
   await core.sync();
   expect((await book.read()).unconfirmed[0]?.release?.recordState).toBe("UNCONFIRMED");
-  server.says.set(4, ["duplicate", null]);
+  server.says.set(4, ["DUPLICATE", null]);
   await core.record(take("b"));
   await core.record(give("b"));
   await core.sync();
@@ -87,7 +87,7 @@ test("a hand-in stays the rider's until the other side has recorded it", async (
 
 test("a hand-in that was not accepted comes back to the rider's list, with the reason", async () => {
   const { core, book, server, records } = await riderPhone();
-  server.says.set(2, ["conflict", "NOT_HOLDER"]);
+  server.says.set(2, ["CONFLICT", "NOT_HOLDER"]);
   await core.record(take("a"));
   await core.record(give("a"));
   await core.sync();
@@ -163,7 +163,7 @@ test("a sync that fails keeps every record as waiting", async () => {
 
 test("a phone that is paired again still knows what its rider holds, and what became of each record", async () => {
   const { phone, core, server, records, book: before } = await riderPhone();
-  server.says.set(2, ["conflict", "NOT_HOLDER"]);
+  server.says.set(2, ["CONFLICT", "NOT_HOLDER"]);
   await core.record(take("a"));
   await core.record(give("a"));
   await core.sync();
@@ -201,8 +201,8 @@ test("someone else who pairs the phone sees nothing of what the person before th
 
 test("the server's words are kept only when they are about a numbered record", async () => {
   const { records } = await riderPhone();
-  const kept = { sequence: 3, outcome: "applied", reason: null };
-  const results = [null, { sequence: "1", outcome: "applied" }, { sequence: 2 }, kept];
+  const kept = { sequence: 3, outcome: "APPLIED", reason: null };
+  const results = [null, { sequence: "1", outcome: "APPLIED" }, { sequence: 2 }, kept];
   const inner = { exchange: async () => ({ body: { results }, serverTimeMs: null }) };
   const batch = { batch_id: "b", device_id: "d", sent_at_ms: 1, events: [] };
   await keepingOutcomes(inner, () => records).exchange(batch, new AbortController().signal);

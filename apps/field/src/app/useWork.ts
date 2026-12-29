@@ -6,6 +6,7 @@ import type { Position } from "../offline/wire/payloads";
 import type { CommonRoute } from "../navigation/stack";
 import type { Feeling, Phone } from "../phone/ports";
 import type { Preferences } from "../screens/me";
+import { type RecordState, worstOf } from "../work/recordState";
 import type { WorkDesk, WorkView } from "./desk";
 
 export interface Go<Route> {
@@ -45,6 +46,13 @@ export function useView(): WorkView {
 export function useStatus(): FieldStatus {
   const { status } = useWork().desk.core;
   return useSyncExternalStore(status.subscribe, status.getSnapshot);
+}
+
+/** What the server said about the last records of these parcels: the worst of it. */
+export function useAnswer(parcelIds: readonly string[]): RecordState {
+  const { answers, notSent } = useView();
+  const known = parcelIds.flatMap((parcelId) => answers.get(parcelId) ?? []);
+  return worstOf(known) ?? (notSent === 0 ? "SENT" : "WAITING");
 }
 
 export function useOnline(): boolean {

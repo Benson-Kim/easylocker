@@ -680,9 +680,13 @@ class ReceiptView(ReadView):
     how: GivenOutHow
     clock_in_doubt: bool
     correction_id: UUID | None
-    taken_by: Literal["NAMED", "OTHER"] | None = Field(
-        description="Who collected it. `NAMED` is whom the recipient let collect. Empty when nobody"
-        " was asked: that is no answer, and not the recipient by itself."
+    taken_by: Literal["RECIPIENT", "NAMED", "OTHER"] | None = Field(
+        description="Who collected it, as the staff said. `NAMED` is whom the recipient let"
+        " collect. Staff are asked only when somebody was named, so this is often empty. Empty is"
+        " no answer: do not read it as the recipient."
+    )
+    id_seen: bool | None = Field(
+        description="Whether they showed an ID. Empty when nobody was asked, which is not a no."
     )
 
 

@@ -15,7 +15,7 @@ import {
 } from "../../screens/handOff";
 import { MOST_ON_A_TICKET, readTicket, writeTicket } from "../../work/ticket";
 import type { Met } from "../desk";
-import { useFeel, useStatus, useWork } from "../useWork";
+import { useFeel, useWork, useAnswer } from "../useWork";
 import { useSaving } from "./CommonPages";
 import { Scan } from "./Scan";
 
@@ -51,13 +51,15 @@ export function PassOn(props: PassOnProps) {
   const { desk, clock, go } = useWork();
   const { t } = useText();
   const feel = useFeel();
-  const { pendingCount } = useStatus();
   const [parcels] = useState(props.parcels);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(
     () => new Set(props.start?.slice(0, MOST_ON_A_TICKET)),
   );
   const [step, setStep] = useState<Step>({ at: "CHOOSE" });
   const [odd, setOdd] = useState<Odd | null>(null);
+  const answer = useAnswer(
+    props.parcels.filter(({ parcelId }) => chosen.has(parcelId)).map(({ parcelId }) => parcelId),
+  );
   const [handoverId] = useState(() => desk.newKey());
   const [round, setRound] = useState(0);
   const [done] = useState(() => new Map<string, string>());
@@ -209,6 +211,6 @@ export function PassOn(props: PassOnProps) {
         />
       );
     case "DONE":
-      return <PassedOn {...step} side={side} isSent={pendingCount === 0} onDone={go.home} />;
+      return <PassedOn {...step} side={side} answer={answer} onDone={go.home} />;
   }
 }

@@ -6064,6 +6064,11 @@ export interface ReceiptView {
    */
   how: GivenOutHow;
   /**
+   * Id Seen
+   * Whether they showed an ID. Empty when nobody was asked, which is not a no.
+   */
+  id_seen: boolean | null;
+  /**
    * Parcel Id
    * @format uuid
    */
@@ -6075,9 +6080,9 @@ export interface ReceiptView {
   recorded_at: string;
   /**
    * Taken By
-   * Who collected it. `NAMED` is whom the recipient let collect. Empty when nobody was asked: that is no answer, and not the recipient by itself.
+   * Who collected it, as the staff said. `NAMED` is whom the recipient let collect. Staff are asked only when somebody was named, so this is often empty. Empty is no answer: do not read it as the recipient.
    */
-  taken_by: "NAMED" | "OTHER" | null;
+  taken_by: "RECIPIENT" | "NAMED" | "OTHER" | null;
   /** To Kind */
   to_kind: "RECIPIENT" | "SELLER";
 }

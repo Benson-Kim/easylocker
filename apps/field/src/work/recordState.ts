@@ -11,8 +11,9 @@ export type RecordState =
   | "UNCONFIRMED"
   | "REFUSED";
 
-const TAKEN = new Set(["applied", "duplicate", "resolved"]);
-const REFUSED = new Set(["conflict", "quarantined"]);
+/** The words of the server, in capitals as it sends them. */
+const TAKEN = new Set(["APPLIED", "DUPLICATE", "RESOLVED"]);
+const REFUSED = new Set(["CONFLICT", "QUARANTINED"]);
 const NEEDS_THE_OTHER_SIDE = new Set(["TRANSFER", "RETURN", "MANUAL"]);
 
 export function recordState(
@@ -21,13 +22,25 @@ export function recordState(
   outcome: Outcome | null,
 ): RecordState {
   if (!isSent) return "WAITING";
-  if (outcome === null || outcome.outcome === "received") return "SENT";
-  if (REFUSED.has(outcome.outcome)) return "REFUSED";
-  if (outcome.outcome === "pending") return "UNCONFIRMED";
-  if (!TAKEN.has(outcome.outcome)) return "SENT";
+  const said = outcome?.outcome.toUpperCase() ?? "RECEIVED";
+  if (REFUSED.has(said)) return "REFUSED";
+  if (said === "PENDING") return "UNCONFIRMED";
+  if (!TAKEN.has(said)) return "SENT";
   const isAlone =
-    outcome.outcome === "applied" &&
+    said === "APPLIED" &&
     NEEDS_THE_OTHER_SIDE.has(event.kind) &&
     event.payload["grant_id"] === null;
   return isAlone ? "UNCONFIRMED" : "CONFIRMED";
 }
+
+const WORST_FIRST: readonly RecordState[] = [
+  "REFUSED",
+  "WAITING",
+  "UNCONFIRMED",
+  "SENT",
+  "CONFIRMED",
+];
+
+/** Of several records only the worst can stand for all. */
+export const worstOf = (states: readonly RecordState[]): RecordState | null =>
+  WORST_FIRST.find((state) => states.includes(state)) ?? null;

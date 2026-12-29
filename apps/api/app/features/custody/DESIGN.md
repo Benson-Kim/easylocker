@@ -107,4 +107,6 @@ I01 to I07, I09, I41, I65 and I66, each by the test that `docs/domain/invariants
 | `two_people` | The code was wrong, or did not count any more. Two people of support accepted what the device reported |
 | `written_later` | No device recorded it. Two people wrote it down |
 
+`taken_by` says who collected it (`RECIPIENT`, `NAMED`, `OTHER`) and `id_seen` whether they showed an ID. Both are empty when nobody was asked, and empty is never a no. No parcel is marked for an ID because of its value: the mark would show which ones to steal.
+
 It says that the parcel was handed over. It says nothing about the state of the goods, and no page, text or claim may use it that way.

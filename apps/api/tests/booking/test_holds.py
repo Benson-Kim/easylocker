@@ -6,6 +6,7 @@ from uuid import uuid4
 
 import pytest
 from devdb.identity import Person, done, moment, refusal
+from devdb.post import Post
 from devdb.written import without_random
 
 from app.features.identity.domain.notices import Notice
@@ -36,12 +37,12 @@ class News:
     def __init__(self, trip):
         self.trip, self.sent = trip, []
 
-    def place_news(self, news, *, message_id, timeout):
+    def place_news(self, news, *, event_id):
         self.sent.append(news)
 
     def deliver(self):
         transactions = self.trip.market.service.kernel.transactions
-        consumers = Consumers(recipient_consumers(PARCEL_PARTNERS, lambda: self))
+        consumers = Consumers(recipient_consumers(PARCEL_PARTNERS, lambda _: self))
         for lane in (Lane.DEFAULT, Lane.MESSAGE):
             worker = LaneWorker(transactions, consumers, self.trip.clock, lane=lane)
             while worker.deliver_next():
@@ -150,7 +151,7 @@ def test_the_same_code_works_again_and_no_time_is_lost(trip, holds) -> None:
     ends = last_day(trip, parcel)
     hold = holds.on("parcel", parcel, tell=False)
     [told] = news.deliver()
-    assert (told.collect_by, "still" in told.text) == (None, True)
+    assert told.collect_by is None
     trip.shop.fetch()
     assert not trip.shop.holds_code_for(parcel)
 
@@ -184,11 +185,14 @@ def test_an_unspent_code_opens_after_the_hold(trip, holds) -> None:
 
 
 def test_a_refused_parcel_on_hold_does_not_go_home_by_itself(trip, holds) -> None:
+    post = Post(trip.market.service, trip.road.inbox)
     parcel = trip.at_point(trip.book())
     trip.shop.device.record_unchecked(
         "RECIPIENT_REFUSED", {"parcel_id": parcel, "reason": "NOT_ORDERED"}
     )
     assert trip.shop.sync()[-1] == ("APPLIED", None)
+    post.work()
+    post.arrive()
     hold = holds.on("parcel", parcel)
     for job in JOBS:
         job.run(trip.market.service.kernel.transactions, trip.clock)

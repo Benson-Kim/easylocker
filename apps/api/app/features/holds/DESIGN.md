@@ -56,7 +56,11 @@ Sellers, recipients, shops and riders are never told why. A parcel has `on_hold`
 | A device fetches codes | `Supplying`. It is told to forget the ones it has. They work again after the hold |
 | A hand-over reaches us from a device | It stands, because the record says where a parcel is. When it left us, support gets `released_on_hold`, with whether that was before or after the hold began |
 | Support corrects who has it, or accepts a refused hand-over | The aggregate refuses to let it go by the word of a person |
-| A message asks somebody to come or says what happens next | The sender asks `hold_on` when it sends, as `news_for_recipient` does |
+| A message asks somebody to come or says what happens next | `NOT_DURING_A_HOLD` in `messages/domain/kinds.py`, asked again when it is sent. Every other kind stands in `MAY_GO_OUT_DURING_A_HOLD` with the reason |
+| Late parcels are announced | Those on hold are left out |
+| The page or the phone menu gives more time, or sends the code again | Both answer `parcel_on_hold`, with no reason |
+| The page asks for the money of pay on delivery | "Not yet", as for a parcel that is in doubt |
+| One code for several parcels | It waits while one of them is on hold |
 | A booking | `Sellers.status` |
 | A parcel that stands still | Left out of the watch. The hold has a time of its own |
 
