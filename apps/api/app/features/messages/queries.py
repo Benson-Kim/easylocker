@@ -382,7 +382,7 @@ class CodeMessageCard:
 
 def last_code_message(session: Session, parcel_id: UUID, since: datetime) -> CodeMessageCard | None:
     row, attempt = MessageRow, MessageAttemptRow
-    codes = [kind.value for kind in CODES & FOR_THE_RECIPIENT]
+    codes = [kind.value for kind in COLLECTION_CODES]
     mine = and_(row.parcel_id == parcel_id, row.kind.in_(codes), row.created_at >= since)
     newest = select(row.id, row.status).order_by(row.created_at.desc()).limit(1)
     found = session.execute(within(newest, row, mine)).one_or_none()
