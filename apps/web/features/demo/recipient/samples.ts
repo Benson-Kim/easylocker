@@ -192,6 +192,7 @@ const parcels: Record<StatesOf<"parcel">, Sample> = {
       }),
     },
   },
+  locked: { leads: { collect: "locked" }, reads: { parcel: parcel({ isCodeLocked: true }) } },
   shopOut: { leads: { collect: "outOfUse" }, reads: { parcel: parcel({ isShopOut: true }) } },
   stands: {
     leads: { collect: "stands" },
@@ -308,6 +309,10 @@ const collect: Record<StatesOf<"collect">, Sample> = {
       }),
     },
   },
+  locked: {
+    leads: { parcel: "locked" },
+    reads: { collection: collection({ isCodeLocked: true }) },
+  },
   stands: {
     leads: { parcel: "stands" },
     reads: {
@@ -315,7 +320,7 @@ const collect: Record<StatesOf<"collect">, Sample> = {
     },
   },
   lastDay: { now: at("01-02 09:01"), reads: { collection: collection() } },
-  pay: { leads: { parcel: "atShopPay" }, reads: { collection: collection({ toPay: kes(1_500) }) } },
+  pay: { leads: { parcel: "atShopPay" }, reads: { collection: collection({ toPay: kes(1_500), mayLookInside: false }) } },
   look: {
     leads: { parcel: "atShopPay" },
     reads: { collection: collection({ toPay: kes(1_500), mayLookInside: true }) },

@@ -242,6 +242,7 @@ const waiting = {
   status: "AT_POINT",
   goes_back: false,
   is_in_doubt: false,
+  is_code_locked: false,
   place: {
     name: "Mama Njeri Shop",
     area: "Thika",
@@ -294,6 +295,7 @@ describe("the parcel on the server", () => {
 
   test.each([
     ["the shop is out of use", { place: { ...place, gives_out: false } }, "Do not go to"],
+    ["the code is locked", { is_code_locked: true }, "Call us before you go to"],
     ["nobody confirmed it", { is_in_doubt: true }, "Your parcel may be at"],
     ["the shop fell silent", { place: { ...place, is_silent: true } }, "Your parcel was at"],
     ["it goes back", { goes_back: true, wait: null }, "going back"],

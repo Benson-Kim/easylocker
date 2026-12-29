@@ -100,6 +100,7 @@ export function parcelFrom(answer: ParcelAnswer): Parcel {
     },
     shopSilentSince: place?.is_silent ? moment(place.last_heard_at) : null,
     isShopOut: place !== null && !place.gives_out,
+    isCodeLocked: answer.is_code_locked,
     refusedAt: moment(answer.refused_at),
     hasReport: false,
     history: answer.steps.map((step) =>
@@ -132,6 +133,7 @@ export function collectionFrom(answer: ParcelAnswer): Collection {
     daysLeft: wait.days_left,
     isLaterForClosing: false,
     ...moneyOf(answer),
+    isCodeLocked: answer.is_code_locked,
     mayLookInside: answer.sealed_goods === null,
     trouble: troubleOf(place, wait.days_left, asOf),
     mayAskForTime: false,

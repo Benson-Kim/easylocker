@@ -185,6 +185,7 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "parcel.maybe.title": "Huenda kifurushi chako kiko {place}",
   "parcel.maybe.lead":
     "Rider anasema kiko huko. Duka halijathibitisha, na tunaangalia. **Tupigie simu kabla ya kwenda.**",
+  "parcel.locked.title": "Tupigie simu kabla ya kwenda {place}",
   "parcel.refused.title": "Tumeambiwa kwamba hutaki kifurushi chako",
   "parcel.refused.lead": "Hilo liliandikwa **{when}**.",
   "parcel.refused.body":
@@ -319,7 +320,9 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "collect.lastDay.still": "Muda wako umesimama. Ukiendelea utakuwa na {left}",
   "collect.said": "Usilipe tena",
   "collect.said.body":
-    "Ulisema umelipa {amount}. Duka linaweza kukupa kifurushi {seller} akithibitisha.",
+    "Ulisema umelipa {amount}. Duka linaweza kukupa kifurushi tu {seller} akithibitisha. Tutakutumia SMS hilo likifanyika, kwa hivyo isubiri kabla ya kwenda.",
+  "collect.sealed": "Kifurushi hiki hakifunguliwi hadi utoe msimbo",
+  "collect.sealed.body": "Muuzaji amesema ni bidhaa ambazo mtu mwingine hawezi kuzitumia zikishafunguliwa. Kama huzitaki hivyo, waambie wahudumu na usitoe msimbo wako.",
   "collect.map": "Nionyeshe njia kwenye programu ya ramani",
   "collect.closedNow": "Pamefungwa sasa. Patafunguliwa {day} {time}",
   "collect.closedNow.later": "Pamefungwa sasa. Patafunguliwa leo {time}",

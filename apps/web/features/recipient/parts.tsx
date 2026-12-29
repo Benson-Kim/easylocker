@@ -210,6 +210,23 @@ export function CallUs({
   );
 }
 
+/** The shop can hand nothing over before the seller says yes, and nobody pays twice. */
+export function SaidPaid({
+  amount,
+  seller,
+  words,
+}: {
+  amount: Money;
+  seller: string;
+  words: Words;
+}) {
+  return (
+    <Note tone="attention" icon="wallet" title={words.t("collect.said")}>
+      <p>{words.t("collect.said.body", { amount: words.money(amount), seller })}</p>
+    </Note>
+  );
+}
+
 /** Every write goes back to the page it is on, with the key that makes it happen once. */
 export function Ask({
   view,

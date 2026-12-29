@@ -177,6 +177,7 @@ export const messagesEn = {
   "parcel.maybe.title": "Your parcel may be at {place}",
   "parcel.maybe.lead":
     "The rider says it is there. The shop has not confirmed it, and we are checking. **Call us before you go.**",
+  "parcel.locked.title": "Call us before you go to {place}",
   "parcel.refused.title": "We were told that you do not want your parcel",
   "parcel.refused.lead": "That was written down at **{when}**.",
   "parcel.refused.body":
@@ -312,7 +313,9 @@ export const messagesEn = {
   "collect.lastDay.still": "Your time stands still. When it goes on you have {left}",
   "collect.said": "Do not pay again",
   "collect.said.body":
-    "You said that you paid {amount}. The shop can give you the parcel once {seller} confirms it.",
+    "You said that you paid {amount}. The shop can give you the parcel only once {seller} confirms it. We SMS you when that happens, so wait for it before you go.",
+  "collect.sealed": "This parcel stays closed until you give the code",
+  "collect.sealed.body": "The seller marked it as goods that nobody else can use once they were opened. If you do not want it like that, tell the staff and do not give your code.",
   "collect.map": "Show the way in my map app",
   "collect.closedNow": "Closed now. Opens {day} at {time}",
   "collect.closedNow.later": "Closed now. Opens today at {time}",

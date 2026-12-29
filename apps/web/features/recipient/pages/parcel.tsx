@@ -15,6 +15,7 @@ import {
   Press,
   Rich,
   Row,
+  SaidPaid,
   Tag,
   TextLink,
 } from "../parts";
@@ -175,7 +176,7 @@ function atShop(parcel: Parcel, view: View): Told {
   const { words, href, now } = view;
   const { t, runs } = words;
   const place = shopOf(parcel) ?? "";
-  const { collectBy, toPay, destination, shopSilentSince } = parcel;
+  const { collectBy, toPay, saidPaid, destination, shopSilentSince } = parcel;
   if (parcel.isShopOut) {
     return {
       title: t("collect.titleDoNotGo", { place }),
@@ -190,13 +191,28 @@ function atShop(parcel: Parcel, view: View): Told {
       ),
     };
   }
+  if (parcel.isCodeLocked) {
+    return {
+      title: t("parcel.locked.title", { place }),
+      lead: runs("code.locked"),
+      next: (
+        <>
+          <p>{t("code.locked.body")}</p>
+          <p>{t("code.locked.call")}</p>
+          <CallUs words={words} />
+        </>
+      ),
+    };
+  }
   const isLastDay = collectBy !== null && words.isSameDay(collectBy, now);
   const collect = (
     <Go to={href("collect")} look="main">
       {t("parcel.howToCollect")}
     </Go>
   );
-  const pay = toPay ? (
+  const pay = saidPaid ? (
+    <SaidPaid amount={saidPaid} seller={parcel.seller} words={words} />
+  ) : toPay ? (
     <Note
       tone="neutral"
       icon="wallet"
@@ -484,7 +500,7 @@ function About({ parcel, view }: { parcel: Parcel; view: View }) {
           shop && isThere
             ? [t("parcel.collectAt"), `${shop.shop.name}, ${shopLine(shop.shop)}`]
             : null,
-          shop && isThere && shop.days.length > 0
+          shop && isThere && !parcel.isShopOut && shop.days.length > 0
             ? [t("parcel.open"), openWords(shop.days, now, words)]
             : null,
           door ? [t("parcel.bringTo"), `${door.near}, ${door.area}`] : null,

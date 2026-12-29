@@ -51,6 +51,7 @@ const parcel = (more: Partial<Parcel> = {}): Parcel => ({
   missed: null,
   shopSilentSince: null,
   isShopOut: false,
+  isCodeLocked: false,
   refusedAt: null,
   hasReport: false,
   history: [],
@@ -715,7 +716,8 @@ describe("a shop that closes at midnight, after it, or never", () => {
       trouble: null,
       number: "4821709344156",
       seller: "Njeri Fabrics",
-      mayLookInside: false,
+      isCodeLocked: false,
+  mayLookInside: false,
       mayAskForTime: false,
       maySendSomeone: false,
     };

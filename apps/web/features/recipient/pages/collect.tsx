@@ -137,6 +137,18 @@ function doNotGo(collection: Collection, view: View): Shown | null {
   const { words, now } = view;
   const { t } = words;
   const { trouble, shop } = collection;
+  if (collection.isCodeLocked) {
+    return {
+      title: t("parcel.locked.title", { place: shop.name }),
+      body: (
+        <>
+          <p>{t("code.locked.body")}</p>
+          <p>{t("code.locked.call")}</p>
+          <CallUs words={words} />
+        </>
+      ),
+    };
+  }
   if (trouble?.kind !== "outOfUse") return null;
   return {
     title: t("collect.titleDoNotGo", { place: shop.name }),
@@ -205,15 +217,13 @@ export const collectPage = definePage<Collection>({
             </Note>
           ) : null}
           {saidPaid ? (
-            <Note tone="neutral" icon="wallet" title={t("collect.said")}>
-              <p>
-                {t("collect.said.body", {
-                  amount: words.money(saidPaid),
-                  seller: collection.seller,
-                })}
-              </p>
-            </Note>
+            <SaidPaid amount={saidPaid} seller={collection.seller} words={words} />
           ) : null}
+          {collection.mayLookInside ? null : (
+            <Note tone="neutral" icon="eye" title={t("collect.sealed")}>
+              <p>{t("collect.sealed.body")}</p>
+            </Note>
+          )}
           {toPay && !collection.mayLookInside ? (
             <Note
               tone="neutral"

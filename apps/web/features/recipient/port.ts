@@ -124,6 +124,8 @@ export interface Parcel {
   shopSilentSince: number | null;
   /** The shop can give nothing out now, so nobody should go there. */
   isShopOut: boolean;
+  /** Nobody is given it before a person has checked, so nobody should go there. */
+  isCodeLocked: boolean;
   /** When whoever holds it wrote down that this person does not want it. */
   refusedAt: number | null;
   hasReport: boolean;
@@ -149,6 +151,7 @@ export interface Collection {
   isLaterForClosing: boolean;
   toPay: Money | null;
   saidPaid: Money | null;
+  isCodeLocked: boolean;
   mayLookInside: boolean;
   trouble:
     | { kind: "noNetwork"; heardAt: number }
