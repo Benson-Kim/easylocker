@@ -24,10 +24,19 @@ import { type ToldState, WhoKnows } from "./told";
 import type { Held } from "./home";
 
 export type MoreItem =
-  "shift" | "record" | "whatWeRecord" | "settings" | "earnings" | "vehicle" | "papers" | "paper";
+  | "shift"
+  | "visits"
+  | "record"
+  | "whatWeRecord"
+  | "settings"
+  | "earnings"
+  | "vehicle"
+  | "papers"
+  | "paper";
 
 const items: readonly { item: MoreItem; icon: IconName }[] = [
   { item: "shift", icon: "shift" },
+  { item: "visits", icon: "list" },
   { item: "record", icon: "document" },
   { item: "whatWeRecord", icon: "eye" },
   { item: "settings", icon: "settings" },

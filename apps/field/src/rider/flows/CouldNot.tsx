@@ -227,6 +227,7 @@ export function CouldNot(props: CouldNotProps) {
       delivery={delivery}
       visit={visit}
       waitedMs={waitedMs}
+      terms={view.visitTerms}
       canCall={number !== null}
       onCall={() => number !== null && callOnRecord(app, parcelId, number)}
       onRecord={() => setStep(checkNobody)}

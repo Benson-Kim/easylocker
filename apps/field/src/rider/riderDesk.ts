@@ -5,12 +5,28 @@ import type { KnownParcel } from "../server/fetchCodes";
 import type { Person } from "../server/session";
 import { type Answer, answered } from "../work/answer";
 import type { Book, Custody } from "../work/parcelBook";
-import type { Job, JobParcel, Shift, Trip, Work } from "../work/ports";
+import type {
+  Job,
+  JobParcel,
+  KeptVisit,
+  Shift,
+  Trip,
+  VisitsPort,
+  VisitTerms,
+  Work,
+} from "../work/ports";
 import { type Day, dayOf, type SeenTrip, seenNow, tripNews, type TripNews } from "./trips";
 import type { DeviceEvent } from "../offline/wire/deviceEvent";
 import { REFUSED_AT_THE_DOOR, type StopReason, WHOLE_STOP } from "../offline/wire/payloads";
 import { type HowRefused, REFUSED_AS, type RefusalWords } from "../work/refusals";
-import { type Door, type EarlyReason, toldStop, type Visit, Visits } from "../work/visits";
+import {
+  type Door,
+  type EarlyReason,
+  toldStop,
+  type Visit,
+  VISIT_RULES,
+  Visits,
+} from "../work/visits";
 
 export interface RiderView extends WorkView {
   readonly held: readonly Held[];
@@ -20,6 +36,9 @@ export interface RiderView extends WorkView {
   readonly stillHere: readonly Held[];
   readonly given: readonly Held[];
   readonly visits: readonly Visit[];
+  /** What the server keeps of earlier stops. Null until somebody opened that page. */
+  readonly keptVisits: Answer<readonly KeptVisit[]> | null;
+  readonly visitTerms: VisitTerms;
   /** The server can read a whole stop, also one that the rider broke off. */
   readonly tellsStops: boolean;
   /** The server hears a refusal as one, with how the rider heard it. */
@@ -46,6 +65,8 @@ const NOTHING_YET: RiderView = {
   stillHere: [],
   given: [],
   visits: [],
+  keptVisits: null,
+  visitTerms: VISIT_RULES,
   tellsStops: false,
   tellsRefusals: false,
   work: null,
@@ -59,8 +80,12 @@ const TIME = "work_time";
 const WORK = "work";
 const OWN_JOBS = "own_jobs";
 const TRIPS_SEEN = "trips_seen";
+const KEPT_VISITS = "kept_visits";
+const VISIT_TERMS = "visit_terms";
+const TERMS_LAST_MS = 60 * 60_000;
 
-type KnownWork = Extract<Answer<Work>, { readonly state: "OK" }>;
+type Known<Value> = Extract<Answer<Value>, { readonly state: "OK" }>;
+type KnownWork = Known<Work>;
 
 export class RiderDesk extends WorkDesk<RiderView> {
   readonly rider: Person;
@@ -159,13 +184,16 @@ export class RiderDesk extends WorkDesk<RiderView> {
     this.leftEarly = new Map(
       (await this.visits.leftEarly()).map(({ parcelId, leftEarly }) => [parcelId, leftEarly]),
     );
-    const time = await this.options.records.read<WorkTime>("app_state", TIME);
+    const { records } = this.options;
+    const time = await records.read<WorkTime>("app_state", TIME);
+    const terms = await records.read<Known<VisitTerms>>("app_state", VISIT_TERMS);
     return {
       ...(await this.trips(book)),
       ...this.placed(book),
       visits: await this.visits.allOpen(),
       tellsStops: await this.core.serverReads(WHOLE_STOP),
       tellsRefusals: await this.core.serverReads(REFUSED_AT_THE_DOOR),
+      visitTerms: terms?.value ?? this.view.visitTerms,
       time: time ?? NOTHING_YET.time,
     };
   }
@@ -197,7 +225,37 @@ export class RiderDesk extends WorkDesk<RiderView> {
   }
 
   protected async loadOwn(): Promise<void> {
-    await Promise.all([this.loadWork(), this.loadShift()]);
+    await Promise.all([this.loadWork(), this.loadShift(), this.loadTerms()]);
+  }
+
+  /** What the server has of this rider's visits. Without network it is what it last said. */
+  async readVisits(): Promise<void> {
+    const { records } = this.options;
+    const kept = await records
+      .read<Known<readonly KeptVisit[]>>("app_state", KEPT_VISITS)
+      .catch(() => null);
+    if (kept !== null && this.view.keptVisits === null) this.update({ keptVisits: kept });
+    const now = await this.visitServer
+      .list()
+      .catch((): Answer<readonly KeptVisit[]> => ({ state: "UNKNOWN" }));
+    if (now.state === "OK") {
+      await records.write("app_state", KEPT_VISITS, now).catch(() => undefined);
+    }
+    this.update({ keptVisits: now.state === "NO_NETWORK" ? (kept ?? now) : now });
+  }
+
+  private get visitServer(): VisitsPort {
+    return this.server.visits ?? this.options.visitServer;
+  }
+
+  private async loadTerms(): Promise<void> {
+    const { records, clock } = this.options;
+    const kept = await records.read<Known<VisitTerms>>("app_state", VISIT_TERMS).catch(() => null);
+    if (kept !== null && Math.abs(clock.nowMs() - kept.asOfMs) < TERMS_LAST_MS) return;
+    const terms = await this.visitServer.terms().catch(() => null);
+    if (terms?.state !== "OK") return;
+    await records.write("app_state", VISIT_TERMS, terms).catch(() => undefined);
+    this.update({ visitTerms: terms.value });
   }
 
   protected personOf(parcelId: string): string | null {

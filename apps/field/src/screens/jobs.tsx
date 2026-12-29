@@ -473,8 +473,6 @@ export function CallHidden(props: {
   );
 }
 
-export const FAR_M = 500;
-
 /** Where the phone thinks it is, in words that the record can keep. */
 export function useWhere() {
   const { t } = useText();
@@ -489,15 +487,15 @@ export function useWhere() {
 export function Here(props: {
   readonly job: Pick<Job, "kind" | "person"> | null;
   readonly visit: Visit;
+  readonly isFar: boolean;
   readonly opensAtMs: number | null;
   readonly onStart: () => void;
   readonly onUndo: () => unknown;
 }) {
   const { t, times } = useText();
   const { now } = Shell.use();
-  const { visit, job, opensAtMs } = props;
+  const { visit, job, opensAtMs, isFar } = props;
   const { distanceM } = visit;
-  const isFar = distanceM !== null && distanceM > FAR_M;
   const isEarly = opensAtMs !== null && opensAtMs > now();
   const where =
     visit.position === null

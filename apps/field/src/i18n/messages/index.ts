@@ -14,6 +14,7 @@ import { shop } from "./shop";
 import { shopHandOffs } from "./shopHandOffs";
 import { start } from "./start";
 import { trips } from "./trips";
+import { visits } from "./visits";
 import { waiting } from "./waiting";
 
 /** Swahili here is a draft until a native speaker has read it. */
@@ -35,6 +36,7 @@ export const messages = {
   ...trips,
   ...paper,
   ...shopHandOffs,
+  ...visits,
 } as const;
 
 export type MessageKey = keyof typeof messages;

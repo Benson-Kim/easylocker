@@ -1,6 +1,6 @@
 import type { ParcelSize } from "@easylocker/rules";
 
-import type { Position } from "../offline/wire/payloads";
+import type { Position, StopReason } from "../offline/wire/payloads";
 import type { KnownParcel } from "../server/fetchCodes";
 import type { Answer } from "./answer";
 import type { ShopPort } from "./shopPorts";
@@ -159,6 +159,52 @@ export interface CallsPort {
   numberFor(jobId: string): Promise<Answer<string>>;
 }
 
+/** Why a visit is not simply due. `OTHER` is a word of a later server. */
+export const LACKS = [
+  "LEFT_EARLY",
+  "NO_CLAIM",
+  "NOT_SAID",
+  "WAIT",
+  "CALLS",
+  "FAR",
+  "HANDED_ON",
+  "ONE_STOP",
+  "OTHER",
+] as const;
+
+export const VISIT_PAYS = ["DUE", "LOOK", "NOT_DUE", "WITH_STOP", "WITH_ANOTHER"] as const;
+
+/** One stop where nobody took the parcel, as the server has it and as it counts. Never an amount. */
+export interface KeptVisit {
+  readonly id: string;
+  readonly parcelId: string;
+  readonly reason: StopReason | "REFUSED" | "OTHER";
+  readonly arrivedAtMs: number | null;
+  readonly endedAtMs: number;
+  readonly waitedMs: number | null;
+  readonly calls: number | null;
+  readonly distanceM: number | null;
+  readonly pay: (typeof VISIT_PAYS)[number];
+  /** The visit that counts for this one too. */
+  readonly paidWith: string | null;
+  readonly missing: readonly (typeof LACKS)[number][];
+  readonly decidedAtMs: number | null;
+  readonly decidedBecause: string | null;
+}
+
+/** What a rider does before they leave. The server judges by the same numbers. */
+export interface VisitTerms {
+  readonly waitMs: number;
+  readonly calls: number;
+  readonly sellerAnswerMs: number;
+  readonly nearM: number;
+}
+
+export interface VisitsPort {
+  list(): Promise<Answer<readonly KeptVisit[]>>;
+  terms(): Promise<Answer<VisitTerms>>;
+}
+
 export interface ServerWork {
   /** Whether a rider may record that a parcel came back into their hand at a door. */
   readonly canTakeBackAtDoor: boolean;
@@ -170,4 +216,6 @@ export interface ServerWork {
   readonly calls: CallsPort;
   /** Null asks the server that this build names. */
   readonly shop: ShopPort | null;
+  /** Null asks the server that this build names. */
+  readonly visits: VisitsPort | null;
 }

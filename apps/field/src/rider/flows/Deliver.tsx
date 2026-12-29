@@ -14,7 +14,7 @@ import {
   StillWithMe,
   WasItGiven,
 } from "../../screens/handover";
-import { FAR_M, Here, useWhere } from "../../screens/jobs";
+import { Here, useWhere } from "../../screens/jobs";
 import {
   DoNotPayYet,
   LeftUnpaid,
@@ -27,7 +27,7 @@ import {
 import { RightParcel, WrongParcel } from "../../screens/scan";
 import { Shell } from "../../ui/shell";
 import { isBack } from "../../work/parcelBook";
-import { metresBetween } from "../../work/visits";
+import { isFarFrom, metresBetween } from "../../work/visits";
 import { AfterGiven } from "./AfterGiven";
 import { arrive, callOnRecord } from "../actions";
 import {
@@ -253,10 +253,9 @@ export function Deliver(props: { readonly parcelId: string; readonly scannedAt?:
   if (visit === null || step.at === "GIVE") return <Loading title={t("door.title")} />;
   const stepWords = t("door.step", { n: 2, of: 5 });
 
-  const { distanceM } = visit;
   const opensAtMs = job?.place.opensAtMs ?? null;
-  const isOddPlace =
-    (distanceM !== null && distanceM > FAR_M) || (opensAtMs !== null && opensAtMs > clock.nowMs());
+  const isFar = isFarFrom(visit, view.visitTerms);
+  const isOddPlace = isFar || (opensAtMs !== null && opensAtMs > clock.nowMs());
   const isPayingStill = pay !== null && !isPaid;
   const afterLook = (): Step =>
     !isPayingStill
@@ -273,6 +272,7 @@ export function Deliver(props: { readonly parcelId: string; readonly scannedAt?:
         <Here
           job={job}
           visit={visit}
+          isFar={isFar}
           opensAtMs={opensAtMs}
           onStart={() => setStep({ at: "DOOR" })}
           onUndo={notThere}
@@ -410,6 +410,7 @@ export function Deliver(props: { readonly parcelId: string; readonly scannedAt?:
             <WaitForSeller
               saidAtMs={visit.claimedPaidAtMs ?? visit.arrivedAtMs}
               waitedMs={waitedMs}
+              answerMs={view.visitTerms.sellerAnswerMs}
               isOnline={isOnline}
               answer="NONE"
               onCheck={() => desk.wake()}

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useText } from "../../i18n/translate";
 import type { Route } from "../../navigation/stack";
@@ -21,6 +21,8 @@ import {
 } from "../../screens/jobs";
 import { DayEnded, EndDay, Help, More, MyShift, SignOut } from "../../screens/me";
 import { KnownParcel, NotMine } from "../../screens/scan";
+import { MyVisits, OneVisit } from "../../screens/visits";
+import { MOST_VISITS } from "../../server/riderServer";
 import type { Offer } from "../../work/ports";
 import { useAlarm } from "../../app/useAlarm";
 import { useApp, useDesk, useFeel, useOnline, useStatus, useStop } from "../useApp";
@@ -102,6 +104,10 @@ export function Page(props: { readonly route: Route }) {
       return <MissingPage />;
     case "handIn":
       return <HandInPage {...route} />;
+    case "visits":
+      return <VisitsPage />;
+    case "visit":
+      return <VisitPage key={route.id} id={route.id} />;
     case "trip":
       return <TripPage tripId={route.tripId} />;
     case "hub":
@@ -350,6 +356,7 @@ function MorePage() {
       onOpen={(item) => {
         const routes = {
           shift: { name: "shift" },
+          visits: { name: "visits" },
           record: { name: "myRecord" },
           whatWeRecord: { name: "what" },
           settings: { name: "settings" },
@@ -360,6 +367,45 @@ function MorePage() {
         } as const satisfies Record<typeof item, Route>;
         go.open(routes[item]);
       }}
+    />
+  );
+}
+
+function VisitsPage() {
+  const { desk, go } = useApp();
+  const { keptVisits } = useDesk();
+  const { pendingCount } = useStatus();
+  useEffect(() => void desk.readVisits(), [desk, pendingCount]);
+  return (
+    <MyVisits
+      visits={keptVisits}
+      most={MOST_VISITS}
+      waiting={pendingCount}
+      numberOf={(parcelId) => desk.numberOf(parcelId)}
+      onOpen={({ id }) => go.open({ name: "visit", id })}
+      onRetry={() => desk.readVisits()}
+      onBack={go.back}
+    />
+  );
+}
+
+function VisitPage(props: { readonly id: string }) {
+  const { desk, go } = useApp();
+  const { t } = useText();
+  const { keptVisits, visitTerms } = useDesk();
+  const list = keptVisits?.state === "OK" ? keptVisits.value : [];
+  const visit = list.find(({ id }) => id === props.id);
+  if (visit === undefined) {
+    return <NotAvailable title={t("visit.title")} line={t("visit.gone")} onBack={go.back} />;
+  }
+  const counted = list.find(({ id }) => id === visit.paidWith);
+  return (
+    <OneVisit
+      visit={visit}
+      number={desk.numberOf(visit.parcelId)}
+      terms={visitTerms}
+      onCounted={counted === undefined ? null : () => go.swap({ name: "visit", id: counted.id })}
+      onBack={go.back}
     />
   );
 }

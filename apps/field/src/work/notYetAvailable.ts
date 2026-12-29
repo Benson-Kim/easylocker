@@ -13,4 +13,5 @@ export const notYetAvailable: ServerWork = {
   codes: { resend: none },
   calls: { numberFor: none },
   shop: null,
+  visits: null,
 };

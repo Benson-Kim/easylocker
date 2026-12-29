@@ -192,6 +192,42 @@ test.skipIf(isMissing)(
 );
 
 test.skipIf(isMissing)(
+  "a rider reads on the phone what a real server has of a visit and whether it counts",
+  { timeout: 110_000 },
+  async () => {
+    const { world, environment, pass, take, atTheDoor } = await newRider();
+    const parcel = await take();
+    let app = await atTheDoor();
+    await pass(2);
+    await app.press("I must leave");
+    await app.choose("It is raining hard");
+    await app.press("Save and leave");
+    await vi.waitFor(async () => expect(await seen(parcel)).toHaveLength(1), { timeout: 20_000 });
+    cleanup();
+    await pass(31);
+    app = await atTheDoor();
+    await pass(9);
+    await app.press("Record: nobody answered");
+    await app.press("Save it");
+    await vi.waitFor(async () => expect(await seen(parcel)).toHaveLength(2), { timeout: 20_000 });
+    cleanup();
+
+    app = onScreen(world, environment);
+    await app.pressTab("More");
+    await app.press("My visits and pay");
+    await app.see("Counts for your pay");
+    await app.press(/^Not counted for your pay/);
+    await app.see("You left before the waiting time was over");
+    expect(app.text()).toContain("2 min");
+    expect(app.text()).toContain("8 min");
+    await app.press("Back");
+    await app.press(/^Counts for your pay/);
+    await app.see("It is paid as you agreed");
+    expect(app.text()).toContain("9 min");
+  },
+);
+
+test.skipIf(isMissing)(
   "danger is heard by any server, also by one that cannot read a whole stop",
   { timeout: 110_000 },
   async () => {

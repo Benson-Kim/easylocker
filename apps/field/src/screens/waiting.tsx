@@ -13,6 +13,7 @@ import {
   type Visit,
   VISIT_RULES,
 } from "../work/visits";
+import type { VisitTerms } from "../work/ports";
 import { type HowRefused, REFUSAL_WORDS, type RefusalWords } from "../work/refusals";
 import { type Delivery, ending, firstName } from "./handover";
 import { type ToldState, WhoKnows } from "./told";
@@ -107,6 +108,7 @@ export function NobodyAnswers(props: {
   readonly delivery: Delivery;
   readonly visit: Visit;
   readonly waitedMs: number;
+  readonly terms?: VisitTerms;
   /** False while the server gives no number that hides both sides. Then no call is asked for. */
   readonly canCall: boolean;
   readonly onCall: () => unknown;
@@ -117,10 +119,10 @@ export function NobodyAnswers(props: {
   readonly onNotSafe: () => unknown;
 }) {
   const { t, times } = useText();
-  const { visit, waitedMs, canCall } = props;
-  const isReady = mayRecordNobodyAnswered(waitedMs, visit.calls, canCall);
-  const opensAt = times.clock(visit.arrivedAtMs + VISIT_RULES.waitMs);
-  const missing = canCall ? Math.max(0, VISIT_RULES.calls - visit.calls.length) : 0;
+  const { visit, waitedMs, canCall, terms = VISIT_RULES } = props;
+  const isReady = mayRecordNobodyAnswered(waitedMs, visit.calls, canCall, terms);
+  const opensAt = times.clock(visit.arrivedAtMs + terms.waitMs);
+  const missing = canCall ? Math.max(0, terms.calls - visit.calls.length) : 0;
   const name = firstName(props.delivery.person) ?? t("door.theBuyer");
   const isOnlyDialler = visit.calls.some(({ result }) => result === "DIALLER");
   return (
@@ -140,13 +142,13 @@ export function NobodyAnswers(props: {
     >
       <WaitClock
         waitedMs={waitedMs}
-        line={t(waitedMs >= VISIT_RULES.waitMs ? "wait.enough" : "wait.of", {
-          n: VISIT_RULES.waitMs / 60_000,
+        line={t(waitedMs >= terms.waitMs ? "wait.enough" : "wait.of", {
+          n: Math.ceil(terms.waitMs / 60_000),
           time: times.clock(visit.arrivedAtMs),
         })}
       />
       {canCall && (
-        <Card title={t("wait.calls", { n: visit.calls.length, of: VISIT_RULES.calls })}>
+        <Card title={t("wait.calls", { n: visit.calls.length, of: terms.calls })}>
           <Calls visit={visit} />
           <Button
             kind="second"

@@ -15,7 +15,7 @@ import type { CodesAnswer, KnownParcel } from "../server/fetchCodes";
 import type { HandInAnswer } from "../server/handInLeft";
 import type { AppRecords } from "../work/appRecords";
 import { type Book, type Custody, ParcelBook, recordLines } from "../work/parcelBook";
-import type { ServerWork } from "../work/ports";
+import type { ServerWork, VisitsPort } from "../work/ports";
 import type { ShopPort } from "../work/shopPorts";
 import type { Ticket } from "../work/ticket";
 
@@ -60,6 +60,8 @@ export interface DeskOptions {
   readonly server: ServerWork;
   /** What the server that this build names can do for one shop. */
   readonly shopServer: (placeId: string) => ShopPort;
+  /** What the server that this build names keeps of the visits of whoever is signed in. */
+  readonly visitServer: VisitsPort;
   readonly phone: Pick<Phone, "battery" | "isOnline" | "onNetwork" | "onFront">;
   readonly clock: Clock;
   readonly fetchCodes: () => Promise<CodesAnswer>;

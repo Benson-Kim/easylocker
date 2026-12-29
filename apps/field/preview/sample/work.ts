@@ -1,10 +1,12 @@
 import type { Position } from "../../src/offline/wire/payloads";
 import { notYetAvailable } from "../../src/work/notYetAvailable";
 import { answered, NOT_AVAILABLE } from "../../src/work/answer";
+import { VISIT_RULES } from "../../src/work/visits";
 import type { Person } from "../../src/server/session";
 import type {
   Job,
   JobParcel,
+  KeptVisit,
   Notice,
   Offer,
   ServerWork,
@@ -191,6 +193,57 @@ export const notices: readonly Notice[] = [
   },
 ];
 
+const kept = (id: string, more: Partial<KeptVisit>): KeptVisit => ({
+  id,
+  parcelId: "p-peter",
+  reason: "NOT_ANSWERING",
+  arrivedAtMs: at(10, 2),
+  endedAtMs: at(10, 12),
+  waitedMs: 10 * 60_000,
+  calls: 3,
+  distanceM: 12,
+  pay: "DUE",
+  paidWith: null,
+  missing: [],
+  decidedAtMs: null,
+  decidedBecause: null,
+  ...more,
+});
+
+/** One of each way that a visit can count. */
+export const keptVisits: readonly KeptVisit[] = [
+  kept("due", {}),
+  kept("look", {
+    parcelId: "p-brian",
+    waitedMs: 5 * 60_000,
+    calls: 1,
+    distanceM: 640,
+    pay: "LOOK",
+    missing: ["WAIT", "CALLS", "FAR"],
+    endedAtMs: at(9, 30),
+  }),
+  kept("not-due", {
+    reason: "LEFT_EARLY",
+    waitedMs: 2 * 60_000,
+    pay: "NOT_DUE",
+    missing: ["LEFT_EARLY"],
+    endedAtMs: at(9),
+  }),
+  kept("with-stop", { parcelId: "p-other", pay: "WITH_STOP", paidWith: "due" }),
+  kept("with-another", { pay: "WITH_ANOTHER", paidWith: "gone", endedAtMs: at(-10) }),
+  kept("decided", {
+    reason: "OTHER",
+    arrivedAtMs: null,
+    waitedMs: null,
+    calls: null,
+    distanceM: null,
+    missing: ["NOT_SAID", "OTHER"],
+    decidedAtMs: at(8, 40),
+    decidedBecause: "The guard at the gate confirmed that you were there.",
+    endedAtMs: at(-9),
+  }),
+];
+
 /** A server that can do everything, for looking at the screens. The app never sees it. */
 export function sampleServer(nowMs: () => number): ServerWork {
   const jobs = [peter, brian, njeri];
@@ -217,5 +270,9 @@ export function sampleServer(nowMs: () => number): ServerWork {
     codes: { resend: async () => answered(true, nowMs()) },
     calls: { numberFor: async () => NOT_AVAILABLE },
     shop: notYetAvailable.shop,
+    visits: {
+      list: async () => answered(keptVisits, nowMs()),
+      terms: async () => answered(VISIT_RULES, nowMs()),
+    },
   };
 }

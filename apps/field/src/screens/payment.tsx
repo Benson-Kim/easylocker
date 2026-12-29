@@ -111,14 +111,16 @@ export function TillNotSame(props: { readonly onKeep: () => void; readonly onBac
 export function WaitForSeller(props: {
   readonly saidAtMs: number;
   readonly waitedMs: number;
+  /** How long a seller is given. */
+  readonly answerMs?: number;
   readonly isOnline: boolean;
   readonly answer: "NONE" | "NOT_SEEN";
   readonly onLeave: () => unknown;
   readonly onCheck: () => unknown;
 }) {
   const { t, times } = useText();
-  const { waitedMs, isOnline, answer } = props;
-  const isLong = waitedMs >= VISIT_RULES.sellerAnswerMs;
+  const { waitedMs, isOnline, answer, answerMs = VISIT_RULES.sellerAnswerMs } = props;
+  const isLong = waitedMs >= answerMs;
   const leave = (kind: "main" | "second") => (
     <Button kind={kind} label={t(isLong ? "pay.goKeep" : "pay.mustGo")} onPress={props.onLeave} />
   );

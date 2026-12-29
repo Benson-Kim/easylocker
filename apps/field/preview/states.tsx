@@ -18,11 +18,26 @@ import { COMING, squareOf } from "./sample/shop";
 import * as scan from "../src/screens/scan";
 import * as start from "../src/screens/start";
 import * as not from "../src/screens/waiting";
+import { MyVisits, OneVisit } from "../src/screens/visits";
+import type { KeptVisit } from "../src/work/ports";
+import { VISIT_RULES } from "../src/work/visits";
 import { answered, NOT_AVAILABLE } from "../src/work/answer";
 import type { Custody } from "../src/work/parcelBook";
 import type { Visit } from "../src/work/visits";
 import { shopStates } from "./shopStates";
-import { at, brian, njeri, NOW, notices, offer, peter, RIDER, shift, trips } from "./sample/work";
+import {
+  at,
+  brian,
+  keptVisits,
+  njeri,
+  NOW,
+  notices,
+  offer,
+  peter,
+  RIDER,
+  shift,
+  trips,
+} from "./sample/work";
 
 const no = () => undefined;
 const MINUTE = 60_000;
@@ -52,6 +67,16 @@ const old: FieldStatus = {
   ...waiting(6),
   oldestUnsyncedAgeMs: 20 * HOUR,
   lastSync: { outcome: "IN_SYNC", atMs: at(-6, 20) },
+};
+
+const myVisits = {
+  visits: answered<readonly KeptVisit[]>(keptVisits, NOW),
+  most: 50,
+  waiting: 0,
+  numberOf: (parcelId: string) => (parcelId === "p-peter" ? "4820552831074" : null),
+  onOpen: no,
+  onRetry: no,
+  onBack: no,
 };
 
 const toPeter: door.Delivery = {
@@ -1090,12 +1115,13 @@ export const states: Readonly<Record<string, State>> = {
     <jobs.CallHidden name="Brian" number="HIDDEN" onCall={no} onBack={no} />
   )),
   "b3-here": s("B3-Here", () => (
-    <jobs.Here job={brian} visit={visit} opensAtMs={null} onStart={no} onUndo={no} />
+    <jobs.Here isFar={false} job={brian} visit={visit} opensAtMs={null} onStart={no} onUndo={no} />
   )),
   "b3-no-position": s(
     "B3-States",
     () => (
       <jobs.Here
+        isFar={false}
         job={brian}
         visit={{ ...visit, position: null, distanceM: null }}
         opensAtMs={null}
@@ -1107,6 +1133,7 @@ export const states: Readonly<Record<string, State>> = {
   ),
   "b3-far": s("B3-States", () => (
     <jobs.Here
+      isFar
       job={brian}
       visit={{ ...visit, distanceM: 1_800 }}
       opensAtMs={null}
@@ -1115,7 +1142,14 @@ export const states: Readonly<Record<string, State>> = {
     />
   )),
   "b3-early": s("B3-States", () => (
-    <jobs.Here job={njeri} visit={visit} opensAtMs={at(15)} onStart={no} onUndo={no} />
+    <jobs.Here
+      isFar={false}
+      job={njeri}
+      visit={visit}
+      opensAtMs={at(15)}
+      onStart={no}
+      onUndo={no}
+    />
   )),
 
   "s3-waiting": s(
@@ -1306,6 +1340,29 @@ export const states: Readonly<Record<string, State>> = {
   "e0-more": s("E0-More", () => (
     <me.More name={RIDER.name} worksFor={RIDER.worksFor} shiftSince={at(7, 58)} onOpen={no} />
   )),
+  "v1-visits": s("new", () => <MyVisits {...myVisits} />),
+  "v1-none": s("new", () => <MyVisits {...myVisits} visits={answered([], NOW)} />),
+  "v1-not-sent": s("new", () => <MyVisits {...myVisits} waiting={2} />, { status: waiting(2) }),
+  "v1-older-server": s("new", () => <MyVisits {...myVisits} visits={NOT_AVAILABLE} />),
+  "v1-offline": s(
+    "new",
+    () => <MyVisits {...myVisits} visits={{ state: "NO_NETWORK" }} />,
+    OFFLINE,
+  ),
+  ...Object.fromEntries(
+    keptVisits.map((visit) => [
+      `v2-${visit.id}`,
+      s("new", () => (
+        <OneVisit
+          visit={visit}
+          number={visit.paidWith === null ? toPeter.number : null}
+          terms={VISIT_RULES}
+          onCounted={visit.paidWith === null ? null : no}
+          onBack={no}
+        />
+      )),
+    ]),
+  ),
   "e0-soon": s("new", () => (
     <jobs.NotAvailable
       title="Earnings"

@@ -30,6 +30,8 @@ export type Route =
   | { readonly name: "offer"; readonly offerId: string }
   | { readonly name: "shift" | "endDay" | "missing" | "hub" | "paper" | "copyList" }
   | { readonly name: "handIn"; readonly parcelIds?: readonly string[] }
+  | { readonly name: "visits" }
+  | { readonly name: "visit"; readonly id: string }
   | { readonly name: "trip"; readonly tripId: string }
   /** `round` counts the squares of a load that is too large for one. */
   | { readonly name: "loadTrip"; readonly tripId: string; readonly round?: number }

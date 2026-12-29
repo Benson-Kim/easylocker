@@ -1,6 +1,7 @@
 export type { CallResult } from "../offline/wire/payloads";
 import type { CallResult, LeftBecause, Position, ToldStop } from "../offline/wire/payloads";
 import { type AppRecords, allIn, readIn } from "./appRecords";
+import type { VisitTerms } from "./ports";
 
 export interface Call {
   readonly atMs: number;
@@ -49,7 +50,12 @@ export interface SharedStop {
 const ONE_STOP = { metres: 50, pauseMs: 30 * 60_000, stillThereMs: 5 * 60_000 } as const;
 
 /** Until the server sends its own numbers. They are evidence for a person, never a verdict. */
-export const VISIT_RULES = { waitMs: 8 * 60_000, calls: 3, sellerAnswerMs: 15 * 60_000 } as const;
+export const VISIT_RULES: VisitTerms = {
+  waitMs: 8 * 60_000,
+  calls: 3,
+  sellerAnswerMs: 15 * 60_000,
+  nearM: 300,
+};
 
 export class Visits {
   constructor(private readonly records: AppRecords) {}
@@ -224,8 +230,17 @@ export function mayRecordNobodyAnswered(
   waitedMs: number,
   calls: readonly Call[],
   canCall: boolean,
+  terms: VisitTerms = VISIT_RULES,
 ): boolean {
-  return waitedMs >= VISIT_RULES.waitMs && (!canCall || calls.length >= VISIT_RULES.calls);
+  return waitedMs >= terms.waitMs && (!canCall || calls.length >= terms.calls);
+}
+
+/** As the server measures it: the phone's own doubt about where it is counts for the rider. */
+export function isFarFrom(
+  { distanceM, position }: Pick<Visit, "distanceM" | "position">,
+  terms: VisitTerms,
+): boolean {
+  return distanceM !== null && distanceM - (position?.accuracy_m ?? 0) > terms.nearM;
 }
 
 const EARTH_M = 6_371_000;
