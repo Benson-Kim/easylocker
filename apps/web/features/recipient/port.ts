@@ -349,12 +349,25 @@ export type OtherPlace =
 export type PlaceAnswer = { shop: string } | "keep" | "sendBack";
 
 export type MoreTime =
-  | { kind: "offer"; shop: string; lastDay: number; newLastDay: number }
-  | { kind: "given"; shop: string; until: number }
-  | { kind: "noSpace"; shop: string; lastDay: number }
-  | { kind: "mostGiven"; seller: string; lastDay: number }
+  /** `seen` is the last day in the words of the server. It goes back with the press. */
+  | {
+      kind: "offer";
+      shop: string;
+      lastDay: number;
+      newLastDay: number;
+      timesLeft: number;
+      wasGiven: boolean;
+      seen: string;
+    }
+  | { kind: "noSpace"; shop: string; lastDay: number; wasGiven: boolean }
+  | { kind: "closing"; shop: string; lastDay: number; wasGiven: boolean }
+  | { kind: "mostGiven"; shop: string; seller: string; lastDay: number; wasGiven: boolean }
   | { kind: "passed"; shop: string; endedAt: number }
-  | { kind: "paused"; shop: string; daysLeft: number };
+  | { kind: "paused"; shop: string; daysLeft: number }
+  | { kind: "notThere" }
+  | { kind: "goesBack"; seller: string }
+  | { kind: "refused"; shop: string }
+  | { kind: "inDoubt" };
 
 export type SomeoneElse =
   /** `isCodeNew` when the one who was named can do nothing with the code they know. */
@@ -476,7 +489,8 @@ export interface RecipientPort {
   otherPlace: () => Promise<OtherPlace>;
   answerPlace: (answer: PlaceAnswer, key: string) => Promise<void>;
   moreTime: () => Promise<MoreTime>;
-  askForTime: (key: string) => Promise<void>;
+  /** The same day twice gives time once. `changed` when nothing was given and the page says why. */
+  askForTime: (seen: string, key: string) => Promise<"given" | "changed">;
   someoneElse: () => Promise<SomeoneElse>;
   allowSomeone: (name: string, key: string) => Promise<"saved" | "notAName" | "tooOften">;
   removeSomeone: (key: string) => Promise<void>;

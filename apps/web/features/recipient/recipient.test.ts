@@ -75,6 +75,9 @@ const offer = {
   shop: "Mama Njeri Shop",
   lastDay: at("2026-01-02T18:00"),
   newLastDay: at("2026-01-05T18:00"),
+  timesLeft: 2,
+  wasGiven: false,
+  seen: "2026-01-02T15:00:00.123456Z",
 } as const;
 
 const as = (standing: "nobody" | "link" | "reader" | "owner", more: Partial<RecipientPort> = {}) =>
@@ -247,15 +250,15 @@ describe("before someone has shown whose parcel it is", () => {
 });
 
 describe("a write", () => {
-  const asked = { do: "ask", key: "the-key" };
+  const asked = { do: "ask", key: "the-key", seen: offer.seen };
   const writing = (askForTime: RecipientPort["askForTime"]) =>
     as("owner", { askForTime, moreTime: async () => offer });
 
   test("carries the key of the page, and leads back to the page", async () => {
-    const askForTime = vi.fn<RecipientPort["askForTime"]>().mockResolvedValue();
+    const askForTime = vi.fn<RecipientPort["askForTime"]>().mockResolvedValue("given");
     const { answer } = await open("time", { port: writing(askForTime), fields: asked });
-    expect(askForTime).toHaveBeenCalledWith("the-key");
-    expect(answer.headers.get("location")).toBe("/my-parcel/more-time");
+    expect(askForTime).toHaveBeenCalledWith(offer.seen, "the-key");
+    expect(answer.headers.get("location")).toBe("/my-parcel/more-time?step=given");
   });
 
   test.each(["failed", "noAnswer"] as const)(
@@ -265,6 +268,7 @@ describe("a write", () => {
       const { answer, html } = await open("time", { port, fields: asked });
       expect(answer.status).toBe(503);
       expect(html).toContain('name="key" value="the-key"');
+      expect(html).toContain(`name="seen" value="${offer.seen}"`);
       expect(words(html)).toContain("K7QM 4XHD");
       expect(words(html).includes("We do not know yet if this was saved")).toBe(
         kind === "noAnswer",
@@ -294,7 +298,7 @@ describe("a write", () => {
     ["origin", { origin: "https://example.test" }],
     ["page", { referer: "https://example.test/my-parcel/more-time" }],
   ])("from an older browser counts when its %s is ours", async (_, from) => {
-    const askForTime = vi.fn<RecipientPort["askForTime"]>().mockResolvedValue();
+    const askForTime = vi.fn<RecipientPort["askForTime"]>().mockResolvedValue("given");
     const headers = { ...from, host: "example.test" };
     await open("time", { port: writing(askForTime), fields: asked, headers });
     expect(askForTime).toHaveBeenCalledOnce();

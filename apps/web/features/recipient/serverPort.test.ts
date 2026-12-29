@@ -4,7 +4,7 @@ import { proxySettings } from "../../lib/bff/settings";
 import { addressOf, linkTokenIn, pageAt } from "./address";
 import { respond } from "./respond";
 import { PARCEL_COOKIE, serverPort } from "./serverPort";
-import type { PageId } from "./view";
+import type { PageId, Step } from "./view";
 
 const NOW = Date.parse("2025-12-31T14:06:00+03:00");
 const NUMBER = "4821709344156";
@@ -27,7 +27,11 @@ type Server = Record<string, () => Response>;
 async function visit(
   page: PageId,
   server: Server,
-  { fields, cookie = "" }: { fields?: Record<string, string>; cookie?: string } = {},
+  {
+    fields,
+    cookie = "",
+    step = {},
+  }: { fields?: Record<string, string>; cookie?: string; step?: Step } = {},
 ) {
   const send = vi.fn<typeof fetch>(async (input, init) => {
     const { pathname } = new URL(String(input));
@@ -36,7 +40,7 @@ async function visit(
     return answer();
   });
   const body = fields ? new URLSearchParams(fields).toString() : null;
-  const request = new Request(`https://example.test${addressOf("/my-parcel", page)}`, {
+  const request = new Request(`https://example.test${addressOf("/my-parcel", page, step)}`, {
     method: fields ? "POST" : "GET",
     body,
     headers: {
@@ -617,5 +621,95 @@ describe("the badge and the title say the same", () => {
     [{}, "At pickup point"],
   ])("%j", async (more, badge) => {
     expect(badgeIn((await see("parcel", more)).html)).toContain(badge);
+  });
+});
+
+describe("more time", () => {
+  const seen = "2026-12-31T18:00:00.123456Z";
+  const isOwner = { "GET /my-parcel": () => Response.json({ standing: "owner" }) };
+  const none = {
+    was_given: false,
+    last_day: null,
+    new_last_day: null,
+    times_left: 0,
+    not_possible: null,
+  };
+  const offered = {
+    ...none,
+    last_day: seen,
+    new_last_day: "2027-01-02T18:00:00.123456Z",
+    times_left: 2,
+  };
+  const says = (more: object, parcel: object = {}) => ({
+    ...isOwner,
+    "GET /my-parcel/parcel": () => Response.json({ ...waiting, ...parcel }),
+    "GET /my-parcel/more-time": () => Response.json({ as_of: waiting.as_of, ...none, ...more }),
+  });
+  const press = { do: "ask", key: "key-1", seen };
+
+  test("the last day goes back exactly as the server said it", async () => {
+    const { html } = await visit("time", says(offered), { cookie: open });
+    expect(heading(html)).toBe("Do you need more time?");
+    expect(html).toContain(`name="seen" value="${seen}"`);
+    expect(html).toContain("2 more times");
+    const { answer, send } = await visit(
+      "time",
+      { ...isOwner, "POST /my-parcel/more-time": () => Response.json({ done: true }) },
+      { cookie: open, fields: press },
+    );
+    expect(answer.headers.get("location")).toBe("/my-parcel/more-time?step=given");
+    const write = send.mock.calls.find(([, init]) => init?.method === "POST");
+    expect(JSON.parse(String(write?.[1]?.body))).toEqual({ last_day: seen });
+    expect(new Headers(write?.[1]?.headers).get("idempotency-key")).toBe("key-1");
+  });
+
+  test.each([409, 422])("a refusal of %i leads to the page that says why", async (status) => {
+    const { answer } = await visit(
+      "time",
+      { ...isOwner, "POST /my-parcel/more-time": () => refused(status, "place_is_full") },
+      { cookie: open, fields: press },
+    );
+    expect(answer.headers.get("location")).toBe("/my-parcel/more-time");
+  });
+
+  test("an address alone does not say that time was given", async () => {
+    const step = { step: "given" };
+    const before = await visit("time", says(offered), { cookie: open, step });
+    expect(heading(before.html)).toBe("Do you need more time?");
+    const after = await visit("time", says({ ...offered, was_given: true }), {
+      cookie: open,
+      step,
+    });
+    expect(heading(after.html)).toContain("You now have until");
+    expect(after.html).toContain("I need even more time");
+    const most = says({ was_given: true, not_possible: "no_more_time" });
+    const last = await visit("time", most, { cookie: open, step });
+    expect(heading(last.html)).toContain("You now have until");
+    expect(last.html).not.toContain("I need even more time");
+  });
+
+  test.each([
+    ["goes_back", { goes_back: true, status: "RETURNING" }, "It goes back to"],
+    ["goes_back", { status: "EXPIRED" }, "The time to collect has passed"],
+    ["not_waiting", { status: "IN_TRANSIT", wait: null }, "It is not waiting at a shop yet"],
+    ["refused", {}, "We were told that you do not want it"],
+    ["in_doubt", {}, "We are finding out where your parcel is"],
+    ["time_stands_still", { wait: { until: null, days_left: 2 } }, "You do not need more time now"],
+    ["place_is_closing", {}, "The shop stops keeping parcels"],
+    ["no_more_time", {}, "You already have the most time we can give"],
+    ["place_is_full", {}, "The shop cannot keep it longer"],
+  ])("%s has words of its own: %#", async (not_possible, parcel, title) => {
+    const { answer, html } = await visit("time", says({ not_possible }, parcel), { cookie: open });
+    expect(answer.status).toBe(200);
+    expect(heading(html)).toContain(title);
+    expect(html).not.toContain('name="seen"');
+  });
+
+  test("a parcel that was handed over leads back to its page", async () => {
+    const parcel = { status: "DELIVERED", wait: null };
+    const { answer } = await visit("time", says({ not_possible: "not_waiting" }, parcel), {
+      cookie: open,
+    });
+    expect(answer.headers.get("location")).toBe("/my-parcel/parcel");
   });
 });

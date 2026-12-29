@@ -751,12 +751,25 @@ const offer = {
   shop: SHOP,
   lastDay: LAST_DAY,
   newLastDay: NEW_LAST_DAY,
+  timesLeft: 2,
+  wasGiven: false,
+  seen: new Date(LAST_DAY).toISOString(),
 } as const;
+const after = { shop: SHOP, lastDay: LAST_DAY, wasGiven: false } as const;
+const most = { kind: "mostGiven", seller: NJERI, shop: SHOP, lastDay: NEW_LAST_DAY } as const;
 const time: Record<StatesOf<"time">, Sample> = {
   ready: { reads: { moreTime: offer }, writes: { askForTime: () => "given" } },
-  given: { reads: { moreTime: { kind: "given", shop: SHOP, until: NEW_LAST_DAY } } },
-  noSpace: { reads: { moreTime: { kind: "noSpace", shop: SHOP, lastDay: LAST_DAY } } },
-  most: { reads: { moreTime: { kind: "mostGiven", seller: NJERI, lastDay: NEW_LAST_DAY } } },
+  given: {
+    step: { step: "given" },
+    reads: { moreTime: { ...offer, lastDay: NEW_LAST_DAY, timesLeft: 1, wasGiven: true } },
+  },
+  noSpace: { reads: { moreTime: { kind: "noSpace", ...after } } },
+  closing: { reads: { moreTime: { kind: "closing", ...after } } },
+  most: { reads: { moreTime: { ...most, wasGiven: true } } },
+  notThere: { reads: { moreTime: { kind: "notThere" } } },
+  goesBack: { reads: { moreTime: { kind: "goesBack", seller: NJERI } } },
+  refused: { reads: { moreTime: { kind: "refused", shop: SHOP } } },
+  inDoubt: { reads: { moreTime: { kind: "inDoubt" } } },
   passed: {
     now: at("01-03 08:10"),
     reads: { moreTime: { kind: "passed", shop: SHOP, endedAt: LAST_DAY } },

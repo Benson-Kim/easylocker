@@ -9,6 +9,8 @@ import {
   collectionFrom,
   type CollectorAnswer,
   type ParcelAnswer,
+  type MoreTimeAnswer,
+  moreTimeFrom,
   parcelFrom,
   preferencesFrom,
   refusalFrom,
@@ -234,6 +236,16 @@ export function serverPort(tools: ServerTools) {
       return answer;
     },
     removeSomeone: (key) => press("/collector/remove", key),
+    moreTime: async () =>
+      moreTimeFrom(await read<ParcelAnswer>("/parcel"), await read<MoreTimeAnswer>("/more-time")),
+    askForTime: (seen, key) =>
+      unlessRefused(
+        call("POST", "/more-time", { last_day: seen }, key, true).then(() => "given" as const),
+        ({ code, status }) => {
+          if (CHANGED.includes(code)) throw new RecipientFailure("changed");
+          return status === 409 || status === 422 ? "changed" : null;
+        },
+      ),
     preferences: async () => preferencesFrom(await read<ChosenAnswer>("/preferences")),
     savePreferences: ({ language, wanted }, key) =>
       press("/preferences", key, { language, stopped: stoppedBy(wanted) }),

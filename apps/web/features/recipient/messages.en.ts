@@ -810,11 +810,27 @@ export const messagesEn = {
   "time.cost": "Cost",
   "time.yes": "Yes, give me until {weekday}",
   "time.no": "No, leave it",
-  "time.once": "You can do this once for this parcel. Your code stays the same.",
+  "time.times.one": "You can do this {count} more time for this parcel. Your code stays the same.",
+  "time.times.other":
+    "You can do this {count} more times for this parcel. Your code stays the same.",
   "time.given": "You now have until {when}",
   "time.given.body": "{shop} keeps your parcel until then. Your code is the same.",
   "time.noSpace": "The shop cannot keep it longer",
   "time.noSpace.body": "{shop} is full. Your last day is still **{when}**.",
+  "time.closing": "The shop stops keeping parcels",
+  "time.closing.body": "{shop} cannot keep it longer. Your last day is still **{when}**.",
+  "time.even": "I need even more time",
+  "time.notThere": "It is not waiting at a shop yet",
+  "time.notThere.body":
+    "No days are counted now. When it is there, we SMS you, and then you can ask for more time.",
+  "time.goesBack": "It goes back to {seller}",
+  "time.goesBack.body": "We cannot give more time any more. If you still want it, call us.",
+  "time.refused": "We were told that you do not want it",
+  "time.refused.body":
+    "So we cannot give more time. If you do want it, go to {shop} with your code soon, or call us.",
+  "time.inDoubt": "We are finding out where your parcel is",
+  "time.inDoubt.body":
+    "Until we know, we cannot change its last day. Look here again later, or call us.",
   "time.someone": "Someone else will collect it",
   "time.most": "You already have the most time we can give",
   "time.most.body": "Your last day is **{when}**. After that the parcel goes back to {seller}.",

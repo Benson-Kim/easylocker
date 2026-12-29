@@ -823,11 +823,28 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "time.cost": "Gharama",
   "time.yes": "Ndiyo, nipe hadi {weekday}",
   "time.no": "Hapana, iache",
-  "time.once": "Unaweza kufanya hivi mara moja kwa kifurushi hiki. Msimbo wako unabaki ule ule.",
+  "time.times.one":
+    "Unaweza kufanya hivi mara {count} zaidi kwa kifurushi hiki. Msimbo wako unabaki ule ule.",
+  "time.times.other":
+    "Unaweza kufanya hivi mara {count} zaidi kwa kifurushi hiki. Msimbo wako unabaki ule ule.",
   "time.given": "Sasa una hadi {when}",
   "time.given.body": "{shop} itahifadhi kifurushi chako hadi wakati huo. Msimbo wako ni ule ule.",
   "time.noSpace": "Duka haliwezi kukihifadhi zaidi",
   "time.noSpace.body": "{shop} imejaa. Siku yako ya mwisho bado ni **{when}**.",
+  "time.closing": "Duka linaacha kuhifadhi vifurushi",
+  "time.closing.body": "{shop} haiwezi kukihifadhi zaidi. Siku yako ya mwisho bado ni **{when}**.",
+  "time.even": "Nahitaji muda zaidi tena",
+  "time.notThere": "Bado hakijafika dukani",
+  "time.notThere.body":
+    "Siku hazihesabiwi sasa. Kikifika tutakutumia SMS, kisha unaweza kuomba muda zaidi.",
+  "time.goesBack": "Kinarudi kwa {seller}",
+  "time.goesBack.body": "Hatuwezi kutoa muda zaidi tena. Ukiwa bado unakitaka, tupigie simu.",
+  "time.refused": "Tuliambiwa kuwa hukitaki",
+  "time.refused.body":
+    "Kwa hivyo hatuwezi kutoa muda zaidi. Ukiwa unakitaka, nenda {shop} mapema na msimbo wako, au tupigie.",
+  "time.inDoubt": "Tunatafuta kilipo kifurushi chako",
+  "time.inDoubt.body":
+    "Hadi tujue, hatuwezi kubadilisha siku yake ya mwisho. Angalia hapa tena baadaye, au tupigie.",
   "time.someone": "Mtu mwingine atakichukua",
   "time.most": "Tayari una muda mrefu zaidi tunaoweza kutoa",
   "time.most.body":

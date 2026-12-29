@@ -7,6 +7,7 @@ import {
   type Destination,
   type HistoryStep,
   type MissedReason,
+  type MoreTime,
   type OptionalMessage,
   type Parcel,
   type ParcelStatus,
@@ -23,6 +24,7 @@ import { noonOf } from "./words";
 export type ParcelAnswer = MyParcel.SeeMyParcelMyParcelParcelGet.ResponseBody;
 export type CodeAnswer = MyParcel.WhatBecameOfMyCodeMyParcelCodeGet.ResponseBody;
 export type CollectorAnswer = MyParcel.WhoElseMayCollectMyParcelCollectorGet.ResponseBody;
+export type MoreTimeAnswer = MyParcel.WhetherThereIsMoreTimeMyParcelMoreTimeGet.ResponseBody;
 export type SentAnswer = MyParcel.WhatWeSentMyParcelMessagesGet.ResponseBody;
 export type ChosenAnswer = MyParcel.WhichMessagesIWantMyParcelPreferencesGet.ResponseBody;
 type Place = NonNullable<ParcelAnswer["place"]>;
@@ -150,8 +152,8 @@ export function collectionFrom(answer: ParcelAnswer): Collection {
     isCodeLocked: answer.is_code_locked,
     mayLookInside: answer.sealed_goods === null,
     trouble: troubleOf(place, wait.days_left, asOf),
-    mayAskForTime: false,
-    maySendSomeone: false,
+    mayAskForTime: wait.until !== null,
+    maySendSomeone: true,
   };
 }
 
@@ -221,6 +223,52 @@ export function someoneFrom(answer: ParcelAnswer, collector: CollectorAnswer): S
   const at = moment(collector.removed_at);
   const removed = at === null ? null : { at, isCodeNew: collector.code_was_replaced };
   return { kind: "nobody", number, removed };
+}
+
+/** A last day that is not known is on no page about more time. */
+export function moreTimeFrom(answer: ParcelAnswer, more: MoreTimeAnswer): MoreTime {
+  const { status, seller, place, wait } = answer;
+  const { last_day, new_last_day, times_left, was_given: wasGiven, not_possible } = more;
+  if (!place) throw new RecipientFailure("changed");
+  const shop = place.name;
+  if (last_day && new_last_day) {
+    return {
+      kind: "offer",
+      shop,
+      lastDay: Date.parse(last_day),
+      newLastDay: Date.parse(new_last_day),
+      timesLeft: times_left,
+      wasGiven,
+      seen: last_day,
+    };
+  }
+  const lastDay = moment(wait?.until);
+  switch (not_possible) {
+    case "time_stands_still":
+      return { kind: "paused", shop, daysLeft: wait?.days_left ?? 0 };
+    case "goes_back":
+      return status === "EXPIRED" && lastDay !== null
+        ? { kind: "passed", shop, endedAt: lastDay }
+        : { kind: "goesBack", seller };
+    case "refused":
+      return { kind: "refused", shop };
+    case "in_doubt":
+      return { kind: "inDoubt" };
+    case "not_waiting":
+      if (BEFORE_IT_LEAVES.includes(status) || ON_THE_ROAD.includes(status)) {
+        return { kind: "notThere" };
+      }
+      break;
+    case "place_is_full":
+      if (lastDay !== null) return { kind: "noSpace", shop, lastDay, wasGiven };
+      break;
+    case "place_is_closing":
+      if (lastDay !== null) return { kind: "closing", shop, lastDay, wasGiven };
+      break;
+    case "no_more_time":
+      if (lastDay !== null) return { kind: "mostGiven", shop, seller, lastDay, wasGiven };
+  }
+  throw new RecipientFailure("changed");
 }
 
 const SENT: Readonly<Record<string, SentKind>> = {
