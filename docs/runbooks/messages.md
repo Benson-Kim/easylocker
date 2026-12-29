@@ -8,7 +8,7 @@ Design: ADR 0020. States: `docs/domain/state-machines.md`, section 17. What happ
 2. Set `SMS_PROVIDERS`, `SMS_REPORT_SECRET`, `PUBLIC_API_URL` and the values of each provider in the environment of the API and the worker (`.env.example`). The worker names what is missing and does not start. The API starts without them and logs `messages.nothing_can_be_sent`. Give both the same values: an API that does not know a provider refuses its reports, and then every message is sent twice.
 3. In the account of Africa's Talking, set the address for delivery reports to `https://<api>/message-reports/africastalking/<SMS_REPORT_SECRET>`. Infobip is told its address with each message.
 4. The secret is in the address, so the proxy in front of the API must not write the path of `/message-reports/` to its log. The API itself does not.
-5. Set `messages.support_phone`, `messages.support_opens_hour` and `messages.support_closes_hour`. Until there is a number, no message names one.
+5. Set `messages.support_phone`, `messages.support_opens_hour` and `messages.support_closes_hour`. Until there is a number, no message names one. The number takes two people, at `/setting-requests`: whoever changes it alone would answer every worried buyer.
 6. Send a message to a phone of your own on Safaricom, Airtel and Telkom, and look at `/messages/summary`.
 
 To change the secret: set the new one, restart, change the address at Africa's Talking. Reports that come to the old address in between are refused, and those messages are sent once more by the other provider.

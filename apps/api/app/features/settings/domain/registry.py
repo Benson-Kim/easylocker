@@ -33,6 +33,11 @@ TWO_PEOPLE_DECIDE = (
     "invitations.",
     "liability.",
     "locations.interim_activation",
+    "messages.alarm_after_minutes",
+    "messages.closed_days",
+    "messages.expected_after_days",
+    "messages.support_phone",
+    "messages.take_over_minutes",
     "pay_on_delivery.",
     "payment.",
     "points.",
@@ -61,8 +66,9 @@ class SettingKey(Generic[T]):
     def needs_two(self) -> bool:
         """These say when a second person is needed, how hard a code is to guess, who may come in
         and how much they see. Others move money or say how much is paid for a lost parcel, and
-        when somebody looks for a parcel or a rider that is not heard of. Whoever could change one
-        alone could take something and see to it that nobody asks."""
+        when somebody looks for a parcel or a rider that is not heard of, or hears that one is late.
+        One is the number that worried people call. Whoever could change one alone could take
+        something and see to it that nobody asks."""
         return self.name.startswith(TWO_PEOPLE_DECIDE)
 
     def parse(self, raw: Any) -> T:
