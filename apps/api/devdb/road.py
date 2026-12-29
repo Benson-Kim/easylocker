@@ -32,7 +32,7 @@ from device_sim.device import CodeResult, DeviceIdentity, DeviceKind, Pairing, S
 from device_sim.entropy import SeededEntropy
 from device_sim.errors import LinkUnreachableError
 from device_sim.messages import GrantBatch, GrantRecord
-from device_sim.payloads import HolderRef, Movement
+from device_sim.payloads import HolderRef, Movement, TakenBy
 from device_sim.requests import SyncRequest, request_message
 from device_sim.signing import PublicKey, SigningKey
 from device_sim.wire import BatchAck, EventBatch
@@ -129,12 +129,17 @@ class Phone:
         return any(grant.parcel_id == parcel for grant in self.armed)
 
     def enter(
-        self, parcel: str, code: str, digits: str | None = RECIPIENT_PHONE_ENDS_IN
+        self,
+        parcel: str,
+        code: str,
+        digits: str | None = RECIPIENT_PHONE_ENDS_IN,
+        *,
+        taken_by: TakenBy | None = None,
     ) -> CodeResult:
         """What someone types is checked here, without network."""
         [grant] = [grant for grant in self.armed if grant.parcel_id == parcel]
         entry = CodeEntry(code, digits if grant.purpose == "HANDOVER" else None)
-        return self.device.use_code(grant.grant_id, entry)
+        return self.device.use_code(grant.grant_id, entry, taken_by)
 
     def take(self, parcel: str, giver: HolderRef, kind: str = "TRANSFER", **more: Any) -> None:
         self._move(kind, parcel, giver, self.holder, **more)

@@ -1,6 +1,9 @@
+from collections.abc import Callable
 from datetime import datetime
 from uuid import UUID
 
+from app.features.custody.events import TAKEN_BY_ANOTHER
+from app.features.custody.ports import CollectorNotices
 from app.features.custody.wiring import CustodyPartners, alerts, reviewers_who_left
 from app.features.devices.events import (
     DEVICE_KEY_LOST,
@@ -9,9 +12,27 @@ from app.features.devices.events import (
     DEVICE_SUSPENDED,
 )
 from app.shared.access import Permission
-from app.shared.consumers import Consumer, Message, PermanentFailure, Work
+from app.shared.consumers import Consumer, Lane, Message, PermanentFailure, Work
 from app.shared.ports import Topic
 from app.shared.standing import StillHold, nobody_known
+from app.shared.uow import UnitOfWork
+
+
+def collector_consumers(notices: Callable[[UnitOfWork], CollectorNotices]) -> list[Consumer]:
+    def tell_who_took_it(message: Message, work: Work) -> None:
+        if message.subject is None:
+            raise PermanentFailure("a hand-over names its parcel")
+        payload = message.payload
+        with work.unit_of_work() as uow:
+            notices(uow).taken_by_another(
+                message.subject.id,
+                datetime.fromisoformat(payload["at"]),
+                payload["named_since_ms"],
+                event_id=message.id,
+            )
+
+    name, topics = "custody.tell_who_took_it", (TAKEN_BY_ANOTHER,)
+    return [Consumer(name, topics, tell_who_took_it, lane=Lane.MESSAGE)]
 
 
 def custody_consumers(

@@ -314,6 +314,7 @@ export type Kind =
   | "more_time"
   | "not_sent"
   | "other_collector"
+  | "taken_by_another"
   | "code_for_pick_up"
   | "code_for_return"
   | "code_for_hand_on"
@@ -2842,7 +2843,8 @@ export interface MemberView {
 
 /**
  * MessageItem
- * `text` is empty when the message holds a code: nobody is shown one here.
+ * `text` is empty when the message holds a code, or the name of whom a recipient let collect:
+ * nobody is shown either here.
  */
 export interface MessageItem {
   /** Attempts */

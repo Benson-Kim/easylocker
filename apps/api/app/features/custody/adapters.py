@@ -392,6 +392,7 @@ class SqlChain:
                 corrects=list(link.corrects),
                 resolver_user_id=link.resolver_id,
                 correction_id=link.correction_id,
+                taken_by=link.taken_by,
                 created_at=link.recorded_at,
             )
         )

@@ -42,8 +42,11 @@ While a parcel is searched for it does not expire: the buyer cannot be late for 
 
 A report freezes nothing and proves nothing. The buyer's own refusal, before the code, is the device event `RECIPIENT_REFUSED`. Goods that come back after the code are `PUT_BACK`.
 
+## Who took it
+
+When the staff say that somebody else than the buyer collects, the hand-over says so in `taken_by`: `NAMED` with the moment since when, or `OTHER`. It never holds the name. The right code is what opens the parcel in each case, and nobody is refused for a name: people have married names, short names and no ID with them. The buyer gets an SMS. It names the person only when the moment is that of the name in force, because a shop without network may have read an earlier one.
+
 ## Left for later
 
-- A hand-over does not say yet whether the buyer, the one they named or somebody else took it.
 - When riders come: `leaves_with` has no time until there are trips.
 - The seller is not told that a shop searches for a parcel. Support decides whether to call.

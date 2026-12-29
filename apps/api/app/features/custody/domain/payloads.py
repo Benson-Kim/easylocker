@@ -5,7 +5,7 @@ import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import Any, cast, get_args
+from typing import Any, Literal, cast, get_args
 
 from easylocker_rules import CustodyEvent, Holder
 from easylocker_rules.custody import EventKind, HolderKind
@@ -93,6 +93,7 @@ _MOVEMENT: Fields = MappingProxyType(
         ),
     }
 )
+_TAKEN_BY = _record({"who": _among("NAMED", "OTHER"), "named_since_ms": _maybe(_whole(0))})
 _DOOR = _record(
     {
         "opened_sequence": _maybe(_whole(1)),
@@ -109,7 +110,7 @@ CUSTODY_FIELDS: Mapping[str, Fields] = MappingProxyType(
         "COLLECT": _MOVEMENT,
         "TRANSFER": _MOVEMENT,
         "DEPOSIT": {**_MOVEMENT, "door": _DOOR},
-        "HANDOVER": _MOVEMENT,
+        "HANDOVER": {**_MOVEMENT, "taken_by": _maybe(_TAKEN_BY)},
         "PUT_BACK": {**_PUT_BACK, "report": _among(*WHY_PUT_BACK)},
         "RETURN": _MOVEMENT,
         "RETURN_HANDOVER": _MOVEMENT,
@@ -132,18 +133,23 @@ def _with_position_inside(fields: Fields) -> Fields:
 
 _EARLIER: Mapping[str, Fields] = {
     "TAKE_CUSTODY": {**_MOVEMENT, "approver_ids": _two_people, "reason": _text},
+    "HANDOVER": _MOVEMENT,
     "PUT_BACK": _PUT_BACK,
 }
+_WITHOUT_WHO: Mapping[str, tuple[Fields, ...]] = {"HANDOVER": (_MOVEMENT,)}
 EARLIER_FIELDS: Mapping[str, tuple[Fields, ...]] = MappingProxyType(
     {
-        kind: tuple(_with_position_inside(form) for form in (fields, _EARLIER.get(kind)) if form)
+        kind: (
+            *_WITHOUT_WHO.get(kind, ()),
+            *(_with_position_inside(form) for form in (fields, _EARLIER.get(kind)) if form),
+        )
         for kind, fields in CUSTODY_FIELDS.items()
     }
 )
 """The forms that earlier releases of the device app send. They sign the exact position. For
 TAKE_CUSTODY one names two people. They must have approved in their own sessions all the same. For
 PUT_BACK one says no reason, which is enough from a counter or a locker, where the parcel stays in
-one place."""
+one place. For HANDOVER one does not say who came."""
 
 WHY_LEFT_EARLY = ("RAIN", "LATE", "OTHER")
 _VISIT: Fields = MappingProxyType(
@@ -266,6 +272,7 @@ place."""
 
 ACCEPTS = (
     "ATTEMPT_FAILED.visit",
+    "HANDOVER.taken_by",
     "RECIPIENT_REFUSED",
     "RECIPIENT_REFUSED.visit",
     "position_hash",
@@ -284,6 +291,15 @@ class DoorProof:
 
 
 @dataclass(frozen=True)
+class TakenBy:
+    """Who collected it, when that was not its recipient. Whom the recipient named is only said by
+    the moment they did it, so that a name from before is seen to be one."""
+
+    who: Literal["NAMED", "OTHER"]
+    named_since_ms: int | None
+
+
+@dataclass(frozen=True)
 class CustodyReport:
     """A custody event as a device reported it, with what only some kinds carry."""
 
@@ -297,6 +313,11 @@ class CustodyReport:
     @property
     def paper_code(self) -> str | None:
         return self.fields.get("paper_code")
+
+    @property
+    def taken_by(self) -> TakenBy | None:
+        taken_by = self.fields.get("taken_by")
+        return TakenBy(**taken_by) if taken_by else None
 
     @property
     def door(self) -> DoorProof | None:
@@ -341,6 +362,9 @@ def read_payload(
             and payload["to_holder"]["kind"] == "RIDER"
             and "report" not in payload
         ):
+            return None
+        taken_by = payload.get("taken_by")
+        if taken_by and (taken_by["who"] == "NAMED") is (taken_by["named_since_ms"] is None):
             return None
         event = CustodyEvent(
             kind=cast(EventKind, kind),

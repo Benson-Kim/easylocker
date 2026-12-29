@@ -74,6 +74,26 @@ class Movement(Payload):
         )
 
 
+class TakenBy(Payload):
+    """Somebody else than the recipient collected it. `named_since_ms` says which of their wishes
+    the phone had read. The name itself is never in a record."""
+
+    who: Literal["NAMED", "OTHER"]
+    named_since_ms: Count | None
+
+
+class HandOver(Movement):
+    """Without `taken_by` nobody was asked, which is also the form of an earlier release."""
+
+    taken_by: TakenBy | None = None
+
+    def to_wire(self) -> dict[str, Any]:
+        fields = super().to_wire()
+        if self.taken_by is None:
+            del fields["taken_by"]
+        return fields
+
+
 class DoorProof(Payload):
     """Points at this device's own door events. `occupied` is None without a sensor.
 
@@ -203,7 +223,7 @@ CUSTODY_PAYLOADS: Mapping[str, type[Movement]] = MappingProxyType(
         "COLLECT": Movement,
         "TRANSFER": Movement,
         "DEPOSIT": Deposit,
-        "HANDOVER": Movement,
+        "HANDOVER": HandOver,
         "PUT_BACK": PutBack,
         "RETURN": Movement,
         "RETURN_HANDOVER": Movement,

@@ -76,7 +76,8 @@ class AttemptItem(BaseModel):
 
 
 class MessageItem(BaseModel):
-    """`text` is empty when the message holds a code: nobody is shown one here."""
+    """`text` is empty when the message holds a code, or the name of whom a recipient let collect:
+    nobody is shown either here."""
 
     model_config = ConfigDict(from_attributes=True)
 

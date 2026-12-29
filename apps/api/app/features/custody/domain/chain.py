@@ -35,6 +35,7 @@ class ChainLink:
     corrects: tuple[UUID, ...] = ()
     resolver_id: UUID | None = None
     correction_id: UUID | None = None
+    taken_by: Literal["NAMED", "OTHER"] | None = None
 
     @classmethod
     def applied(
@@ -58,6 +59,7 @@ class ChainLink:
             area=position.area if position else None,
             accuracy_m=position.accuracy_m if position else None,
             distance_m=fields["distance_to_place_m"],
+            taken_by=report.taken_by.who if report.taken_by else None,
         )
 
     @classmethod

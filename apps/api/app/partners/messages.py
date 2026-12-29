@@ -3,7 +3,7 @@ sending, and which code goes into a text."""
 
 import logging
 from collections.abc import Callable, Collection, Mapping, Sequence
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from types import MappingProxyType
 from typing import Any
@@ -12,6 +12,7 @@ from uuid import UUID
 from app.features.access_grants.domain.grant import GrantPurpose
 from app.features.access_grants.queries import bundle_holder, grant_to_tell, locked_since
 from app.features.access_grants.wiring import AccessGrantTools, delivering
+from app.features.buyers.queries import named_collectors
 from app.features.capacity.wiring import capacity_commands
 from app.features.identity.ports import Codes
 from app.features.identity.queries import holders_of, organisation_names
@@ -78,6 +79,8 @@ from app.shared.uow import UnitOfWork
 logger = logging.getLogger(__name__)
 
 LONGEST_PLACE = 24
+ENDED_IN_A_HAND = ("DELIVERED", "DISPUTED")
+EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 OUT_OF_ORDER = ("OFFLINE", "FAULT", "SUSPENDED")
 """No time runs out at a place in one of these states."""
 LAST_DAY_IS_NEAR = timedelta(hours=36)
@@ -131,12 +134,20 @@ class WhatIsTrue:
         if extra is None:
             return NOT_NEEDED
         code, reads_now_in = extra.pop("code", None), extra.pop("reads_now_in", None)
+        names = extra.pop("names", {})
         parcels = extra.pop("late", None) or ([parcel] if parcel else [])
         fields = {"help": contact_now(self._session, self._now).phone, **extra}
         if message.is_for_the_recipient and parcel is not None:
             numbers = self._numbers(parcels, to_recipient=True)
             fields = {"shop": self._shop(parcel), **fields}
-            return Standing(parcel.phone, code, fields, reads_now_in=reads_now_in, numbers=numbers)
+            return Standing(
+                parcel.phone,
+                code,
+                fields,
+                reads_now_in=reads_now_in,
+                numbers=numbers,
+                names=names,
+            )
         phone = phone_of(self._uow, about.person_id) if about.person_id else None
         return Standing(phone, code, fields, numbers=self._numbers(parcels))
 
@@ -207,6 +218,8 @@ class WhatIsTrue:
             return {} if parcel.goes_back and not parcel.was_refused else None
         if kind in {Kind.REFUSED, Kind.REFUSED_BY_BUYER}:
             return self._refused(message, parcel.id)
+        if kind is Kind.TAKEN_BY_ANOTHER:
+            return self._taken_by_another(message, parcel)
         if kind is Kind.CODE_LOCKED:
             return {} if locked_since(self._session, parcel.id) else None
         if kind in {Kind.PAYMENT_ASKED, Kind.PAYMENT_REMINDER, Kind.PAYMENT_WAITS}:
@@ -237,6 +250,20 @@ class WhatIsTrue:
             return {**said, by: "yes"}
         until = time_to_object(self._session, self._now, self._now)
         return {**said, f"{by}_by": until, "object_until": until}
+
+    def _taken_by_another(self, message: Any, parcel: ParcelToTellAbout) -> dict[str, Any] | None:
+        """By name only when it is the one whom the recipient named last. The shop may have read an
+        earlier name, or none."""
+        if parcel.status not in ENDED_IN_A_HAND:
+            return None
+        corrected = phones_corrected_at(self._session, [parcel.id])
+        named = named_collectors(self._session, [parcel.id], corrected).get(parcel.id)
+        said: dict[str, Any] = dict.fromkeys(("another", "unnamed"))
+        if named is None:
+            return {**said, "unnamed": "yes"}
+        if message.fields["named_since_ms"] != (named.since - EPOCH) // timedelta(milliseconds=1):
+            return {**said, "another": "yes"}
+        return {**said, "names": {"collector": safe_name(named.name, LONGEST_PLACE)}}
 
     def _phone_check(self, check_id: UUID) -> dict[str, Any] | None:
         """The minutes that are left, because the message may have waited."""
@@ -493,6 +520,12 @@ class QueuedParcelNotices:
         else:
             until = {"until": news.collect_by}
             self._to_recipient(news.parcel_id, Kind.PLACE_BACK, event_id, until)
+
+    def taken_by_another(
+        self, parcel_id: UUID, at: datetime, named_since_ms: int | None, *, event_id: UUID
+    ) -> None:
+        said = {"at": at, "named_since_ms": named_since_ms}
+        self._to_recipient(parcel_id, Kind.TAKEN_BY_ANOTHER, event_id, said)
 
     def more_time(self, parcel_id: UUID, *, event_id: UUID) -> None:
         self._to_recipient(parcel_id, Kind.MORE_TIME, event_id)

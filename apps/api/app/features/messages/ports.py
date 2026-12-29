@@ -62,6 +62,8 @@ class Standing:
     reads_now_in: Language | None = None
     """Of the page in front of them. It goes before what they chose for messages."""
     numbers: Sequence[ParcelNumber] = ()
+    names: Mapping[str, str] = field(default_factory=dict, repr=False)
+    """Of somebody who is not the reader. They are said in the message and kept nowhere."""
     needed: bool = True
 
 

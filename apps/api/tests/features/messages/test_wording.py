@@ -51,6 +51,10 @@ LONGEST = {
     "number": 25,
     "on_the_road": None,
     "wish": WISHES[Wish.OTHER_COLLECTOR],
+    "at": datetime(2027, 1, 30, 15, 30, tzinfo=timezone.utc),
+    "collector": "Mary Wanjiku wa Kamau-Ot",
+    "another": None,
+    "unnamed": None,
     "goods": {"en": "food supplements", "sw": "bidhaa za usafi"},
     "reason": {"en": "they do not want it now", "sw": "hakitaki tena"},
 }

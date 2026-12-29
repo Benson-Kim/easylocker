@@ -476,6 +476,28 @@ TEMPLATES: Mapping[Kind, Template] = MappingProxyType(
                 _NOT_YOU_SW,
             ],
         ),
+        Kind.TAKEN_BY_ANOTHER: _t(
+            [
+                "{shop}: ",
+                Piece("{collector}", only_with="collector"),
+                Piece("somebody with your code", only_without="collector"),
+                " collected parcel {parcel}, {at}",
+                Piece(", as you allowed.", only_with="collector"),
+                Piece(", not the one you named.", only_with="another"),
+                Piece(".", only_with="unnamed"),
+                Piece(" Not right? Call {help}", 1),
+            ],
+            [
+                "{shop}: ",
+                Piece("{collector}", only_with="collector"),
+                Piece("mtu mwenye msimbo wako", only_without="collector"),
+                " amechukua kifurushi {parcel}, {at}",
+                Piece(", kama ulivyoruhusu.", only_with="collector"),
+                Piece(", siye uliyemtaja.", only_with="another"),
+                Piece(".", only_with="unnamed"),
+                Piece(" Si sawa? Piga {help}", 1),
+            ],
+        ),
         Kind.DO_NOT_SEND: _t(
             [
                 "EasyLocker: the buyer refused parcel {parcel} before it left you.",

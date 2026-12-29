@@ -86,6 +86,14 @@ class Refused:
     in_doubt: bool = False
 
 
+class CollectorNotices(Protocol):
+    """Tells the recipient of a parcel, and only them."""
+
+    def taken_by_another(
+        self, parcel_id: UUID, at: datetime, named_since_ms: int | None, *, event_id: UUID
+    ) -> None: ...
+
+
 class LockedParcel(Protocol):
     """One parcel, held until the transaction ends. Each command saves and records itself."""
 

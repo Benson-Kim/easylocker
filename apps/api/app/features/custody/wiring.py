@@ -126,6 +126,7 @@ def _movements(uow: UnitOfWork, partners: CustodyPartners) -> Movements:
         partners.compartments(session),
         SqlExceptions(session),
         session.begin_nested,
+        uow.outbox,
     )
 
 

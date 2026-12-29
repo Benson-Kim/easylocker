@@ -5104,6 +5104,7 @@
           "more_time",
           "not_sent",
           "other_collector",
+          "taken_by_another",
           "code_for_pick_up",
           "code_for_return",
           "code_for_hand_on",
@@ -5834,7 +5835,7 @@
         "type": "object"
       },
       "MessageItem": {
-        "description": "`text` is empty when the message holds a code: nobody is shown one here.",
+        "description": "`text` is empty when the message holds a code, or the name of whom a recipient let collect:\nnobody is shown either here.",
         "properties": {
           "attempts": {
             "items": {
