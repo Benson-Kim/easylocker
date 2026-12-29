@@ -1,8 +1,10 @@
+import type { OrganisationStatus } from "@easylocker/contracts";
+
 import type { SessionOrganisation } from "../shell/model";
 
 export interface HeldOrganisation extends SessionOrganisation {
-  /** Such as `pending`, `active` or `suspended`. Only an active seller can book. */
-  status: string;
+  /** Only an active seller can book. */
+  status: OrganisationStatus;
 }
 
 export interface Invitation {

@@ -54,6 +54,8 @@ export function useParcelDetail(options: ParcelDetailOptions) {
   const [reason, setReason] = useState<CancelReason | null>(null);
   const [isReasonMissing, setIsReasonMissing] = useState(false);
   const [note, setNote] = useState("");
+  /** Stays for a repeat after a lost answer, so that the same is asked again. */
+  const [hasPromised, setHasPromised] = useState(false);
   const finish = (action: ParcelAction) => {
     setOpen(null);
     setDone(action);
@@ -137,6 +139,7 @@ export function useParcelDetail(options: ParcelDetailOptions) {
         setDone(null);
         setReason(null);
         setNote("");
+        setHasPromised(false);
         setIsReasonMissing(false);
         setOpen(action);
       },
@@ -144,10 +147,12 @@ export function useParcelDetail(options: ParcelDetailOptions) {
       confirm: () => {
         if (!parcel) return;
         const { id, version } = parcel;
-        if (open === "return") void giveBack.run({ parcelId: id, version });
+        const willPayBack = problem?.kind === "payBack" || hasPromised;
+        setHasPromised(willPayBack);
+        if (open === "return") void giveBack.run({ parcelId: id, version, willPayBack });
         else if (open === "deny") void deny.run({ parcelId: id });
         else if (reason === null) setIsReasonMissing(true);
-        else void cancel.run({ parcelId: id, version, reason, note: note.trim() });
+        else void cancel.run({ parcelId: id, version, reason, note: note.trim(), willPayBack });
       },
     },
   };

@@ -576,6 +576,11 @@ const buildDrafts: Omit<Messages, DraftedByDesigners> = {
   "deny.confirm": "Hakuna aliyeomba",
   "deny.done.title": "Umetuambia kwamba hakuna aliyeomba",
   "deny.done.body": "Mtu wetu ambaye hakuhusika analiangalia.",
+  "parcel.action.payBack.title": "Mpokeaji amekulipa {amount}",
+  "parcel.action.payBack.title.plain": "Mpokeaji amekulipa",
+  "parcel.action.payBack.body":
+    "Sisi hatukuwahi kuwa na pesa hizi, kwa hiyo ni wewe tu unayeweza kuzirudisha. Zinabaki kuwa deni kwa mpokeaji hadi hapo.",
+  "parcel.action.payBack.confirm": "Nitazirudisha. Endelea",
   "parcel.action.alreadySaid.title": "Duka lako limeshatuambia",
   "parcel.action.alreadySaid.body": "Mtu wetu analiangalia. Hakuna kingine kinachohitajika.",
 

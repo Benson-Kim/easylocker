@@ -444,6 +444,19 @@
         "title": "AnswerRequest",
         "type": "object"
       },
+      "AppliedState": {
+        "enum": [
+          "received",
+          "applied",
+          "duplicate",
+          "pending",
+          "conflict",
+          "quarantined",
+          "resolved"
+        ],
+        "title": "AppliedState",
+        "type": "string"
+      },
       "ApprovalItem": {
         "description": "Two people agreed once `status` is `approved`: `requested_by` and `decided_by`.",
         "properties": {
@@ -1525,6 +1538,14 @@
             "type": "string"
           },
           "from_kind": {
+            "enum": [
+              "SELLER",
+              "RIDER",
+              "LOCATION",
+              "COMPARTMENT",
+              "RECIPIENT",
+              "OPERATOR"
+            ],
             "title": "From Kind",
             "type": "string"
           },
@@ -1565,6 +1586,14 @@
             "type": "string"
           },
           "to_kind": {
+            "enum": [
+              "SELLER",
+              "RIDER",
+              "LOCATION",
+              "COMPARTMENT",
+              "RECIPIENT",
+              "OPERATOR"
+            ],
             "title": "To Kind",
             "type": "string"
           },
@@ -3744,6 +3773,16 @@
             "$ref": "#/components/schemas/PartyView"
           },
           "movement": {
+            "enum": [
+              "COLLECT",
+              "TRANSFER",
+              "DEPOSIT",
+              "HANDOVER",
+              "PUT_BACK",
+              "RETURN",
+              "RETURN_HANDOVER",
+              "TAKE_CUSTODY"
+            ],
             "title": "Movement",
             "type": "string"
           },
@@ -3805,8 +3844,7 @@
             "type": "array"
           },
           "status": {
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/OrganisationStatus"
           }
         },
         "required": [
@@ -8724,6 +8762,14 @@
             "type": "string"
           },
           "to_kind": {
+            "enum": [
+              "SELLER",
+              "RIDER",
+              "LOCATION",
+              "COMPARTMENT",
+              "RECIPIENT",
+              "OPERATOR"
+            ],
             "title": "To Kind",
             "type": "string"
           }
@@ -9640,7 +9686,30 @@
           },
           "flags": {
             "items": {
-              "type": "string"
+              "anyOf": [
+                {
+                  "enum": [
+                    "FLAG_DEVICE",
+                    "CLOCK_SUSPECT",
+                    "CONFIRMS_PAIR",
+                    "UNCONFIRMED",
+                    "KNOWN_RISK"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "enum": [
+                    "AFTER_GAP",
+                    "STATED_TIME_SUSPECT",
+                    "CLAIM_NOT_COUNTED",
+                    "VISIT_NOT_COUNTED",
+                    "REFUSAL_NOT_COUNTED",
+                    "AFTER_CANCEL",
+                    "AS_CORRECTED"
+                  ],
+                  "type": "string"
+                }
+              ]
             },
             "title": "Flags",
             "type": "array"
@@ -9702,8 +9771,7 @@
             "title": "Sequence"
           },
           "state": {
-            "title": "State",
-            "type": "string"
+            "$ref": "#/components/schemas/AppliedState"
           }
         },
         "required": [

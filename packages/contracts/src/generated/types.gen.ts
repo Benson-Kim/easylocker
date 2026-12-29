@@ -375,6 +375,16 @@ export type ApprovalKind =
   | "accept_hand_over"
   | "correct_holder";
 
+/** AppliedState */
+export type AppliedState =
+  | "received"
+  | "applied"
+  | "duplicate"
+  | "pending"
+  | "conflict"
+  | "quarantined"
+  | "resolved";
+
 /** ActorKind */
 export type ActorKind =
   | "person"
@@ -1085,7 +1095,13 @@ export interface CorrectionView {
    */
   from_id: string;
   /** From Kind */
-  from_kind: string;
+  from_kind:
+    | "SELLER"
+    | "RIDER"
+    | "LOCATION"
+    | "COMPARTMENT"
+    | "RECIPIENT"
+    | "OPERATOR";
   /**
    * Happened At
    * @format date-time
@@ -1116,7 +1132,13 @@ export interface CorrectionView {
    */
   to_id: string;
   /** To Kind */
-  to_kind: string;
+  to_kind:
+    | "SELLER"
+    | "RIDER"
+    | "LOCATION"
+    | "COMPARTMENT"
+    | "RECIPIENT"
+    | "OPERATOR";
   /** Version */
   version: number;
   /**
@@ -1860,7 +1882,15 @@ export interface HandoffView {
   /** `person` is set only for someone of your own organisation. */
   from_party: PartyView;
   /** Movement */
-  movement: string;
+  movement:
+    | "COLLECT"
+    | "TRANSFER"
+    | "DEPOSIT"
+    | "HANDOVER"
+    | "PUT_BACK"
+    | "RETURN"
+    | "RETURN_HANDOVER"
+    | "TAKE_CUSTODY";
   /**
    * Occurred At
    * @format date-time
@@ -1894,8 +1924,7 @@ export interface HeldOrganisationView {
    * Every role the person holds there.
    */
   roles: Role[];
-  /** Status */
-  status: string;
+  status: OrganisationStatus;
 }
 
 /** HoldItem */
@@ -3893,7 +3922,13 @@ export interface PutDownView {
    */
   to_id: string;
   /** To Kind */
-  to_kind: string;
+  to_kind:
+    | "SELLER"
+    | "RIDER"
+    | "LOCATION"
+    | "COMPARTMENT"
+    | "RECIPIENT"
+    | "OPERATOR";
 }
 
 /** QuoteView */
@@ -4302,7 +4337,20 @@ export interface ReportedEventView {
   /** Facts */
   facts: Record<string, any> | null;
   /** Flags */
-  flags: string[];
+  flags: (
+    | "FLAG_DEVICE"
+    | "CLOCK_SUSPECT"
+    | "CONFIRMS_PAIR"
+    | "UNCONFIRMED"
+    | "KNOWN_RISK"
+    | "AFTER_GAP"
+    | "STATED_TIME_SUSPECT"
+    | "CLAIM_NOT_COUNTED"
+    | "VISIT_NOT_COUNTED"
+    | "REFUSAL_NOT_COUNTED"
+    | "AFTER_CANCEL"
+    | "AS_CORRECTED"
+  )[];
   /**
    * Id
    * @format uuid
@@ -4324,8 +4372,7 @@ export interface ReportedEventView {
   received_at: string;
   /** Sequence */
   sequence: number | null;
-  /** State */
-  state: string;
+  state: AppliedState;
 }
 
 /** RequestVersion */

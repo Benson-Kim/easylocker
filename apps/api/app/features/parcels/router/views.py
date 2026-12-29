@@ -22,7 +22,7 @@ from app.features.parcels.domain.values import DestinationKind
 from app.features.parcels.queries import ParcelDetail
 from app.features.parcels.router.addresses import AddressItem
 from app.shared.http.views import ReadView
-from easylocker_rules.custody import HolderKind, ParcelState
+from easylocker_rules.custody import HolderKind, MovementKind, ParcelState
 
 
 class _Shown(BaseModel):
@@ -129,7 +129,7 @@ class PartyView(_Shown):
 class HandoffView(_Shown):
     """`unconfirmed` means only one side has reported it so far."""
 
-    movement: str
+    movement: MovementKind
     from_party: PartyView
     to_party: PartyView
     occurred_at: datetime

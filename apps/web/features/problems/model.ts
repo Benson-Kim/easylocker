@@ -185,7 +185,7 @@ export function recordFacts(
   const { movement, flags, number, deviceId, deviceTime, receivedAt } = record;
   const marks = flags.map((flag) => {
     const key = `problem.flag.${flag}`;
-    return hasMessage(key) ? t(key) : flag;
+    return t(hasMessage(key) ? key : "problem.flag.unknown");
   });
   return [
     { label: t("problem.fact.device"), value: shortId(deviceId) },

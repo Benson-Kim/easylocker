@@ -11,6 +11,7 @@ from app.features.custody.commands.correcting import ApplyCorrection, WriteCorre
 from app.features.custody.commands.support import CloseGap, ResolveException, SupportCommands
 from app.features.custody.domain.exception import ExceptionKind, ExceptionStatus, Ruling
 from app.features.custody.domain.log import Ambiguous, Entry, to_ms
+from app.features.custody.domain.outcome import AppliedState, ServerFlag
 from app.features.custody.queries import ExceptionFilter, ExceptionOrder
 from app.features.custody.wiring import (
     CustodyPartners,
@@ -41,6 +42,7 @@ from app.shared.ports import Subject
 from app.shared.request_context import Actor
 from app.shared.uow import UnitOfWork
 from easylocker_rules import Holder
+from easylocker_rules.custody import HolderKind
 
 router = APIRouter(tags=["custody"])
 
@@ -269,9 +271,9 @@ class ReportedEventView(BaseModel):
     device_id: UUID
     sequence: int | None
     kind: str | None
-    state: str
+    state: AppliedState
     reason: str | None
-    flags: list[str]
+    flags: list[ServerFlag]
     occurred_at: datetime | None = Field(description="The device's clock, which may be wrong.")
     received_at: datetime
     facts: dict[str, Any] | None
@@ -446,9 +448,9 @@ class CorrectionView(ReadView):
     id: UUID
     version: int
     parcel_id: UUID
-    from_kind: str
+    from_kind: HolderKind
     from_id: UUID
-    to_kind: str
+    to_kind: HolderKind
     to_id: UUID
     happened_at: datetime
     evidence: str
@@ -566,7 +568,7 @@ class PutDownView(BaseModel):
     parcel_ends_in: str = Field(
         description="The last five digits of its number, to hold against a label."
     )
-    to_kind: str
+    to_kind: HolderKind
     to_id: UUID
     happened_at: datetime
     applied_at: datetime

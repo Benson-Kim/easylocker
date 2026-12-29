@@ -240,7 +240,7 @@ describe("a problem about a record that counts", () => {
   const records = handOver.records.map((one) => ({ ...one, kind: "PUT_BACK", movement }));
 
   test("is never shown as one that does not count", async () => {
-    const applied = records.map((one) => ({ ...one, state: "applied" }));
+    const applied = records.map((one) => ({ ...one, state: "applied" as const }));
     const placeNames = { shop: "Mama Njeri Shop" };
     await open({ ...problem, kind: "put_back", records: applied, placeNames });
     expect(screen.queryByText("Does not count")).toBeNull();

@@ -41,7 +41,7 @@ function sampleFor(state: State) {
   if (state === "claimed") return claimed;
   if (state === "comesBack" || state === "denyAsk") {
     const askedBack = { by: "OUR_STAFF", staffReason: "SELLER_ASKED" } as const;
-    return { ...inLocker, status: "RETURNING", canRequestReturn: false, askedBack };
+    return { ...inLocker, status: "RETURNING", canRequestReturn: false, askedBack } as const;
   }
   if (state === "cancelled") return cancelled;
   return state === "stale" ? { ...inLocker, asOf: DEMO_NOW - 3 * HOUR } : inLocker;

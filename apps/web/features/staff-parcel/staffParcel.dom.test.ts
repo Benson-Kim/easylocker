@@ -153,8 +153,8 @@ describe("reading a parcel", () => {
     const [first] = parcel.handoffs;
     if (!first) throw new Error("The sample parcel has hand-offs");
     const handoffs = [
-      { ...first, movement: "COLLECT", occurredAt: at },
-      { ...first, movement: "TRANSFER", occurredAt: at },
+      { ...first, movement: "COLLECT" as const, occurredAt: at },
+      { ...first, movement: "TRANSFER" as const, occurredAt: at },
     ];
     const events = storyEvents(
       { ...story, codes: null, problems: null, parcel: { ...parcel, handoffs } },
@@ -285,7 +285,7 @@ describe("codes", () => {
   });
 
   test("a second person who may already be asked is looked for in the approvals", async () => {
-    const failed = { ...story, parcel: { ...parcel, status: "RETURNING" } };
+    const failed = { ...story, parcel: { ...parcel, status: "RETURNING" as const } };
     await open(failed, { role: "operations" });
     port.askSecond.mockRejectedValue(lost());
     await press(button("Ask to take it into our care"));

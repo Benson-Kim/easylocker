@@ -1,5 +1,5 @@
 import type { Wait } from "../../lib/api/failure";
-import type { ExceptionStatus } from "@easylocker/contracts";
+import type { AppliedState, ExceptionStatus, ReportedEventView } from "@easylocker/contracts";
 
 import type { Choice, Holder } from "../holders/port";
 import type { AskedBack, Handoff } from "../parcel-detail/port";
@@ -87,8 +87,8 @@ export interface DeviceRecord {
   deviceId: string;
   number: number | null;
   kind: string | null;
-  state: string;
-  flags: readonly string[];
+  state: AppliedState;
+  flags: readonly ReportedEventView["flags"][number][];
   /** The device's own clock, which may be wrong. */
   deviceTime: number | null;
   receivedAt: number;

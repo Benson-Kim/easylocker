@@ -1,5 +1,6 @@
 import type { DetailItem } from "../../components/DetailList";
 import type { MutationState } from "../../lib/api/useMutation";
+import { moneyFromApi } from "../../lib/format/amount";
 import { type HoursLine, openingHoursLines } from "../../lib/format/openingHours";
 import { sizeWords, weightWords, priceLineLabel } from "../../lib/format/parcel";
 import { placeLine } from "../../lib/format/place";
@@ -247,6 +248,8 @@ export type ActionProblem =
   | { kind: "placeFull" }
   | { kind: "placeClosed" }
   | { kind: "alreadySaid" }
+  /** The recipient has paid the seller, who has to promise it back. Null when no sum was said. */
+  | { kind: "payBack"; amount: string | null }
   | { kind: "unknown" }
   | { kind: "broken"; reference: string | null };
 
@@ -256,6 +259,14 @@ const TOO_LATE = new Set([
   "return_already_planned",
 ]);
 
+function owedIn({ owed }: Readonly<Record<string, unknown>>): string | null {
+  if (typeof owed !== "object" || owed === null) return null;
+  const { amount, currency } = owed as Record<string, unknown>;
+  return typeof amount === "string" && typeof currency === "string"
+    ? formatMoney(moneyFromApi(amount, currency))
+    : null;
+}
+
 export function actionProblem(state: MutationState): ActionProblem | null {
   if (state.kind !== "failed") return null;
   const { problem, isRefusal } = state.failure;
@@ -263,6 +274,8 @@ export function actionProblem(state: MutationState): ActionProblem | null {
   if (problem.code === "stale_version" || problem.code === "nobody_said_so")
     return { kind: "changed" };
   if (problem.code === "already_said") return { kind: "alreadySaid" };
+  if (problem.code === "pay_back_first")
+    return { kind: "payBack", amount: owedIn(problem.details) };
   if (problem.code === "no_capacity") return { kind: "placeFull" };
   if (problem.code === "location_unavailable") return { kind: "placeClosed" };
   return TOO_LATE.has(problem.code)

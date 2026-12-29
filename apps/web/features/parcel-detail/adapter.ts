@@ -89,12 +89,17 @@ export function parcelDetails(answer: ParcelDto): ParcelDetails {
 export function parcelDetailAdapter(api: ApiClient): ParcelDetailPort {
   return {
     load: async (parcelId, signal) => parcelDetails(await api.parcel(parcelId, signal)),
-    cancel: ({ parcelId, version, reason, note }, key) =>
-      api.cancelParcel(parcelId, { version, reason, ...(note ? { note } : {}) }, key),
+    cancel: ({ parcelId, version, reason, note, willPayBack }, key) =>
+      api.cancelParcel(
+        parcelId,
+        { version, reason, ...(note ? { note } : {}), will_pay_back: willPayBack },
+        key,
+      ),
     keepPlace: async ({ parcelId }, key) => ({
       keptUntil: Date.parse((await api.keepPlace(parcelId, key)).kept_until),
     }),
-    requestReturn: ({ parcelId, version }, key) => api.requestReturn(parcelId, { version }, key),
+    requestReturn: ({ parcelId, version, willPayBack }, key) =>
+      api.requestReturn(parcelId, { version, will_pay_back: willPayBack }, key),
     denyAsking: ({ parcelId }, key) =>
       api.write<NotAsked>("POST", `/parcels/${encodeURIComponent(parcelId)}/return/not-asked`, key),
   };

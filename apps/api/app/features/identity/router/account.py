@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.features.identity.commands.account import SetPasswordSignIn
 from app.features.identity.domain.contact import email_address
 from app.features.identity.domain.emergency import NamedPerson
+from app.features.identity.domain.organisation import OrganisationStatus
 from app.features.identity.domain.roles import OrganisationKind, Role
 from app.features.identity.router.members import MemberView
 from app.features.identity.router.shared import (
@@ -48,7 +49,7 @@ class HeldOrganisationView(_Part):
     id: UUID
     name: str
     kind: OrganisationKind
-    status: str
+    status: OrganisationStatus
     roles: list[Role] = Field(description="Every role the person holds there.")
 
 

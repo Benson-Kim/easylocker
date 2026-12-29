@@ -580,6 +580,11 @@ export const en = {
   "deny.confirm": "Nobody asked for it",
   "deny.done.title": "You told us that nobody asked for it",
   "deny.done.body": "Somebody of ours who had no part in it looks at this.",
+  "parcel.action.payBack.title": "The recipient has paid you {amount}",
+  "parcel.action.payBack.title.plain": "The recipient has paid you",
+  "parcel.action.payBack.body":
+    "We never had this money, so only you can send it back. It stands as owed to the recipient until then.",
+  "parcel.action.payBack.confirm": "I will send it back. Go on",
   "parcel.action.alreadySaid.title": "Your shop told us already",
   "parcel.action.alreadySaid.body": "Somebody of ours looks at it. Nothing else is needed.",
 

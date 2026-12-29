@@ -1,3 +1,4 @@
+import type { HandoffView, ParcelView } from "@easylocker/contracts";
 import type { ParcelSize } from "@easylocker/rules";
 
 import type { WeekdayHours } from "../../lib/format/openingHours";
@@ -15,7 +16,7 @@ export interface Party {
 
 export interface Handoff {
   /** What happened, in the words of the custody rules. */
-  movement: string;
+  movement: HandoffView["movement"];
   from: Party;
   to: Party;
   occurredAt: number;
@@ -50,7 +51,7 @@ export interface ParcelDetails {
   version: number;
   asOf: number;
   trackingNumber: string;
-  status: string;
+  status: ParcelView["status"];
   service: "SAME_DAY" | "NEXT_DAY" | "STANDARD";
   bookedAt: number;
   recipient: { name: string; phone: string; email: string | null };
@@ -92,6 +93,8 @@ export interface CancelRequest {
   version: number;
   reason: CancelReason;
   note: string;
+  /** The seller promises to send the money back that the recipient paid them. */
+  willPayBack: boolean;
 }
 
 /** Every call rejects with ApiFailure. */
@@ -100,7 +103,10 @@ export interface ParcelDetailPort {
   cancel: (request: CancelRequest, key: string) => Promise<unknown>;
   /** Takes a place at the point or locker again. Harmless while one is still kept. */
   keepPlace: (request: { parcelId: string }, key: string) => Promise<{ keptUntil: number }>;
-  requestReturn: (request: { parcelId: string; version: number }, key: string) => Promise<unknown>;
+  requestReturn: (
+    request: { parcelId: string; version: number; willPayBack: boolean },
+    key: string,
+  ) => Promise<unknown>;
   /** The seller says that none of theirs asked for the parcel back. */
   denyAsking: (request: { parcelId: string }, key: string) => Promise<unknown>;
 }

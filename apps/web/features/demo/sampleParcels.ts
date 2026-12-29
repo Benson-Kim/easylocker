@@ -13,7 +13,7 @@ const rider = party("RIDER", { organisation: "Mwendo Carriers" });
 const at = (place: string) => party("LOCATION", { place });
 
 function handoff(
-  movement: string,
+  movement: Handoff["movement"],
   from: Party,
   to: Party,
   occurredAt: number,

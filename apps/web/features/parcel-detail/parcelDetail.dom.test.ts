@@ -323,7 +323,13 @@ describe("what the person may do", () => {
     port.load.mockResolvedValue(parcel({ status: "CANCELLED" }));
     await press(dialog.getByRole("button", { name: "Cancel the parcel" }));
     expect(port.cancel).toHaveBeenCalledWith(
-      { parcelId: "p1", version: 3, reason: "NOT_PAID", note: "waited two days" },
+      {
+        parcelId: "p1",
+        version: 3,
+        reason: "NOT_PAID",
+        note: "waited two days",
+        willPayBack: false,
+      },
       expect.any(String),
     );
     const said = await screen.findByText("The parcel is cancelled");
@@ -385,6 +391,21 @@ describe("what the person may do", () => {
     expect(await dialog.findByText("We do not know if this went through")).toBeTruthy();
     await press(dialog.getByRole("button", { name: "Check again" }));
     expect(port.cancel.mock.calls[1]).toEqual(port.cancel.mock.calls[0]);
+  });
+
+  test("a buyer who has paid: the seller promises the money back, and only then it goes on", async () => {
+    const owed = { amount: "2400.00", currency: "KES" };
+    port.cancel.mockRejectedValueOnce(refused(409, "pay_back_first", { details: { owed } }));
+    const dialog = await openCancel();
+    await press(dialog.getByRole("radio", { name: "I changed my mind" }));
+    await press(dialog.getByRole("button", { name: "Cancel the parcel" }));
+    expect(await dialog.findByText(/^The recipient has paid you KES.2,400$/)).toBeTruthy();
+    expect(port.cancel.mock.calls[0]?.[0]).toMatchObject({ willPayBack: false });
+    port.cancel.mockRejectedValueOnce(lost());
+    await press(dialog.getByRole("button", { name: "I will send it back. Go on" }));
+    expect(port.cancel.mock.calls[1]?.[0]).toMatchObject({ willPayBack: true });
+    await press(await dialog.findByRole("button", { name: "Check again" }));
+    expect(port.cancel.mock.calls[2]).toEqual(port.cancel.mock.calls[1]);
   });
 
   test("a return states its consequence and is sent once", async () => {
