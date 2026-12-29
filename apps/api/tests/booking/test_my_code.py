@@ -241,6 +241,7 @@ def test_a_code_that_proves_a_phone_is_not_taken_for_the_one_to_collect(
     opened = buyer(parcel)
     post.clear()
     done(opened.send("POST", "/code", {}))
+    post.work()
     post.arrive()
     trip.clock.advance(timedelta(minutes=1))
     context = RequestContext(Actor.system(), "a check", trip.clock)
