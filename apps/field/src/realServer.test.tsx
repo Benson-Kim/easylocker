@@ -282,6 +282,96 @@ test(
   },
 );
 
+/** The rider gives a parcel away without the pages, as their app would record it. */
+async function gives(
+  { environment }: Pick<NewPhone, "environment">,
+  payload: Record<"parcel" | "rider", string>,
+  to: { readonly kind: "LOCATION" | "RIDER"; readonly id: string },
+) {
+  const { start } = await servicesFor(environment, environment.address).start();
+  if (start.state !== "READY") throw new Error(start.state);
+  const handover = crypto.randomUUID();
+  await start.core.record({
+    kind: "TRANSFER",
+    idempotencyKey: handover,
+    payload: {
+      ...NO_CIRCUMSTANCES,
+      parcel_id: payload.parcel,
+      leg_id: null,
+      from_holder: { kind: "RIDER", id: payload.rider },
+      to_holder: to,
+      handover_id: handover,
+      grant_id: null,
+    },
+  });
+  return { core: start.core, handover };
+}
+
+test(
+  "a rider hears that the hub confirmed a hand-in, and that our staff put a parcel elsewhere",
+  { timeout: 110_000 },
+  async () => {
+    const rider = await newRider();
+    const { world, environment, pass, takeOne } = rider;
+    const given = await takeOne();
+    const { core, handover } = await gives(rider, given, { kind: "LOCATION", id: given.hub });
+    expect((await core.sync()).outcome).toBe("IN_SYNC");
+    let app = onScreen(world, environment);
+    await app.pressTab("Holding");
+    await app.see("Unconfirmed");
+    cleanup();
+
+    await step("desk_takes", { parcel: given.parcel, handover });
+    await pass(3);
+    const kept = await takeOne();
+    app = onScreen(world, environment);
+    await app.pressTab("Holding");
+    await vi.waitFor(() => expect(app.text()).not.toContain("Unconfirmed"), { timeout: 20_000 });
+    expect(app.text()).toContain(kept.number.slice(-5));
+    cleanup();
+
+    await step("correct", { parcel: kept.parcel });
+    await pass(24 * 60);
+    app = onScreen(world, environment);
+    await app.see(/is on record with someone else now/);
+    expect(app.text()).toContain("Our office wrote it down");
+    await app.pressTab("Holding");
+    await app.see("You are holding nothing");
+    await app.pressTab("Today");
+    await app.press("I have read this");
+    await app.settle();
+    expect(app.text()).not.toContain("someone else now");
+    expect(await setAside()).toEqual([]);
+  },
+);
+
+test(
+  "a phone that never got the answer learns that its record was refused, and does not call it done",
+  { timeout: 110_000 },
+  async () => {
+    const rider = await newRider();
+    const { world, environment, takeOne } = rider;
+    const mine = await takeOne();
+    let isLost = true;
+    const losing: typeof fetch = async (url, init) => {
+      const answer = await environment.fetch(url, init);
+      if (isLost && String(url).endsWith("/device-events")) {
+        isLost = false;
+        throw new TypeError("the answer was lost on the way");
+      }
+      return answer;
+    };
+    const lossy = { ...environment, fetch: losing };
+    const stranger = { kind: "RIDER", id: crypto.randomUUID() } as const;
+    await gives({ environment: lossy }, mine, stranger);
+    const app = onScreen(world, lossy);
+    await app.pressTab("More");
+    await app.press("My record");
+    await app.see("Not accepted");
+    expect(isLost).toBe(false);
+  },
+);
+
 /** A shop's phone that nobody has used, with one parcel on its way to its counter. */
 async function newShop() {
   const shopPhone = await newPhone();

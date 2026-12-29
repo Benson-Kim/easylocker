@@ -12,6 +12,7 @@ export const stateLooks: Readonly<
   CONFIRMED: { tone: "done", icon: "right", label: "record.confirmed" },
   UNCONFIRMED: { tone: "unknown", icon: "question", label: "record.unconfirmed" },
   REFUSED: { tone: "failed", icon: "wrong", label: "record.refused" },
+  DECIDED: { tone: "sent", icon: "person", label: "record.decided" },
 };
 
 export const lookOf = (answer: RecordState) => {

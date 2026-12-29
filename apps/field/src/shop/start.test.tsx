@@ -6,6 +6,7 @@ import { MARY, placeServer, ROSE, SHOP } from "../../preview/sample/shop";
 import { NOW } from "../../preview/sample/work";
 import { sampleWorld } from "../../preview/sample/world";
 import { REGISTRATION, TestPhone } from "../offline/testing/phone";
+import { says } from "../offline/testing/says";
 
 vi.mock("@noble/curves/ed25519.js", () => import("../offline/testing/nativeEd25519"));
 afterEach(cleanup);
@@ -16,15 +17,17 @@ const JANE = { id: "jane-1", full_name: "Jane Wambui" };
 function counterServer(worksHere = true) {
   const sent: { path: string; body: string }[] = [];
   const answers: Record<string, () => Response> = {
-    "/sign-in/code-requests": () => Response.json({ valid_for_seconds: 300 }, { status: 202 }),
-    "/sign-in/code": () => Response.json({ token: "t", expires_at: "2027-02-01T00:00:00Z" }),
+    "/sign-in/code-requests": () =>
+      says("POST /sign-in/code-requests", { valid_for_seconds: 300 }, { status: 202 }),
+    "/sign-in/code": () =>
+      says("POST /sign-in/code", { token: "t", expires_at: "2027-02-01T00:00:00Z" }),
     "/session": () =>
-      Response.json({
+      says("GET /session", {
         person: JANE,
         active_organisation_id: "o",
         organisations: [{ id: "o", name: SHOP.name, roles: ["point_staff"] }],
       }),
-    "/devices": () => Response.json(REGISTRATION, { status: 201 }),
+    "/devices": () => says("POST /devices", REGISTRATION, { status: 201 }),
   };
   const fetch = async (url: RequestInfo | URL, init?: RequestInit) => {
     const { pathname } = new URL(String(url));

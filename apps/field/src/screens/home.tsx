@@ -30,6 +30,8 @@ export interface TodayProps {
   readonly held: readonly Held[] | null;
   readonly unconfirmed: number;
   readonly refused: readonly Held[];
+  /** What the server knows better than this phone. */
+  readonly changes?: ReactNode;
   readonly openVisit: Delivery | null;
   readonly notSentInList: number;
   readonly work: Answer<Work> | null;
@@ -86,6 +88,7 @@ export function Today(props: TodayProps) {
           onPress={props.onVisit}
         />
       )}
+      {props.changes}
       {refused.map((item) => (
         <Notice key={item.custody.parcelId} tone="failed" icon="wrong" title={t("today.refused")}>
           <>

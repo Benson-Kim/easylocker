@@ -1,5 +1,6 @@
 import type { VerifyOutcome } from "@easylocker/rules";
 
+import type { NewerForm } from "./batch";
 import { type HolderRef, isHolder } from "./holder";
 import {
   type Check,
@@ -53,7 +54,7 @@ export type TakenBy = { readonly id_seen: boolean | null } & (
   | { readonly who: "NAMED"; readonly named_since_ms: number }
   | { readonly who: "RECIPIENT" | "OTHER"; readonly named_since_ms: null }
 );
-export const WHO_TOOK_IT = "HANDOVER.id_seen";
+export const WHO_TOOK_IT: NewerForm = "HANDOVER.id_seen";
 
 /** One whole stop. It needs nothing that was sent before or after it. */
 export type ToldStop = Circumstances & {
@@ -77,14 +78,14 @@ const REASONS_OF_A_STOP = [...REASONS, "PAYMENT_NOT_ANSWERED", "LEFT_EARLY"] as 
 export type StopReason = (typeof REASONS_OF_A_STOP)[number];
 
 /** Written only for a server that says it can read `visit`. */
-export const WHOLE_STOP = "ATTEMPT_FAILED.visit";
+export const WHOLE_STOP: NewerForm = "ATTEMPT_FAILED.visit";
 
 /** A refusal with the visit of the rider who heard it. */
-export const REFUSED_AT_THE_DOOR = "RECIPIENT_REFUSED.visit";
+export const REFUSED_AT_THE_DOOR: NewerForm = "RECIPIENT_REFUSED.visit";
 const REFUSALS = ["NOT_ORDERED", "DAMAGED", "CHANGED_MIND"] as const;
 
 /** A server that names it reads a hash in place of the exact position, which then lies beside. */
-export const SIGNS_HASH = "position_hash";
+export const SIGNS_HASH: NewerForm = "position_hash";
 
 /** What the app says. The log takes the position apart from it before it signs. */
 export interface Payloads {

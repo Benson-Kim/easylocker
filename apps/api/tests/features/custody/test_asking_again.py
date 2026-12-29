@@ -92,6 +92,8 @@ def test_nothing_is_told_twice_once_the_overlap_is_over(crew):
 def test_a_confirmed_record_that_staff_corrected_later_is_told_again(crew):
     first, second, desk = crew.phone(), crew.phone(), crew.desk()
     parcel = crew.parcel(desk.holder)
+    for _ in range(2):
+        crew.send(second, crew.move(second, crew.parcel(desk.holder), desk, second))
     crew.send(first, crew.move(first, parcel, desk, first))
     before = ask(crew, first)
     assert told(before) == [(1, "APPLIED", None, False, True)]
@@ -104,6 +106,24 @@ def test_a_confirmed_record_that_staff_corrected_later_is_told_again(crew):
 
     assert told(after) == [(1, "APPLIED", None, False, False)]
     assert after["results"][0]["corrected_at_ms"] == crew.now_ms()
+
+
+def test_what_a_correction_let_through_was_not_corrected_itself(crew):
+    """Both have the same time, so the order of the chain has to say which came first."""
+    first, second, third = crew.phone(), crew.phone(), crew.phone()
+    parcel, desk = crew.parcel(first.holder), crew.desk()
+    crew.world.set_status(UUID(first.id), "REVOKED")
+    crew.send(first, crew.move(first, parcel, first, desk))
+    crew.send(second, crew.move(second, parcel, desk, second))
+    later(crew, hours=1)
+    accept(crew)
+    (result,) = ask(crew, second)["results"]
+    assert (result["outcome"], result["corrected_at_ms"], result["with_you"]) == (
+        "APPLIED",
+        None,
+        True,
+    )
+    assert ask(crew, third)["results"] == []
 
 
 def test_a_holder_is_told_that_the_other_side_took_the_parcel(crew):

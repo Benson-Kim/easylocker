@@ -1,3 +1,4 @@
+import type { PayeeInFull, VisitItem } from "@easylocker/contracts";
 import type { ParcelSize } from "@easylocker/rules";
 
 import type { Position, StopReason } from "../offline/wire/payloads";
@@ -16,7 +17,7 @@ export interface Place {
 export interface PayToSeller {
   readonly amount: string;
   /** A till, or the seller's Pochi la Biashara, which looks like a phone number. */
-  readonly kind: "TILL" | "POCHI";
+  readonly kind: PayeeInFull["kind"];
   readonly number: string;
   readonly name: string;
 }
@@ -160,19 +161,7 @@ export interface CallsPort {
 }
 
 /** Why a visit is not simply due. `OTHER` is a word of a later server. */
-export const LACKS = [
-  "LEFT_EARLY",
-  "NO_CLAIM",
-  "NOT_SAID",
-  "WAIT",
-  "CALLS",
-  "FAR",
-  "HANDED_ON",
-  "ONE_STOP",
-  "OTHER",
-] as const;
-
-export const VISIT_PAYS = ["DUE", "LOOK", "NOT_DUE", "WITH_STOP", "WITH_ANOTHER"] as const;
+export type Lack = NonNullable<VisitItem["missing"]>[number] | "OTHER";
 
 /** One stop where nobody took the parcel, as the server has it and as it counts. Never an amount. */
 export interface KeptVisit {
@@ -184,10 +173,10 @@ export interface KeptVisit {
   readonly waitedMs: number | null;
   readonly calls: number | null;
   readonly distanceM: number | null;
-  readonly pay: (typeof VISIT_PAYS)[number];
+  readonly pay: NonNullable<VisitItem["pay"]>;
   /** The visit that counts for this one too. */
   readonly paidWith: string | null;
-  readonly missing: readonly (typeof LACKS)[number][];
+  readonly missing: readonly Lack[];
   readonly decidedAtMs: number | null;
   readonly decidedBecause: string | null;
 }

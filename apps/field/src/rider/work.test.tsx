@@ -6,6 +6,7 @@ import { CODE, sampleWorld, type World } from "../../preview/sample/world";
 import { at, brian, NOW, peter, sampleServer } from "../../preview/sample/work";
 import { MemoryKeyStore } from "../offline/testing/fakes";
 import { REGISTRATION, TestPhone } from "../offline/testing/phone";
+import { says } from "../offline/testing/says";
 import { notYetAvailable } from "../work/notYetAvailable";
 import { answered } from "../work/answer";
 
@@ -511,16 +512,21 @@ test("a new phone: sign in, pair, read what is recorded, and work", async () => 
   const device = new TestPhone();
   device.clock.now = NOW;
   const answers: Record<string, () => Response> = {
-    "/sign-in/code-requests": () => Response.json({ valid_for_seconds: 300 }, { status: 202 }),
+    "/sign-in/code-requests": () =>
+      says("POST /sign-in/code-requests", { valid_for_seconds: 300 }, { status: 202 }),
     "/sign-in/code": () =>
-      Response.json({ sign_in_id: "s", token: "t", expires_at: "2027-02-01T00:00:00Z" }),
+      says("POST /sign-in/code", {
+        sign_in_id: "s",
+        token: "t",
+        expires_at: "2027-02-01T00:00:00Z",
+      }),
     "/session": () =>
-      Response.json({
+      says("GET /session", {
         person: { id: "rider-1", full_name: "Kevin Otieno" },
         active_organisation_id: null,
         organisations: [],
       }),
-    "/devices": () => Response.json(REGISTRATION, { status: 201 }),
+    "/devices": () => says("POST /devices", REGISTRATION, { status: 201 }),
   };
   const environment = {
     ...world.environment,
@@ -574,7 +580,10 @@ test("a phone that lost its key says so, pairs again, and keeps both the bag and
     ...world.restarted(),
     fetch: async (url: RequestInfo | URL) =>
       new URL(String(url)).pathname === "/devices"
-        ? Response.json({ ...REGISTRATION, deviceId: "22222222-2222-4222-8222-222222222222" })
+        ? says("POST /devices", {
+            ...REGISTRATION,
+            deviceId: "22222222-2222-4222-8222-222222222222",
+          })
         : new Response("{}", { status: 404 }),
   };
   world.sync.events.clear();

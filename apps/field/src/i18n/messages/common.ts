@@ -72,6 +72,7 @@ export const common = {
   "record.waiting": m("Saved on this phone, not sent", "Imehifadhiwa kwenye simu hii, haijatumwa"),
   "record.confirmed": m("Confirmed", "Imethibitishwa"),
   "record.unconfirmed": m("Unconfirmed", "Haijathibitishwa"),
+  "record.decided": m("Decided by a person", "Imeamuliwa na mtu"),
   "record.refused": m("Not accepted", "Haikukubaliwa"),
   "say.customer": m("Say to the customer", "Mwambie mteja"),
   "say.seller": m("Say to the seller", "Mwambie muuzaji"),

@@ -10,6 +10,7 @@ import { type FieldRecord, type RecordableKind, Recorder } from "./recorder";
 import { DEFAULT_SETTINGS, type FieldSettings } from "./settings";
 import { StatusFeed } from "./statusFeed";
 import { SyncQueue, type SyncReport } from "./syncQueue";
+import type { NewerForm } from "./wire/batch";
 import type { DeviceEvent } from "./wire/deviceEvent";
 
 export interface FieldCoreOptions {
@@ -70,7 +71,7 @@ export class FieldCore {
     return newId(this.random);
   }
 
-  serverReads(form: string): Promise<boolean> {
+  serverReads(form: NewerForm): Promise<boolean> {
     return this.store.transaction((tx) => serverReads(tx, form));
   }
 

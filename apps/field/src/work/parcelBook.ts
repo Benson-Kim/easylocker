@@ -1,13 +1,13 @@
 import { eventsLeftBy, readLeftLogs } from "../offline/leftBehind";
-import { emptyOut, sequenceKey } from "../offline/records";
+import { emptyOut } from "../offline/records";
 import { readStanding } from "../offline/standing";
 import type { EventLog, KeptEvent } from "../offline/eventLog";
 import type { RecordTransaction } from "../offline/ports";
 import type { DeviceEvent } from "../offline/wire/deviceEvent";
 import type { HolderRef } from "../offline/wire/holder";
 import { allIn, APP_COLLECTIONS, type AppRecords, readIn } from "./appRecords";
-import type { Outcome } from "./outcomes";
-import { type RecordState, recordState } from "./recordState";
+import { type Outcome, outcomeKey } from "./outcomes";
+import { isSettled, type RecordState, recordState } from "./recordState";
 
 /** What this phone recorded about one parcel. */
 export interface Custody {
@@ -33,6 +33,32 @@ export interface Custody {
   readonly takeSequence: number;
   readonly takeLog?: string;
   readonly lastTry: { readonly atMs: number; readonly reason: string } | null;
+  /** The change that somebody has read here. */
+  readonly readChange?: string;
+}
+
+/** The server has the parcel somewhere else than this phone's own records say. */
+export interface Change {
+  readonly parcelId: string;
+  readonly isWithMe: boolean;
+  /** When a person at the platform wrote it down. Null when it came from somebody's phone. */
+  readonly correctedAtMs: number | null;
+  readonly isByPerson: boolean;
+}
+
+interface Told {
+  readonly state: RecordState;
+  readonly isHeard: boolean;
+  /** Null while nothing is settled, and when nobody has asked. */
+  readonly withMe: boolean | null;
+  readonly correctedAtMs: number | null;
+}
+
+interface Read {
+  readonly custody: Custody;
+  /** Nothing was recorded here when it left, and the server knows that it did. */
+  readonly isGone: boolean;
+  readonly change: (Change & { readonly key: string }) | null;
 }
 
 /** The buyer gave it back after the hand-over. It is not delivered a second time. */
@@ -52,6 +78,19 @@ export interface Book {
   readonly given: readonly Custody[];
   /** What became of the last record about each parcel, whatever it was about. */
   readonly answers: ReadonlyMap<string, RecordState>;
+  /** What the holder has to hear, because the server knows better than this phone. */
+  readonly changes: readonly Change[];
+  readonly asking: Asking;
+}
+
+/** What there is to ask the server about again. */
+export interface Asking {
+  /** The time of the newest record that is not settled. Null when all are. */
+  readonly openSinceMs: number | null;
+  /** The newest record that the server had already, without a word on what became of it. */
+  readonly inDoubt: string | null;
+  /** Logs of keys that were lost here, as long as a parcel of theirs is kept. */
+  readonly logs: readonly string[];
 }
 
 interface LastRecord {
@@ -59,6 +98,8 @@ interface LastRecord {
   readonly sequence: number;
   readonly log?: string;
   readonly kind: string;
+  /** Not kept by an earlier release. */
+  readonly atMs?: number;
   /** Nobody else has to say the same: a code was used, or this phone's side took it. */
   readonly standsAlone: boolean;
 }
@@ -87,19 +128,24 @@ export class ParcelBook {
   async read(): Promise<Book> {
     await this.catchUp();
     return this.records.within(async (tx) => {
-      const all = await Promise.all(
+      const read = await Promise.all(
         (await allIn<Custody>(tx, "app_custody")).map((custody) => this.judged(tx, custody)),
       );
+      const kept = read.map(({ custody }) => custody);
       const newestMs = Math.max(
         0,
-        ...all.map(({ release, takenAtMs }) => release?.atMs ?? takenAtMs),
+        ...kept.map(({ release, takenAtMs }) => release?.atMs ?? takenAtMs),
       );
-      for (const { parcelId, release } of all) {
-        const isOver = release?.recordState === "CONFIRMED" && release.atMs < newestMs - KEPT_MS;
+      for (const { custody, change, isGone } of read) {
+        const { parcelId, release, takenAtMs, readChange } = custody;
+        const isRead = change === null || change.key === readChange;
+        const isDone = release === null ? isGone : isSettled(release.recordState);
+        const isOver = isRead && isDone && (release?.atMs ?? takenAtMs) < newestMs - KEPT_MS;
         if (!isOver) continue;
         await tx.delete("app_custody", parcelId);
         await tx.delete("app_last", parcelId);
       }
+      const all = read.filter(({ isGone }) => !isGone).map(({ custody }) => custody);
       const open = all.filter(({ release }) => release === null);
       const refused = all.filter(({ release }) => release?.recordState === "REFUSED");
       const stillHere = all.filter(
@@ -114,7 +160,7 @@ export class ParcelBook {
         held: [...open, ...refused, ...stillHere].sort(oldestFirst),
         unconfirmed: all
           .filter(({ release }) => release !== null && !release.isProven)
-          .filter(({ release }) => !["CONFIRMED", "REFUSED"].includes(release?.recordState ?? ""))
+          .filter(({ release }) => release !== null && isOnItsWay(release.recordState))
           .sort(oldestFirst),
         toGive: all.filter(
           ({ release }) =>
@@ -123,7 +169,10 @@ export class ParcelBook {
         stillHere,
         refused,
         given: all.filter(({ release }) => release?.isProven && release.gaveAtMs !== null),
-        answers: await this.answers(tx),
+        ...(await this.answers(tx)),
+        changes: read.flatMap(({ custody, change }) =>
+          change === null || change.key === custody.readChange ? [] : [change],
+        ),
       };
     });
   }
@@ -135,6 +184,18 @@ export class ParcelBook {
 
   stillHave(parcelId: string, atMs: number): Promise<void> {
     return this.say(parcelId, (release) => ({ stillHereAtMs: release.stillHereAtMs ?? atMs }));
+  }
+
+  /** Somebody has read it. Another change of the same parcel is said again. */
+  async readChange(parcelId: string): Promise<void> {
+    await this.records.within(async (tx) => {
+      const custody = await readIn<Custody>(tx, "app_custody", parcelId);
+      if (custody === null) return;
+      const { change } = await this.judged(tx, custody);
+      if (change === null) return;
+      const read: Custody = { ...custody, readChange: change.key };
+      await tx.put("app_custody", parcelId, JSON.stringify(read));
+    });
   }
 
   private async say(
@@ -200,7 +261,7 @@ export class ParcelBook {
     const to = payload["to_holder"] as unknown as HolderRef;
     const isTaken = this.isMe(to);
     const standsAlone = isTaken || (payload["grant_id"] ?? null) !== null;
-    const last: LastRecord = { parcelId, sequence, kind, standsAlone };
+    const last: LastRecord = { parcelId, sequence, kind, atMs, standsAlone };
     await tx.put("app_last", parcelId, JSON.stringify(last));
     if (kind === "ATTEMPT_FAILED" || kind === "RECIPIENT_REFUSED") {
       const reason = kind === "RECIPIENT_REFUSED" ? "REFUSED" : String(payload["reason"]);
@@ -238,50 +299,88 @@ export class ParcelBook {
     }
   }
 
-  private async answers(tx: RecordTransaction): Promise<ReadonlyMap<string, RecordState>> {
-    const states = await this.states(tx);
+  private async answers(tx: RecordTransaction): Promise<Pick<Book, "answers" | "asking">> {
+    const told = await this.told(tx);
     const last = await allIn<LastRecord>(tx, "app_last");
-    return new Map(
-      await Promise.all(
-        last.map(
-          async ({ parcelId, sequence, log, kind, standsAlone }) =>
-            [parcelId, await states(sequence, log, kind, standsAlone)] as const,
-        ),
-      ),
-    );
+    const answers = new Map<string, RecordState>();
+    const logs = new Set<string>();
+    let openSinceMs: number | null = null;
+    let inDoubt: string | null = null;
+    for (const { parcelId, sequence, log, kind, atMs = 0, standsAlone } of last) {
+      const { state, isHeard } = await told(sequence, log, kind, standsAlone);
+      answers.set(parcelId, state);
+      if (log !== undefined) logs.add(log);
+      if (!isSettled(state)) openSinceMs = Math.max(openSinceMs ?? 0, atMs);
+      if (state === "SENT" && !isHeard) inDoubt = newer(inDoubt, outcomeKey(sequence, log));
+    }
+    return { answers, asking: { openSinceMs, inDoubt, logs: [...logs] } };
   }
 
-  private async judged(tx: RecordTransaction, custody: Custody): Promise<Custody> {
-    const stateOf = await this.states(tx);
-    const takeState = await stateOf(custody.takeSequence, custody.takeLog, "COLLECT", true);
-    const { release } = custody;
-    if (release === null) return { ...custody, takeState };
-    const { sequence, log, kind, isProven } = release;
+  /**
+   * Where the parcel is follows the newest record here. Once the server has settled that one and
+   * still has the parcel somewhere else, the server is right: somebody recorded it on another
+   * phone, or a person decided.
+   */
+  private async judged(tx: RecordTransaction, custody: Custody): Promise<Read> {
+    const told = await this.told(tx);
+    const take = await told(custody.takeSequence, custody.takeLog, "COLLECT", true);
+    const { release, parcelId } = custody;
+    const last =
+      release === null
+        ? take
+        : await told(release.sequence, release.log, release.kind, release.isProven);
+    const { withMe, correctedAtMs, state } = last;
+    const isElse = withMe !== null && withMe === (release !== null);
+    const isByPerson = correctedAtMs !== null || state === "DECIDED";
+    const number = release?.sequence ?? custody.takeSequence;
+    const key = `${number}/${withMe}/${correctedAtMs ?? ""}`;
+    const isBackHere = isElse && withMe;
     return {
-      ...custody,
-      takeState,
-      release: { ...release, recordState: await stateOf(sequence, log, kind, isProven) },
+      isGone: isElse && !withMe,
+      custody: {
+        ...custody,
+        takeState: take.state,
+        release: release === null || isBackHere ? null : { ...release, recordState: state },
+      },
+      change:
+        isElse && (isByPerson || this.me.kind === "RIDER")
+          ? { parcelId, isWithMe: withMe, correctedAtMs, isByPerson, key }
+          : null,
     };
   }
 
-  private async states(tx: RecordTransaction) {
+  private async told(tx: RecordTransaction) {
     const { acknowledgedThrough } = await readStanding(tx);
     const left = await readLeftLogs(tx);
-    return async (sequence: number, log: string | undefined, kind: string, isProven: boolean) => {
+    return async (
+      sequence: number,
+      log: string | undefined,
+      kind: string,
+      isProven: boolean,
+    ): Promise<Told> => {
       const outcome = await readIn<Outcome>(tx, "app_outcomes", outcomeKey(sequence, log));
       const event = { kind, payload: { grant_id: isProven ? "proven" : null } };
       const old = left.find(({ deviceId }) => deviceId === log);
       const through = log === undefined ? acknowledgedThrough : (old?.acknowledgedThrough ?? 0);
-      return recordState(event as unknown as DeviceEvent, sequence <= through, outcome);
+      const state = recordState(event, sequence <= through, outcome);
+      const isTrue = state === "CONFIRMED" || state === "DECIDED" || state === "UNCONFIRMED";
+      const isApplied = isTrue && outcome?.outcome !== "PENDING";
+      return {
+        state,
+        isHeard: outcome?.later !== undefined,
+        withMe: isApplied ? (outcome?.later?.withYou ?? null) : null,
+        correctedAtMs: outcome?.later?.correctedAtMs ?? null,
+      };
     };
   }
 }
 
+const newer = (one: string | null, other: string) => (one !== null && one > other ? one : other);
+
+const isOnItsWay = (state: RecordState) => !isSettled(state) && state !== "REFUSED";
+
 const isSameHolder = (one: HolderRef | undefined, other: HolderRef) =>
   one?.kind === other.kind && one.id === other.id;
-
-const outcomeKey = (sequence: number, log: string | undefined) =>
-  log === undefined ? sequenceKey(sequence) : `${log}/${sequenceKey(sequence)}`;
 
 /** The same person is still holding the same parcels. Only the numbers belong to the old log. */
 async function turnPage(tx: RecordTransaction, log: string): Promise<void> {
@@ -301,7 +400,7 @@ async function turnPage(tx: RecordTransaction, log: string): Promise<void> {
   for (const outcome of await allIn<Outcome>(tx, "app_outcomes")) {
     if (outcome.log !== undefined) continue;
     const kept: Outcome = { ...outcome, log };
-    await tx.delete("app_outcomes", sequenceKey(outcome.sequence));
+    await tx.delete("app_outcomes", outcomeKey(outcome.sequence, undefined));
     await tx.put("app_outcomes", outcomeKey(outcome.sequence, log), JSON.stringify(kept));
   }
 }
@@ -314,7 +413,7 @@ async function forgetSomeoneElse(tx: RecordTransaction): Promise<void> {
 export interface RecordLine {
   readonly event: DeviceEvent;
   readonly state: RecordState;
-  readonly reason: string | null;
+  readonly reason: Outcome["reason"];
 }
 
 /** The rider's proof: what this phone recorded, newest first. */
@@ -335,7 +434,7 @@ export async function recordLines(
   const lines = await records.within((tx) =>
     Promise.all(
       shown.map(async ({ event, isSent }) => {
-        const key = sequenceKey(event.sequence);
+        const key = outcomeKey(event.sequence, undefined);
         const outcome = await readIn<Outcome>(tx, "app_outcomes", key);
         const reason = outcome?.reason ?? null;
         return { event, state: recordState(event, isSent, outcome), reason };

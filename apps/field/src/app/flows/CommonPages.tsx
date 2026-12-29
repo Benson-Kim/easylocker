@@ -77,7 +77,7 @@ export function RecordsPage() {
       isOnline={isOnline}
       waiting={waiting}
       handIn={handIn}
-      onSend={() => desk.wake()}
+      onSend={() => desk.wakeNow()}
       onRecord={() => go.open({ name: "myRecord" })}
       onClock={() => go.open({ name: "clock" })}
       onBack={go.back}

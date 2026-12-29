@@ -31,7 +31,7 @@ async function handOver(world: World) {
   return app;
 }
 
-test.each(["CONFLICT", "QUARANTINED"])(
+test.each(["CONFLICT", "QUARANTINED"] as const)(
   "a hand-over that the server answers with %s is not shown as done, and nobody is let off",
   async (outcome) => {
     const world = await sampleWorld({ shop: [MARY, ROSE] });
@@ -108,6 +108,42 @@ async function okOf<Value>(answer: Promise<{ readonly state: string; readonly va
   if (value === undefined) throw new Error("the sample server always answers");
   return value;
 }
+
+test("a parcel that our office put with somebody else is said on the first page until it is read", async () => {
+  const world = await sampleWorld();
+  world.sync.settle(1, { with_you: false, corrected_at_ms: NOW });
+  const app = onScreen(world);
+  await app.see("is on record with someone else now");
+  await app.see("If it is still with you, keep it and call support");
+  await app.pressTab("Holding");
+  expect(app.text()).not.toContain("4821 6640 55237");
+  await app.pressTab("Today");
+  await app.press("I have read this");
+  await app.settle();
+  expect(app.text()).not.toContain("someone else now");
+  cleanup();
+  const again = onScreen(world, world.restarted());
+  await again.settle();
+  expect(again.text()).not.toContain("someone else now");
+});
+
+test("a shop hears of a correction, and not of what its other phone did", async () => {
+  const world = await sampleWorld({ shop: [MARY, ROSE] });
+  world.sync.settle(1, { with_you: false });
+  world.sync.settle(2, { with_you: false, corrected_at_ms: NOW });
+  const app = onScreen(world);
+  await app.see("is on record with someone else now");
+  expect(app.text().match(/is on record with someone else now/g)).toHaveLength(1);
+});
+
+test("an answer that got lost is asked about at once, and what was refused is not called done", async () => {
+  const world = await sampleWorld({ shop: [MARY, ROSE] });
+  world.sync.judge = ({ kind }) => (kind === "HANDOVER" ? "DUPLICATE" : "APPLIED");
+  world.sync.settle(3, { outcome: "CONFLICT", reason: "GRANT_REUSED", with_you: true });
+  const app = await handOver(world);
+  await app.see("Our system did not accept this record");
+  expect(app.text()).not.toMatch(LET_OFF);
+});
 
 test("of several parcels the worst answer stands for all", () => {
   expect(worstOf(["CONFIRMED", "REFUSED", "WAITING"])).toBe("REFUSED");

@@ -136,6 +136,48 @@ export const records = {
     "The other side has not recorded it yet. You still answer for the parcel.",
     "Upande mwingine haujairekodi bado. Kifurushi bado ni jukumu lako.",
   ),
+  "state.DECIDED": m(
+    "Our office has looked at it and decided. Support can tell you what and why.",
+    "Ofisi yetu imeitazama na kuamua. Huduma inaweza kukuambia nini na kwa nini.",
+  ),
+  "change.gone": m(
+    "Parcel {ending} is on record with someone else now",
+    "Kifurushi {ending} sasa kiko kwenye rekodi ya mtu mwingine",
+  ),
+  "change.back": m(
+    "Parcel {ending} is on record with you",
+    "Kifurushi {ending} kiko kwenye rekodi yako",
+  ),
+  "change.gone.phone": m(
+    "Another phone recorded that it left you.",
+    "Simu nyingine ilirekodi kuwa kimetoka kwako.",
+  ),
+  "change.gone.person": m(
+    "Our office wrote it down: {time}.",
+    "Ofisi yetu iliandika hivyo: {time}.",
+  ),
+  "change.gone.decided": m("Our office decided it.", "Ofisi yetu iliamua hivyo."),
+  "change.gone.here": m(
+    "If it is still with you, keep it and call support.",
+    "Kama bado kiko nawe, kaa nacho na upige simu ya huduma.",
+  ),
+  "change.back.phone": m(
+    "Another phone recorded that you have it. You answer for it.",
+    "Simu nyingine ilirekodi kuwa unacho. Unakijibikia.",
+  ),
+  "change.back.person": m(
+    "Our office wrote it down: {time}. You answer for it.",
+    "Ofisi yetu iliandika hivyo: {time}. Unakijibikia.",
+  ),
+  "change.back.decided": m(
+    "Our office decided that it stayed with you. You answer for it.",
+    "Ofisi yetu iliamua kuwa kilibaki kwako. Unakijibikia.",
+  ),
+  "change.back.notHere": m(
+    "If it is not with you, call support now.",
+    "Kama hakiko nawe, piga simu ya huduma sasa.",
+  ),
+  "change.read": m("I have read this", "Nimesoma hii"),
   "state.REFUSED": m(
     "Both records are kept. Nothing is deleted.",
     "Rekodi zote mbili zimehifadhiwa. Hakuna kilichofutwa.",
@@ -150,6 +192,7 @@ export const records = {
   "kind.CODE_REJECTED": m("A code did not match", "Msimbo haukulingana"),
   "kind.PAYMENT_CLAIMED": m("The buyer said they paid", "Mnunuzi alisema amelipa"),
   "kind.MANUAL": m("From paper", "Kutoka karatasi"),
+  "kind.PUT_BACK": m("Given back after the hand-over", "Kilirudishwa baada ya kukabidhiwa"),
   "kind.OTHER": m("Another record", "Rekodi nyingine"),
   "why.NOT_HOLDER": m(
     "Someone else is on record as holding this parcel.",

@@ -10,6 +10,7 @@ import {
   useSaving,
   WhatPage,
 } from "../../app/flows/CommonPages";
+import { Changes } from "../../app/flows/Changes";
 import { PassOn } from "../../app/flows/PassOn";
 import { Scan } from "../../app/flows/Scan";
 import { offerIn, TakeOver } from "../../app/flows/TakeOver";
@@ -169,6 +170,7 @@ function TodayPage() {
       late={stages.filter((stage) => stage === "LATE").length}
       lastDay={stages.filter((stage) => stage === "LAST_DAY").length}
       unconfirmed={view.unconfirmed.length}
+      changes={<Changes />}
       refused={view.refused}
       notFound={view.notFound}
       numberOf={(parcelId) => desk.numberOf(parcelId)}

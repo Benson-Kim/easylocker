@@ -7,7 +7,7 @@ from uuid import UUID
 
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.dialects.postgresql import array
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from app.features.custody.domain.exception import ExceptionKind, ExceptionStatus
 from app.features.custody.domain.outcome import UNKNOWN_PARCEL, AppliedState, Became, WhyNotDone
@@ -265,12 +265,21 @@ class SyncQueries:
         may not have recorded that it left them."""
         event, outcome, link = DeviceEventRow, DeviceEventOutcomeRow, CustodyEventRow
         decision = CustodyExceptionRow
+        own, judged_at = aliased(link), func.coalesce(outcome.judged_at, outcome.received_at)
+        own_order = within(
+            select(own.chain_order).where(own.device_event_id == event.id).correlate(event),
+            own,
+            EVERYWHERE,
+        ).scalar_subquery()
         corrected_at = within(
             select(func.max(link.created_at)).where(
                 link.parcel_id == outcome.parcel_id,
                 link.kind == "CORRECTIVE",
                 or_(link.from_kind != link.to_kind, link.from_id != link.to_id),
-                link.created_at > func.coalesce(outcome.judged_at, outcome.received_at),
+                or_(
+                    link.chain_order > own_order,
+                    and_(own_order.is_(None), link.created_at > judged_at),
+                ),
                 outcome.applied_state != AppliedState.RESOLVED.value,
             ),
             link,
@@ -312,7 +321,7 @@ class SyncQueries:
                 event.device_id == device_id,
                 event.sequence > asked.after,
                 or_(
-                    func.coalesce(outcome.judged_at, outcome.received_at) >= asked.since,
+                    judged_at >= asked.since,
                     outcome.confirmed_at >= asked.since,
                     has_moved,
                     event.id.in_(decided),

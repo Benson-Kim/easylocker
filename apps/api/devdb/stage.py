@@ -82,6 +82,7 @@ class Stage:
             "ready": self._parcel_for_the_rider,
             "desk_takes": self._desk_takes,
             "assign": self._assign,
+            "correct": self._correct,
             "as": self._as_somebody,
             "work": self._work,
             "shop": self._phone_of_a_shop,
@@ -152,8 +153,33 @@ class Stage:
         """From the rider, or from the shop when `from` says so."""
         there = HolderRef(kind="LOCATION", id=self.trip.point)
         giver = there if body.get("from") == "shop" else self._known_rider()
-        self._desk.take(body["parcel"], giver)
+        same = {"handover_id": body["handover"]} if "handover" in body else {}
+        self._desk.take(body["parcel"], giver, **same)
         return {"results": self._desk.sync()}
+
+    def _correct(self, body: Body) -> dict[str, Any]:
+        """Two of our own staff write down that the parcel is at the last hub."""
+        self.trip.sign_staff_in()
+        first, second = self.trip.support(), self.trip.support()
+        written = done(
+            first.send(
+                "POST",
+                "/custody-corrections",
+                {
+                    "parcel_id": body["parcel"],
+                    "to_holder": self._desk.holder.to_wire(),
+                    "happened_at": self.trip.clock.now().isoformat(),
+                    "evidence": "The book of the hub and a call to both",
+                },
+            )
+        )
+        approval = {"kind": "correct_holder", "subject_id": written["id"], "reason": "I called too"}
+        asked = done(first.send("POST", "/approvals", approval))
+        agreed = {"version": asked["version"]}
+        done(second.send("POST", f"/approvals/{asked['id']}/approve", agreed))
+        applied = {"version": written["version"], "approval_id": asked["id"]}
+        done(first.send("POST", f"/custody-corrections/{written['id']}/apply", applied))
+        return {}
 
     def _assign(self, body: Body) -> dict[str, Any]:
         """The next leg of this parcel is for the rider of `phone`."""

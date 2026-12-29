@@ -38,6 +38,7 @@ import {
   WhatPage,
 } from "../../app/flows/CommonPages";
 import { Scan } from "../../app/flows/Scan";
+import { Changes } from "../../app/flows/Changes";
 import { PassOn } from "../../app/flows/PassOn";
 import { Loading } from "../../app/flows/Small";
 import { offerIn, TakeOver } from "../../app/flows/TakeOver";
@@ -166,6 +167,7 @@ function TodayPage() {
       worksFor={desk.rider.worksFor}
       held={view.isRead ? view.held : null}
       unconfirmed={view.unconfirmed.length}
+      changes={<Changes />}
       refused={view.refused}
       openVisit={atVisit?.delivery ?? null}
       notSentInList={pendingCount}

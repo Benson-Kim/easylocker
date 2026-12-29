@@ -1,7 +1,9 @@
+import type { CounterParcelItem } from "@easylocker/contracts";
 import { expect, test, vi } from "vitest";
 
 import { signerFrom } from "../offline/crypto";
 import { FakeClock, InstantTimer } from "../offline/testing/fakes";
+import { says } from "../offline/testing/says";
 import { TestPhone } from "../offline/testing/phone";
 import { ApiClient } from "./apiClient";
 import { ShopServer } from "./shopServer";
@@ -22,7 +24,7 @@ const ITEM = {
   pay_on_delivery: { amount: "12500.00", currency: "KES" },
   goes_to: null,
   leaves_with: null,
-};
+} as const;
 
 async function shopWith(answer: (path: string, init: RequestInit) => Response) {
   const asked: string[] = [];
@@ -45,8 +47,12 @@ async function shopWith(answer: (path: string, init: RequestInit) => Response) {
   return { shop, asked };
 }
 
-const page = (items: readonly object[], next: string | null = null) =>
-  Response.json({ items, next_cursor: next, as_of: "2027-01-01T00:00:00Z" });
+const page = (items: readonly Partial<CounterParcelItem>[], next: string | null = null) =>
+  says("GET /locations/{locationId}/parcels", {
+    items,
+    next_cursor: next,
+    as_of: "2027-01-01T00:00:00Z",
+  });
 
 test("one list of two places answers what is here and who fetches it, page after page", async () => {
   const rider = { rider: { id: "r-1", first_name: "Kevin" }, carrier: "Fast" };
@@ -98,8 +104,8 @@ test("whom to pay is asked with the phone's own signature and without a session"
   const seen: RequestInit[] = [];
   const { shop } = await shopWith((_, init) => {
     seen.push(init);
-    const payee = { kind: "TILL", number: "55501", registered_name: "Njeri Fabrics" };
-    return Response.json({ amount: "500.00", currency: "KES", payee });
+    const payee = { kind: "TILL", number: "55501", registered_name: "Njeri Fabrics" } as const;
+    return says("POST /pay-on-delivery/pay-to", { amount: "500.00", currency: "KES", payee });
   });
   expect(await shop.payTo("p-1")).toMatchObject({
     value: { amount: "KES 500", kind: "TILL", number: "55501", name: "Njeri Fabrics" },
