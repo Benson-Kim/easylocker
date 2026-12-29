@@ -425,3 +425,44 @@ def test_the_database_itself_refuses_too_much_or_another_number(paid, execute, q
     execute(row.format(changes="'amount', 100"))
     with pytest.raises(CheckViolation, match="more would go back than came"):
         execute(row.format(changes="'amount', 31"))
+
+
+def test_a_refund_waits_until_the_receipt_is_known(till, seller, book, query) -> None:
+    """The query for a prompt names no receipt. The list does, and it was down."""
+    till.daraja.list_is_down = True
+    bill = done(till.ask(seller, book()))
+    till.work()
+    till.pass_time(3)
+    assert till.bill(seller, bill["id"])["state"] == "paid"
+    assert query("SELECT confirmed_receipt FROM payment") == [(None,)]
+    cancel(seller, bill["parcels"][0]["parcel_id"])
+    till.pass_time(30, step=5)
+    assert query(ORDERS) == []
+    till.daraja.list_is_down = False
+    till.sweep()
+    till.pass_time(10, step=5)
+    assert query(ORDERS) == [("cancelled", "provider", "due")]
+    assert [one.original for one in till.daraja.reversals] == [till.daraja.prompts[0].receipt]
+
+
+def test_no_log_or_audit_holds_a_phone_or_a_receipt(
+    till, seller, paid, finance, query, caplog
+) -> None:
+    bill = paid(2)
+    alone = paid()
+    caplog.clear()
+    for one in (bill, alone):
+        cancel(seller, one["parcels"][0]["parcel_id"])
+    till.work()
+    till.report(till.daraja.reversal_result(), "refund")
+    till.work()
+    [refund] = refunds(finance)
+    done(finance.get(f"/finance/refunds/{refund['id']}/payer"))
+    done(record(finance, refund["id"], "RETURNED01"))
+    told = "\n".join(f"{one.getMessage()} {one.__dict__}" for one in caplog.records)
+    kept = query("SELECT string_agg(snapshot::text, ' ') FROM audit_entry")[0][0]
+    sent = query("SELECT string_agg(payload::text, ' ') FROM outbox")[0][0]
+    for secret in ("712000999", "RETURNED01", "TLS0", "a-credential", "WANJIKU"):
+        assert secret not in told
+        assert secret not in kept
+        assert secret not in sent
