@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from enum import Enum
 from uuid import UUID
 
@@ -63,8 +63,14 @@ class Membership:
             and ADMINISTRATORS.get(self.organisation_kind) is self.role
         )
 
-    def join_again(self, now: datetime, invitee: Invitee | None) -> None:
-        if self.status is not MemberStatus.REMOVED:
+    def has_ended(self, valid_for: timedelta, now: datetime) -> bool:
+        """Whether nobody accepted this invitation in time."""
+        return self.status is MemberStatus.INVITED and self.updated_at + valid_for <= now
+
+    def join_again(self, now: datetime, invitee: Invitee | None, *, renews: bool = False) -> None:
+        """renews an invitation that nobody has answered yet."""
+        waits = renews and self.status is MemberStatus.INVITED
+        if self.status is not MemberStatus.REMOVED and not waits:
             raise Conflict("This person already has this role here.", code="already_a_member")
         self.status = MemberStatus.INVITED if invitee else MemberStatus.ACTIVE
         self.invitee = invitee

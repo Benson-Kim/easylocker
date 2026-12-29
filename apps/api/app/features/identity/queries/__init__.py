@@ -1,10 +1,10 @@
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, TypeVar
 from uuid import UUID
 
-from sqlalchemy import Select, and_, func, select
+from sqlalchemy import Select, and_, func, or_, select
 from sqlalchemy.orm import Session as Database
 
 from app.features.identity.domain.membership import MemberStatus
@@ -20,6 +20,7 @@ from app.features.identity.domain.staff import STAFF_ROLES, roles_in_force
 from app.features.identity.domain.user import UserStatus
 from app.features.identity.policy import IdentityPolicy
 from app.features.identity.ports import Organisations, TaxIds, Tokens
+from app.features.identity.queries.invitations import Invitations
 from app.features.identity.tables import (
     DocumentRow,
     MemberRow,
@@ -116,6 +117,7 @@ class MemberDetails:
     status: str
     version: int
     created_at: datetime
+    invitation_ends_at: datetime | None
 
 
 @dataclass(frozen=True)
@@ -137,8 +139,10 @@ class IdentityQueries:
         tax_ids: TaxIds,
         tokens: Tokens,
         policy: IdentityPolicy,
+        invitations: Invitations,
     ) -> None:
         self._database = database
+        self._invitations = invitations
         self._organisations = organisations
         self._tax_ids = tax_ids
         self._tokens = tokens
@@ -183,7 +187,13 @@ class IdentityQueries:
             .join(RoleRow, RoleRow.id == MemberRow.role_id)
             .join(OrganisationRow, OrganisationRow.id == MemberRow.organisation_id)
             .where(
-                MemberRow.status != MemberStatus.REMOVED.value,
+                or_(
+                    MemberRow.status == MemberStatus.ACTIVE.value,
+                    and_(
+                        MemberRow.status == MemberStatus.INVITED.value,
+                        MemberRow.updated_at > self._invitations.given_after,
+                    ),
+                ),
                 OrganisationRow.status != OrganisationStatus.CLOSED.value,
             )
             .order_by(OrganisationRow.name, OrganisationRow.id)
@@ -358,6 +368,7 @@ class IdentityQueries:
                     status=row.status,
                     version=row.version,
                     created_at=row.created_at,
+                    invitation_ends_at=self._invitations.end_of(row),
                 )
             )
         return described
@@ -392,6 +403,13 @@ def staff_hold(database: Database, people: Collection[UUID], permission: Permiss
     )
     held: int | None = database.scalar(within(within(statement, MemberRow, here), UserRow, here))
     return held == len(set(people))
+
+
+def staff_names(database: Database, people: Collection[UUID]) -> Mapping[UUID, str]:
+    """For their colleagues, also of somebody who has left."""
+    wanted = UserRow.id.in_(people)
+    found = database.execute(within(select(UserRow.id, UserRow.full_name), UserRow, wanted))
+    return {person_id: name for person_id, name in found}
 
 
 def holders_of_staff_role(database: Database, roles: Collection[Role]) -> list[UUID]:

@@ -1,7 +1,7 @@
 """Every message is a row before it is sent, with each try and what became of it
 
-Revision ID: 0034
-Revises: 0033
+Revision ID: 0035
+Revises: 0034
 """
 
 import sqlalchemy as sa
@@ -10,8 +10,8 @@ from sqlalchemy.dialects import postgresql
 
 from app.shared.table_access import allow_delete, allow_insert_update
 
-revision = "0034"
-down_revision = "0033"
+revision = "0035"
+down_revision = "0034"
 branch_labels = None
 depends_on = None
 
@@ -28,7 +28,7 @@ KINDS = (
     "'payment_reminder', 'money_to_pay_back', 'place_lost', 'refused_by_buyer', "
     "'sign_in_code', 'password_changed', 'email_not_accepted', 'till_changed', "
     "'phone_on_hold', 'terms_will_change', 'emergency_admin', "
-    "'many_parcels'"
+    "'many_parcels', 'new_approver'"
     ")"
 )
 FAILURES = (

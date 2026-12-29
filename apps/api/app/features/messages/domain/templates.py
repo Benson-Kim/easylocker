@@ -602,12 +602,22 @@ TEMPLATES: Mapping[Kind, Template] = MappingProxyType(
         ),
         Kind.MANY_PARCELS: _t(
             [
-                "EasyLocker: a colleague opened far more parcels in an hour than usual.",
+                "EasyLocker: a colleague looked at far more parcels than usual.",
                 " Look at the notices on the staff page and ask them why.",
             ],
             [
-                "EasyLocker: mwenzako amefungua vifurushi vingi kuliko kawaida ndani ya saa moja.",
+                "EasyLocker: mwenzako ametazama vifurushi vingi kuliko kawaida.",
                 " Tazama taarifa kwenye ukurasa wa wafanyakazi na umuulize sababu.",
+            ],
+        ),
+        Kind.NEW_APPROVER: _t(
+            [
+                "EasyLocker: two colleagues made somebody administrator or operations.",
+                " Not expected? See the notices on the staff page and ask them.",
+            ],
+            [
+                "EasyLocker: wenzako wawili wamempa mtu jukumu la msimamizi au operesheni.",
+                " Hukutarajia? Tazama taarifa za wafanyakazi na uwaulize.",
             ],
         ),
         Kind.TILL_CHANGED: _t(

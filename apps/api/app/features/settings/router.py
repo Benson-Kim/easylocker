@@ -21,7 +21,7 @@ from app.shared.http.reads import SignedInReads
 from app.shared.http.views import ReadView
 from app.shared.http.writes import Latest, SignedInWrites
 from app.shared.ports import Subject
-from app.shared.request_context import RequestContext
+from app.shared.standing import NamesOf
 from app.shared.uow import UnitOfWork
 
 router = APIRouter(prefix="/settings", tags=["settings"])
@@ -210,9 +210,11 @@ class SettingRequestItem(BaseModel):
     reason: str
     status: RequestStatus
     requested_by: UUID
+    requested_by_name: str | None
     created_at: datetime
     expires_at: datetime
     decided_by: UUID | None
+    decided_by_name: str | None
     decided_at: datetime | None
 
 
@@ -227,16 +229,20 @@ class SettingRequestPage(ReadView):
     next_cursor: str | None
 
 
-def _request_as_stored(uow: UnitOfWork, request_id: UUID) -> Any:
+def _request_as_stored(uow: UnitOfWork, request_id: UUID, names_of: NamesOf) -> Any:
     context = uow.context
-    return setting_request_queries(uow.session).one(context.actor, request_id, context.now())
+    return setting_request_queries(uow.session, names_of).one(
+        context.actor, request_id, context.now()
+    )
 
 
-def _latest_request(context: RequestContext, request_id: UUID) -> Latest:
-    actor, now = context.actor, context.now()
+def _latest_request(writes: SignedInWrites, request_id: UUID) -> Latest:
+    actor, now = writes.context.actor, writes.context.now()
     return Latest(
         Subject("setting_request", request_id),
-        lambda session: setting_request_queries(session).one(actor, request_id, now),
+        lambda session: setting_request_queries(session, writes.names_of).one(
+            actor, request_id, now
+        ),
     )
 
 
@@ -258,7 +264,7 @@ def ask_for_setting(sent: NewSettingRequest, writes: SignedInWrites) -> Any:
         sent.reason,
     )
     return writes.run(
-        lambda uow: _request_as_stored(uow, setting_requests(uow).ask(command).id),
+        lambda uow: _request_as_stored(uow, setting_requests(uow).ask(command).id, writes.names_of),
         permit=permit,
         view=SettingRequestView,
         status_code=201,
@@ -273,7 +279,9 @@ def list_setting_requests(
 ) -> Any:
     actor, now = reads.context.actor, reads.context.now()
     return reads.run(
-        lambda session: setting_request_queries(session).page(actor, status, paging, now),
+        lambda session: setting_request_queries(session, reads.names_of).page(
+            actor, status, paging, now
+        ),
         view=SettingRequestPage,
     )
 
@@ -286,7 +294,9 @@ def list_setting_requests(
 def read_setting_request(request_id: UUID, reads: SignedInReads) -> Any:
     actor, now = reads.context.actor, reads.context.now()
     return reads.run(
-        lambda session: setting_request_queries(session).one(actor, request_id, now),
+        lambda session: setting_request_queries(session, reads.names_of).one(
+            actor, request_id, now
+        ),
         view=SettingRequestView,
     )
 
@@ -305,10 +315,12 @@ def approve_setting(
     command = SettingDecision(request_id, sent.version)
     still_hold = kernel.still_hold
     return writes.run(
-        lambda uow: _request_as_stored(uow, setting_requests(uow, still_hold).approve(command).id),
+        lambda uow: _request_as_stored(
+            uow, setting_requests(uow, still_hold).approve(command).id, writes.names_of
+        ),
         permit=permit,
         view=SettingRequestView,
-        latest=_latest_request(writes.context, request_id),
+        latest=_latest_request(writes, request_id),
     )
 
 
@@ -321,10 +333,12 @@ def decline_setting(request_id: UUID, sent: RequestVersion, writes: SignedInWrit
     """Whoever asked may take it back this way."""
     command = SettingDecision(request_id, sent.version)
     return writes.run(
-        lambda uow: _request_as_stored(uow, setting_requests(uow).decline(command).id),
+        lambda uow: _request_as_stored(
+            uow, setting_requests(uow).decline(command).id, writes.names_of
+        ),
         permit=permit,
         view=SettingRequestView,
-        latest=_latest_request(writes.context, request_id),
+        latest=_latest_request(writes, request_id),
     )
 
 

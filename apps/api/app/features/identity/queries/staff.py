@@ -17,6 +17,7 @@ from app.features.identity.domain.roles import ADMINISTRATORS, OrganisationKind,
 from app.features.identity.domain.staff import KEPT_APART, STAFF_ROLES
 from app.features.identity.domain.staff_request import StaffRequestStatus
 from app.features.identity.policy import IdentityPolicy
+from app.features.identity.queries.invitations import Invitations
 from app.features.identity.tables import (
     MemberRow,
     OrganisationRow,
@@ -24,6 +25,7 @@ from app.features.identity.tables import (
     StaffNoticeRow,
     StaffRequestRow,
     UserRow,
+    took_part,
 )
 from app.shared.audit import AuditEntryRow
 from app.shared.errors import NotFound
@@ -58,13 +60,15 @@ class StaffState(str, Enum):
 
 @dataclass(frozen=True)
 class StaffRole:
-    """One membership. since is when it got the status it has."""
+    """One membership. since is when it got the status it has. invitation_ends_at is set while the
+    person has not accepted, also when that moment has passed."""
 
     member_id: UUID
     version: int
     role: str
     status: str
     since: datetime
+    invitation_ends_at: datetime | None
 
 
 @dataclass(frozen=True)
@@ -158,6 +162,7 @@ class StaffNoticeCard:
     seen_by: UUID | None
     seen_by_name: str | None
     seen_at: datetime | None
+    can_put_away: bool
 
 
 @dataclass(frozen=True)
@@ -187,9 +192,12 @@ WAS_HERE = and_(MemberRow.status == REMOVED, MemberRow.invited_name.is_(None))
 
 
 class StaffQueries:
-    def __init__(self, database: Database, policy: IdentityPolicy) -> None:
+    def __init__(
+        self, database: Database, policy: IdentityPolicy, invitations: Invitations
+    ) -> None:
         self._database = database
         self._policy = policy
+        self._invitations = invitations
 
     def page(self, actor: Actor, wanted: StaffSearch, request: PageRequest) -> Listing[StaffPerson]:
         """Newest account first. Without a state, everyone who works here or is invited to."""
@@ -320,7 +328,7 @@ class StaffQueries:
         )
         unseen = select(row.id).where(row.seen_at.is_(None)).limit(MOST_COUNTED)
         waiting = len(self._database.scalars(within(unseen, row, others)).all())
-        return StaffNoticePage(waiting, self._notice_cards(found.items), found.next_cursor)
+        return StaffNoticePage(waiting, self._notice_cards(found.items, actor), found.next_cursor)
 
     def notice(self, actor: Actor, notice_id: UUID) -> StaffNoticeCard:
         self._policy.approve_staff(actor)
@@ -331,9 +339,10 @@ class StaffQueries:
         ).one_or_none()
         if row is None:
             raise NotFound("Notice not found.")
-        return self._notice_cards([row])[0]
+        return self._notice_cards([row], actor)[0]
 
-    def _notice_cards(self, rows: Sequence[StaffNoticeRow]) -> list[StaffNoticeCard]:
+    def _notice_cards(self, rows: Sequence[StaffNoticeRow], actor: Actor) -> list[StaffNoticeCard]:
+        part = took_part(self._database, [row.request_id for row in rows])
         names = self._names({row.person_id for row in rows} | {row.seen_by for row in rows})
         return [
             StaffNoticeCard(
@@ -347,6 +356,7 @@ class StaffQueries:
                 seen_by=row.seen_by,
                 seen_by_name=names.get(row.seen_by) if row.seen_by else None,
                 seen_at=row.seen_at,
+                can_put_away=row.seen_at is None and actor.id not in part[row.request_id],
             )
             for row in rows
         ]
@@ -412,7 +422,8 @@ class StaffQueries:
         )
         found: dict[UUID, list[tuple[StaffRole, MemberRow]]] = defaultdict(list)
         for row, key in self._database.execute(within(statement, MemberRow, theirs)):
-            role = StaffRole(row.id, row.version, key, row.status, row.updated_at)
+            ends_at = self._invitations.end_of(row)
+            role = StaffRole(row.id, row.version, key, row.status, row.updated_at, ends_at)
             found[row.user_id].append((role, row))
         return found
 

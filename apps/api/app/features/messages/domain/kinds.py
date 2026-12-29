@@ -51,6 +51,7 @@ class Kind(str, Enum):
     TERMS_WILL_CHANGE = "terms_will_change"
     EMERGENCY_ADMIN = "emergency_admin"
     MANY_PARCELS = "many_parcels"
+    NEW_APPROVER = "new_approver"
 
 
 class Wish(str, Enum):

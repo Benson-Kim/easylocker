@@ -76,7 +76,7 @@ PARCEL_PARTNERS = ParcelPartners(
     sellers=RegisteredSellers,
     rules=RulesFromSettings,
     limit_changes=lambda uow: LimitsAsSettings(
-        SqlSettingValues(uow.session), setting_commands(uow)
+        SqlSettingValues(uow.session), setting_commands(uow), uow.context.now()
     ),
     pay_on_delivery=PaymentsOnDelivery,
     payment_standings=StandingOfPayments,
