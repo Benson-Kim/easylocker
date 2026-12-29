@@ -88,3 +88,11 @@ def locked_since(session: Session, parcel_id: UUID) -> datetime | None:
     )
     found = session.execute(within(newest, row, row.parcel_id == parcel_id)).one_or_none()
     return found.locked_at if found and found.status == GrantStatus.LOCKED.value else None
+
+
+def parcel_of_code(session: Session, grant_id: UUID) -> UUID | None:
+    one = AccessGrantRow.id == grant_id
+    found: UUID | None = session.scalar(
+        within(select(AccessGrantRow.parcel_id), AccessGrantRow, one)
+    )
+    return found

@@ -59,6 +59,11 @@ CODE_WAS_RIGHT = frozenset(
 """The rule looks at the code before it looks for any of these."""
 
 
+HOLDER_OBJECTS = "HOLDER_OBJECTS"
+SELLER_DID_NOT_ASK = "SELLER_DID_NOT_ASK"
+"""The detail of a task about something that our staff wrote down and the other side denies."""
+
+
 class ExceptionStatus(str, Enum):
     OPEN = "open"
     IN_REVIEW = "in_review"
@@ -134,6 +139,11 @@ class CustodyException:
         if self.kind is ExceptionKind.SEQUENCE_GAP:
             raise Conflict("Close the gap instead.", code="close_the_gap")
         self._end(ruling, resolution, person, now)
+
+    @property
+    def is_objection(self) -> bool:
+        """It names what our staff wrote down, and no event of a device."""
+        return self.detail in (HOLDER_OBJECTS, SELLER_DID_NOT_ASK)
 
     def is_neglected(self, now: datetime) -> bool:
         return (

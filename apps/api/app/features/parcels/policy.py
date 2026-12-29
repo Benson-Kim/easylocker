@@ -46,6 +46,10 @@ class ParcelPolicy:
     def may_request_return(self, actor: Actor) -> bool:
         return Permission.PARCELS_RETURN in actor.access.permissions
 
+    def answer_for_return(self, actor: Actor) -> Scope:
+        """Only the seller's own people know whether they asked."""
+        return self._own_organisation(actor, Permission.PARCELS_RETURN)
+
     def _own_organisation(self, actor: Actor, permission: Permission) -> Scope:
         """For making new records, which must belong to one seller."""
         scope = actor.scope_for(permission)
