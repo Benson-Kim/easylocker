@@ -73,6 +73,7 @@ class BookParcel:
     refused_goods: RefusedGoodsAnswer
     drop_off_location_id: UUID | None = None
     sealed_goods: SealedGoods | None = None
+    is_discreet: bool = False
 
 
 @dataclass(frozen=True)
@@ -247,6 +248,7 @@ class BookParcelHandler:
                 accepts_prohibited_items_rule=command.accepts_prohibited_items_rule,
                 refused_goods=command.refused_goods,
                 sealed_goods=command.sealed_goods,
+                is_discreet=command.is_discreet,
                 now=self._context.now(),
             ),
             option=option,

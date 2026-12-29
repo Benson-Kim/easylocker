@@ -851,7 +851,7 @@ export interface AskedWish {
   /** Language */
   language?: "en" | "sw" | null;
   /** Wish */
-  wish: "other_collector" | "other_place" | "refuse";
+  wish: "other_collector" | "other_place" | "refuse" | "see";
 }
 
 /** AttemptItem */
@@ -2813,7 +2813,7 @@ export interface MyParcelView {
    */
   as_of: string;
   /** Contents */
-  contents: string;
+  contents: string | null;
   /** Where it is brought. */
   door: DoorView | null;
   /** Expected On */
@@ -2834,9 +2834,19 @@ export interface MyParcelView {
   is_in_doubt: boolean;
   /** Is Late */
   is_late: boolean;
+  /**
+   * Is Sealed
+   * Stays shut until the seller was paid.
+   */
+  is_sealed: boolean;
   missed: MissedView | null;
   /** What the recipient pays the seller. */
   money: MoneyView | null;
+  /**
+   * Names Withheld
+   * The seller asked for it. `seller`, `contents` and `sealed_goods` are empty until the phone was checked, for which the wish is `see`.
+   */
+  names_withheld: boolean;
   /** Number */
   number: string;
   /** Where it is collected. */
@@ -2850,11 +2860,11 @@ export interface MyParcelView {
   refused_early_at: string | null;
   /**
    * Sealed Goods
-   * Stays shut until the code was given.
+   * Why it is sealed.
    */
   sealed_goods: string | null;
   /** Seller */
-  seller: string;
+  seller: string | null;
   /** Status */
   status:
     | "BOOKED"
@@ -2956,6 +2966,12 @@ export interface NewBooking {
    * A staffed point where you hand the parcel over yourself.
    */
   drop_off_location_id?: string | null;
+  /**
+   * Is Discreet
+   * Do not name the goods. Our messages and the recipient's page then name neither them nor you until the recipient has shown that they hold the phone. Support still sees both, and a counter names the payee to whoever pays there.
+   * @default false
+   */
+  is_discreet?: boolean;
   /**
    * Option Id
    * @minLength 1
@@ -3744,6 +3760,11 @@ export interface ParcelView {
    * @format uuid
    */
   id: string;
+  /**
+   * Is Discreet
+   * The recipient reads who sent it and what it is only with the phone in hand.
+   */
+  is_discreet: boolean;
   /** As the quote said. Null on a parcel booked before this was kept. */
   liability_cap: AppFeaturesParcelsRouterViewsLiabilityCap | null;
   /** Pay On Delivery */
@@ -6488,6 +6509,11 @@ export interface AppFeaturesBuyersRouterPaymentView {
   may_say_paid: boolean;
   /** The parcel never came to them, and the seller may have the money. */
   money_back: MoneyBackView | null;
+  /**
+   * Name Withheld
+   * `pay_to` would name a seller who asked for no names. It comes once the phone was checked, and the counter shows it to whoever pays.
+   */
+  name_withheld: boolean;
   /** Only `now`, and not once they said they paid. */
   pay_to: PayToView | null;
   /** Status */

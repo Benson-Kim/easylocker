@@ -92,18 +92,24 @@ TEMPLATES: Mapping[Kind, Template] = MappingProxyType(
     {
         Kind.COMING: _t(
             [
-                "{shop}: parcel {parcel} for you is on its way",
+                "{shop}: parcel {parcel}",
+                Piece(" for you", only_without="ordered"),
+                " is on its way",
                 Piece(" to {place}", only_with="place"),
                 ".",
+                Piece(" See on our page who sent it.", 4, only_with="ordered"),
                 Piece(" You get your code when it is there.", 3, only_with="place"),
                 Piece(" You get your code before the rider comes.", 3, only_without="place"),
                 Piece(_NO_LINKS[EN], 1),
                 _NOT_YOURS_EN,
             ],
             [
-                "{shop}: kifurushi {parcel} chako kiko njiani",
+                "{shop}: kifurushi {parcel}",
+                Piece(" chako", only_without="ordered"),
+                " kiko njiani",
                 Piece(" kwenda {place}", only_with="place"),
                 ".",
+                Piece(" Aliyekituma yuko kwenye ukurasa wetu.", 4, only_with="ordered"),
                 Piece(" Utapata msimbo kikifika.", 3, only_with="place"),
                 Piece(" Utapata msimbo kabla ya rider kufika.", 3, only_without="place"),
                 Piece(_NO_LINKS[SW], 1),
@@ -351,13 +357,16 @@ TEMPLATES: Mapping[Kind, Template] = MappingProxyType(
         ),
         Kind.SEALED: _t(
             [
-                "{shop}: parcel {parcel} is booked for you: {goods}.",
+                "{shop}: parcel {parcel} is booked for you",
+                Piece(": {goods}", only_with="goods"),
+                ".",
                 " Sealed until you pay. You can refuse it unopened.",
                 Piece(" Not what you ordered? Tell the seller now.", 1),
                 Piece(" Help {help}", 2),
             ],
             [
-                "{shop}: kifurushi {parcel} chako kina {goods}.",
+                Piece("{shop}: kifurushi {parcel} chako kina {goods}.", only_with="goods"),
+                Piece("{shop}: umewekewa kifurushi {parcel}.", only_without="goods"),
                 " Kimefungwa hadi ulipe. Unaweza kukikataa bila kukifungua.",
                 Piece(" Si ulichoagiza? Mwambie muuzaji sasa.", 1),
                 Piece(" Msaada {help}", 2),
@@ -387,7 +396,14 @@ TEMPLATES: Mapping[Kind, Template] = MappingProxyType(
         ),
         Kind.PLACE_OUT: _t(
             [
-                "{shop}: {place} may not be able to give you parcel {parcel} now.",
+                Piece(
+                    "{shop}: {place} may not be able to give you parcel {parcel} now.",
+                    only_without="ordered",
+                ),
+                Piece(
+                    "{shop}: {place} may be unable to give you parcel {parcel}.",
+                    only_with="ordered",
+                ),
                 " Ask before you go. Your days stand still until we write.",
                 Piece(" Help {help}", 1),
             ],
@@ -723,14 +739,16 @@ def render(
     zone: ZoneInfo,
     numbers: Sequence[ParcelNumber] = (),
 ) -> Rendered:
-    """`fields` may hold moments and days. Times are always those of the place."""
+    """`fields` may hold moments and days. Times are always those of the place. `ordered` stands
+    behind the number of a parcel whose seller is not named."""
     said = {name: _said(value, language, zone) for name, value in fields.items()}
     pieces = TEMPLATES[kind].pieces[language]
     if any(number.is_new or not number.is_warned for number in numbers):
         pieces = _with_no_links(pieces, language)
     text, naming = "", None
     for naming in namings(numbers, whole_if_it_fits=kind in COLLECTION_CODES):
-        text = _fitted(pieces, {**said, "parcel": naming.parcel, "parcels": naming.parcels})
+        parcel = " ".join(filter(None, (naming.parcel, said.get("ordered"))))
+        text = _fitted(pieces, {**said, "parcel": parcel, "parcels": naming.parcels})
         if parts_of(text) == 1:
             break
     if naming is None:

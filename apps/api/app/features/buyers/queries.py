@@ -1,5 +1,5 @@
 from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from uuid import UUID
 
@@ -31,7 +31,10 @@ from app.shared.tenancy import within
 
 @dataclass(frozen=True)
 class ParcelPage:
+    """`names_withheld` when the seller asked for it: then neither they nor the goods are named."""
+
     parcel: SeenParcel
+    names_withheld: bool
     wait: Wait | None
     accepted_at: datetime | None
     missed: Missed | None
@@ -55,11 +58,15 @@ class BuyerQueries:
         self._said = said
         self._now = now
 
-    def parcel(self, parcel_id: UUID) -> ParcelPage:
+    def parcel(self, parcel_id: UUID, *, holds_the_phone: bool = False) -> ParcelPage:
         parcel, said = self._seen.parcel(parcel_id), self._said.of(parcel_id)
+        names_withheld = parcel.is_discreet and not holds_the_phone
+        if names_withheld:
+            parcel = replace(parcel, seller=None, contents=None, sealed_goods=None)
         is_theirs = said_since(said.accepted_at, self._seen.phone_corrected_at(parcel_id))
         return ParcelPage(
             parcel=parcel,
+            names_withheld=names_withheld,
             wait=wait_of(
                 parcel.deadline,
                 parcel.time_stands_still_since,

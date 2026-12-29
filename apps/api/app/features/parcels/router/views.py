@@ -174,6 +174,9 @@ class ParcelView(ReadView):
     sealed_goods: SealedGoods | None = Field(
         description="Why the recipient may not look inside before they pay. Null: they may."
     )
+    is_discreet: bool = Field(
+        description="The recipient reads who sent it and what it is only with the phone in hand."
+    )
     refused_at: datetime | None = Field(
         description="The recipient did not take it. With a reason, it goes back by itself."
     )
@@ -257,6 +260,7 @@ def parcel_answer(detail: ParcelDetail) -> dict[str, Any]:
         " returned_at"
         " cancel_reason cancel_note pickup_area drop_off_location_id"
         " contents_check_required refused_goods_version sealed_goods"
+        " is_discreet"
     )
     return {
         **{name: getattr(row, name) for name in same.split()},

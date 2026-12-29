@@ -113,6 +113,9 @@ class DeclaredContents:
     """The list the seller answered. None on a parcel booked before there was one."""
     sealed_goods: SealedGoods | None = None
     """Why the recipient may not open it before they paid. None for almost everything."""
+    is_discreet: bool = False
+    """The recipient reads who sent it and what it is only after they showed that they hold the
+    phone. Whoever hands the parcel on is told neither."""
 
     def __post_init__(self) -> None:
         require_text(self.description, "the contents description")
@@ -130,11 +133,14 @@ class DeclaredContents:
         refused_goods: RefusedGoodsAnswer,
         now: datetime,
         sealed_goods: SealedGoods | None = None,
+        is_discreet: bool = False,
     ) -> "DeclaredContents":
         if accepts_prohibited_items_rule is not True:
             raise ProhibitedItemsNotAcceptedError("the prohibited-items rule was not accepted")
         refused_goods.require_none()
-        return cls(description, declared_value, now, refused_goods.list_version, sealed_goods)
+        return cls(
+            description, declared_value, now, refused_goods.list_version, sealed_goods, is_discreet
+        )
 
 
 @dataclass(frozen=True)
