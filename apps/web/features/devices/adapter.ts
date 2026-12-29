@@ -27,6 +27,15 @@ const deviceOf = (item: DeviceDto): Device => ({
   replacesId: item.replaces_device_id,
   flag: item.flagged_at === null ? null : (item.flag_reason ?? ""),
   pairedAt: Date.parse(item.created_at),
+  held:
+    item.suspended_at === null || item.suspension_reason === null
+      ? null
+      : {
+          at: Date.parse(item.suspended_at),
+          reason: item.suspension_reason,
+          note: item.suspension_note ?? "",
+          by: item.suspended_by,
+        },
   blocked:
     item.revoked_at === null
       ? null
@@ -108,7 +117,8 @@ export function devicesAdapter(api: ApiClient, reader: DeviceReader): DevicesPor
       };
     },
     approve: ({ deviceId, version }, key) => staff.approveDevice(deviceId, { version }, key),
-    hold: ({ deviceId, version }, key) => staff.holdDevice(deviceId, { version }, key),
+    hold: ({ deviceId, version, reason, note }, key) =>
+      staff.holdDevice(deviceId, { version, reason, note }, key),
     release: ({ deviceId, version }, key) => staff.releaseDevice(deviceId, { version }, key),
     block: ({ deviceId, version, reason, trusted }, key) =>
       staff.revokeDevice(deviceId, { version, reason, after_sequence: trusted }, key),

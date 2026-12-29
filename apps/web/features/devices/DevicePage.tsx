@@ -29,12 +29,15 @@ import { problemHref, problemTitle } from "../problems/model";
 import type { Problem } from "../problems/port";
 import { BlockDevice } from "./BlockDevice";
 import { DeviceTag } from "./DeviceTag";
+import { HoldDevice } from "./HoldDevice";
 import {
   blockedWords,
   type DeviceAct,
   deviceName,
   flagWords,
   hasMissing,
+  losesItsCodes,
+  needsAnother,
   possibleActs,
   silentFor,
   whoseWords,
@@ -47,8 +50,8 @@ export interface DevicePageProps {
 }
 
 const ACTS = ["approve", "reject", "hold", "release", "block"] as const satisfies DeviceAct[];
-type PlainAct = Exclude<DeviceAct, "block">;
-const PLAIN_ACTS = ["approve", "reject", "hold", "release"] as const satisfies PlainAct[];
+type PlainAct = Exclude<DeviceAct, "block" | "hold">;
+const PLAIN_ACTS = ["approve", "reject", "release"] as const satisfies PlainAct[];
 
 function useFacts(device: Device) {
   const messages = useLanguage();
@@ -191,11 +194,6 @@ function useConsequences(device: Device): Record<PlainAct, Consequence> {
       told,
     },
     reject: { changes: [t("device.reject.change")], stays: [t("device.reject.stay")], told },
-    hold: {
-      changes: [t("device.hold.change"), t("device.hold.change2")],
-      stays: [t("device.hold.stay"), t("device.hold.stay2")],
-      told,
-    },
     release: { changes: [t("device.release.change")], stays: [t("device.release.stay")], told },
   };
 }
@@ -217,11 +215,7 @@ function useDecisions(
       write: (step, key) => port.block({ ...step, reason: "RETIRED", trusted: null }, key),
       record,
     }),
-    hold: useDecision<DeviceStep, unknown>({
-      step: `${here}:hold`,
-      write: port.hold,
-      record,
-    }),
+    hold: useDecision({ step: `${here}:hold`, write: port.hold, record }),
     release: useDecision<DeviceStep, unknown>({
       step: `${here}:release`,
       write: port.release,
@@ -245,7 +239,8 @@ function Steps({ device, isRefusedAsOwn, onAsk }: StepsProps) {
   const isOwn = isMe(userId) || isRefusedAsOwn;
   if (status === "revoked") return null;
   if (!may("devices.manage")) return <OffWhy>{t("device.noRight")}</OffWhy>;
-  const possible = possibleActs(device, isOwn);
+  const needsOther = needsAnother(device, isMe);
+  const possible = possibleActs(device, isOwn || needsOther);
   const button = (act: DeviceAct) =>
     possible.includes(act) ? (
       <Button
@@ -280,6 +275,7 @@ function Steps({ device, isRefusedAsOwn, onAsk }: StepsProps) {
         <Section title={t("device.back")}>
           <p>{t("device.back.help")}</p>
           {isOwn ? <OffWhy>{t("device.wait.own")}</OffWhy> : null}
+          {needsOther ? <OffWhy>{t("device.back.elsewho")}</OffWhy> : null}
           <div className={styles.actions}>{button("release")}</div>
         </Section>
       ) : null}
@@ -295,14 +291,39 @@ function Steps({ device, isRefusedAsOwn, onAsk }: StepsProps) {
   );
 }
 
-function OnHold() {
-  const { t } = useLanguage();
-  const points = ["change", "change2", "stay", "stay2"] as const;
+function OnHold({ device }: { device: Device }) {
+  const messages = useLanguage();
+  const { t } = messages;
+  const format = useTimeFormat();
+  const { isMe } = useStaff();
+  const { held, userId } = device;
+  const codes =
+    held && losesItsCodes(held.reason) ? "device.hold.codes.end" : "device.hold.codes.stay";
   return (
     <Section title={t("device.held.title")}>
-      {points.map((point) => (
-        <OffWhy key={point}>{t(`device.hold.${point}`)}</OffWhy>
-      ))}
+      {held ? (
+        <DetailList
+          items={[
+            { label: t("device.held.since"), value: momentWords(held.at, format, messages) },
+            { label: t("device.blocked.why"), value: t(`device.hold.reason.${held.reason}`) },
+            { label: t("device.hold.note"), value: held.note || t("staff.notKnown") },
+            {
+              label: t("device.held.by"),
+              value: t(
+                held.by === null
+                  ? "device.held.byServer"
+                  : isMe(held.by)
+                    ? "staff.you"
+                    : "staff.colleague",
+              ),
+            },
+          ]}
+        />
+      ) : null}
+      <OffWhy>{t("device.hold.change")}</OffWhy>
+      <OffWhy>{t(codes)}</OffWhy>
+      <OffWhy>{t("device.hold.stay2")}</OffWhy>
+      {userId === null ? null : <OffWhy>{t("device.held.hear")}</OffWhy>}
     </Section>
   );
 }
@@ -383,7 +404,7 @@ function Shown({ device, port, record }: ShownProps) {
       <div className={styles.columns}>
         <div className={styles.main}>
           <Blocked device={device} />
-          {status === "suspended" ? <OnHold /> : null}
+          {status === "suspended" ? <OnHold device={device} /> : null}
           {old !== null && old !== "unread" ? <OldDevice old={old} /> : null}
           <Problems problems={device.problems} />
           <Facts device={device} />
@@ -424,6 +445,7 @@ function Shown({ device, port, record }: ShownProps) {
           ) : null}
         </DecisionDialog>
       ))}
+      <HoldDevice device={device} decision={decisions.hold} />
       <BlockDevice device={device} decision={decisions.block} />
     </>
   );

@@ -2,6 +2,17 @@ export const DEVICE_KINDS = ["field_phone", "desk", "locker_controller", "operat
 export type DeviceKind = (typeof DEVICE_KINDS)[number];
 
 export type DeviceStatus = "registered" | "active" | "suspended" | "revoked";
+/** Why somebody puts a device on hold. `LEFT` is what the server writes by itself. */
+export const HOLD_REASONS = [
+  "LOST",
+  "STOLEN",
+  "THEFT",
+  "WRONG_RECORDS",
+  "COMPLAINT",
+  "SAFETY",
+  "OTHER",
+] as const;
+export type HoldReason = (typeof HOLD_REASONS)[number];
 export type BlockReason = "REPORTED_LOST" | "COMPROMISED" | "RETIRED";
 
 export interface Device {
@@ -26,6 +37,8 @@ export interface Device {
   flag: string | null;
   pairedAt: number;
   blocked: { at: number; reason: string; trusted: number } | null;
+  /** While it is on hold. `by` is null when the server did it. */
+  held: { at: number; reason: HoldReason | "LEFT"; note: string; by: string | null } | null;
 }
 
 export interface DeviceProblem {
@@ -68,6 +81,11 @@ export interface DeviceStep {
   deviceId: string;
   version: number;
 }
+export interface Hold extends DeviceStep {
+  reason: HoldReason;
+  /** What happened, for a colleague who hears the person. */
+  note: string;
+}
 export interface Block extends DeviceStep {
   reason: BlockReason;
   /** Later numbers wait for a person. Null for the last one held. */
@@ -79,7 +97,7 @@ export interface DevicesPort {
   list: (filter: DeviceFilter, cursor: string | null, signal: AbortSignal) => Promise<DevicePage>;
   load: (deviceId: string, signal: AbortSignal) => Promise<DeviceDetails>;
   approve: (step: DeviceStep, key: string) => Promise<unknown>;
-  hold: (step: DeviceStep, key: string) => Promise<unknown>;
+  hold: (request: Hold, key: string) => Promise<unknown>;
   release: (step: DeviceStep, key: string) => Promise<unknown>;
   block: (request: Block, key: string) => Promise<unknown>;
 }

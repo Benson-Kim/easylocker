@@ -77,6 +77,17 @@ export function whatToKnow(device: Device, now: number, words: Words): string {
   return t(hasMissing(device) ? "device.know.missing" : "device.know.nothing");
 }
 
+const IN_WRONG_HANDS: ReadonlySet<string> = new Set(["LOST", "STOLEN", "THEFT", "LEFT"]);
+/** In wrong hands the codes on it end as well. */
+export const losesItsCodes = (reason: string) => IN_WRONG_HANDS.has(reason);
+
+const TAKES_TWO_TO_LIFT: ReadonlySet<string> = new Set(["STOLEN", "THEFT"]);
+/** After a theft somebody else than whoever put it on hold lets it work again. */
+export const needsAnother = (
+  { held }: Pick<Device, "held">,
+  isMe: (id: string | null) => boolean,
+): boolean => held !== null && TAKES_TWO_TO_LIFT.has(held.reason) && isMe(held.by);
+
 export type DeviceAct = "approve" | "reject" | "hold" | "release" | "block";
 
 const POSSIBLE: Record<DeviceStatus, readonly DeviceAct[]> = {

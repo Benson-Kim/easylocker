@@ -14,7 +14,7 @@ import type {
 import { answerFor, noAnswer, refusal } from "../outcomes";
 import { DEMO_NOW } from "../sampleData";
 import { demoScreen, type DemoScreenProps } from "../screens/types";
-import { decisionIn, type DemoAct, ME, StaffDemo, useActs } from "./StaffDemo";
+import { COLLEAGUE, decisionIn, type DemoAct, ME, StaffDemo, useActs } from "./StaffDemo";
 import { DAY, demoId, HOUR, MINUTE } from "./story";
 
 const phone: Device = {
@@ -35,6 +35,7 @@ const phone: Device = {
   flag: null,
   pairedAt: DEMO_NOW - 79 * DAY,
   blocked: null,
+  held: null,
 };
 const other = (first: string, change: Partial<Device>): Device => ({
   ...phone,
@@ -197,7 +198,15 @@ const changes: Partial<Record<OneState, Partial<DeviceDetails>>> = {
   devOwn: { ...waiting, userId: ME },
   devSilent: { ...silent, placeName: "Thika Section 9" },
   devFlagged: { flag: "BAD_SIGNATURE", keyKept: "APP_MEMORY" },
-  devHeld: { status: "suspended" },
+  devHeld: {
+    status: "suspended",
+    held: {
+      at: DEMO_NOW - 3 * HOUR,
+      reason: "LOST",
+      note: "Left in a matatu near Naivasha",
+      by: COLLEAGUE,
+    },
+  },
   devReleaseAsk: { status: "suspended" },
   devBlockGap: { completeThrough: 311 },
   devBlocked: {
@@ -225,7 +234,7 @@ const acts: Partial<Record<OneState, readonly DemoAct[]>> = {
   devUnchecked: approving,
   devPairedByYou: checkedToo,
   devRejectAsk: [{ press: "device.reject" }],
-  devHoldAsk: [{ press: "device.hold" }],
+  devHoldAsk: [{ press: "device.hold" }, { choose: "device.hold.reason.STOLEN" }],
   devReleaseAsk: [{ press: "device.release" }],
   devBlockAsk: blocking,
   devBlockGap: block,

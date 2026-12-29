@@ -156,6 +156,9 @@ export const staffSw: Record<keyof typeof staffEn, string> = {
   "staff.refused.device_status.title": "Kifaa hakiko tena kama ulivyokiona",
   "staff.refused.device_status.body":
     "Mtu amekibadilisha ulipokuwa ukisoma. Hakuna kingine kilichotokea.",
+  "staff.refused.work_ended.title": "Mtu huyu hafanyi kazi huko tena",
+  "staff.refused.work_ended.body":
+    "Kwa hiyo simu yake inabaki imesimamishwa. Hakuna kilichobadilika.",
   "staff.refused.device_revoked.title": "Kifaa hiki kimeshazuiwa",
   "staff.refused.device_revoked.body": "Hakuna kingine kinachohitajika.",
   "staff.refused.unknown_sequence.title": "Kifaa hakijawahi kutuma rekodi nyingi hivyo",
@@ -910,13 +913,31 @@ export const staffSw: Record<keyof typeof staffEn, string> = {
   "device.hold.title": "Usimamishe kifaa hiki kwa muda?",
   "device.hold.change":
     "Bado kinaweza kurekodi, lakini kinachotuma hakihesabiki hadi mtu akiangalie.",
-  "device.hold.change2": "Hakipati misimbo mipya.",
-  "device.hold.stay": "Misimbo iliyomo tayari inafanya kazi hadi muda wake uishe.",
+  "device.hold.codes.stay": "Hakipati misimbo mipya. Iliyomo inafanya kazi hadi muda wake uishe.",
+  "device.hold.codes.end": "Hakipati misimbo mipya, na iliyomo inasimama pia.",
+  "device.hold.told":
+    "Anayekitumia. Hawezi kupata kipato nacho kwa sasa, kwa hiyo kazi inaundwa ya kumsikiliza ndani ya siku moja.",
+  "device.hold.note": "Nini kilitokea?",
+  "device.hold.reason.LOST": "Kimepotea",
+  "device.hold.reason.STOLEN": "Kimeibiwa",
+  "device.hold.reason.THEFT": "Huenda mtumiaji wake amechukua bidhaa au pesa",
+  "device.hold.reason.WRONG_RECORDS": "Rekodi zake hazikubaliani na nyingine",
+  "device.hold.reason.COMPLAINT": "Mtu amelalamika kuhusu mtumiaji wake",
+  "device.hold.reason.SAFETY": "Kwa usalama wa mtumiaji wake",
+  "device.hold.reason.OTHER": "Jambo jingine",
+  "device.hold.reason.LEFT": "Mtumiaji wake hafanyi kazi huko tena",
   "device.hold.stay2": "Aliye na vifurushi vyake bado anawajibika.",
   "device.hold.safe": "Kiache kifanye kazi",
   "device.hold.done.title": "Kimesimamishwa kwa muda",
   "device.hold.done.body": "Mtu mwingine asiyekuwa mtumiaji wake anaweza kukiruhusu tena.",
   "device.held.title": "Maana ya kusimamishwa",
+  "device.held.since": "Kimesimamishwa tangu",
+  "device.held.by": "Kimesimamishwa na",
+  "device.held.byServer": "Mfumo wenyewe",
+  "device.held.hear":
+    "Mtumiaji wake aliambiwa. Msikilize ndani ya siku moja: kuna kazi kwenye Matatizo.",
+  "device.back.elsewho":
+    "Wewe ulikisimamisha kwa sababu ya wizi, kwa hiyo mtu mwingine ndiye atakayekiruhusu tena.",
   "device.back": "Kirudishe",
   "device.back.help": "Kione mkononi mwa mhusika, au umpigie simu, kabla ya kukiruhusu tena.",
   "device.release": "Kiruhusu tena",

@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import type { ApiClient } from "../../lib/api/client";
-import { button, lost, press, refused, setScreen } from "../../lib/testing/page";
+import { button, lost, press, refused, setScreen, type } from "../../lib/testing/page";
 import { ME, staffElement, type StaffTesting } from "../../lib/testing/staff";
 import { devicesAdapter } from "./adapter";
 import { DevicePage } from "./DevicePage";
@@ -22,7 +22,7 @@ const device: Device = {
   ...({ id: "d", version: 3, kind: "field_phone", status: "active", userId: "u" } as const),
   ...{ placeId: null, appVersion: "3.2.0", model: null, keyKept: "TEE", batteryPercent: 64 },
   ...{ lastHeardAt: Date.now(), lastNumber: 210, completeThrough: 210, replacesId: null },
-  ...{ flag: null, pairedAt: Date.now() - 900 * HOUR, blocked: null },
+  ...{ flag: null, pairedAt: Date.now() - 900 * HOUR, blocked: null, held: null },
 };
 const details: DeviceDetails = {
   ...device,
@@ -95,6 +95,37 @@ describe("a device that waits", () => {
   });
 });
 
+describe("putting on hold", () => {
+  test("asks why and what happened, says who is told, and that a lost one loses its codes", async () => {
+    await open();
+    const { getByText, getByLabelText, confirm } = await asked("Put on hold");
+    await confirm();
+    expect(getByText("Choose what happened.")).toBeTruthy();
+    expect(port.hold).not.toHaveBeenCalled();
+    fireEvent.click(getByLabelText("Somebody complained about its user"));
+    expect(getByText(/^It gets no new codes\. Those on it work/)).toBeTruthy();
+    fireEvent.click(getByLabelText("It was stolen"));
+    expect(getByText("It gets no new codes, and those on it stop too.")).toBeTruthy();
+    expect(getByText(/^Whoever uses it\. They can earn nothing/)).toBeTruthy();
+    type("What happened?", "Taken from the rider in Thika");
+    await confirm();
+    expect(port.hold.mock.calls[0]?.[0]).toEqual({
+      ...{ deviceId: "d", version: 3, reason: "STOLEN", note: "Taken from the rider in Thika" },
+    });
+  });
+
+  test("whoever held it for a theft does not let it work again", async () => {
+    const held = { at: Date.now(), reason: "THEFT", note: "Two parcels gone", by: ME } as const;
+    await open({ status: "suspended", held });
+    expect(screen.getByText("Two parcels gone")).toBeTruthy();
+    expect(screen.getByText(/so somebody else lets it work again/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Let it work again" })).toBeNull();
+    cleanup();
+    await open({ status: "suspended", held: { ...held, reason: "LOST" } });
+    expect(screen.getByRole("button", { name: "Let it work again" })).toBeTruthy();
+  });
+});
+
 describe("blocking", () => {
   test("needs a reason, says that codes go on working, and offers no way back", async () => {
     await open();
@@ -129,6 +160,8 @@ describe("blocking", () => {
     await open();
     port.hold.mockRejectedValue(lost());
     const first = await asked("Put on hold");
+    fireEvent.click(first.getByLabelText("It is lost"));
+    type("What happened?", "Left in a matatu");
     await first.confirm();
     port.load.mockResolvedValue({ ...details, version: 4, status: "suspended" });
     await press(screen.getByRole("button", { name: "See what happened" }));
@@ -143,6 +176,8 @@ describe("blocking", () => {
     let answer: (value: unknown) => void = () => undefined;
     port.hold.mockReturnValue(new Promise((resolve) => (answer = resolve)));
     const first = await asked("Put on hold");
+    fireEvent.click(first.getByLabelText("It is lost"));
+    type("What happened?", "Left in a matatu");
     await first.confirm();
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape", code: "Escape", keyCode: 27 });
     expect(screen.getByRole("dialog").textContent).toContain("What will happen");

@@ -1,4 +1,11 @@
 import type {
+  RequestVersion,
+  ApprovalVersion,
+  DeviceStep,
+  ExceptionStep,
+  LocationVersion,
+  StaffDecisionBody,
+  SuspendDevice,
   ActivationRequestPage,
   ActivationRequestView,
   ApprovalPage,
@@ -85,9 +92,10 @@ type Query<Filters> = PageQuery & Partial<Filters>;
 export function staffApi({ read, write }: Pick<ApiClient, "read" | "write">) {
   const id = encodeURIComponent;
   /** A step on one record, asked about the version the person saw. */
+  /** `Body` is what the server's contract asks for, so that a new field there is missed here. */
   const step =
-    <Answer>(collection: string, name: string) =>
-    (recordId: string, body: Versioned, key: string) =>
+    <Answer, Body extends Versioned>(collection: string, name: string) =>
+    (recordId: string, body: Body, key: string) =>
       write<Answer>("POST", `/${collection}/${id(recordId)}/${name}`, key, body);
 
   return {
@@ -106,8 +114,8 @@ export function staffApi({ read, write }: Pick<ApiClient, "read" | "write">) {
     /** Private numbers. Written down with who asked. */
     whomToCall: (problemId: string, signal: AbortSignal) =>
       read<CallsView>(`/custody-exceptions/${id(problemId)}/calls`, signal),
-    takeProblem: step<ExceptionView>("custody-exceptions", "review"),
-    passUpProblem: step<ExceptionView>("custody-exceptions", "escalate"),
+    takeProblem: step<ExceptionView, ExceptionStep>("custody-exceptions", "review"),
+    passUpProblem: step<ExceptionView, ExceptionStep>("custody-exceptions", "escalate"),
     settleProblem: (problemId: string, body: ProblemSettled, key: string) =>
       write<ExceptionView>("POST", `/custody-exceptions/${id(problemId)}/resolve`, key, body),
     closeGap: (
@@ -129,8 +137,8 @@ export function staffApi({ read, write }: Pick<ApiClient, "read" | "write">) {
       read<ApprovalView>(`/approvals/${id(approvalId)}`, signal),
     askApproval: (body: SecondPersonAsked, key: string) =>
       write<ApprovalView>("POST", "/approvals", key, body),
-    approve: step<ApprovalView>("approvals", "approve"),
-    decline: step<ApprovalView>("approvals", "decline"),
+    approve: step<ApprovalView, ApprovalVersion>("approvals", "approve"),
+    decline: step<ApprovalView, ApprovalVersion>("approvals", "decline"),
     /** Written down with who asked, and counted. Only for somebody who wants to call or write. */
     contact: (parcelId: string, signal: AbortSignal) =>
       read<RecipientContact>(`/parcels/${id(parcelId)}/recipient-contact`, signal),
@@ -153,8 +161,8 @@ export function staffApi({ read, write }: Pick<ApiClient, "read" | "write">) {
       read<ActivationRequestPage>("/activation-requests", signal, { ...query }),
     opening: (requestId: string, signal: AbortSignal) =>
       read<ActivationRequestView>(`/activation-requests/${id(requestId)}`, signal),
-    approveOpening: step<ActivationRequestView>("activation-requests", "approve"),
-    declineOpening: step<ActivationRequestView>("activation-requests", "decline"),
+    approveOpening: step<ActivationRequestView, LocationVersion>("activation-requests", "approve"),
+    declineOpening: step<ActivationRequestView, LocationVersion>("activation-requests", "decline"),
 
     sellers: (query: Query<{ status: string }>, signal: AbortSignal) =>
       read<SellerPage>("/sellers", signal, { ...query }),
@@ -201,7 +209,7 @@ export function staffApi({ read, write }: Pick<ApiClient, "read" | "write">) {
       read<PointTermsView>(`/locations/${id(placeId)}/terms`, signal),
     setTerms: (placeId: string, body: TermsReplacement, key: string) =>
       write<PointTermsView>("PUT", `/locations/${id(placeId)}/terms`, key, body),
-    openPlace: step<LocationView>("locations", "activate"),
+    openPlace: step<LocationView, LocationVersion>("locations", "activate"),
     askOpening: (placeId: string, body: Versioned & { reason: string }, key: string) =>
       write<ActivationRequestView>(
         "POST",
@@ -209,9 +217,9 @@ export function staffApi({ read, write }: Pick<ApiClient, "read" | "write">) {
         key,
         body,
       ),
-    closePlace: step<OccupancyView>("locations", "drain"),
-    reportFault: step<LocationView>("locations", "report-fault"),
-    clearFault: step<LocationView>("locations", "clear-fault"),
+    closePlace: step<OccupancyView, LocationVersion>("locations", "drain"),
+    reportFault: step<LocationView, LocationVersion>("locations", "report-fault"),
+    clearFault: step<LocationView, LocationVersion>("locations", "clear-fault"),
 
     devices: (
       query: Query<{ kind: string; status: string; flagged: boolean; silent_hours: number }>,
@@ -219,9 +227,9 @@ export function staffApi({ read, write }: Pick<ApiClient, "read" | "write">) {
     ) => read<DevicePageView>("/devices", signal, { ...query }),
     device: (deviceId: string, signal: AbortSignal) =>
       read<DeviceView>(`/devices/${id(deviceId)}`, signal),
-    approveDevice: step<DeviceView>("devices", "approve"),
-    holdDevice: step<DeviceView>("devices", "suspend"),
-    releaseDevice: step<DeviceView>("devices", "reactivate"),
+    approveDevice: step<DeviceView, DeviceStep>("devices", "approve"),
+    holdDevice: step<DeviceView, SuspendDevice>("devices", "suspend"),
+    releaseDevice: step<DeviceView, DeviceStep>("devices", "reactivate"),
     revokeDevice: (deviceId: string, body: RevokeDevice, key: string) =>
       write<DeviceView>("POST", `/devices/${id(deviceId)}/revoke`, key, body),
 
@@ -250,11 +258,11 @@ export function staffApi({ read, write }: Pick<ApiClient, "read" | "write">) {
       read<StaffRequestView>(`/staff-requests/${id(requestId)}`, signal),
     askStaff: (body: NewStaffRequest, key: string) =>
       write<StaffRequestView>("POST", "/staff-requests", key, body),
-    approveStaff: step<StaffRequestView>("staff-requests", "approve"),
-    declineStaff: step<StaffRequestView>("staff-requests", "decline"),
+    approveStaff: step<StaffRequestView, StaffDecisionBody>("staff-requests", "approve"),
+    declineStaff: step<StaffRequestView, StaffDecisionBody>("staff-requests", "decline"),
     staffNotices: (query: Query<{ seen: boolean }>, signal: AbortSignal) =>
       read<StaffNoticePageView>("/staff-notices", signal, { ...query }),
-    seeStaffNotice: step<StaffNoticeView>("staff-notices", "seen"),
+    seeStaffNotice: step<StaffNoticeView, StaffDecisionBody>("staff-notices", "seen"),
     addMember: (organisationId: string, body: NewMember, key: string) =>
       write<MemberView>("POST", `/organisations/${id(organisationId)}/members`, key, body),
     removeMember: (
@@ -277,8 +285,8 @@ export function staffApi({ read, write }: Pick<ApiClient, "read" | "write">) {
       read<SettingRequestView>(`/setting-requests/${id(requestId)}`, signal),
     askSetting: (body: NewSettingRequest, key: string) =>
       write<SettingRequestView>("POST", "/setting-requests", key, body),
-    approveSetting: step<SettingRequestView>("setting-requests", "approve"),
-    declineSetting: step<SettingRequestView>("setting-requests", "decline"),
+    approveSetting: step<SettingRequestView, RequestVersion>("setting-requests", "approve"),
+    declineSetting: step<SettingRequestView, RequestVersion>("setting-requests", "decline"),
   };
 }
 
