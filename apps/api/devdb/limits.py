@@ -11,5 +11,11 @@ class NoLimits:
     def wait_left(self, limit: Limit, who: str) -> timedelta | None:
         return None
 
+    def left(self, limit: Limit, who: str) -> int:
+        return limit.count
+
+    def give_back(self, limit: Limit, who: str) -> None:
+        return None
+
     def see(self, limits: Sequence[Limit], who: str, what: Collection[str]) -> Sight:
         return Sight(0, (0,) * len(limits), None)

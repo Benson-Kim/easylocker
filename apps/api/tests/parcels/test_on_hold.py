@@ -20,12 +20,14 @@ NEED_NOT_ASK = {
     "apply_custody": "A device says where the parcel is. The applier tells support when it left.",
     "collect_after_cancel": "The same, for a parcel that was cancelled meanwhile.",
     "confirm_handover": "The other side of a hand-over says the same as the first.",
+    "doubt_refusal": "The recipient denies a refusal, and somebody has to hear it at once.",
     "give_back_time": "The recipient loses no time by a hold.",
     "leave_time_to_collect": "The same.",
     "resume_deadline": "The same.",
     "seize": "It is the way out of a hold, and is refused without one.",
 }
 METHODS = {
+    "answer_refusal": "uphold_refusal",
     "resolve_dispute": "resolve_dispute_and_resume",
     "decide_claim_lost": "decide_claim",
     "decide_claim_damaged": "decide_claim",
@@ -49,6 +51,7 @@ def test_what_goes_on_during_a_hold_is_only_what_was_seen_or_said() -> None:
         "correct_recipient_phone",
         "record_failed_attempt",
         "refuse",
+        "answer_refusal",
         "open_dispute",
         "attach_case",
         "pause_deadline",
@@ -59,7 +62,10 @@ def test_what_goes_on_during_a_hold_is_only_what_was_seen_or_said() -> None:
 def test_nothing_else_is_done_to_a_parcel_on_hold(world, attempts) -> None:
     for name, attempt in attempts.items():
         command = METHODS.get(name, name)
-        command = {"resolve_dispute_and_resume": "resolve_dispute"}.get(command, command)
+        command = {
+            "resolve_dispute_and_resume": "resolve_dispute",
+            "uphold_refusal": "answer_refusal",
+        }.get(command, command)
         command = command.replace("resolve_dispute_with_return", "resolve_dispute")
         if command in ALSO_ON_HOLD:
             continue

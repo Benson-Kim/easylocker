@@ -1,6 +1,7 @@
 import type { DeviceStatus } from "@easylocker/rules";
 
 import { type LogHealth, readQueue } from "./eventLog";
+import { countLeft } from "./leftBehind";
 import type { Clock, DurableStore } from "./ports";
 import { readStanding, type StopReason } from "./standing";
 import { readLastSync, type SyncReport } from "./syncQueue";
@@ -12,6 +13,8 @@ export interface QueueCaps {
 
 export interface FieldStatus {
   readonly pendingCount: number;
+  /** What a lost key signed before this phone was paired again, and the server has not got. */
+  readonly leftCount: number;
   readonly oldestUnsyncedAgeMs: number | null;
   /** Past a cap the phone still records. Someone has to get it online. */
   readonly queueAlert: "TOO_MANY" | "TOO_OLD" | null;
@@ -42,6 +45,7 @@ export class StatusFeed {
   constructor(private readonly options: StatusFeedOptions) {
     this.snapshot = {
       pendingCount: 0,
+      leftCount: 0,
       oldestUnsyncedAgeMs: null,
       queueAlert: null,
       syncing: false,
@@ -77,8 +81,14 @@ export class StatusFeed {
 
   private async read(): Promise<Partial<FieldStatus>> {
     const { store, clock, caps } = this.options;
-    const [queue, standing, lastSync] = await store.transaction(
-      async (tx) => [await readQueue(tx), await readStanding(tx), await readLastSync(tx)] as const,
+    const [queue, standing, lastSync, leftCount] = await store.transaction(
+      async (tx) =>
+        [
+          await readQueue(tx),
+          await readStanding(tx),
+          await readLastSync(tx),
+          await countLeft(tx),
+        ] as const,
     );
     const nowMs = Math.max(clock.nowMs(), queue.latestEventAtMs);
     const { pendingCount, oldestPendingAtMs } = queue;
@@ -87,6 +97,7 @@ export class StatusFeed {
     const known = this.snapshot.lastSync;
     return {
       pendingCount,
+      leftCount,
       oldestUnsyncedAgeMs: ageMs,
       queueAlert: isTooOld ? "TOO_OLD" : pendingCount > caps.maxPending ? "TOO_MANY" : null,
       lastSync: known ?? lastSync,

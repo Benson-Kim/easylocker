@@ -7,6 +7,7 @@ from typing import Literal
 
 from app.features.parcels.domain import events
 from app.features.parcels.domain.errors import (
+    AlreadyRefusedError,
     CaseMismatchError,
     ContentsNotSeenError,
     DeadlineNotReachedError,
@@ -48,6 +49,7 @@ from app.features.parcels.domain.facts import (
     PaymentFacts,
     RecipientConsent,
     RedirectOffer,
+    RefusalFinding,
     RefusalReason,
     ReportedProblem,
     Resumption,
@@ -396,21 +398,49 @@ class Parcel:
             raise GuardRefusedError("no rider is taking the parcel to a door")
         if record.route.open_return_leg is not None:
             raise GuardRefusedError("the parcel is already going back to the seller")
-        same_visit = (
-            record.last_visit_at is not None and visit.at < record.last_visit_at + rules.between
+        self._count_visit(visit, rules, now, replace(record, status="IN_TRANSIT"))
+
+    def record_late_visit(self, visit: FailedVisit, rules: VisitRules, now: datetime) -> None:
+        """A rider who has handed the parcel on by now was at the door before that, and their phone
+        only says so today. It counts, and moves nothing."""
+        self._require("record_late_visit", now)
+        record = self._record
+        if record.destination.kind != "DOOR":
+            raise GuardRefusedError("no rider was taking the parcel to a door")
+        if record.route.open_return_leg is not None:
+            raise GuardRefusedError("the parcel is already going back to the seller")
+        self._count_visit(visit, rules, now, record)
+
+    def give_a_try_back(self, now: datetime) -> None:
+        """A person found out that nobody was at the door."""
+        self._require("give_a_try_back", now)
+        record = self._record
+        if record.failed_attempts == 0:
+            raise GuardRefusedError("no try was used up")
+        attempts = record.failed_attempts - 1
+        self._commit(
+            now,
+            replace(record, failed_attempts=attempts),
+            partial(events.TryGivenBack, attempts=attempts),
         )
+
+    def _count_visit(
+        self, visit: FailedVisit, rules: VisitRules, now: datetime, after: ParcelRecord
+    ) -> None:
+        last = self._record.last_visit_at
+        near_the_last = last is not None and abs(visit.at - last) < rules.between
+        same_visit = near_the_last or visit.with_another
         uses_up = visit.uses_up_a_try(left_early_counts=rules.left_early_counts)
         counts, excused = uses_up and not same_visit, not uses_up and not same_visit
-        attempts = record.failed_attempts + counts
+        attempts = self._record.failed_attempts + counts
+        latest = visit.at if last is None else max(last, visit.at)
         self._commit(
             now,
             replace(
-                record,
-                status="IN_TRANSIT",
+                after,
                 failed_attempts=attempts,
-                uncounted_visits=record.uncounted_visits + excused,
-                last_visit_at=record.last_visit_at if same_visit else visit.at,
-                door_refusal=DoorRefusal(now) if visit.reason == "REFUSED" else record.door_refusal,
+                uncounted_visits=self._record.uncounted_visits + excused,
+                last_visit_at=last if same_visit else latest,
             ),
             partial(
                 events.DeliveryAttemptFailed,
@@ -420,37 +450,88 @@ class Parcel:
             ),
         )
 
-    def refuse(self, reason: RefusalReason, now: datetime) -> None:
+    def refuse(
+        self,
+        reason: RefusalReason,
+        now: datetime,
+        *,
+        in_doubt: bool = False,
+        by_an_earlier_rider: bool = False,
+        by_recipient: bool = False,
+    ) -> None:
         """The recipient saw it and does not want it. Whoever has it keeps it until it goes back.
         Nobody waits any longer, and it is no failed visit. While it is still there the recipient
-        can change their mind: their code goes on working."""
+        can change their mind: their code goes on working. The phone of a rider can say so after
+        the next one said that it took the parcel, which moves nothing. Saying it again is
+        refused, so nobody talks a doubt away, except the recipient themselves."""
         self._require("refuse", now)
         require_member(reason, RefusalReason, "a reason to refuse")
         record = self._record
         if record.route.open_return_leg is not None:
             raise GuardRefusedError("the parcel is already going back to the seller")
         waited = record.status in ALLOWED_STATES["expire"]
-        if not waited and (record.destination.kind != "DOOR" or record.holder.kind != "RIDER"):
+        if record.status == "EXPIRED" and not by_recipient:
+            raise GuardRefusedError("its time is over, so only the recipient can still say it")
+        waited = waited or record.status == "EXPIRED"
+        at_a_door = record.destination.kind == "DOOR" and (
+            record.status in _ON_THE_WAY if by_an_earlier_rider else record.holder.kind == "RIDER"
+        )
+        if not at_a_door and (not waited or by_an_earlier_rider):
             raise GuardRefusedError("nobody was offering the parcel to its recipient")
+        before = record.door_refusal
+        is_news = before is None or before.reason is None
+        if not is_news and (not by_recipient or (before is not None and before.by_recipient)):
+            raise AlreadyRefusedError("the recipient refused it before")
+        offered: ParcelState = "EXPIRED" if waited else "IN_TRANSIT"
         self._commit(
             now,
             replace(
                 record,
-                status="EXPIRED" if waited else "IN_TRANSIT",
+                status=record.status if by_an_earlier_rider else offered,
                 deadline_paused_since=None,
-                door_refusal=DoorRefusal(now, reason),
+                door_refusal=DoorRefusal(now, reason, in_doubt, by_recipient),
             ),
             partial(events.RecipientRefusedParcel, reason=reason),
         )
 
-    def accept_redelivery(self, consent: RecipientConsent, now: datetime) -> None:
-        self._require("accept_redelivery", now)
-        if self._record.door_refusal is None:
+    def doubt_refusal(self, why: Literal["DENIED", "NOT_TOLD"], now: datetime) -> None:
+        """The recipient says that they never refused it, or was never told. It goes nowhere until
+        a person knows."""
+        self._answer_refusal(why, now)
+
+    def uphold_refusal(self, now: datetime) -> None:
+        """A person found out that it is true, so it goes back."""
+        self._answer_refusal("TRUE", now)
+
+    def _answer_refusal(self, finding: RefusalFinding, now: datetime) -> None:
+        self._require("answer_refusal", now)
+        refusal = self._record.door_refusal
+        if refusal is None:
             raise GuardRefusedError("the recipient has not refused the parcel")
-        self._require_newer_than_refusal(consent)
+        if self._record.route.open_return_leg is not None:
+            raise GuardRefusedError("the parcel is already going back to the seller")
         self._commit(
             now,
-            replace(self._record, door_refusal=None),
+            replace(self._record, door_refusal=replace(refusal, in_doubt=finding != "TRUE")),
+            partial(events.RefusalAnswered, in_doubt=finding != "TRUE", reason=finding),
+        )
+
+    def accept_redelivery(self, consent: RecipientConsent, now: datetime) -> None:
+        """At a place the recipient gets what is left of their time to collect it."""
+        self._require("accept_redelivery", now)
+        record = self._record
+        if record.door_refusal is None:
+            raise GuardRefusedError("the recipient has not refused the parcel")
+        if record.route.open_return_leg is not None:
+            raise GuardRefusedError("the parcel is already going back to the seller")
+        self._require_newer_than_refusal(consent)
+        has_time = record.pickup_deadline is not None and record.pickup_deadline > now
+        status = record.status
+        if status == "EXPIRED" and has_time:
+            status = "IN_LOCKER" if record.holder.kind == "COMPARTMENT" else "AT_POINT"
+        self._commit(
+            now,
+            replace(record, status=status, door_refusal=None),
             partial(events.RedeliveryAccepted, consent_record_id=consent.record_id),
         )
 
@@ -726,6 +807,9 @@ class Parcel:
             raise InvalidParcelDataError("an attempt limit starts at 1")
         if self._record.status not in RETURN_REASONS[reason]:
             raise ReturnNotAllowedError(f"{reason} is no reason while {self._record.status}")
+        refusal = self._record.door_refusal
+        if reason != "RECLAIMED_BY_SELLER" and refusal is not None and refusal.in_doubt:
+            raise ReturnNotAllowedError("nobody knows yet whether the recipient refused it")
         if reason == "ATTEMPTS_EXHAUSTED" and self._record.failed_attempts < attempt_limit:
             raise ReturnNotAllowedError("delivery attempts remain")
         if reason == "NOT_DELIVERABLE" and self._record.uncounted_visits < attempt_limit:

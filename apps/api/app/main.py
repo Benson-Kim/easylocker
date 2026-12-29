@@ -8,9 +8,11 @@ from app.consumers import CONSUMERS
 from app.features.access_grants.router import router as access_grants_router
 from app.features.access_grants.wiring import AccessGrantTools, GrantKeys
 from app.features.approvals.router import router as approvals_router
+from app.features.buyers.router import ROUTERS as BUYER_ROUTERS
 from app.features.capacity.router import router as capacity_router
 from app.features.claims.router import router as claims_router
 from app.features.compliance.router import ROUTERS as COMPLIANCE_ROUTERS
+from app.features.counter.router import router as counter_router
 from app.features.custody.router import router as custody_router
 from app.features.custody.wiring import CustodyPartners
 from app.features.devices.router import router as devices_router
@@ -20,6 +22,8 @@ from app.features.identity.queries import staff_hold, staff_names
 from app.features.identity.router import router as identity_router
 from app.features.identity.wiring import build_identity
 from app.features.locations.router import ROUTERS as LOCATION_ROUTERS
+from app.features.messages.router import router as messages_router
+from app.features.messages.wiring import MessageDesk, desk_from
 from app.features.parcels.router import ROUTERS as PARCEL_ROUTERS
 from app.features.parcels.wiring import ParcelPartners
 from app.features.pay_on_delivery.router import router as pay_on_delivery_router
@@ -27,11 +31,17 @@ from app.features.pay_on_delivery.wiring import PayeePartners
 from app.features.pricing.router import router as pricing_router
 from app.features.settings.router import ROUTERS as SETTING_ROUTERS
 from app.features.terms.router import router as terms_router
+from app.features.visits.router import router as visits_router
 from app.partners import (
     COUNTER_PARTNERS,
     PARCEL_PARTNERS,
     PAYEE_PARTNERS,
+    VISIT_PARTNERS,
+    buyer_partners,
+    counter_peers,
     custody_partners,
+    live_checks,
+    message_partners,
     supply_partners,
 )
 from app.partners.claiming_for import CLAIM_PARTNERS
@@ -71,6 +81,10 @@ FEATURE_ROUTERS: Sequence[APIRouter] = (
     custody_router,
     access_grants_router,
     approvals_router,
+    messages_router,
+    *BUYER_ROUTERS,
+    visits_router,
+    counter_router,
 )
 
 
@@ -87,6 +101,7 @@ def create_app(
     still_hold: StillHold = staff_hold,
     is_own: IsOwn = is_own_parcel,
     rate_limiter: RateLimiter | None = None,
+    message_desk: MessageDesk | None = None,
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -122,11 +137,22 @@ def create_app(
         app.state.access_grant_tools = grant_tools
         app.state.parcel_partners = partners or PARCEL_PARTNERS
         app.state.custody_partners = custody or custody_partners(lambda: grant_tools)
+        app.state.message_desk = message_desk or desk_from(active)
+        app.state.phone_check_keys = active.login_code_key_ring
+        messages = message_partners(
+            lambda: grant_tools,
+            lambda: identity.codes,
+            live_checks(lambda: active.login_code_key_ring),
+        )
+        app.state.message_partners = messages
+        app.state.buyer_partners = buyer_partners(lambda: grant_tools, messages)
         app.state.payee_partners = payees
         app.state.counter_partners = COUNTER_PARTNERS
         app.state.paper_partners = PAPER_PARTNERS
         app.state.hold_partners = HOLD_PARTNERS
         app.state.claim_partners = CLAIM_PARTNERS
+        app.state.visit_partners = VISIT_PARTNERS
+        app.state.counter_peers = counter_peers(app.state.custody_partners)
         if active.in_development:
             _publish_documentation(app)
         log_event(logger, logging.INFO, "app.started", environment=active.environment)

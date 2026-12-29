@@ -1,3 +1,4 @@
+from datetime import datetime
 from uuid import UUID
 
 from app.features.custody.domain.exception import CustodyException, ExceptionKind
@@ -12,6 +13,8 @@ from app.features.custody.ports import (
 )
 from app.features.devices.commands import DeviceLogs
 from app.shared.request_context import RequestContext
+
+DENIED = "DENIED"
 
 
 class Alerts:
@@ -87,6 +90,20 @@ class Alerts:
             )
         )
 
+    def message_not_delivered(self, parcel_id: UUID, message: str, due_at: datetime) -> bool:
+        """Somebody was to hear of their parcel and did not. A person calls them."""
+        if not self._watched.reached_nobody(parcel_id):
+            return False
+        return self._exceptions.add(
+            CustodyException.open(
+                ExceptionKind.MESSAGE_NOT_DELIVERED,
+                self._context.now(),
+                parcel_id=parcel_id,
+                detail=message,
+                due_at=due_at,
+            )
+        )
+
     def standing_still(self, parcel_id: UUID, status: str) -> bool:
         """Raised again after the same time, when somebody looked and it still stands there."""
         now, kind = self._context.now(), ExceptionKind.STANDING_STILL
@@ -101,6 +118,45 @@ class Alerts:
                 due_at=now + self._rules.at(now).decide_within,
             )
         )
+
+    def said_at_shop(self, parcel_id: UUID, what: str, *, is_missing: bool) -> UUID:
+        """The task about it. While one is open, more that is said belongs to it. The caller holds
+        the parcel."""
+        kind = ExceptionKind.NOT_FOUND_AT_SHOP if is_missing else ExceptionKind.SHOP_PROBLEM
+        found = self._exceptions.open_about_parcel(parcel_id, kind)
+        if found is None:
+            now = self._context.now()
+            within = self._rules.at(now)
+            due_at = now + (within.answer_locked_within if is_missing else within.decide_within)
+            found = CustodyException.open(
+                kind, now, parcel_id=parcel_id, detail=what, due_at=due_at
+            )
+            self._exceptions.add(found)
+        return found.id
+
+    def refusal_denied(self, parcel_id: UUID) -> tuple[UUID, bool]:
+        """The task about it, and whether this is news. One that was open for another reason says
+        now that they deny it. The caller holds the parcel."""
+        kind, now = ExceptionKind.REFUSAL_IN_DOUBT, self._context.now()
+        found = self._exceptions.open_about_parcel(parcel_id, kind)
+        if found is None:
+            due_at = now + self._rules.at(now).answer_locked_within
+            found = CustodyException.open(
+                kind, now, parcel_id=parcel_id, detail=DENIED, due_at=due_at
+            )
+            self._exceptions.add(found)
+            return found.id, True
+        if found.detail == DENIED:
+            return found.id, False
+        before = found.version
+        found.is_about(DENIED, now)
+        self._exceptions.save(found, before)
+        return found.id, True
+
+    def found_at_shop(self, parcel_id: UUID) -> None:
+        found = self._exceptions.open_about_parcel(parcel_id, ExceptionKind.NOT_FOUND_AT_SHOP)
+        if found is not None:
+            self._settle(found)
 
     def phone_on_hold(
         self,
@@ -184,6 +240,10 @@ class Alerts:
             return False
         if found.kind is ExceptionKind.CODE_LOCKED:
             is_over = not self._watched.has_no_code(found.parcel_id)
+        elif found.kind is ExceptionKind.MESSAGE_NOT_DELIVERED:
+            is_over = not self._watched.reached_nobody(found.parcel_id)
+        elif found.kind is ExceptionKind.REFUSAL_IN_DOUBT:
+            is_over = found.detail != DENIED and not self._watched.refusal_in_doubt(found.parcel_id)
         else:
             is_over = self._watched.moved_since(found.parcel_id, found.created_at)
         if is_over:

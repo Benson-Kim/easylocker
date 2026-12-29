@@ -37,7 +37,7 @@ export class CountingRandom implements RandomSource {
 export class InstantTimer implements Timer {
   readonly waits: number[] = [];
 
-  constructor(private readonly hold: ReadonlySet<number> = new Set()) {}
+  constructor(readonly hold: Set<number> = new Set()) {}
 
   wait(durationMs: number, signal?: AbortSignal): Promise<void> {
     if (this.hold.has(durationMs)) {

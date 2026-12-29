@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "description": "Unknown reasons and impossible numbers are refused.",
+  "rule": "judge_visit",
+  "runtimes": ["python", "typescript"],
+  "cases": [
+    {
+      "name": "unknown reason",
+      "input": {
+        "reason": "RAIN",
+        "facts": {
+          "waited_ms": 0,
+          "calls": 0,
+          "has_number": true,
+          "distance_m": null,
+          "accuracy_m": null
+        },
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "negative wait",
+      "input": {
+        "reason": "NOT_ANSWERING",
+        "facts": {
+          "waited_ms": -1,
+          "calls": 0,
+          "has_number": true,
+          "distance_m": null,
+          "accuracy_m": null
+        },
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "negative distance",
+      "input": {
+        "reason": "NOT_ANSWERING",
+        "facts": {
+          "waited_ms": 0,
+          "calls": 0,
+          "has_number": true,
+          "distance_m": -1,
+          "accuracy_m": null
+        },
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "half a call",
+      "input": {
+        "reason": "NOT_ANSWERING",
+        "facts": {
+          "waited_ms": 0,
+          "calls": 1.5,
+          "has_number": true,
+          "distance_m": null,
+          "accuracy_m": null
+        },
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "negative terms",
+      "input": {
+        "reason": "UNSAFE",
+        "facts": {
+          "waited_ms": 0,
+          "calls": 0,
+          "has_number": true,
+          "distance_m": null,
+          "accuracy_m": null
+        },
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": -1
+        }
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    }
+  ]
+}

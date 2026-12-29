@@ -11,6 +11,10 @@ def allow_insert_update(table: str) -> None:
     op.execute(f"GRANT SELECT, INSERT, UPDATE ON {table} TO {APP_ROLE}")
 
 
+def allow_insert_delete(table: str) -> None:
+    op.execute(f"GRANT SELECT, INSERT, DELETE ON {table} TO {APP_ROLE}")
+
+
 def allow_delete(table: str) -> None:
     op.execute(f"GRANT DELETE ON {table} TO {APP_ROLE}")
 

@@ -1,6 +1,6 @@
 from collections.abc import Mapping, Sequence
 from contextlib import AbstractContextManager
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from types import MappingProxyType
 from typing import Literal
 
@@ -17,12 +17,20 @@ from device_sim.event_log import EventLog
 from device_sim.grants import GrantVault
 from device_sim.journal import DurableState, Flash, Journal
 from device_sim.messages import GrantBatch, GrantRecord
-from device_sim.payloads import PAYLOADS, CodeRejected, Movement, Payload
+from device_sim.payloads import (
+    PAYLOADS,
+    CodeRejected,
+    HandOver,
+    Movement,
+    Payload,
+    Position,
+    TakenBy,
+)
 from device_sim.requests import Purpose, SyncRequest, request_body, request_message
 from device_sim.signing import PublicKey, SigningKey
 from device_sim.transport import SyncLink
 from device_sim.wire import BatchAck, DeviceEvent, DeviceStanding, EventBatch
-from easylocker_rules import CodeEntry, Device, KeypadLimit
+from easylocker_rules import CodeEntry, Device, KeypadLimit, SaltedPosition, position_hash
 from easylocker_rules.custody import GrantPurpose
 from easylocker_rules.handover_code import VerifyOutcome
 
@@ -32,6 +40,7 @@ StopReason = Literal["REVOKED", "SERVER_KNOWS_MORE", "SERVER_HOLDS_ANOTHER_EVENT
 
 DEFAULT_KEYPAD_LIMIT = KeypadLimit(max_misses=5, lockout_ms=MINUTE_MS)
 DEFAULT_BATCH_SIZE = 50
+_BESIDE = "positions"
 
 MOVEMENT_OF_PURPOSE: Mapping[GrantPurpose, str] = MappingProxyType(
     {
@@ -186,6 +195,22 @@ class SimulatedDevice:
             idempotency_key or self.new_id(),
         )
 
+    def keep_beside(self, position: Position) -> str:
+        """Returns the hash that an event signs. The position waits here for the batch."""
+        salted = SaltedPosition(**position.to_wire(), salt=self._entropy.bytes(16).hex())
+        proof = position_hash(salted)
+        self._state.save(_BESIDE, {**(self._state.load(_BESIDE) or {}), proof: asdict(salted)})
+        return proof
+
+    def beside(self, events: Sequence[DeviceEvent]) -> tuple[JsonObject, ...]:
+        kept = self._state.load(_BESIDE) or {}
+        signed = [
+            holder.get("position_hash")
+            for event in events
+            for holder in (event.payload, event.payload.get("visit") or {})
+        ]
+        return tuple(kept[proof] for proof in signed if proof in kept)
+
     def world_now_ms(self) -> int:
         """True time, for physics such as a draining battery. Never written into an event."""
         return self._world.now_ms()
@@ -197,7 +222,9 @@ class SimulatedDevice:
         self.flash.require_power()
         return self._vault.accept(batch)
 
-    def use_code(self, grant_id: str, entry: CodeEntry) -> CodeResult:
+    def use_code(
+        self, grant_id: str, entry: CodeEntry, taken_by: TakenBy | None = None
+    ) -> CodeResult:
         """Check a code for a parcel already identified, and record the hand-off it proves."""
         self.flash.require_power()
         grant = self._vault.find(grant_id)
@@ -210,9 +237,9 @@ class SimulatedDevice:
             if verification.outcome != "ACCEPTED":
                 rejected = CodeRejected(reason=verification.outcome, grant_id=grant_id)
                 return CodeResult(verification.outcome, self.record("CODE_REJECTED", rejected))
-            return CodeResult("ACCEPTED", self.record_grant_use(grant))
+            return CodeResult("ACCEPTED", self.record_grant_use(grant, taken_by))
 
-    def record_grant_use(self, grant: GrantRecord) -> DeviceEvent:
+    def record_grant_use(self, grant: GrantRecord, taken_by: TakenBy | None = None) -> DeviceEvent:
         movement = Movement(
             parcel_id=grant.parcel_id,
             leg_id=grant.leg_id,
@@ -221,7 +248,10 @@ class SimulatedDevice:
             handover_id=grant.handover_id,
             grant_id=grant.grant_id,
         )
-        return self.record(MOVEMENT_OF_PURPOSE[grant.purpose], movement)
+        kind = MOVEMENT_OF_PURPOSE[grant.purpose]
+        if kind != "HANDOVER":
+            return self.record(kind, movement)
+        return self.record(kind, HandOver(**dict(movement), taken_by=taken_by))
 
     def sign_request(self, purpose: Purpose, body: bytes) -> str:
         """For the Device-Signature header. The body must then be sent byte for byte."""
@@ -239,6 +269,7 @@ class SimulatedDevice:
                 device_id=self.device_id,
                 sent_at_ms=self.clock.now_ms(),
                 events=tuple(waiting[start : start + size]),
+                positions=self.beside(waiting[start : start + size]),
             )
             for start in range(0, len(waiting), size)
         )

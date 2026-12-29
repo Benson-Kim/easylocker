@@ -22,12 +22,13 @@ from easylocker_rules import CustodyEvent, Decision, ParcelSize
 from easylocker_rules.custody import MovementKind
 
 PayOnDeliveryStatus = Literal["EXPECTED", "CLAIMED_PAID", "CONFIRMED", "DISPUTED", "WAIVED"]
-RefusalReason = Literal["NOT_ORDERED", "DAMAGED", "CHANGED_MIND"]
-"""Why a recipient does not take a parcel that they were shown."""
+RefusalReason = Literal["NOT_ORDERED", "DAMAGED", "CHANGED_MIND", "NOT_SAID"]
+"""Why a recipient does not take a parcel that they were shown. NOT_SAID as well when an earlier app
+could not say it."""
+RefusalFinding = Literal["DENIED", "NOT_TOLD", "TRUE"]
 AttemptFailure = Literal[
     "NOT_FOUND",
     "NOT_ANSWERING",
-    "REFUSED",
     "UNSAFE",
     "CLOSED",
     "PAYMENT_NOT_ANSWERED",
@@ -230,11 +231,13 @@ class VisitRules:
 
 @dataclass(frozen=True)
 class FailedVisit:
-    """`paid_by_word` says that the recipient told us before that they paid."""
+    """`paid_by_word` says that the recipient told us before that they paid. `with_another` says
+    that another visit is near this one, whichever of them the server heard of first."""
 
     reason: AttemptFailure
     at: datetime
     paid_by_word: bool = False
+    with_another: bool = False
 
     def __post_init__(self) -> None:
         require_member(self.reason, AttemptFailure, "a failed-attempt reason")

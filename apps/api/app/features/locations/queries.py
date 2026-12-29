@@ -1,7 +1,7 @@
 from collections import defaultdict
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from math import cos, radians
 from typing import Any, TypeVar
 from uuid import UUID
@@ -41,13 +41,14 @@ from app.features.locations.tables import (
     LocationRow,
     OpeningExceptionRow,
     OpeningHoursRow,
+    OutageRow,
     PointTermsRow,
     to_location,
     to_schedule,
     to_terms,
 )
 from app.shared.areas import area_key, same_town
-from app.shared.errors import NotFound
+from app.shared.errors import Conflict, NotFound
 from app.shared.pagination import Page, PageRequest, fetch_page
 from app.shared.request_context import Actor
 from app.shared.scope import Scope
@@ -417,10 +418,26 @@ class DirectoryEntry:
     kind: LocationKind
     name: str
     area: str
+    landmark: str | None
     status: str
     organisation_id: UUID
     accepts_parcels: bool
     schedule: Schedule
+    timezone: str
+
+
+def is_within(session: Session, scope: Scope, location_id: UUID) -> bool:
+    row = LocationRow
+    statement = select(row.id).where(row.id == location_id)
+    return session.scalars(within(statement, row, scope)).one_or_none() is not None
+
+
+def map_place_of(session: Session, location_id: UUID) -> tuple[float, float] | None:
+    """Latitude and longitude."""
+    row = LocationRow
+    statement = select(row.latitude, row.longitude).where(row.id == location_id)
+    found = session.execute(within(statement, row, Scope.all_organisations())).first()
+    return (found.latitude, found.longitude) if found else None
 
 
 def directory(session: Session, locations: Collection[UUID], at: datetime) -> list[DirectoryEntry]:
@@ -451,12 +468,14 @@ def directory(session: Session, locations: Collection[UUID], at: datetime) -> li
             kind=LocationKind(row.kind),
             name=row.name,
             area=row.area,
+            landmark=row.landmark,
             status=row.status,
             organisation_id=row.organisation_id,
             accepts_parcels=to_location(row).accepts_new_parcels
             and terms_id is not None
             and row.id in permitted,
             schedule=schedules[row.id],
+            timezone=row.timezone,
         )
         for row, terms_id in rows
     ]
@@ -473,6 +492,49 @@ def places_of(session: Session, organisations: Collection[UUID]) -> list[UUID]:
     """Every place that these organisations keep."""
     theirs = LocationRow.organisation_id.in_(organisations)
     return list(session.scalars(within(select(LocationRow.id), LocationRow, theirs)))
+
+
+@dataclass(frozen=True)
+class OpeningDay:
+    """`is_unusual` when hours were set for this date alone, as for a holiday."""
+
+    on: date
+    hours: Sequence[tuple[time, time]]
+    is_unusual: bool
+
+
+def opening_days(entry: DirectoryEntry, at: datetime, count: int) -> list[OpeningDay]:
+    """From today on, by the clock of the place."""
+    today = at.astimezone(zone_named(entry.timezone)).date()
+    unusual = {exception.on_date for exception in entry.schedule.exceptions}
+    days = [today + timedelta(days=offset) for offset in range(count)]
+    return [
+        OpeningDay(
+            day,
+            [(hours.opens, hours.closes) for hours in entry.schedule.hours_on(day)],
+            day in unusual,
+        )
+        for day in days
+    ]
+
+
+def was_open_for(entry: DirectoryEntry, since: datetime, long: timedelta, at: datetime) -> bool:
+    """Whether the place was open for that long between the two moments, all in all."""
+    if not entry.schedule.ever_opens:
+        return False
+    zone = zone_named(entry.timezone)
+    try:
+        return entry.schedule.after_open_time(since, long, zone) <= at
+    except Conflict:
+        return False
+
+
+def out_since(session: Session, location_id: UUID) -> datetime | None:
+    """Since when nobody can rely on collecting there. None while they can."""
+    row = OutageRow
+    goes_on = select(row.started_at).where(row.location_id == location_id, row.ended_at.is_(None))
+    found: datetime | None = session.scalar(within(goes_on, row, Scope.all_organisations()))
+    return found
 
 
 def is_in_fault(session: Session, location_id: UUID) -> bool:

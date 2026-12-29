@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -74,6 +75,7 @@ const RUNNERS: Record<string, (input: unknown) => Promise<unknown>> = {
     const remaining = [...draws];
     return rules.generateTrackingNumber(() => remaining.shift() ?? Number.NaN);
   }),
+  find_tracking_number: runner<{ text: string }>(({ text }) => rules.findTrackingNumber(text)),
   parse_tracking_number: runner<{ text: string }>(({ text }) => rules.parseTrackingNumber(text)),
   make_verifier: runner<CodeInput & { terms: rules.GrantTerms }>((input) =>
     rules.makeVerifier(fromHex(input.deviceKeyHex), input.terms, input),
@@ -136,6 +138,15 @@ const RUNNERS: Record<string, (input: unknown) => Promise<unknown>> = {
   }>((input) =>
     rules.rejudgePendingEvent(input.event, input.receipt, toContext(input.context), input.nowMs),
   ),
+  position_hash: runner<rules.SaltedPosition>((position) =>
+    createHash("sha256").update(rules.positionText(position)).digest("hex"),
+  ),
+  judge_visit: runner<{
+    reason: rules.VisitReason;
+    facts: rules.VisitFacts | null;
+    saidPaid: boolean;
+    terms: rules.VisitTerms;
+  }>((input) => rules.judgeVisit(input.reason, input.facts, input.saidPaid, input.terms)),
 };
 
 const files = readdirSync(vectorDir, { recursive: true, encoding: "utf8" })

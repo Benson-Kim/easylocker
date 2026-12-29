@@ -472,3 +472,21 @@ test("a batch never carries a code or a verifier", async () => {
   expect(wire).not.toContain(RIGHT_CODE.code);
   expect(wire).not.toContain(grant.verifier);
 });
+
+test("what is urgent does not wait for the next try, and changes nothing in the order", async () => {
+  const PAUSE = 77_000;
+  const server = new FakeServer();
+  const busyOnce = new ScriptedTransport(
+    () => Promise.reject(new TransportError("BUSY", PAUSE)),
+    (batch) => server.exchange(batch),
+  );
+  const { phone } = await phoneWith(2, busyOnce);
+  phone.timer.hold.add(PAUSE);
+  const core = await phone.open();
+  const waiting = core.sync();
+  await vi.waitFor(() => expect(busyOnce.batches).toHaveLength(1));
+  await core.record(transfer("not safe"));
+  const report = await core.sync(true);
+  expect([report.outcome, (await waiting).outcome]).toEqual(["IN_SYNC", "IN_SYNC"]);
+  expect(sent(server).flat()).toEqual([1, 2, 3]);
+});

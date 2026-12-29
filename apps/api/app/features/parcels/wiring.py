@@ -27,6 +27,7 @@ from app.features.parcels.commands.disclosure import DisclosureLog, Shown
 from app.features.parcels.commands.dispatching import DispatchHandler
 from app.features.parcels.commands.holding import HoldNews, ParcelsOnHold
 from app.features.parcels.commands.journal import ParcelJournal
+from app.features.parcels.commands.more_time import MoreTime
 from app.features.parcels.commands.new_sellers import NewSellerLimits
 from app.features.parcels.commands.not_asked import SellerDidNotAsk
 from app.features.parcels.commands.outages import (
@@ -43,6 +44,7 @@ from app.features.parcels.commands.refused import (
     refused_notice,
     sealed_notice,
 )
+from app.features.parcels.commands.refusing import Refusing
 from app.features.parcels.commands.seller_limits import SellerLimitsHandler
 from app.features.parcels.commands.throttle import BookingThrottle
 from app.features.parcels.policy import ParcelPolicy
@@ -52,6 +54,7 @@ from app.features.parcels.ports import (
     CodeStandings,
     LimitChanges,
     Locations,
+    MoreTimeRules,
     Objections,
     Outages,
     Parties,
@@ -62,6 +65,8 @@ from app.features.parcels.ports import (
     PutBackParcel,
     Quotes,
     RecipientStandings,
+    RefusalAnswers,
+    RefusalDoubts,
     RefusedParcel,
     ReturnLegs,
     Riders,
@@ -125,6 +130,9 @@ class ParcelPartners:
     outages: Callable[[Session], Outages]
     is_own: IsOwn
     objections: Callable[[UnitOfWork], Objections]
+    refusals: Callable[[Session, datetime], RefusalAnswers]
+    doubts: Callable[[UnitOfWork], RefusalDoubts]
+    more_time: Callable[[UnitOfWork], MoreTimeRules]
 
 
 def _tracking_numbers() -> TrackingNumbers:
@@ -230,6 +238,19 @@ def tell_of_hold(uow: UnitOfWork, hold_id: UUID) -> bool:
     return last is not None
 
 
+def more_time(uow: UnitOfWork, partners: ParcelPartners) -> MoreTime:
+    session, now = uow.session, uow.context.now()
+    return MoreTime(
+        uow.context,
+        parcels(uow),
+        partners.locations(session, now),
+        partners.outages(session),
+        partners.more_time(uow),
+        journal(uow),
+        uow.outbox,
+    )
+
+
 def refused_parcel(uow: UnitOfWork, parcel_id: UUID) -> RefusedParcel | None:
     return refused_notice(parcels(uow), parcel_id)
 
@@ -266,6 +287,10 @@ def cancel_parcel(uow: UnitOfWork, partners: ParcelPartners) -> CancelParcelHand
     )
 
 
+def refusing(uow: UnitOfWork) -> Refusing:
+    return Refusing(uow.context, parcels(uow), journal(uow))
+
+
 def request_return(uow: UnitOfWork, partners: ParcelPartners) -> RequestReturnHandler:
     return RequestReturnHandler(
         uow.context,
@@ -274,6 +299,7 @@ def request_return(uow: UnitOfWork, partners: ParcelPartners) -> RequestReturnHa
         partners.locations(uow.session, uow.context.now()),
         partners.return_legs(uow.session, uow.context.now()),
         partners.payment_standings(uow.session),
+        partners.refusals(uow.session, uow.context.now()),
         journal(uow),
         Uninvolved(partial(partners.is_own, uow.session)),
         visits=partners.visit_rules(uow.session, uow.context.now()).visits(),
@@ -370,6 +396,7 @@ def parcel_queries(session: Session, partners: ParcelPartners, now: datetime) ->
         partners.locations(session, now),
         partners.parties(session),
         partners.payment_standings(session),
+        partners.refusals(session, now),
         country=COUNTRY,
         attempt_limit=partners.visit_rules(session, now).visits().attempt_limit,
     )
@@ -455,6 +482,8 @@ def parcel_jobs(partners: ParcelPartners) -> list[Job]:
                     parcels(uow),
                     partners.payment_standings(uow.session),
                     partners.return_legs(uow.session, uow.context.now()),
+                    partners.refusals(uow.session, uow.context.now()),
+                    partners.doubts(uow),
                     journal(uow),
                 ).send_back(parcel_id)
         return sent

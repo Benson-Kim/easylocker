@@ -13,7 +13,7 @@ TOOLS_READY := $(TOOLS_VENV)/.installed
 PIP_COMPILE := $(BIN)/pip-compile -q --generate-hashes --allow-unsafe --strip-extras $(foreach p,$(UPGRADE),--upgrade-package $(p))
 COMPOSE := docker compose --env-file .env -f infra/docker-compose.yml
 
-.PHONY: check-code tests count-tests test-times
+.PHONY: app-and-server check-code tests count-tests test-times
 .PHONY: help install install-py install-js lock up up-docker down-docker db-start db-stop migrate check check-py check-js format lock-tools tools build-web audit secrets workflows verify-pins ci
 
 help:
@@ -80,6 +80,9 @@ tests: ## Run the Python tests; PART=2/4 runs the second of four parts
 
 count-tests: ## Print how many Python tests there are
 	@set -o pipefail; $(BIN)/pytest -q --collect-only | awk -F': ' '/^[^ ]+\.py: [0-9]+$$/ { n += $$2 } END { print n }'
+
+app-and-server: ## Run the field app, screens and all, against this server
+	cd apps/api && ../../$(BIN)/python -m devdb.stage npx vitest run --project field apps/field/src/realServer.test.tsx
 
 test-times: ## Take the times that divide the tests from a run on GitHub, RUN=<id>
 	set -o pipefail; gh run view $(RUN) --log | python3 .github/scripts/read_test_times.py > $(TOOLS)/test-times.json

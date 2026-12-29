@@ -31,7 +31,7 @@ SettingName = Annotated[str, Path(max_length=80, pattern=r"^[a-z_]+\.[a-z_]+$")]
 SettingValue = (
     Annotated[bool, Field(strict=True)]
     | Annotated[int, Field(strict=True)]
-    | Annotated[str, Field(max_length=20)]
+    | Annotated[str, Field(max_length=400)]
 )
 Reason = Annotated[str, Field(min_length=3, max_length=500)]
 StoredValue = Annotated[bool, Field(strict=True)] | int | str

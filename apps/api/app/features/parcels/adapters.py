@@ -2,7 +2,7 @@ import logging
 from collections import Counter
 from collections.abc import Callable, Collection, Mapping
 from dataclasses import asdict, dataclass, fields
-from datetime import datetime, timedelta
+from datetime import datetime
 from decimal import Decimal
 from typing import Any
 from uuid import UUID, uuid4
@@ -44,12 +44,7 @@ from app.features.parcels.domain.values import (
 )
 from app.features.parcels.ports import (
     PhoneAlreadySavedError,
-    PlaceLost,
-    PlaceNews,
-    PutBackParcel,
     QuoteAlreadyBookedError,
-    RefusedParcel,
-    SealedParcel,
     Sellers,
     TrackingNumberTakenError,
 )
@@ -64,7 +59,6 @@ from app.features.parcels.tables import (
 )
 from app.shared.database import Base
 from app.shared.errors import StaleVersion
-from app.shared.logs import log_event
 from app.shared.request_context import RequestContext
 from app.shared.scope import Scope
 from app.shared.sensitive import refuse_sensitive
@@ -95,7 +89,12 @@ def _refusal(row: ParcelRow) -> DoorRefusal | None:
     """The previous release clears the time and leaves the reason."""
     if row.door_refused_at is None:
         return None
-    return DoorRefusal(row.door_refused_at, row.refusal_reason)  # type: ignore[arg-type]
+    return DoorRefusal(
+        row.door_refused_at,
+        row.refusal_reason,  # type: ignore[arg-type]
+        row.refusal_in_doubt,
+        row.refused_by_recipient,
+    )
 
 
 def _constraint(error: IntegrityError) -> str | None:
@@ -169,6 +168,9 @@ def parcel_values(record: ParcelRecord) -> dict[str, Any]:
         "last_visit_at": record.last_visit_at,
         "door_refused_at": record.door_refusal.refused_at if record.door_refusal else None,
         "refusal_reason": record.door_refusal.reason if record.door_refusal else None,
+        "refused_by_recipient": record.door_refusal is not None
+        and record.door_refusal.by_recipient,
+        "refusal_in_doubt": record.door_refusal is not None and record.door_refusal.in_doubt,
         "redirect_consent_at": record.redirect_consent_at,
         "cancel_reason": cancellation.reason if cancellation else None,
         "cancel_note": cancellation.note if cancellation else None,
@@ -751,55 +753,3 @@ class SqlSellerRecords:
             up_to=RAISE_AFTER_DELIVERED,
         )
         return SellerRecord(self._sellers.in_good_standing_since(seller_id), delivered)
-
-
-class LoggedNotices:
-    """For development. The log says that a seller would have been told, and which one."""
-
-    def place_lost(self, notice: PlaceLost, *, message_id: UUID, timeout: timedelta) -> None:
-        log_event(
-            logger,
-            logging.INFO,
-            "seller_notice.place_lost",
-            message_id=str(message_id),
-            seller_id=str(notice.seller_id),
-            parcel_id=str(notice.parcel_id),
-        )
-
-    def place_news(self, news: PlaceNews, *, message_id: UUID, timeout: timedelta) -> None:
-        log_event(
-            logger,
-            logging.INFO,
-            "recipient_notice.place_news",
-            message_id=str(message_id),
-            parcel_id=str(news.parcel_id),
-            is_back=news.collect_by is not None,
-        )
-
-    def refused(self, notice: RefusedParcel, *, message_id: UUID, timeout: timedelta) -> None:
-        log_event(
-            logger,
-            logging.INFO,
-            "parcel_notice.refused",
-            message_id=str(message_id),
-            seller_id=str(notice.seller_id),
-            parcel_id=str(notice.parcel_id),
-        )
-
-    def sealed(self, notice: SealedParcel, *, message_id: UUID, timeout: timedelta) -> None:
-        log_event(
-            logger,
-            logging.INFO,
-            "recipient_notice.sealed",
-            message_id=str(message_id),
-            parcel_id=str(notice.parcel_id),
-        )
-
-    def put_back(self, notice: PutBackParcel, *, message_id: UUID, timeout: timedelta) -> None:
-        log_event(
-            logger,
-            logging.INFO,
-            "recipient_notice.put_back",
-            message_id=str(message_id),
-            parcel_id=str(notice.parcel_id),
-        )

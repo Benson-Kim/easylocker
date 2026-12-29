@@ -33,6 +33,7 @@ from app.features.custody.ports import (
     Outcomes,
     Parcels,
     RulesInForce,
+    ToldVisit,
 )
 from app.features.devices.commands import Device, DeviceLogs
 from app.shared.request_context import RequestContext
@@ -52,6 +53,7 @@ KnownDevices = Callable[[UUID], Device]
 AS_CORRECTED: ServerFlag = "AS_CORRECTED"
 OUT_OF_TURN = ("NOT_HOLDER", "AFTER_TERMINAL", "WRONG_STATE")
 """The code was right, and only the parcel was not where the device says."""
+REFUSED = "REFUSED"
 NOT_COUNTED: Mapping[str, ServerFlag] = MappingProxyType(
     {
         PAYMENT_CLAIMED: "CLAIM_NOT_COUNTED",
@@ -446,26 +448,25 @@ class Applier:
         *,
         is_over: bool,
     ) -> bool:
-        """Only what was said to the holder of the parcel counts, and only their visits. Either can
-        arrive before the hand-off that made this device the holder, so it waits for that as a
-        hand-off would. When it waited in vain nobody has to look at it: the seller can answer
-        without a claim, and a rider who never had the parcel visited nobody and offered it to
-        nobody."""
+        """Only what was said to the holder of the parcel counts, and only visits of riders who
+        have it or had it: a phone without network tells of its visit after the shop has told that
+        it took the parcel in. Either can arrive before the hand-off that made this device the
+        holder, so it waits for that as a hand-off would. When it waited in vain nobody has to look
+        at it: the seller can answer without a claim, and a rider who never had the parcel visited
+        nobody and offered it to nobody."""
+        parcel_id = UUID(heard.fields["parcel_id"])
         is_claim = heard.kind == PAYMENT_CLAIMED
         in_vain = NOT_COUNTED[heard.kind]
         ended = parcel is not None and parcel.for_rule().state in TERMINAL_STATES
+        is_visit = heard.kind in (ATTEMPT_FAILED, RECIPIENT_REFUSED)
         counts = parcel is not None and not ended and _speaks_for(device, parcel.holder)
+        counts = counts or (is_visit and self._rode_with_it(device, parcel_id))
         decision = Decision("APPLY")
         at = waiting.effective_at or stored.received_at
         if parcel is not None and counts and is_claim:
             parcel.payment_claimed(stored.id, at)
         elif parcel is not None and counts:
-            reason = heard.fields["reason"]
-            if heard.kind == RECIPIENT_REFUSED:
-                happened = parcel.refused(reason, stored.id)
-            else:
-                happened = parcel.visit_failed(reason, at, stored.id)
-            if not happened:
+            if not self._heard_at_the_door(device, stored, heard, at, parcel):
                 waiting = replace(waiting, own_flags=(*waiting.own_flags, in_vain))
         elif ended or is_over:
             waiting = replace(waiting, own_flags=(*waiting.own_flags, in_vain))
@@ -475,6 +476,67 @@ class Applier:
             waiting.decided(decision, self._context.now(), parcel_known=parcel is not None)
         )
         return decision.outcome != "PENDING"
+
+    def _heard_at_the_door(
+        self,
+        device: Device,
+        stored: StoredEvent,
+        heard: Observation,
+        at: datetime,
+        parcel: LockedParcel,
+    ) -> bool:
+        """Whether it counts. An earlier app writes a refusal down as a failed visit."""
+        reason = heard.fields["reason"]
+        visit = self._told_visit(device, stored, heard, at, parcel)
+        if heard.kind == ATTEMPT_FAILED and reason != REFUSED:
+            return parcel.visit_failed(visit)
+        said = "NOT_SAID" if heard.kind == ATTEMPT_FAILED else reason
+        by_rider = device.owner.user_id is not None
+        refused = parcel.refused(
+            said, stored.id, replace(visit, reason=REFUSED) if by_rider else None
+        )
+        if refused.in_doubt:
+            now = self._context.now()
+            self._tools.exceptions.add(
+                CustodyException.open(
+                    ExceptionKind.REFUSAL_IN_DOUBT,
+                    now,
+                    parcel_id=UUID(heard.fields["parcel_id"]),
+                    device_id=device.id,
+                    device_event_ids=(stored.id,),
+                    detail="NOT_SHOWN",
+                    due_at=now + self._tools.rules.at(now).decide_within,
+                )
+            )
+        return refused.counts
+
+    def _rode_with_it(self, device: Device, parcel_id: UUID) -> bool:
+        rider = device.owner.user_id
+        return rider is not None and self._tools.chain.has_ridden(parcel_id, rider)
+
+    def _told_visit(
+        self,
+        device: Device,
+        stored: StoredEvent,
+        heard: Observation,
+        at: datetime,
+        parcel: LockedParcel,
+    ) -> ToldVisit:
+        owner, handed_on_at = device.owner, None
+        if owner.user_id is not None and not _speaks_for(device, parcel.holder):
+            parcel_id = UUID(heard.fields["parcel_id"])
+            handed_on_at = self._tools.chain.handed_on_at(parcel_id, owner.user_id)
+        skew = timedelta(milliseconds=self._tools.rules.at(self._context.now()).rule.clock_skew_ms)
+        return ToldVisit(
+            stored.id,
+            owner.user_id,
+            owner.organisation_id,
+            heard.fields["reason"],
+            at,
+            heard.fields.get("visit"),
+            stored.entry.position,
+            after_hand_on=handed_on_at is not None and at > handed_on_at + skew,
+        )
 
     def _observe(
         self, device: Device, stored: StoredEvent, seen: Observation, effective_at: datetime

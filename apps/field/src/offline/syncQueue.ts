@@ -12,6 +12,7 @@ import type {
   SyncTransport,
   Timer,
 } from "./ports";
+import { forgetSpots, readSpot, type SaltedPosition } from "./positions";
 import { readState, writeState } from "./records";
 import {
   mayStillSend,
@@ -20,7 +21,7 @@ import {
   type StopReason,
   writeStanding,
 } from "./standing";
-import { type BatchAnswer, type EventBatch, parseAnswer } from "./wire/batch";
+import { type BatchAnswer, type EventBatch, formsIn, parseAnswer } from "./wire/batch";
 
 export type SyncOutcome =
   | "IN_SYNC"
@@ -80,6 +81,7 @@ export class SyncQueue {
   private running: Promise<SyncReport> | null = null;
   private askedAgain = false;
   private serverTimeMs: number | null = null;
+  private pause: AbortController | null = null;
 
   constructor(private readonly options: SyncQueueOptions) {}
 
@@ -88,6 +90,12 @@ export class SyncQueue {
     this.askedAgain = true;
     this.running ??= this.run();
     return this.running;
+  }
+
+  /** For what cannot wait: ends the pause between two tries, and starts to count them again. */
+  hurry(): Promise<SyncReport> {
+    this.pause?.abort();
+    return this.sync();
   }
 
   private async run(): Promise<SyncReport> {
@@ -122,7 +130,10 @@ export class SyncQueue {
       retries += 1;
       failuresInARow += 1;
       const delayMs = retryDelayMs(settings.retry, failuresInARow, random);
-      await timer.wait(Math.max(delayMs, attempt.retryAfterMs));
+      this.pause = new AbortController();
+      await timer.wait(Math.max(delayMs, attempt.retryAfterMs), this.pause.signal);
+      if (this.pause.signal.aborted) retries = 0;
+      this.pause = null;
     }
   }
 
@@ -145,17 +156,28 @@ export class SyncQueue {
 
   private async nextBatch(): Promise<EventBatch | SyncOutcome> {
     const { store, log, deviceId, clock, random, settings } = this.options;
-    const { standing, queue, events } = await store.transaction(async (tx) => ({
-      standing: await readStanding(tx),
-      queue: await readQueue(tx),
-      events: await log.unacknowledgedWithin(tx, settings.batchSize),
-    }));
+    const { standing, queue, events, positions } = await store.transaction(async (tx) => {
+      const events = await log.unacknowledgedWithin(tx, settings.batchSize);
+      const positions: SaltedPosition[] = [];
+      for (const { sequence } of events) {
+        const spot = await readSpot(tx, sequence);
+        if (spot !== null) positions.push(spot);
+      }
+      const [standing, queue] = [await readStanding(tx), await readQueue(tx)];
+      return { standing, queue, events, positions };
+    });
     if (!mayStillSend(standing)) return "STOPPED";
     if (events.length === 0) {
       const isClean = log.health.state === "SOUND" && queue.pendingCount === 0;
       return isClean ? "IN_SYNC" : "LOG_DAMAGED";
     }
-    return { batch_id: newId(random), device_id: deviceId, sent_at_ms: clock.nowMs(), events };
+    return {
+      batch_id: newId(random),
+      device_id: deviceId,
+      sent_at_ms: clock.nowMs(),
+      events,
+      ...(positions.length === 0 ? {} : { positions }),
+    };
   }
 
   private async exchange(batch: EventBatch): Promise<SyncAnswer> {
@@ -201,7 +223,9 @@ export class SyncQueue {
         clockOffsetMs: serverTimeMs === null ? standing.clockOffsetMs : isOff ? offsetMs : null,
       };
       const isTrusted = mayStillSend(next);
+      await writeState(tx, "server_reads", { forms: formsIn(answer) });
       await writeStanding(tx, isTrusted ? { ...next, acknowledgedThrough: through } : next);
+      if (isTrusted) await forgetSpots(tx, first, through);
       if (stopped !== null && standing.stopped === null) await disarmAll(tx);
       if (serverTimeMs !== null) {
         await correctLatestTimeSeen(tx, serverTimeMs, settings.clockSkewMs);

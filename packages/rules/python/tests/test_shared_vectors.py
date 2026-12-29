@@ -171,9 +171,17 @@ def _read_event(data: dict[str, Any]) -> dict[str, Any]:
     return {"accepted": True, "reason": None, "hash": event.hash}
 
 
+def _visit(data: dict[str, Any]) -> dict[str, Any]:
+    facts = rules.VisitFacts(**data["facts"]) if data["facts"] else None
+    terms = rules.VisitTerms(**data["terms"])
+    judged = rules.judge_visit(data["reason"], facts, data["said_paid"], terms)
+    return {"part": judged.part, "missing": list(judged.missing)}
+
+
 RUNNERS: dict[str, Callable[[dict[str, Any]], Any]] = {
     "fit_problems": _fit,
     "generate_tracking_number": _generate,
+    "find_tracking_number": lambda data: rules.find_tracking_number(**data),
     "parse_tracking_number": lambda data: rules.parse_tracking_number(**data),
     "make_verifier": _make_verifier,
     "verify_handover_code": _verify,
@@ -189,6 +197,8 @@ RUNNERS: dict[str, Callable[[dict[str, Any]], Any]] = {
     "rejudge_pending_event": _rejudge,
     "canonical_json": _canonical,
     "read_event": _read_event,
+    "judge_visit": _visit,
+    "position_hash": lambda data: rules.position_hash(rules.SaltedPosition(**data)),
 }
 
 

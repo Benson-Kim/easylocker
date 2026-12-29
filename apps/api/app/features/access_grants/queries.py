@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
 from sqlalchemy import select
@@ -76,6 +77,35 @@ def _standing(row: AccessGrantRow, now: datetime) -> GrantStanding:
     )
 
 
+@dataclass(frozen=True)
+class RecipientCode:
+    """Whether the recipient has a code, and never which. `was_told` is false while it waits for
+    the parcel."""
+
+    status: Literal["works", "locked", "over", "none"]
+    was_told: bool = False
+    is_another: bool = False
+
+
+def recipient_code(session: Session, parcel_id: UUID, now: datetime) -> RecipientCode:
+    row = AccessGrantRow
+    newest = (
+        select(row.status, row.expires_at, row.announced_at, row.generation)
+        .where(row.purpose == GrantPurpose.HANDOVER.value)
+        .order_by(row.created_at.desc(), row.generation.desc())
+        .limit(1)
+    )
+    found = session.execute(within(newest, row, row.parcel_id == parcel_id)).one_or_none()
+    if found is None or found.status in (GrantStatus.CONSUMED.value, GrantStatus.REVOKED.value):
+        return RecipientCode("none")
+    if found.status == GrantStatus.LOCKED.value:
+        return RecipientCode("locked")
+    works = found.status in LIVE_STATUSES and found.expires_at > now
+    return RecipientCode(
+        "works" if works else "over", found.announced_at is not None, found.generation > 1
+    )
+
+
 def locked_since(session: Session, parcel_id: UUID) -> datetime | None:
     """Since when the recipient has had no code that opens anything, because too many wrong ones
     were typed. None when they have one, or need none."""
@@ -96,3 +126,23 @@ def parcel_of_code(session: Session, grant_id: UUID) -> UUID | None:
         within(select(AccessGrantRow.parcel_id), AccessGrantRow, one)
     )
     return found
+
+
+@dataclass(frozen=True)
+class GrantToTell:
+    parcel_id: UUID
+    purpose: GrantPurpose
+
+
+def grant_to_tell(session: Session, grant_id: UUID) -> GrantToTell | None:
+    row = AccessGrantRow
+    statement = select(row.parcel_id, row.purpose)
+    found = session.execute(within(statement, row, row.id == grant_id)).one_or_none()
+    return GrantToTell(found.parcel_id, GrantPurpose(found.purpose)) if found else None
+
+
+def bundle_holder(session: Session, bundle: UUID) -> UUID | None:
+    """The colleague who takes these parcels over."""
+    row = AccessGrantRow
+    statement = select(row.holder_id).distinct()
+    return session.scalars(within(statement, row, row.bundle_id == bundle)).one_or_none()

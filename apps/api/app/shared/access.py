@@ -44,6 +44,7 @@ class Permission(str, Enum):
     LOCATIONS_READ = "locations.read"
     MANIFESTS_DISPATCH = "manifests.dispatch"
     MANIFESTS_READ = "manifests.read"
+    MESSAGES_READ = "messages.read"
     NOTIFICATIONS_READ = "notifications.read"
     ORGANISATIONS_READ = "organisations.read"
     ORGANISATIONS_REGISTER = "organisations.register"
@@ -77,6 +78,8 @@ class Permission(str, Enum):
     USERS_MANAGE = "users.manage"
     USERS_READ = "users.read"
     VEHICLES_READ = "vehicles.read"
+    VISITS_DECIDE = "visits.decide"
+    VISITS_READ = "visits.read"
 
 
 @dataclass(frozen=True)

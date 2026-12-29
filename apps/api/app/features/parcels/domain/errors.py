@@ -126,6 +126,10 @@ class RecipientRefusedError(GuardRefusedError):
     pass
 
 
+class AlreadyRefusedError(GuardRefusedError):
+    """It was written down before. The first word stands."""
+
+
 class NoCapacityError(GuardRefusedError):
     pass
 

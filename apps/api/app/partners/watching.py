@@ -8,15 +8,19 @@ from sqlalchemy.orm import Session
 
 from app.features.access_grants.queries import locked_since
 from app.features.custody.ports import ToCall
+from app.features.custody.queries import searches_open
 from app.features.devices.queries import last_heard_of
 from app.features.identity.queries import organisation_card, person_card, rides_for
 from app.features.identity.wiring import named_person_of
+from app.features.messages.queries import has_not_heard_of_the_code, reached_nobody
 from app.features.parcels.queries import (
     carries_for,
     changed_at,
     is_for_its_recipient,
+    is_going_on,
     last_move_of,
     on_hold_among,
+    refusal_in_doubt,
     riders_overdue,
     standing_still,
 )
@@ -50,12 +54,19 @@ WITH_A_RIDER = ("IN_TRANSIT", "OUT_FOR_DELIVERY")
 
 
 class LockedCodes:
+    """The recipient cannot collect it: their code is locked, or the shop cannot find it."""
+
     def __init__(self, session: Session, now: datetime) -> None:
         self._session = session
         self._now = now
 
     def holds_time_still(self, parcel_id: UUID) -> bool:
-        since = locked_since(self._session, parcel_id)
+        """While no code opens the parcel, or its recipient has not heard of the one that does, and
+        while its shop cannot find it."""
+        if searches_open(self._session, [parcel_id]):
+            return True
+        locked = locked_since(self._session, parcel_id)
+        since = locked or has_not_heard_of_the_code(self._session, parcel_id)
         if since is None:
             return False
         hours = SqlSettingValues(self._session).value(GRANTS_LOCKED_HOLDS_HOURS, self._now)
@@ -89,9 +100,15 @@ class WatchedParcels:
         changed = changed_at(self._session, parcel_id)
         return changed is not None and changed > moment
 
+    def refusal_in_doubt(self, parcel_id: UUID) -> bool:
+        return refusal_in_doubt(self._session, parcel_id)
+
     def has_no_code(self, parcel_id: UUID) -> bool:
         is_locked = locked_since(self._session, parcel_id) is not None
         return is_locked and is_for_its_recipient(self._session, parcel_id)
+
+    def reached_nobody(self, parcel_id: UUID) -> bool:
+        return is_going_on(self._session, parcel_id) and reached_nobody(self._session, parcel_id)
 
 
 class WatchedRiders:

@@ -12,8 +12,8 @@ Every work item in `README.md`, in its order. "Entity" refers to `model.md`; "Co
 | Document upload for legal entity verification | Kept | `document` | `UploadDocument`, `ReviewDocument` | P09 |
 | Deactivation and reactivation | Kept | `organisation.status` | `SuspendOrganisation`, `ReactivateOrganisation` | P09 |
 | Admin bulk import and export | Kept | — | `ImportOrganisations`, `ExportOrganisations` | P10 |
-| Notification preference settings | Kept | `notification_preference` | `SetPreference` | P10, P11 |
-| Store and retrieve communication preferences | Kept | `notification_preference` | — | P10 |
+| Notification preference settings | Kept | `message_preference` | `SetPreference` | P10, P11 |
+| Store and retrieve communication preferences | Kept | `message_preference` | — | P10 |
 | Saved recipient templates | Kept | `saved_recipient` | `SaveRecipient` | P10 |
 
 Data mapping notes: `client_code` → `organisation.code`; `cnp_cui` → encrypted tax id plus blind index; `active` → `status`.
@@ -67,7 +67,7 @@ Data mapping notes: `RECIPIENT.pickup_code_hash` → `access_grant` (H01, H02). 
 | Scheduled expiry job | Kept, on `pickup_deadline` (H09), which a device clock cannot shorten below the shortest notice | `parcel`, `setting` | `ExpireParcels` | P35 |
 | Automated return task | Kept. A seller's request plans one leg back at the rate card's price | `parcel_leg` (return), `job` | `RequestReturn`, `PlanReturn` | P16, P35 |
 | Taking unclaimed goods into our care | Two people of operations approve in their own sessions | `approval`, `parcel` | `AskApproval`, apply `TAKE_CUSTODY` | P18, P35 |
-| Multi-stage expiry notifications | Kept | `notification`, `setting` | reminders | P35 |
+| Multi-stage expiry notifications | Kept | `message`, `setting` | reminders | P35 |
 | Lost, damaged, cancelled workflows | Kept, through a decided claim | `case`, `claim` | `DecideClaim`, `CancelParcel` | P16, P37 |
 | Refunds for exceptions | Kept, for platform fees | `payment` (direction out) | `Refund` | P31 |
 
@@ -108,9 +108,9 @@ Data mapping notes: `RECIPIENT.pickup_code_hash` → `access_grant` (H01, H02). 
 
 | README work item | Status | Entity | Command | Prompt |
 |---|---|---|---|---|
-| Event-driven engine | Kept | `outbox`, `notification` | — | P06, P24 |
-| SMS, email, push, in-app | Kept; USSD added; two SMS providers | `notification.channel` | sender ports | P24, P25, P27 |
-| Preference-based routing | Kept | `notification_preference` | — | P24 |
+| Event-driven engine | Kept | `outbox`, `message` | — | P06, P24 |
+| SMS, email, push, in-app | Kept; USSD added; two SMS providers | `message` | sender ports | P24, P25, P27 |
+| Preference-based routing | Kept | `message_preference` | — | P24 |
 
 ## 9. Monitoring, reporting, maintenance
 

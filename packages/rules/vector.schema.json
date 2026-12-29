@@ -18,6 +18,7 @@
         "fit_problems",
         "generate_tracking_number",
         "parse_tracking_number",
+        "find_tracking_number",
         "make_verifier",
         "verify_handover_code",
         "verify_keypad_entry",
@@ -32,7 +33,9 @@
         "rejudge_pending_event",
         "canonical_json",
         "sign_event",
-        "read_event"
+        "read_event",
+        "judge_visit",
+        "position_hash"
       ]
     },
     "runtimes": {
@@ -154,7 +157,7 @@
       "if": {
         "properties": {
           "rule": {
-            "const": "parse_tracking_number"
+            "enum": ["parse_tracking_number", "find_tracking_number"]
           }
         }
       },
@@ -1290,6 +1293,88 @@
                     "alg": {},
                     "public_key": {},
                     "event_json": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "rule": {
+            "const": "judge_visit"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cases": {
+            "items": {
+              "properties": {
+                "input": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["reason", "facts", "said_paid", "terms"],
+                  "properties": {
+                    "reason": {},
+                    "facts": {
+                      "type": ["object", "null"],
+                      "additionalProperties": false,
+                      "required": ["waited_ms", "calls", "has_number", "distance_m", "accuracy_m"],
+                      "properties": {
+                        "waited_ms": {},
+                        "calls": {},
+                        "has_number": {},
+                        "distance_m": {},
+                        "accuracy_m": {},
+                        "met": {}
+                      }
+                    },
+                    "said_paid": {},
+                    "terms": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["wait_ms", "calls", "seller_answer_ms", "near_m"],
+                      "properties": {
+                        "wait_ms": {},
+                        "calls": {},
+                        "seller_answer_ms": {},
+                        "near_m": {}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "rule": {
+            "const": "position_hash"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cases": {
+            "items": {
+              "properties": {
+                "input": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["lat_e7", "lon_e7", "accuracy_m", "salt"],
+                  "properties": {
+                    "lat_e7": {},
+                    "lon_e7": {},
+                    "accuracy_m": {},
+                    "salt": {}
                   }
                 }
               }

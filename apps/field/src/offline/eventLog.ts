@@ -1,7 +1,27 @@
 import { ALGORITHMS, isPublicKeyText } from "./crypto";
 import { OfflineError } from "./errors";
-import type { Clock, DurableStore, PublicKey, RecordTransaction, Signer } from "./ports";
-import { EVENT_KEYS, EVENTS, everyRecord, readState, sequenceKey, writeState } from "./records";
+import type {
+  Clock,
+  DurableStore,
+  PublicKey,
+  RandomSource,
+  RecordTransaction,
+  Signer,
+} from "./ports";
+import { asStored, forgetEverySpot, keepSpot, readSpot, takeApart } from "./positions";
+import { countLeft, setAside } from "./leftBehind";
+import {
+  emptyOut,
+  EVENT_KEYS,
+  EVENTS,
+  everyRecord,
+  GRANTS,
+  readState,
+  removeState,
+  sequenceKey,
+  serverReads,
+  writeState,
+} from "./records";
 import { signedProperly } from "./signing";
 import { NEW_STANDING, readStanding, requireMayRecord, writeStanding } from "./standing";
 import { canonicalJson, digest, type JsonObject } from "./wire/envelope";
@@ -14,6 +34,7 @@ import {
   parseEvent,
   signEvent,
 } from "./wire/deviceEvent";
+import { SIGNS_HASH } from "./wire/payloads";
 
 const STORED_EVENT_DOMAIN = "easylocker-field/stored-event/v1";
 
@@ -100,6 +121,7 @@ export interface EventLogOptions {
   readonly signer: Signer;
   readonly store: DurableStore;
   readonly clock: Clock;
+  readonly random: RandomSource;
 }
 
 /** Exactly how many hand-overs the caller accepts to lose. */
@@ -109,10 +131,15 @@ export interface Discard {
 
 export const DISCARD_NOTHING: Discard = { unsentEvents: 0 };
 
+/** Everything the server has not got, of this device and of those whose key was lost here. */
+export async function countUnsent(tx: RecordTransaction): Promise<number> {
+  return (await readQueue(tx)).pendingCount + (await countLeft(tx));
+}
+
 export async function requireDiscardable(tx: RecordTransaction, discard: Discard): Promise<void> {
-  const { pendingCount } = await readQueue(tx);
-  if (pendingCount !== discard.unsentEvents) {
-    throw new OfflineError("UNSENT_EVENTS", `${pendingCount} events are not on the server yet`);
+  const unsent = await countUnsent(tx);
+  if (unsent !== discard.unsentEvents) {
+    throw new OfflineError("UNSENT_EVENTS", `${unsent} events are not on the server yet`);
   }
 }
 
@@ -126,16 +153,24 @@ export async function readLogOwner(
   return { deviceId: identity.deviceId, key: { alg, publicKey: identity.publicKey } };
 }
 
-/** The empty log of a newly paired device. Creating it again for the same device does nothing. */
-export async function createLog(
-  tx: RecordTransaction,
-  identity: LogIdentity,
-  discard = DISCARD_NOTHING,
-): Promise<void> {
+/**
+ * The empty log of a newly paired device. Creating it again for the same device does nothing. What
+ * an earlier device could not send is set aside in the same step, and which codes were used here
+ * stays known.
+ */
+export async function createLog(tx: RecordTransaction, identity: LogIdentity): Promise<void> {
   const existing = await readState<LogIdentity>(tx, "log");
   if (existing?.deviceId === identity.deviceId && existing.publicKey === identity.publicKey) return;
-  await requireDiscardable(tx, discard);
-  await tx.clear();
+  const old = await readLogOwner(tx);
+  if (old !== null) {
+    const { acknowledgedThrough } = await readStanding(tx);
+    const { lastSequence } = await readQueue(tx);
+    const log = { deviceId: old.deviceId, ...old.key, lastSequence, acknowledgedThrough };
+    await setAside(tx, log, EVENTS);
+  }
+  for (const collection of [EVENTS, EVENT_KEYS, GRANTS]) await emptyOut(tx, collection);
+  await forgetEverySpot(tx);
+  for (const name of ["anchor", "grant_feed", "last_sync"] as const) await removeState(tx, name);
   await writeState(tx, "log", identity);
   await writeState(tx, "head", START);
   await writeStanding(tx, NEW_STANDING);
@@ -157,6 +192,11 @@ export async function readQueue(tx: RecordTransaction): Promise<QueueState> {
   };
 }
 
+export interface KeptEvent {
+  readonly event: DeviceEvent;
+  readonly isSent: boolean;
+}
+
 /** One device's signed chain. An event exists once `append` resolves. */
 export class EventLog {
   private constructor(
@@ -170,6 +210,10 @@ export class EventLog {
     return new EventLog(options, health);
   }
 
+  get deviceId(): string {
+    return this.options.deviceId;
+  }
+
   append(draft: EventDraft): Promise<DeviceEvent> {
     return this.options.store.transaction((tx) => this.appendWithin(tx, draft));
   }
@@ -179,15 +223,21 @@ export class EventLog {
     this.requireSound();
     const existing = await this.findByKey(tx, draft.idempotencyKey);
     if (existing !== null) {
-      if (isSameRecord(existing, draft)) return existing;
+      const spot = await readSpot(tx, existing.sequence);
+      const payload = asStored(draft.payload, existing.payload, spot);
+      if (isSameRecord(existing, { ...draft, payload })) return existing;
       throw new OfflineError("KEY_REUSED", "this idempotency key belongs to another record");
     }
     await requireMayRecord(tx);
     const head = await readHead(tx);
-    const event = await this.nextEvent(head, draft);
+    const { payload, spot } = (await serverReads(tx, SIGNS_HASH))
+      ? takeApart(draft.payload, this.options.random)
+      : { payload: draft.payload, spot: null };
+    const event = await this.nextEvent(head, { ...draft, payload });
     const key = sequenceKey(event.sequence);
     await tx.insert(EVENTS, key, storedForm(event));
     await tx.insert(EVENT_KEYS, event.idempotency_key, key);
+    if (spot !== null) await keepSpot(tx, event.sequence, spot);
     await writeState(tx, "head", {
       sequence: event.sequence,
       hash: eventHash(event),
@@ -225,6 +275,20 @@ export class EventLog {
       sequence += 1;
     }
     return events;
+  }
+
+  /** Events after the given number, oldest first, with whether the server holds each one. */
+  after(sequence: number, limit: number): Promise<readonly KeptEvent[]> {
+    return this.options.store.transaction(async (tx) => {
+      const { acknowledgedThrough } = await readStanding(tx);
+      const kept: KeptEvent[] = [];
+      for (const record of await tx.list(EVENTS, { after: sequenceKey(sequence), limit })) {
+        const event = readStored(record.value);
+        if (event === null) break;
+        kept.push({ event, isSent: event.sequence <= acknowledgedThrough });
+      }
+      return kept;
+    });
   }
 
   /**

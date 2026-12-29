@@ -273,7 +273,11 @@ def test_whoever_sends_a_code_asks_about_holds() -> None:
         for function, call in calls_in(path)
         if named(call.func) == "send_code"
     }
-    assert senders == {"_send_once", "_send_again"}
-    sending = APP / "features" / "access_grants" / "commands" / "sending.py"
-    asking = {name for name, call in calls_in(sending) if named(call.func) == "require_no_hold"}
-    assert asking == {"_send_again", "replace"}
+    assert senders == {"_send_once", "_send_again", "send_again"}
+    asking = {
+        name
+        for file in ("sending.py", "asking_again.py")
+        for name, call in calls_in(APP / "features" / "access_grants" / "commands" / file)
+        if named(call.func) == "require_no_hold"
+    }
+    assert asking == {"_send_again", "replace", "send_again"}

@@ -13,7 +13,9 @@ from app.features.settings.domain.scopes import ScopeKind
 from app.features.settings.domain.values import (
     Amount,
     CurrencyCode,
+    DayList,
     LicenceClasses,
+    SupportPhone,
     Switch,
     ValueRule,
     WholeNumber,
@@ -34,9 +36,15 @@ TWO_PEOPLE_DECIDE = (
     "invitations.",
     "liability.",
     "locations.interim_activation",
+    "messages.alarm_after_minutes",
+    "messages.closed_days",
+    "messages.expected_after_days",
+    "messages.support_phone",
+    "messages.take_over_minutes",
     "pay_on_delivery.",
     "papers.",
     "payment.",
+    "pickup.more_time",
     "points.",
     "pricing.currency",
     "riders.",
@@ -44,6 +52,7 @@ TWO_PEOPLE_DECIDE = (
     "sellers.staffed_first_parcels",
     "staff.",
     "terms.",
+    "visits.",
     "watch.",
 )
 
@@ -63,9 +72,10 @@ class SettingKey(Generic[T]):
     @property
     def needs_two(self) -> bool:
         """These say when a second person is needed, how hard a code is to guess, who may come in
-        and how much they see. Others move money or say how much is paid for a lost parcel, and
-        when somebody looks for a parcel or a rider that is not heard of. Whoever could change one
-        alone could take something and see to it that nobody asks."""
+        and how much they see. Others move money, say what a rider is paid for or how
+        much is paid for a lost parcel, and when somebody looks for a parcel or a rider that is not
+        heard of, or hears that one is late. One is the number that worried people call. Whoever
+        could change one alone could take something and see to it that nobody asks."""
         return self.name.startswith(TWO_PEOPLE_DECIDE)
 
     def parse(self, raw: Any) -> T:
@@ -138,6 +148,13 @@ CUSTODY_PAPER_MAX_AGE_DAYS = SettingKey(
     "How old the time written on paper may be when it is keyed in.",
     WholeNumber(1, 60),
     7,
+    in_use=True,
+)
+CUSTODY_POSITION_DAYS = SettingKey(
+    "custody.position_days",
+    "How long the exact position of a hand-off or a visit is kept. Its time and its area stay.",
+    WholeNumber(1, 365),
+    90,
     in_use=True,
 )
 CUSTODY_PENDING_WINDOW_HOURS = SettingKey(
@@ -428,6 +445,21 @@ PICKUP_MINIMUM_NOTICE_HOURS = SettingKey(
     DOWN_TO_LOCATION,
     in_use=True,
 )
+PICKUP_MORE_TIME_HOURS = SettingKey(
+    "pickup.more_time_hours",
+    "Opening hours a parcel waits longer each time its recipient asks for more time.",
+    WholeNumber(1, 24 * 14),
+    24,
+    DOWN_TO_LOCATION,
+    in_use=True,
+)
+PICKUP_MORE_TIME_TIMES = SettingKey(
+    "pickup.more_time_times",
+    "How often a recipient may ask for more time for one parcel. 0 stops it.",
+    WholeNumber(0, 10),
+    2,
+    in_use=True,
+)
 PICKUP_STAFFED_WINDOW_HOURS = SettingKey(
     "pickup.staffed_window_hours",
     "Opening hours a parcel may wait at a point or desk.",
@@ -614,6 +646,48 @@ DEVICES_HEAR_WITHIN_HOURS = SettingKey(
     24,
     in_use=True,
 )
+VISITS_WAIT_MINUTES = SettingKey(
+    "visits.wait_minutes",
+    "How long a rider waits at a door before nobody was there. A shorter wait is looked at by a"
+    " person before it is paid.",
+    WholeNumber(0, 60),
+    8,
+    in_use=True,
+)
+VISITS_CALLS = SettingKey(
+    "visits.calls",
+    "How often a rider who was given a number calls before nobody was there.",
+    WholeNumber(0, 10),
+    3,
+    in_use=True,
+)
+VISITS_NEAR_METRES = SettingKey(
+    "visits.near_metres",
+    "How far from the place on the map a rider can be and still have been there.",
+    WholeNumber(50, 10_000),
+    300,
+    in_use=True,
+)
+VISITS_ONE_STOP_METRES = SettingKey(
+    "visits.one_stop_metres",
+    "How close two places are to be one stop of a rider, which is paid once.",
+    WholeNumber(0, 1_000),
+    50,
+    in_use=True,
+)
+VISITS_ONE_STOP_MINUTES = SettingKey(
+    "visits.one_stop_minutes",
+    "The longest pause between two parcels at one place that still makes them one stop.",
+    WholeNumber(0, 240),
+    30,
+    in_use=True,
+)
+VISITS_FURTHER_PARCEL_ADDITION = SettingKey(
+    "visits.further_parcel_addition",
+    "What a rider gets on top for each further parcel of a stop that is paid once.",
+    Amount(),
+    "0.00",
+)
 WATCH_LATE_HOURS = SettingKey(
     "watch.late_hours",
     "How long after the expected hand-off a parcel with a rider becomes a task.",
@@ -661,7 +735,112 @@ WATCH_IN_CUSTODY_HOURS = SettingKey(
     in_use=True,
 )
 
+MESSAGE_SETTINGS: tuple[SettingKey[Any], ...] = tuple(
+    SettingKey(f"messages.{name}", description, rule, default, in_use=True)
+    for name, description, rule, default in (
+        (
+            "swahili_first",
+            "Whether a person who chose no language is written to in Swahili. Otherwise English.",
+            Switch(),
+            False,
+        ),
+        (
+            "support_phone",
+            "The number people can call, in every message and on the pages for recipients. Empty"
+            " until there is one: no message then names a number.",
+            SupportPhone(),
+            "",
+        ),
+        ("support_opens_hour", "When support starts to answer calls.", WholeNumber(0, 23), 8),
+        ("support_closes_hour", "When support stops answering calls.", WholeNumber(1, 24), 20),
+        (
+            "quiet_from_hour",
+            "From this hour messages that can wait are kept until the quiet hours end. The same"
+            " hour as quiet_until_hour means that there are none.",
+            WholeNumber(0, 23),
+            20,
+        ),
+        ("quiet_until_hour", "When the quiet hours end.", WholeNumber(0, 23), 8),
+        (
+            "code_report_seconds",
+            "How long the report about a message with a code may take before the next provider"
+            " sends the same code.",
+            WholeNumber(30, 900),
+            90,
+        ),
+        (
+            "report_minutes",
+            "How long the report about any other message may take.",
+            WholeNumber(5, 24 * 60),
+            60,
+        ),
+        (
+            "most_sends",
+            "How often one message may be handed to providers that may have delivered it.",
+            WholeNumber(1, 6),
+            3,
+        ),
+        (
+            "provider_timeout_seconds",
+            "How long a provider may take to answer.",
+            WholeNumber(2, 10),
+            7,
+        ),
+        (
+            "alarm_after_minutes",
+            "How long a message finds no way out before somebody gets an alarm.",
+            WholeNumber(1, 120),
+            5,
+        ),
+        (
+            "take_over_minutes",
+            "How long support has to reach a person whom no message reached.",
+            WholeNumber(5, 24 * 60),
+            60,
+        ),
+        (
+            "expected_after_days",
+            "How many working days after a parcel left its seller it is expected.",
+            WholeNumber(0, 14),
+            1,
+        ),
+        (
+            "cut_off_hour",
+            "A parcel left at this hour or later counts as left on the next working day.",
+            WholeNumber(1, 23),
+            17,
+        ),
+        (
+            "late_from_hour",
+            "From this hour of the expected day people are told that a parcel is late.",
+            WholeNumber(1, 23),
+            15,
+        ),
+        (
+            "last_hour",
+            "The same for a parcel that a rider is out with.",
+            WholeNumber(1, 23),
+            18,
+        ),
+        (
+            "most_late_notices",
+            "How often a recipient is told that the same parcel is late. After that only people"
+            " call.",
+            WholeNumber(1, 10),
+            3,
+        ),
+        (
+            "closed_days",
+            "Days without deliveries besides Sundays, separated by spaces: 12-25 for every year,"
+            " 2027-03-26 for one.",
+            DayList(),
+            "01-01 05-01 06-01 10-10 10-20 12-12 12-25 12-26",
+        ),
+    )
+)
+
 _KEYS: tuple[SettingKey[Any], ...] = (
+    *MESSAGE_SETTINGS,
     APPROVALS_VALID_HOURS,
     BOOKINGS_PER_PERSON_PER_MINUTE,
     BOOKINGS_PER_SELLER_PER_MINUTE,
@@ -694,10 +873,13 @@ _KEYS: tuple[SettingKey[Any], ...] = (
     CUSTODY_DECIDE_WITHIN_HOURS,
     CUSTODY_GAP_ALERT_HOURS,
     CUSTODY_PAPER_MAX_AGE_DAYS,
+    CUSTODY_POSITION_DAYS,
     CUSTODY_PENDING_WINDOW_HOURS,
     CUSTODY_UNCONFIRMED_ALERT_HOURS,
     PICKUP_LOCKER_WINDOW_HOURS,
     PICKUP_MINIMUM_NOTICE_HOURS,
+    PICKUP_MORE_TIME_HOURS,
+    PICKUP_MORE_TIME_TIMES,
     PICKUP_STAFFED_WINDOW_HOURS,
     SettingKey(
         "grants.code_length",
@@ -715,6 +897,12 @@ _KEYS: tuple[SettingKey[Any], ...] = (
     RIDERS_CALL_WITHIN_MINUTES,
     RIDERS_EMERGENCY_NUMBER,
     RIDERS_EXPECTED_HAND_OFF_HOURS,
+    VISITS_WAIT_MINUTES,
+    VISITS_CALLS,
+    VISITS_NEAR_METRES,
+    VISITS_ONE_STOP_METRES,
+    VISITS_ONE_STOP_MINUTES,
+    VISITS_FURTHER_PARCEL_ADDITION,
     WATCH_LATE_HOURS,
     WATCH_AT_HUB_HOURS,
     WATCH_EXPIRED_HOURS,

@@ -33,7 +33,8 @@ class Delivering:
         ]
         if not live or len(live) < len(ids):
             return None
-        message = self.message_for(live[0].grant.id)
+        held = (one for one in live if self._holds.is_on_hold(one.grant.scope.parcel_id))
+        message = self.message_for(next(held, live[0]).grant.id)
         return replace(message, parcels=len(live)) if message else None
 
     def message_for(self, grant_id: UUID) -> CodeMessage | None:

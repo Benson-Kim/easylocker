@@ -90,7 +90,7 @@ erDiagram
 
 **saved_recipient** **v** — `organisation_id →`, `name text`, `phone text`, `email text?`, `address_id →?` (of the same organisation). **U** `(organisation_id, phone)`.
 
-**notification_preference** — `subject_kind text`, `subject_id uuid`, `event_type text`, `channel text`, `enabled bool`. **U** on the four.
+**message_preference** — `phone text` **U**, `language text`, `stopped text[]` (coming, last_day, late). Of people without an account, by the number their parcels are booked for. What a person needs to get a parcel cannot be stopped.
 
 **recipient_flag** — `phone_hash bytes U`, `prepay_required bool`, `accessibility_low_door bool`, `refusals int`, `preferred_language text?`. Keyed by a hash of the phone so it survives across sellers without building a profile.
 
@@ -134,7 +134,7 @@ A deferred trigger checks that the detail row matches `contract.kind`.
 
 ## 5. Parcel
 
-**parcel** **v** — `tracking_number text U`, `seller_organisation_id → I`, `booked_via text` (portal, link, ussd, desk, api), `recipient_name text`, `recipient_phone text`, `recipient_phone_hash bytes I`, `recipient_email text?`, `length_mm`, `width_mm`, `height_mm`, `weight_g int`, `contents text`, `declared_value num?`, `prohibited_ack_at ts`, `refused_goods_version int?`, `sealed_goods text?` (cosmetics, underwear, food_supplements, hygiene), `pickup_area text?`, `drop_off_location_id uuid?`, `contents_check_required bool`, `service text`, `destination_kind text` (door, point, locker), `destination_location_id →?`, `destination_address_id →?`, `quote_id uuid U`, `price_total num`, `platform_fee num`, `liability_cap num?` (the most we pay when it is lost, as its quote said; empty on parcels booked before this was kept), `currency`, `price_breakdown json` (label, amount, payee, rule version), `cod_expected num`, `status text I`, `holder_kind text`, `holder_id uuid` (the parcel's own id for the recipient), `unconfirmed_handoffs json`, `failed_attempts int`, `uncounted_visits int`, `last_visit_at ts?`, `door_refused_at ts?`, `refusal_reason text?` (not_ordered, damaged, changed_mind; counts only with `door_refused_at`), `redirect_consent_at ts?`, `cancel_reason text?`, `cancel_note text?`, `pickup_deadline ts? I`, `deadline_paused interval`, `deadline_paused_since ts?`, `deadline_extensions int`, `delivered_at ts?`, `delivered_by_device_id uuid?`, `delivered_from_kind`, `delivered_from_id`, `delivered_from_status`, `dispute_reason text?`, `dispute_case_id uuid?`, `dispute_opened_at ts?`, `dispute_resume_status text?`, `dispute_arrived_at ts?`, `dispute_over_capacity bool?`, `in_custody_since ts?`, `custody_approval json?`, `disposal_approval json?`, `returned_at ts?`. `created_at` is when it was booked. The destination address belongs to the same organisation. `recipient_phone_hash` waits for its first reader and an index key. Enumerated values are stored in capitals, as the domain names them.
+**parcel** **v** — `tracking_number text U`, `seller_organisation_id → I`, `booked_via text` (portal, link, ussd, desk, api), `recipient_name text`, `recipient_phone text`, `recipient_phone_hash bytes I`, `recipient_email text?`, `length_mm`, `width_mm`, `height_mm`, `weight_g int`, `contents text`, `declared_value num?`, `prohibited_ack_at ts`, `refused_goods_version int?`, `sealed_goods text?` (cosmetics, underwear, food_supplements, hygiene), `pickup_area text?`, `drop_off_location_id uuid?`, `contents_check_required bool`, `service text`, `destination_kind text` (door, point, locker), `destination_location_id →?`, `destination_address_id →?`, `quote_id uuid U`, `price_total num`, `platform_fee num`, `liability_cap num?` (the most we pay when it is lost, as its quote said; empty on parcels booked before this was kept), `currency`, `price_breakdown json` (label, amount, payee, rule version), `cod_expected num`, `status text I`, `holder_kind text`, `holder_id uuid` (the parcel's own id for the recipient), `unconfirmed_handoffs json`, `failed_attempts int`, `uncounted_visits int`, `last_visit_at ts?`, `door_refused_at ts?`, `refusal_reason text?` (not_ordered, damaged, changed_mind; counts only with `door_refused_at`), `refusal_in_doubt bool` (a person has to find out first), `refused_by_recipient bool` (they said so themselves), `redirect_consent_at ts?`, `cancel_reason text?`, `cancel_note text?`, `pickup_deadline ts? I`, `deadline_paused interval`, `deadline_paused_since ts?`, `deadline_extensions int`, `delivered_at ts?`, `delivered_by_device_id uuid?`, `delivered_from_kind`, `delivered_from_id`, `delivered_from_status`, `dispute_reason text?`, `dispute_case_id uuid?`, `dispute_opened_at ts?`, `dispute_resume_status text?`, `dispute_arrived_at ts?`, `dispute_over_capacity bool?`, `in_custody_since ts?`, `custody_approval json?`, `disposal_approval json?`, `returned_at ts?`. `created_at` is when it was booked. The destination address belongs to the same organisation. `recipient_phone_hash` waits for its first reader and an index key. Enumerated values are stored in capitals, as the domain names them.
 
 Check: exactly one of `destination_location_id`, `destination_address_id`. Check: `cod_expected = 0` when `destination_kind = 'locker'`.
 
@@ -143,6 +143,8 @@ Check: exactly one of `destination_location_id`, `destination_address_id`. Check
 **parcel_event** **A** — `parcel_id →`, `parcel_version int`, `ordinal int` (**U** together, in the order it happened), `type text`, `schema_version int`, `from_status text?`, `to_status text`, `actor_kind text` (person, device, provider, system, anonymous), `actor_id uuid?`, `cause_id uuid?` (custody event, payment, case), `occurred_at ts`, `data json`.
 
 **parcel_photo** — `parcel_id →`, `stage text` (booking, collect, deposit, handover, dispute), `object_key text`, `content_sha256 bytes`, `taken_by_device →?`.
+
+**buyer_visit** — `parcel_id → I`, `token_hash bytes U`, `phone_mark bytes` (made from the token and the recipient's phone, so a corrected phone ends it), `standing text` (link, reader, owner), `phone_checked_until ts?` (they typed a code we sent to the phone), `expires_at ts I`. One browser of somebody without an account, for one parcel. Deleted once expired. **buyer_link** — the same without a standing, and `opened_by uuid?` (the visit that pressed it first). Made by the seller to pass on; no message of ours carries it. **buyer_parcel** — `parcel_id → U`, `accepted_at ts?` (the recipient said that it is theirs; it does not count once the phone was corrected), `code_asked_at ts?` (they last asked for the code again), `refused_at ts?` (they said themselves that they do not want it), `collector_name text?` (whom they let collect, for the shop to compare with an ID), `collector_at ts?`, `collector_gone_at ts?`, `code_was_replaced bool` (when the name was taken back). **buyer_phone_check** — `parcel_id →? I` (empty when nobody has the number that was typed: whoever asked is not told), `visit_id uuid?` or `token_hash bytes? U` (who asked), `wish text` (other_collector, other_place, refuse, see), `wrong_tries int`, `expires_at ts I`, `used_at ts?`, `sent_at ts?`, `was_held bool` (too many were sent to everybody together). The code follows from the id and a key and is not kept. Only the newest of a parcel works. Deleted a day after it expired.
 
 ## 6. Custody and devices
 
@@ -160,7 +162,7 @@ Check: exactly one of `destination_location_id`, `destination_address_id`. Check
 
 **custody_correction** **v** — `parcel_id → I`, `from_kind`, `from_id`, `to_kind`, `to_id`, `happened_at ts`, `evidence text`, `recipient_agrees bool`, `written_by →`, `applied_at ts?`, `applied_by →?`. Check: a recipient has it only when they agree.
 
-**custody_exception** **v** — `parcel_id uuid? I`, `device_id →? I`, `kind text` (not_holder, grant_reused, bad_grant, revoked_device, device_not_active, wrong_device, after_terminal, wrong_state, bad_time, quarantined, unconfirmed, contents_unknown, sequence_gap, missing_events, put_back, collected_after_cancel, code_locked, standing_still, phone_on_hold, left_with_parcels, rider_silent, released_in_fault), `person_id →?` (the last three), `device_event_ids uuid[]`, `stray_event_id →?`, `first_missing bigint?`, `last_missing bigint?`, `detail text?`, `status text` (open, in_review, escalated, resolved), `case_id uuid?`, `reviewer_id →?`, `ruling text?` (accepted, rejected, noted, resumed, sent_back, settled), `resolution text?`, `resolved_by →?` (empty when settled), `resolved_at ts?`, `due_at ts?`. Partial **U** so that one gap or one unconfirmed hand-off is raised once.
+**custody_exception** **v** — `parcel_id uuid? I`, `device_id →? I`, `kind text` (not_holder, grant_reused, bad_grant, revoked_device, device_not_active, wrong_device, after_terminal, wrong_state, bad_time, quarantined, unconfirmed, contents_unknown, sequence_gap, missing_events, put_back, collected_after_cancel, code_locked, standing_still, phone_on_hold, left_with_parcels, rider_silent, released_in_fault, not_found_at_shop, shop_problem), `person_id →?` (phone_on_hold, left_with_parcels, rider_silent), `device_event_ids uuid[]`, `stray_event_id →?`, `first_missing bigint?`, `last_missing bigint?`, `detail text?`, `status text` (open, in_review, escalated, resolved), `case_id uuid?`, `reviewer_id →?`, `ruling text?` (accepted, rejected, noted, resumed, sent_back, settled), `resolution text?`, `resolved_by →?` (empty when settled), `resolved_at ts?`, `due_at ts?`. Partial **U** so that one gap or one unconfirmed hand-off is raised once.
 
 **capacity_hold** — `parcel_id →`, `location_id →`, `compartment_id →?`, `kind text` (reserved, occupied, evidence), `size_class text`, `expires_at ts?` (only on a reservation; empty while a carrier has the parcel), `released_at ts?`. Partial **U** `(compartment_id) where released_at is null`; partial **U** `(parcel_id) where released_at is null`.
 
@@ -190,7 +192,13 @@ Payment, grant and unlock columns added by the domain work, to be folded into th
 
 **job** **v** — `parcel_leg_id → U`, `kind text` (collect, deliver, return), `status text`, `offered_pay num?`, `currency`, `rider_profile_id →?`, `accepted_at ts?`, `arrived_at ts?`, `completed_at ts?`, `fault_attribution text?` (rider, recipient, seller, platform, location).
 
-**delivery_attempt** **A** — `job_id →`, `reason text` (not_found, not_answering, refused, unsafe, closed, payment_not_answered), `position geo?`, `occurred_at ts`, `calls_made int`.
+**event_position** — `device_event_id → PK`, `lat_e7 int`, `lon_e7 int`, `accuracy_m int`, `salt bytes?` (empty when an earlier release signed the position itself), `received_at ts I`. The only place with an exact position. Deleted after `custody.position_days`. The chain of custody keeps an area, rounded to a hundredth of a degree.
+
+**door_visit** **v** — `device_event_id → U`, `parcel_id → I`, `seller_organisation_id →`, `rider_id →`, `carrier_organisation_id →`, `visit_id uuid?` (the same for every parcel of one stop), `reason text` (NOT_FOUND, NOT_ANSWERING, REFUSED, UNSAFE, CLOSED, PAYMENT_NOT_ANSWERED, LEFT_EARLY), `left_because text?`, `arrived_at ts?`, `ended_at ts`, `waited_ms int?`, `has_number bool?`, `calls json`, `distance_m int?`, `accuracy_m int?`, `evidence json`, `tries text` (USED, KEPT, SAME_VISIT, NOT_COUNTED, GIVEN_BACK), `pay text` (DUE, NOT_DUE, LOOK, WITH_ANOTHER, WITH_STOP; never an amount), `paid_with → door_visit?` (the record that is paid for this one too), `missing text[]`, `decided_by →?`, `decided_at ts?`, `decided_because text?`. The exact position is in `event_position`. Nobody decides about their own (CHECK).
+
+**shelf** — `parcel_id → PK`, `location_id →`, `stay_id → custody_event` (the hand-off that brought it in; a shelf of an earlier stay is not shown), `name text?`, `put_by →`, `put_at ts`. The last word wins.
+
+**counter_report** **A** — `number text I` (what a shop quotes, the same for every report of one open task), `exception_id → I`, `parcel_id → I`, `location_id →`, `what text` (NOT_FOUND, NOT_ORDERED, EMPTY, DAMAGED), `words text?`, `said_by →`.
 
 **manifest** **v** — `number text U`, `from_kind`, `from_id`, `to_kind`, `to_id`, `status text`, `closed_count int?`, `received_count int?`. **manifest_line** — `manifest_id →`, `parcel_id →` (**U** together), `paper_code_hmac bytes`, `received_state text?` (ok, missing, extra, damaged).
 
@@ -216,7 +224,9 @@ Payment, grant and unlock columns added by the domain work, to be folded into th
 
 ## 9. Messaging
 
-**notification** — `recipient_kind text` (user, organisation, parcel_recipient), `recipient_id uuid?`, `address text` (phone or email), `parcel_id →?`, `event_type text`, `channel text` (sms, email, push, in_app, ussd_push), `template_key text`, `template_version int`, `language text`, `provider text?`, `provider_reference text?`, `status text`, `attempts int`, `dedupe_key text U`, `sent_at ts?`, `delivered_at ts?`. Rendered bodies containing codes are not stored.
+**message** — `key text` **U** (what caused it), `kind text`, `parcel_id →?`, `also_about uuid[]` (more parcels in the same text), `seller_id →?`, `person_id →?` (empty for a recipient), `grant_id uuid?`, `language text`, `template_version int?`, `fields json`, `text text?` (never when it holds a code), `status text` (waiting, accepted, delivered, not_delivered, unknown, withdrawn), `unsent text?`, `not_before ts`, `stuck_since ts?`, `delivered_at ts?`. It never holds a phone number.
+**message_attempt** — `message_id →`, `number int` (**U** with message), `provider text`, `reference text?` (**U** with provider), `parts int?`, `status text` (sending, accepted, refused, delivered, failed, unknown), `because text?`, `started_at ts`, `answered_at ts?`, `reported_at ts?`.
+**message_early_report** — a report that overtook the provider's answer; removed after 3 days. **message_route** — `provider text` **U**, `faults int`, `rests_until ts?`, `distrusted_until ts?`. **message_outage** — `began_at ts`, `ended_at ts?`; one goes on at most.
 
 **ussd_session** — `session_ref text U`, `phone text I`, `flow text`, `step int`, `state json`, `committed bool`, `expires_at ts`.
 
@@ -266,7 +276,7 @@ Payment, grant and unlock columns added by the domain work, to be folded into th
 | Outbox claim | `outbox (lane, available_at, position) where done_at is null and not dead` |
 | Outbox order per subject | `outbox (consumer, subject_kind, subject_id, position) where done_at is null` |
 | Unknown payments | `payment (unknown_since) where status = 'UNKNOWN'` |
-| Unconfirmed notifications | `notification (status, sent_at) where status = 'SENT'` |
+| Messages of a parcel, of a state, and those that find no way out | `message (parcel_id, created_at)`, `message (status, created_at)`, `message (stuck_since)` where set |
 | Compliance lapsing | `compliance_paper (kind, subject_id, valid_to) where status = 'checked'` |
 
 ## 12. What happened to each README entity
@@ -281,7 +291,7 @@ Payment, grant and unlock columns added by the domain work, to be folded into th
 | RECIPIENT | Snapshot columns on `parcel`; `saved_recipient`; `pickup_code_hash` replaced by `access_grant` |
 | PARCEL | `parcel`, `parcel_leg`, `parcel_event` |
 | ACCESS_LOG | `access_log`, backed by `device_event` and `custody_event` |
-| NOTIFICATION | `notification` |
+| NOTIFICATION | `message` |
 | PAYMENT | `payment`, `payment_event`; `refundable_value` becomes `parcel.cod_expected` and `cod_record` |
 | COURIER | `rider_profile` (salary dropped) |
 | VEHICLE, VEHICLE_USAGE | `vehicle`, `vehicle_usage` |

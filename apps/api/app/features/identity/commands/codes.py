@@ -38,8 +38,21 @@ class CodeCommands:
         if earlier is not None:
             earlier.retire(now)
             self._login_codes.save(earlier)
-        code_id, code = uuid4(), self._codes.new()
+        code_id = uuid4()
+        code = self._codes.new(code_id, user.id)
         signed = self._codes.sign(code_id, user.id, code)
         self._login_codes.add(LoginCode.issue(code_id, user.id, signed, now))
         self._audit.record(AuditRecord("user.code_issued", Subject("user", user.id), {}))
-        return SignInCode(Secret(user.phone), code, VALID_FOR)
+        return SignInCode(code_id, Secret(user.phone), code, VALID_FOR)
+
+    def again(self, user_id: UUID, code_id: UUID) -> SignInCode | None:
+        """The same code, for another provider to send. None once it was used, replaced or has
+        expired."""
+        user = self._users.by_id_locked(user_id)
+        live = self._login_codes.live_locked(user_id)
+        if user is None or user.phone is None or live is None or live.id != code_id:
+            return None
+        code = self._codes.new(live.id, user_id)
+        if self._context.now() >= live.expires_at or not self._codes.matches(live, code):
+            return None
+        return SignInCode(live.id, Secret(user.phone), code, VALID_FOR)

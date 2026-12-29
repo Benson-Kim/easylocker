@@ -10,7 +10,9 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationErro
 from app.features.custody.commands.correcting import ApplyCorrection, WriteCorrection
 from app.features.custody.commands.support import CloseGap, ResolveException, SupportCommands
 from app.features.custody.domain.exception import ExceptionKind, ExceptionStatus, Ruling
-from app.features.custody.domain.log import Ambiguous, Entry, to_ms
+from app.features.custody.domain.log import Entry, to_ms
+from app.features.custody.domain.payloads import ACCEPTS
+from app.features.custody.domain.positions import Ambiguous, read_beside
 from app.features.custody.queries import ExceptionFilter, ExceptionOrder, GivenOutHow
 from app.features.custody.wiring import (
     CustodyPartners,
@@ -74,6 +76,16 @@ class Envelope(BaseModel):
             description="Signed device events, as packages/rules/vectors/signed_event fixes them.",
         ),
     ]
+    positions: Annotated[
+        list[Any],
+        Field(
+            max_length=MOST_EVENTS,
+            description="Where the device was at events that hold a `position_hash`: `lat_e7`,"
+            " `lon_e7`, `accuracy_m` and `salt`, as packages/rules/vectors/position fixes them."
+            " Kept apart from the events, and deleted after `custody.position_days`. Only for a"
+            " server that names `position_hash` in `accepts`.",
+        ),
+    ] = Field(default_factory=list, repr=False)
 
 
 @dataclass(frozen=True)
@@ -136,7 +148,8 @@ def received_batch(body: RawBody, sender: Annotated[Actor, Depends(sending_devic
             f"A batch has an id, a device, a time and at most {MOST_EVENTS} events.",
             code="bad_batch",
         ) from None
-    return Batch(envelope, [Entry.of(entry) for entry in envelope.events])
+    beside = read_beside(envelope.positions)
+    return Batch(envelope, [Entry.of(entry, beside) for entry in envelope.events])
 
 
 class SentEventResult(BaseModel):
@@ -160,6 +173,10 @@ class BatchAnswer(ReadView):
     device_status: str
     server_time_ms: int
     results: list[SentEventResult]
+    accepts: list[str] = Field(
+        description="Newer forms this server can read. A device sends one only after it was told"
+        " so here, and until then the older form."
+    )
 
 
 @router.post(
@@ -192,6 +209,7 @@ def receive_device_events(
             "device_status": answer.device_status,
             "server_time_ms": to_ms(intake.context.now()),
             "results": answer.results,
+            "accepts": ACCEPTS,
         },
         view=BatchAnswer,
     )
@@ -274,7 +292,13 @@ class ReportedEventView(BaseModel):
     flags: list[str]
     occurred_at: datetime | None = Field(description="The device's clock, which may be wrong.")
     received_at: datetime
-    facts: dict[str, Any] | None
+    facts: dict[str, Any] | None = Field(
+        description="What the device said. `position` is there for as long as it is kept."
+    )
+    position_is_gone: bool = Field(
+        description="The device said where it was, and the exact position is deleted by now or"
+        " never came."
+    )
 
 
 class NamedHolderView(BaseModel):
@@ -343,8 +367,9 @@ class Resolution(ExceptionStep):
         Field(
             description="accepted applies the refused event now, rejected leaves the chain as it "
             "is. resumed lets goods that were put back be handed over again, and sent_back sends "
-            "them to their seller. noted ends anything else, such as a quarantined event. settled "
-            "is what the server writes when nothing is left to decide."
+            "them to their seller. A refusal in doubt is `resumed` when the recipient wants the "
+            "parcel, and sent_back when it was true. noted ends anything else, such as a "
+            "quarantined event. settled is what the server writes when nothing is left to decide."
         ),
     ]
     resolution: Reason
@@ -393,6 +418,26 @@ def resolve_exception(
         exception_id, sent.version, sent.ruling, sent.resolution, sent.approval_id
     )
     return _decide(exception_id, writes, partners, lambda it: it.resolve(command))
+
+
+@router.post(
+    "/parcels/{parcel_id}/refusal-denied", response_model=ExceptionView, dependencies=RESOLVES
+)
+def deny_refusal(parcel_id: UUID, writes: SignedInWrites, partners: Partners) -> Any:
+    """The recipient says that they never refused the parcel. It goes nowhere until the task that
+    this answers with is `resumed` or `sent_back`. When it is on its way back already the task is
+    made all the same."""
+    actor = writes.context.actor
+
+    def deny(uow: UnitOfWork) -> Any:
+        task_id = support_commands(uow, partners).refusal_denied(parcel_id)
+        return exception_queries(uow.session, partners, uow.context.now()).one(actor, task_id)
+
+    return writes.run(
+        deny,
+        permit=lambda uow: support_commands(uow, partners).permit_resolving(),
+        view=ExceptionView,
+    )
 
 
 def _decide(exception_id: UUID, writes: Writes, partners: CustodyPartners, decide: Any) -> Any:
@@ -635,6 +680,10 @@ class ReceiptView(ReadView):
     how: GivenOutHow
     clock_in_doubt: bool
     correction_id: UUID | None
+    taken_by: Literal["NAMED", "OTHER"] | None = Field(
+        description="Who collected it. `NAMED` is whom the recipient let collect. Empty when nobody"
+        " was asked: that is no answer, and not the recipient by itself."
+    )
 
 
 @router.get("/parcels/{parcel_id}/receipt", response_model=ReceiptView, dependencies=READS)

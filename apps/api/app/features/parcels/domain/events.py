@@ -9,6 +9,7 @@ from app.features.parcels.domain.facts import (
     AttemptFailure,
     CancelReason,
     DisputeReason,
+    RefusalFinding,
     RefusalReason,
     ReturnReason,
     StaffReason,
@@ -180,6 +181,15 @@ class RecipientRefusedParcel(ParcelEvent):
 
 
 @dataclass(frozen=True, kw_only=True)
+class RefusalAnswered(ParcelEvent):
+    """`reason` is DENIED when the recipient says that they did not refuse, NOT_TOLD when nobody
+    could ask them, and TRUE when a person found that they did."""
+
+    in_doubt: bool
+    reason: RefusalFinding
+
+
+@dataclass(frozen=True, kw_only=True)
 class DeliveryAttemptFailed(ParcelEvent):
     """`uses_up_a_try` is false for a visit that was not the recipient's doing, and for one that
     came right after another."""
@@ -187,6 +197,13 @@ class DeliveryAttemptFailed(ParcelEvent):
     reason: AttemptFailure
     attempts: int
     uses_up_a_try: bool = True
+
+
+@dataclass(frozen=True, kw_only=True)
+class TryGivenBack(ParcelEvent):
+    """A visit that used up a try never happened."""
+
+    attempts: int
 
 
 @dataclass(frozen=True, kw_only=True)

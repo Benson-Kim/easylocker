@@ -11,6 +11,7 @@ from sqlalchemy import (
     Select,
     and_,
     bindparam,
+    exists,
     false,
     func,
     literal_column,
@@ -32,9 +33,11 @@ from app.features.parcels.policy import ParcelPolicy
 from app.features.parcels.ports import (
     LocationCard,
     Locations,
+    Objection,
     Parties,
     PaymentStandings,
     PlannedReturn,
+    RefusalAnswers,
     RiderCard,
     RulesOfSellers,
     SellerRecords,
@@ -151,6 +154,7 @@ class ParcelDetail:
     has_earlier_handoffs: bool
     can_cancel: bool
     can_request_return: bool
+    buyer_may_object_until: datetime | None
     contact_withheld: bool
     on_hold: bool
     planned_return: PlannedReturn | None
@@ -256,12 +260,14 @@ class ParcelQueries:
         locations: Locations,
         parties: Parties,
         payments: PaymentStandings,
+        refusals: RefusalAnswers,
         *,
         country: str,
         attempt_limit: int,
     ) -> None:
         self._session = session
         self._payments = payments
+        self._refusals = refusals
         self._policy = policy
         self._locations = locations
         self._parties = parties
@@ -312,6 +318,7 @@ class ParcelQueries:
         ).all()
         handoffs, has_earlier = self._handoffs(row, legs, actor.organisation_id)
         on_hold = standing_of(self._session, as_held(row)).since is not None
+        objection = self._objection(row)
         return ParcelDetail(
             row=row,
             pay_on_delivery_status=self._payments.of([row.id]).get(row.id)
@@ -327,7 +334,9 @@ class ParcelQueries:
             and row.status in ALLOWED_STATES["cancel"],
             can_request_return=self._policy.may_request_return(actor)
             and not on_hold
-            and self._grounds(actor, row, legs, destination).reason() is not None,
+            and self._grounds(actor, row, legs, destination).reason() is not None
+            and objection.answer == "AGREED",
+            buyer_may_object_until=objection.until if objection.answer == "NOT_YET" else None,
             contact_withheld=scope.everything,
             on_hold=on_hold,
             planned_return=planned_return(self._session, row.id)
@@ -349,6 +358,14 @@ class ParcelQueries:
         seller_id = actor.organisation_id
         return seller_id is not None and self._payments.is_available(seller_id)
 
+    def _objection(self, row: ParcelRow) -> Objection:
+        """Nothing stands in the way of a parcel that nobody else says was refused."""
+        is_told_by_others = row.door_refused_at is not None and not row.refused_by_recipient
+        waits = row.status in ("IN_TRANSIT", "AT_HUB", "EXPIRED") and not row.refusal_in_doubt
+        if row.door_refused_at is None or not (is_told_by_others and waits and row.refusal_reason):
+            return Objection("AGREED")
+        return self._refusals.of(row.id, row.door_refused_at)
+
     def _grounds(
         self,
         actor: Actor,
@@ -363,6 +380,7 @@ class ParcelQueries:
                 leg.kind == "RETURN" and leg.status in OPEN_LEG_STATUSES for leg in legs
             ),
             refused_at_door=row.door_refused_at is not None,
+            refusal_in_doubt=row.door_refused_at is not None and row.refusal_in_doubt,
             failed_attempts=row.failed_attempts,
             attempt_limit=self._attempt_limit,
             destination_unavailable=location is not None and not location.accepts_parcels,
@@ -527,8 +545,30 @@ def _address_cards(
     }
 
 
+def pin_of(session: Session, address_id: UUID) -> tuple[float, float] | None:
+    """Latitude and longitude, when the seller put the address on the map."""
+    row = AddressRow
+    statement = select(row.pin_latitude, row.pin_longitude).where(row.id == address_id)
+    found = session.execute(within(statement, row, Scope.all_organisations())).first()
+    if found is None or found.pin_latitude is None or found.pin_longitude is None:
+        return None
+    return found.pin_latitude, found.pin_longitude
+
+
 EVERY_PARCEL = Scope.all_organisations()
 MOVING = ("IN_TRANSIT", "AT_HUB", "OUT_FOR_DELIVERY", "RETURNING")
+
+
+def where_it_goes(session: Session, parcels: Collection[UUID]) -> dict[UUID, tuple[bool, UUID]]:
+    """Whether the end is an address, and the id of that address or location."""
+    row = ParcelRow
+    statement = select(row.id, row.destination_address_id, row.destination_location_id)
+    statement = within(statement.where(row.id.in_(parcels)), row, EVERY_PARCEL)
+    return {
+        found.id: (found.destination_address_id is not None, place)
+        for found in session.execute(statement)
+        if (place := found.destination_address_id or found.destination_location_id) is not None
+    }
 
 
 def parcels_going_on() -> Select[tuple[UUID]]:
@@ -679,6 +719,10 @@ def is_for_its_recipient(session: Session, parcel_id: UUID) -> bool:
     return session.scalar(within(statement, ParcelRow, EVERY_PARCEL)) is not None
 
 
+def is_going_on(session: Session, parcel_id: UUID) -> bool:
+    return session.scalar(parcels_going_on().where(ParcelRow.id == parcel_id)) is not None
+
+
 def overdue_for_collection(session: Session, now: datetime) -> Iterator[UUID]:
     """Parcels whose last day to collect is over and does not stand still, longest over first."""
     row, after = ParcelRow, None
@@ -711,6 +755,38 @@ def select_paid_on_delivery(
         ~unless(ParcelRow.id.expression),
     )
     return within(statement, ParcelRow, EVERY_PARCEL)
+
+
+@dataclass(frozen=True)
+class ParcelContact:
+    """Whom a parcel goes to, for the way in of people without an account."""
+
+    id: UUID
+    tracking_number: str = field(repr=False)
+    recipient_phone: str = field(repr=False)
+    status: str
+    changed_at: datetime
+
+
+def _contact(
+    session: Session, condition: ColumnElement[bool], scope: Scope
+) -> ParcelContact | None:
+    row = ParcelRow
+    statement = select(
+        row.id, row.tracking_number, row.recipient_phone, row.status, row.updated_at
+    ).where(condition)
+    found = session.execute(within(statement, row, scope)).one_or_none()
+    return ParcelContact(*found) if found else None
+
+
+def contact_with_number(session: Session, tracking_number: str) -> ParcelContact | None:
+    return _contact(session, ParcelRow.tracking_number == tracking_number, EVERY_PARCEL)
+
+
+def contact_of(
+    session: Session, parcel_id: UUID, scope: Scope | None = None
+) -> ParcelContact | None:
+    return _contact(session, ParcelRow.id == parcel_id, scope or EVERY_PARCEL)
 
 
 @dataclass(frozen=True)
@@ -791,15 +867,195 @@ def parcel_as_held(session: Session, parcel_id: UUID) -> Held | None:
     return as_held(row) if row else None
 
 
+@dataclass(frozen=True)
+class ShopParcel:
+    """A parcel at a place or on its way there, for whoever runs the place. next_leg has the
+    rider and the carrier who are to fetch it, when somebody planned that."""
+
+    id: UUID
+    created_at: datetime
+    tracking_number: str
+    recipient_name: str = field(repr=False)
+    buyer_key: UUID
+    seller_id: UUID
+    status: str
+    contents: str = field(repr=False)
+    contents_check_required: bool
+    is_sealed: bool
+    last_day: datetime | None
+    cod_expected: Decimal
+    currency: str
+    destination_kind: str
+    destination_location_id: UUID | None
+    destination_area: str | None
+    is_going_back: bool
+    next_leg: tuple[UUID | None, UUID | None] | None
+
+
+def shop_parcels(
+    session: Session, location_id: UUID, request: PageRequest, *, expected: bool
+) -> Page[ShopParcel]:
+    """expected are those on their way to be collected here, and those that their seller drops off
+    here. The others are here by the record, whatever they are here for."""
+    row = ParcelRow
+    wanted = _on_the_way_to(location_id) if expected else _held_at(location_id)
+    statement = within(select(row).where(wanted), row, EVERY_PARCEL)
+    page = fetch_page(session, statement, request, created_at=row.created_at, row_id=row.id)
+    rows = page.items
+    legs = _open_legs(session, [item.id for item in rows])
+    keys = _buyer_keys(session, wanted, {item.recipient_phone for item in rows})
+    areas = _areas(session, [item.destination_address_id for item in rows])
+    return Page([_shop_parcel(item, legs, keys, areas) for item in rows], page.next_cursor)
+
+
+def _held_at(location_id: UUID) -> ColumnElement[bool]:
+    row = ParcelRow
+    return and_(
+        row.holder_kind == "LOCATION",
+        row.holder_id == location_id,
+        row.status.not_in(sorted(TERMINAL_STATES)),
+    )
+
+
+def _on_the_way_to(location_id: UUID) -> ColumnElement[bool]:
+    row, leg = ParcelRow, ParcelLegRow
+    back = and_(leg.parcel_id == row.id, leg.kind == "RETURN", leg.status.in_(OPEN_LEG_STATUSES))
+    coming = and_(
+        row.destination_location_id == location_id,
+        row.status.in_(["IN_TRANSIT", "AT_HUB"]),
+        row.holder_id != location_id,
+        ~within(select(leg.id), leg, back).exists(),
+    )
+    dropped_off = and_(row.drop_off_location_id == location_id, row.status.in_(["BOOKED", "READY"]))
+    return or_(coming, dropped_off)
+
+
+def _open_legs(
+    session: Session, parcel_ids: Collection[UUID]
+) -> Mapping[UUID, Sequence[ParcelLegRow]]:
+    """In the order in which they are travelled."""
+    row = ParcelLegRow
+    mine = and_(row.parcel_id.in_(parcel_ids), row.status.in_(OPEN_LEG_STATUSES))
+    found: dict[UUID, list[ParcelLegRow]] = {parcel_id: [] for parcel_id in parcel_ids}
+    for leg in session.scalars(within(select(row), row, mine).order_by(row.stage, row.seq)):
+        found[leg.parcel_id].append(leg)
+    return found
+
+
+def _buyer_keys(
+    session: Session, wanted: ColumnElement[bool], phones: Collection[str]
+) -> Mapping[str, UUID]:
+    """The first parcel of each buyer stands for them, so that no form of the number leaves."""
+    row = ParcelRow
+    statement = (
+        select(row.recipient_phone, row.id)
+        .where(wanted, row.recipient_phone.in_(phones))
+        .distinct(row.recipient_phone)
+        .order_by(row.recipient_phone, row.created_at, row.id)
+    )
+    return {phone: key for phone, key in session.execute(within(statement, row, EVERY_PARCEL))}
+
+
+def _areas(session: Session, address_ids: Collection[UUID | None]) -> Mapping[UUID, str | None]:
+    row = AddressRow
+    wanted = {address_id for address_id in address_ids if address_id is not None}
+    statement = select(row.id, row.area).where(row.id.in_(wanted))
+    found = session.execute(within(statement, row, EVERY_PARCEL))
+    return {address_id: area for address_id, area in found}
+
+
+def _shop_parcel(
+    row: ParcelRow,
+    legs: Mapping[UUID, Sequence[ParcelLegRow]],
+    keys: Mapping[str, UUID],
+    areas: Mapping[UUID, str | None],
+) -> ShopParcel:
+    open_legs, last_day = legs[row.id], row.pickup_deadline
+    if last_day is not None:
+        last_day = None if row.deadline_paused_since else last_day + row.deadline_paused
+    address_id = row.destination_address_id
+    following = next((leg for leg in open_legs if leg.status != "IN_PROGRESS"), None)
+    return ShopParcel(
+        id=row.id,
+        created_at=row.created_at,
+        tracking_number=row.tracking_number,
+        recipient_name=row.recipient_name,
+        buyer_key=keys[row.recipient_phone],
+        seller_id=row.organisation_id,
+        status=row.status,
+        contents=row.contents,
+        contents_check_required=row.contents_check_required,
+        is_sealed=row.sealed_goods is not None,
+        last_day=last_day,
+        cod_expected=row.cod_expected,
+        currency=row.currency,
+        destination_kind=row.destination_kind,
+        destination_location_id=row.destination_location_id,
+        destination_area=areas.get(address_id) if address_id else None,
+        is_going_back=any(leg.kind == "RETURN" for leg in open_legs),
+        next_leg=(following.rider_id, following.carrier_organisation_id) if following else None,
+    )
+
+
+def is_held_at(session: Session, parcel_id: UUID, location_id: UUID) -> bool:
+    row = ParcelRow
+    statement = select(row.id).where(row.id == parcel_id, _held_at(location_id))
+    return session.scalars(within(statement, row, EVERY_PARCEL)).one_or_none() is not None
+
+
+def refusal_in_doubt(session: Session, parcel_id: UUID) -> bool:
+    row = ParcelRow
+    statement = select(row.id).where(
+        row.id == parcel_id,
+        row.door_refused_at.is_not(None),
+        row.refusal_in_doubt,
+        row.status.in_(["IN_TRANSIT", "AT_HUB", "EXPIRED"]),
+    )
+    return session.scalars(within(statement, row, EVERY_PARCEL)).one_or_none() is not None
+
+
+@dataclass(frozen=True)
+class RefusalCard:
+    refused_at: datetime
+    in_doubt: bool
+    by_recipient: bool
+    goes_back: bool
+
+
+def refusal_of(session: Session, parcel_id: UUID) -> RefusalCard | None:
+    """None when it was not refused, was given out after all or has reached another end."""
+    row = ParcelRow
+    statement = select(
+        row.door_refused_at,
+        row.refusal_in_doubt,
+        row.refused_by_recipient,
+        _goes_back().label("goes_back"),
+    ).where(
+        row.id == parcel_id,
+        row.door_refused_at.is_not(None),
+        row.status.in_(["IN_TRANSIT", "AT_HUB", "EXPIRED", "RETURNING"]),
+    )
+    found = session.execute(within(statement, row, EVERY_PARCEL)).one_or_none()
+    if found is None or found.door_refused_at is None:
+        return None
+    return RefusalCard(
+        found.door_refused_at,
+        found.refusal_in_doubt,
+        found.refused_by_recipient,
+        found.goes_back,
+    )
+
+
 def refused_since(session: Session, moment: datetime) -> Sequence[UUID]:
-    """Refused with a reason, and nobody has planned the way back."""
+    """Refused with a reason and without a doubt, and nobody has planned the way back."""
     row, leg = ParcelRow, ParcelLegRow
     going_back = and_(
         leg.parcel_id == row.id, leg.kind == "RETURN", leg.status.in_(OPEN_LEG_STATUSES)
     )
     statement = select(row.id).where(
         row.refusal_reason.is_not(None),
-        row.door_refused_at <= moment,
+        ~row.refusal_in_doubt,
+        or_(row.door_refused_at <= moment, row.refused_by_recipient),
         row.status.in_(["IN_TRANSIT", "AT_HUB", "EXPIRED"]),
         ~within(select(leg.id), leg, going_back).exists(),
     )
@@ -982,3 +1238,273 @@ class SellerLimitQueries:
             delivered_parcels=record.delivered_parcels,
             may_be_raised=record.may_have_limits_raised(now),
         )
+
+
+@dataclass(frozen=True)
+class ParcelToTellAbout:
+    """What a message about a parcel is made of, and where it goes."""
+
+    id: UUID
+    seller_id: UUID
+    tracking_number: str
+    phone: Secret
+    status: str
+    destination_kind: str
+    destination_location_id: UUID | None
+    goes_back: bool
+    pickup_deadline: datetime | None
+    time_stands_still: bool
+    pay_on_delivery: Decimal
+    currency: str
+    is_sealed: bool
+    was_refused: bool
+
+    @property
+    def is_with_the_seller(self) -> bool:
+        return self.status in _NOT_LEFT
+
+    @property
+    def is_on_its_way(self) -> bool:
+        return self.status in _ON_ITS_WAY and not self.goes_back
+
+    @property
+    def is_there(self) -> bool:
+        return self.status in _THERE and not self.goes_back
+
+
+_NOT_LEFT = ("BOOKED", "READY")
+_ON_ITS_WAY = ("IN_TRANSIT", "AT_HUB", "OUT_FOR_DELIVERY")
+_THERE = ("AT_POINT", "IN_LOCKER")
+
+
+def _goes_back() -> ColumnElement[bool]:
+    leg = ParcelLegRow
+    planned = within(
+        select(leg.id).where(leg.kind == "RETURN", leg.status.in_(sorted(OPEN_LEG_STATUSES))),
+        leg,
+        leg.parcel_id == ParcelRow.id,
+    )
+    return or_(ParcelRow.status.in_(("RETURNING", "RETURNED")), exists(planned))
+
+
+def parcels_to_tell_about(
+    session: Session, parcel_ids: Collection[UUID]
+) -> dict[UUID, ParcelToTellAbout]:
+    row = ParcelRow
+    statement = select(
+        row.id,
+        row.organisation_id.label("organisation_id"),
+        row.tracking_number,
+        row.recipient_phone,
+        row.status,
+        row.destination_kind,
+        row.destination_location_id,
+        _goes_back().label("goes_back"),
+        row.pickup_deadline,
+        row.deadline_paused_since,
+        row.cod_expected,
+        row.currency,
+        row.sealed_goods,
+        row.refusal_reason,
+    ).where(row.id.in_(parcel_ids))
+    return {
+        found.id: ParcelToTellAbout(
+            id=found.id,
+            seller_id=found.organisation_id,
+            tracking_number=found.tracking_number,
+            phone=Secret(found.recipient_phone),
+            status=found.status,
+            destination_kind=found.destination_kind,
+            destination_location_id=found.destination_location_id,
+            goes_back=found.goes_back,
+            pickup_deadline=found.pickup_deadline,
+            time_stands_still=found.deadline_paused_since is not None,
+            pay_on_delivery=found.cod_expected,
+            currency=found.currency,
+            is_sealed=found.sealed_goods is not None,
+            was_refused=found.refusal_reason is not None,
+        )
+        for found in session.execute(within(statement, row, EVERY_PARCEL))
+    }
+
+
+@dataclass(frozen=True)
+class EndingWait:
+    parcel_id: UUID
+    seller_id: UUID
+    deadline: datetime
+    arrived_at: datetime
+
+
+def waits_that_end(session: Session, now: datetime, until: datetime) -> list[EndingWait]:
+    """Parcels at their place whose last moment to collect comes in between, and whose time does
+    not stand still. The arrival is when the server heard of it."""
+    row, event = ParcelRow, ParcelEventRow
+    arrived = (
+        within(
+            select(func.max(event.created_at)).where(
+                event.to_status.in_(_THERE), event.from_status.is_distinct_from(event.to_status)
+            ),
+            event,
+            event.parcel_id == row.id,
+        )
+        .correlate(row)
+        .scalar_subquery()
+    )
+    statement = (
+        select(row.id, row.organisation_id, row.pickup_deadline, arrived)
+        .where(
+            row.status.in_(_THERE),
+            row.pickup_deadline > now,
+            row.pickup_deadline <= until,
+            row.deadline_paused_since.is_(None),
+            ~_goes_back(),
+        )
+        .order_by(row.pickup_deadline, row.id)
+    )
+    found = session.execute(within(statement, row, EVERY_PARCEL))
+    return [EndingWait(*wait) for wait in found]
+
+
+@dataclass(frozen=True)
+class OnItsWay:
+    parcel_id: UUID
+    seller_id: UUID
+    phone: Secret
+    left_at: datetime
+    is_out: bool
+
+
+def parcels_on_their_way(session: Session, left_before: datetime) -> list[OnItsWay]:
+    """To their recipients, with the moment they left the seller, by the clock of whoever took
+    them."""
+    row, event = ParcelRow, ParcelEventRow
+    left = (
+        within(
+            select(func.min(event.occurred_at)).where(event.to_status.in_(_ON_ITS_WAY)),
+            event,
+            event.parcel_id == row.id,
+        )
+        .correlate(row)
+        .scalar_subquery()
+    )
+    statement = (
+        select(row.id, row.organisation_id, row.recipient_phone, left, row.status)
+        .where(row.status.in_(_ON_ITS_WAY), left < left_before, ~_goes_back())
+        .order_by(row.id)
+    )
+    found = session.execute(within(statement, row, EVERY_PARCEL))
+    return [
+        OnItsWay(parcel_id, seller_id, Secret(phone), left_at, status == "OUT_FOR_DELIVERY")
+        for parcel_id, seller_id, phone, left_at, status in found
+    ]
+
+
+def phones_corrected_at(session: Session, parcel_ids: Collection[UUID]) -> dict[UUID, datetime]:
+    """When the recipient's number was last corrected, for the parcels where it was."""
+    row = ParcelEventRow
+    theirs = and_(row.parcel_id.in_(parcel_ids), row.type == "RecipientPhoneCorrected")
+    statement = within(select(row.parcel_id, func.max(row.occurred_at)), row, theirs)
+    found = session.execute(statement.group_by(row.parcel_id))
+    return {parcel_id: at for parcel_id, at in found}
+
+
+@dataclass(frozen=True)
+class ParcelNews:
+    """One thing that happened. `place` is set when it happened at a place of ours."""
+
+    type: str
+    at: datetime
+    from_status: str | None
+    place: UUID | None
+    reason: str | None
+    unconfirmed: bool
+
+
+@dataclass(frozen=True)
+class RecipientParcel:
+    """All that the recipient of a parcel may read of it. Left out on purpose: who else has a part
+    in it, what it is worth, and every phone number."""
+
+    seller_id: UUID
+    tracking_number: str
+    contents: str
+    status: str
+    goes_back: bool
+    location_id: UUID | None
+    address: AddressCard | None
+    pay_on_delivery: Decimal
+    currency: str
+    sealed_goods: str | None
+    pickup_deadline: datetime | None
+    time_stands_still_since: datetime | None
+    times_extended: int
+    refusal_reason: str | None
+    news: Sequence[ParcelNews]
+    has_earlier_news: bool
+
+
+def parcel_for_its_recipient(session: Session, parcel_id: UUID) -> RecipientParcel | None:
+    """The caller has let this recipient in."""
+    wanted = select(ParcelRow, _goes_back()).where(ParcelRow.id == parcel_id)
+    found = session.execute(_as_stored(within(wanted, ParcelRow, EVERY_PARCEL))).one_or_none()
+    if found is None:
+        return None
+    row, goes_back = found
+    news, has_earlier = _news_of(session, row)
+    addresses = _address_cards(session, EVERY_PARCEL, [row.destination_address_id])
+    return RecipientParcel(
+        seller_id=row.organisation_id,
+        tracking_number=row.tracking_number,
+        contents=row.contents,
+        status=row.status,
+        goes_back=goes_back,
+        location_id=row.destination_location_id,
+        address=addresses.get(row.destination_address_id),
+        pay_on_delivery=row.cod_expected,
+        currency=row.currency,
+        sealed_goods=row.sealed_goods,
+        pickup_deadline=row.pickup_deadline,
+        time_stands_still_since=row.deadline_paused_since,
+        times_extended=row.deadline_extensions,
+        refusal_reason=row.refusal_reason,
+        news=news,
+        has_earlier_news=has_earlier,
+    )
+
+
+def _news_of(session: Session, row: ParcelRow) -> tuple[Sequence[ParcelNews], bool]:
+    """Newest first, and nothing later than the row that was read. A hand-off and the state it led
+    to are of one version."""
+    event = ParcelEventRow
+    newest = session.scalars(
+        within(select(event), event, event.parcel_id == row.id)
+        .where(event.parcel_version <= row.version)
+        .order_by(event.parcel_version.desc(), event.ordinal.desc())
+        .limit(MAX_HANDOFFS + 1)
+    ).all()
+    waiting = {handoff["handover_id"] for handoff in row.unconfirmed_handoffs}
+    unconfirmed = {
+        found.parcel_version
+        for found in newest
+        if found.type == "CustodyChanged" and found.data["handover_id"] in waiting
+    }
+    news = [
+        ParcelNews(
+            type=found.type,
+            at=min(found.occurred_at, found.created_at),
+            from_status=found.from_status,
+            place=UUID(found.data["location_id"]) if found.data.get("location_id") else None,
+            reason=found.data.get("reason"),
+            unconfirmed=found.parcel_version in unconfirmed,
+        )
+        for found in newest[:MAX_HANDOFFS]
+    ]
+    return news, len(newest) > MAX_HANDOFFS
+
+
+def was_refused_early(session: Session, parcel_id: UUID) -> bool:
+    """By its recipient, before it left the seller."""
+    row = ParcelEventRow
+    mine = and_(row.parcel_id == parcel_id, row.type == "ParcelRefusedBeforeDispatch")
+    return session.scalar(within(select(row.id), row, mine).limit(1)) is not None

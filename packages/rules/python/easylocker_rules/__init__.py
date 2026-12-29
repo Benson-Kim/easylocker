@@ -35,6 +35,7 @@ from easylocker_rules.handover_code import (
 from easylocker_rules.identifiers import Identifier, identifier_kinds, normalise_identifier
 from easylocker_rules.parcel_fit import ParcelSize, fit_problems, parcel_fits
 from easylocker_rules.phone import normalise_phone, phone_suffix
+from easylocker_rules.position import SaltedPosition, position_hash
 from easylocker_rules.signed_event import (
     GENESIS_HASH,
     PUBLISHED_TEST_KEY_IDS,
@@ -44,7 +45,17 @@ from easylocker_rules.signed_event import (
     read_event,
     read_json,
 )
-from easylocker_rules.tracking_number import generate_tracking_number, parse_tracking_number
+from easylocker_rules.tracking_number import (
+    find_tracking_number,
+    generate_tracking_number,
+    parse_tracking_number,
+)
+from easylocker_rules.visit import (
+    VisitFacts,
+    VisitJudgement,
+    VisitTerms,
+    judge_visit,
+)
 
 __all__ = [
     "GENESIS_HASH",
@@ -72,24 +83,31 @@ __all__ = [
     "ParcelSize",
     "PublicKey",
     "Receipt",
+    "SaltedPosition",
     "SignedEvent",
     "Verification",
     "VerifierState",
     "VerifierStateStore",
+    "VisitFacts",
+    "VisitJudgement",
+    "VisitTerms",
     "canonical_json",
     "credential_for",
     "effective_time_ms",
+    "find_tracking_number",
     "fit_problems",
     "generate_tracking_number",
     "identifier_kinds",
     "judge_envelope",
     "judge_event",
+    "judge_visit",
     "make_verifier",
     "normalise_identifier",
     "normalise_phone",
     "parcel_fits",
     "parse_tracking_number",
     "phone_suffix",
+    "position_hash",
     "read_event",
     "read_json",
     "rejudge_pending_event",

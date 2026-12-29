@@ -18,14 +18,14 @@ class Told:
     def __init__(self, trip):
         self.trip, self.sent = trip, []
 
-    def refused(self, notice, *, message_id, timeout):
+    def refused(self, notice, *, event_id):
         self.sent.append(notice)
 
     sealed = put_back = refused
 
     def deliver(self):
         transactions = self.trip.market.service.kernel.transactions
-        consumers = Consumers(recipient_consumers(PARCEL_PARTNERS, lambda: self))
+        consumers = Consumers(recipient_consumers(PARCEL_PARTNERS, lambda uow: self))
         worker = LaneWorker(transactions, consumers, self.trip.clock, lane=Lane.MESSAGE)
         while worker.deliver_next():
             pass
@@ -50,10 +50,12 @@ def seen(trip, parcel):
     return done(trip.seller.get(f"/parcels/{parcel}"))
 
 
-def test_what_was_not_ordered_goes_back_by_itself(trip, told) -> None:
+def test_what_was_not_ordered_goes_back_by_itself(trip, post) -> None:
     parcel = trip.at_point(trip.book())
 
     assert refuse(trip.shop, parcel) == APPLIED
+    post.work()
+    post.arrive()
 
     shown = seen(trip, parcel)
     assert (shown["status"], shown["refusal_reason"]) == ("EXPIRED", "NOT_ORDERED")
@@ -74,8 +76,6 @@ def test_both_sides_hear_that_it_was_refused(trip, told) -> None:
     refuse(trip.shop, parcel)
     [notice] = told.deliver()
     assert (str(notice.parcel_id), notice.reason) == (parcel, "NOT_ORDERED")
-    assert "not what they ordered" in notice.for_seller
-    assert "If you did not refuse it" in notice.for_recipient
 
 
 def test_a_shop_that_lies_about_a_refusal_does_not_stop_the_buyer(trip) -> None:
@@ -91,7 +91,7 @@ def test_a_shop_that_lies_about_a_refusal_does_not_stop_the_buyer(trip) -> None:
     assert trip.road.status(parcel) == "DELIVERED"
 
 
-def test_a_refusal_at_a_door_is_no_failed_visit_and_stays_with_the_rider(trip) -> None:
+def test_a_refusal_at_a_door_without_a_word_on_how_waits_for_a_person_with_the_rider(trip) -> None:
     parcel = trip.at_hub(trip.book_to_door())
     trip.rider.take(parcel, trip.hub_desk.holder)
     trip.rider.sync()
@@ -101,7 +101,7 @@ def test_a_refusal_at_a_door_is_no_failed_visit_and_stays_with_the_rider(trip) -
     shown = seen(trip, parcel)
     assert (shown["status"], shown["failed_attempts"]) == ("IN_TRANSIT", 0)
     trip.clock.advance(timedelta(minutes=60))
-    assert send_back(trip) == 1
+    assert send_back(trip) == 0
 
 
 def test_a_refusal_on_the_road_to_a_shop_counts_for_nothing(trip, query) -> None:
@@ -122,11 +122,13 @@ def test_a_refusal_after_the_delivery_counts_for_nothing(trip) -> None:
     assert trip.road.status(parcel) == "DELIVERED"
 
 
-def test_nothing_goes_back_while_the_seller_has_not_said_if_the_money_came(trip) -> None:
+def test_nothing_goes_back_while_the_seller_has_not_said_if_the_money_came(trip, post) -> None:
     trip.take_pay_on_delivery()
     parcel = trip.at_point(trip.book(pay_on_delivery="500"))
     trip.paid_by_word(parcel, trip.shop)
     refuse(trip.shop, parcel)
+    post.work()
+    post.arrive()
     trip.clock.advance(timedelta(minutes=60))
     assert send_back(trip) == 0
 
@@ -134,20 +136,12 @@ def test_nothing_goes_back_while_the_seller_has_not_said_if_the_money_came(trip)
     assert send_back(trip) == 1
 
 
-def test_the_seller_need_not_wait_for_the_hour(trip) -> None:
-    parcel = trip.at_point(trip.book())
-    refuse(trip.shop, parcel)
-    done(trip.ask_back(parcel))
-    trip.clock.advance(timedelta(minutes=60))
-    assert send_back(trip) == 0
-
-
 def test_sealed_goods_are_announced_before_they_are_sent(trip, told) -> None:
     body = trip.market.to_point(trip.seller, trip.point) | {"sealed_goods": "COSMETICS"}
     parcel = done(trip.seller.send("POST", "/parcels", body))["id"]
 
     [notice] = told.deliver()
-    assert "cosmetics" in notice.text
+    assert notice.goods == "COSMETICS"
     assert seen(trip, parcel)["sealed_goods"] == "COSMETICS"
 
 

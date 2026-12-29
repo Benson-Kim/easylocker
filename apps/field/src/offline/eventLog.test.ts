@@ -2,7 +2,8 @@ import { expect, test, vi } from "vitest";
 
 import { signerOf, toHex } from "./crypto";
 import { EventLog } from "./eventLog";
-import { FakeClock, seedOf } from "./testing/fakes";
+import { CountingRandom, FakeClock, seedOf } from "./testing/fakes";
+import { FakeServer } from "./testing/server";
 import { DEVICE_ID, HOUR, movement, TestPhone, transfer } from "./testing/phone";
 import { sequenceKey } from "./records";
 
@@ -120,9 +121,21 @@ test.each([
 test("start-up refuses a log of another device or key", async () => {
   const { store, clock } = await phoneWith(1);
   const signer = signerOf("ed25519", seedOf(77));
-  const wrongKey = await EventLog.open({ deviceId: DEVICE_ID, signer, store, clock });
+  const wrongKey = await EventLog.open({
+    deviceId: DEVICE_ID,
+    signer,
+    store,
+    clock,
+    random: new CountingRandom(),
+  });
   expect(wrongKey.health).toMatchObject({ damage: "WRONG_KEY" });
-  const wrongDevice = await EventLog.open({ deviceId: "another", signer, store, clock });
+  const wrongDevice = await EventLog.open({
+    deviceId: "another",
+    signer,
+    store,
+    clock,
+    random: new CountingRandom(),
+  });
   expect(wrongDevice.health).toMatchObject({ damage: "WRONG_DEVICE" });
   expect(await wrongDevice.unacknowledged(10)).toEqual([]);
 });
@@ -135,7 +148,13 @@ test("nothing is stored when the signer returns a bad signature", async () => {
   );
   const signer = { ...good, sign: async () => toHex(new Uint8Array(64)) };
   const { store } = phone;
-  const log = await EventLog.open({ deviceId: DEVICE_ID, signer, store, clock: new FakeClock() });
+  const log = await EventLog.open({
+    deviceId: DEVICE_ID,
+    signer,
+    store,
+    clock: new FakeClock(),
+    random: new CountingRandom(),
+  });
   const draft = { ...transfer("unsigned") };
   await expect(log.append(draft)).rejects.toMatchObject({ code: "SIGNING_FAILED" });
   expect(await phone.provenEvents()).toHaveLength(1);
@@ -161,4 +180,33 @@ test("an entry from paper keeps the time on the paper apart from the time of key
   await expect(
     core.record({ kind: "MANUAL", payload: undated, idempotencyKey: "undated" }),
   ).rejects.toMatchObject({ code: "BAD_PAYLOAD" });
+});
+
+test("events are read in pages, and each says whether the server holds it", async () => {
+  const phone = await phoneWith(3);
+  const server = new FakeServer();
+  phone.transport = server;
+  const core = await phone.open();
+  await core.sync();
+  await core.record(transfer("event 4"));
+  const read = async (from: number, limit: number) =>
+    (await core.log.after(from, limit)).map(({ event, isSent }) => [event.sequence, isSent]);
+  expect(await read(0, 2)).toEqual([
+    [1, true],
+    [2, true],
+  ]);
+  expect(await read(2, 9)).toEqual([
+    [3, true],
+    [4, false],
+  ]);
+  expect(await read(4, 9)).toEqual([]);
+});
+
+test("what a recipient says about a payment is recorded as said, and names nothing else", async () => {
+  const phone = await phoneWith(0);
+  const core = await phone.open();
+  const claim = { kind: "PAYMENT_CLAIMED", payload: { parcel_id: "parcel-1" } } as const;
+  expect((await core.record({ ...claim, idempotencyKey: "claim" })).kind).toBe("PAYMENT_CLAIMED");
+  const more = { ...claim, payload: { parcel_id: "parcel-1", paid: true }, idempotencyKey: "no" };
+  await expect(core.record(more)).rejects.toMatchObject({ code: "BAD_PAYLOAD" });
 });

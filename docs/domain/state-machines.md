@@ -13,17 +13,19 @@ Terminal: `DELIVERED`, `RETURNED`, `CANCELLED`, `LOST`, `DAMAGED`, `DISPOSED`, `
 | — | `book` | Quote valid and from the area of the seller's collection address; fits the chosen option; contents and value declared; none of the refused goods; prohibited-items accepted; recipient phone confirmed; within the seller's limits; the first parcels pass a staffed point | `BOOKED`; `READY` at once when there is no platform fee | Seller, carrier desk (walk-in) | `ParcelBooked`; `ParcelReady` as well without a fee |
 | `BOOKED` | `confirm_fee` | Platform fee `PAID`, or seller's fee balance covers it | `READY` | Payment applier | `ParcelReady` |
 | `BOOKED`, `READY` | `cancel` | No custody event applied yet | `CANCELLED` | Seller, operations | `ParcelCancelled` |
-| `BOOKED`, `READY` | `recipient_refuse` | Before first custody event | `CANCELLED` | Recipient (link, USSD) | `ParcelRefusedBeforeDispatch` |
+| `BOOKED`, `READY` | `recipient_refuse` | Before first custody event; proved to hold the phone | `CANCELLED` | Recipient (page, USSD) | `ParcelRefusedBeforeDispatch` |
 | `CANCELLED` | apply `COLLECT` | Custody checks; the event was refused only because the parcel had ended | `RETURNING` with a free return leg; the cancel reason stays | Custody applier | `CustodyChanged`, `ReturnPlanned`, `ParcelReturning` |
 | `BOOKED`, `READY`, on the way (`IN_TRANSIT`, `AT_HUB`) | `correct_recipient_phone` | New number confirmed; final leg not started | same | Seller, support | `RecipientPhoneCorrected` |
 | `READY`, or `BOOKED` once the fee is settled | apply `COLLECT` | Custody checks pass; platform fee settled; one of a seller's first parcels with a drop-off goes to that shop or the destination point | `IN_TRANSIT`; `AT_POINT` if dropped off at the destination point | Custody applier | `ParcelCollected`; `ParcelReady` first if it was `BOOKED` |
 | `IN_TRANSIT` | apply `TRANSFER` to hub or desk that is not the destination | Custody checks | `AT_HUB` | Custody applier | `ParcelAtHub` |
 | `AT_HUB` | apply `TRANSFER` out | Custody checks | `IN_TRANSIT` | Custody applier | `ParcelInTransit` |
-| `IN_TRANSIT` | `start_final_leg` (door) | Rider holds the parcel and accepted the delivery job. After a failed attempt with reason `REFUSED`: only once the parcel is redirected or `accept_redelivery` is recorded | `OUT_FOR_DELIVERY` | Rider | `ParcelOutForDelivery` |
+| `IN_TRANSIT` | `start_final_leg` (door) | Rider holds the parcel and accepted the delivery job. After a refusal: only once the parcel is redirected or `accept_redelivery` is recorded | `OUT_FOR_DELIVERY` | Rider | `ParcelOutForDelivery` |
 | `IN_TRANSIT` | apply `TRANSFER` to destination point | Capacity hold exists at that location | `AT_POINT`; `RETURNING` when a return leg is open, with no `pickup_deadline` | Custody applier | `ParcelAtPoint`, sets `pickup_deadline`; `ParcelReturning` |
 | `IN_TRANSIT` | apply `DEPOSIT` | Reserved compartment; door events present | `IN_LOCKER` | Custody applier | `ParcelInLocker`, sets `pickup_deadline` |
 | `OUT_FOR_DELIVERY`, `IN_TRANSIT` | `record_failed_attempt` | The destination is a door, a rider has the parcel, no return leg is open. Reason from the closed list below | `IN_TRANSIT` | Rider, through their device (`ATTEMPT_FAILED`) | `DeliveryAttemptFailed` |
-| `IN_TRANSIT`, `AT_HUB` | `accept_redelivery` | The last attempt was refused; recipient consent recorded at or after the refusal | same | Recipient, support with consent | `RedeliveryAccepted` |
+| `OUT_FOR_DELIVERY`, `IN_TRANSIT`, `AT_HUB` | `record_late_visit` | A rider who had the parcel and has handed it on tells of a visit before that. The destination is a door, no return leg is open | same | The same, later than the next hand-off | `DeliveryAttemptFailed` |
+| `OUT_FOR_DELIVERY`, `IN_TRANSIT`, `AT_HUB` | `give_a_try_back` | A failed visit used up a try, and support found out that nobody was at the door | same | Support (`POST /visits/{id}/decide`) | `TryGivenBack` |
+| `IN_TRANSIT`, `AT_HUB`, `EXPIRED` | `accept_redelivery` | The recipient refused, and consented since or never refused; no return leg is open | same; `EXPIRED` becomes `AT_POINT` or `IN_LOCKER` while time to collect is left | Recipient, support with consent (`resumed`) | `RedeliveryAccepted` |
 | `IN_TRANSIT` | `redirect` | Recipient consent recorded; new destination has capacity; no return leg open; a first parcel nobody has seen goes to a point | `IN_TRANSIT` (final leg replaced), or `AT_POINT` at once if that point already holds the parcel | Recipient, support with consent | `ParcelRedirected`; `ParcelAtPoint` on arrival |
 | `AT_HUB` | `redirect` to the place that has the parcel | The same. That place is a point or a desk and is open for parcels | `AT_POINT` | Support, who asked the recipient (`POST /parcels/{id}/collect-here`) | `ParcelRedirected`, `ParcelAtPoint` |
 | `OUT_FOR_DELIVERY`, `AT_POINT`, `IN_LOCKER`; `IN_TRANSIT`, `AT_HUB`, `EXPIRED` when the server lags behind an offline handover | apply `HANDOVER` | Custody checks; the recipient is this parcel's; if a fee or pay-on-delivery is due, it is confirmed; one of a seller's first parcels passed its staffed point | `DELIVERED` | Custody applier | `ParcelDelivered` |
@@ -32,9 +34,12 @@ Terminal: `DELIVERED`, `RETURNED`, `CANCELLED`, `LOST`, `DAMAGED`, `DISPOSED`, `
 | `DISPUTED` | `attach_case` | The dispute has no case yet (it began with a `PUT_BACK`) | `DISPUTED` | Support | `DisputeCaseAttached` |
 | `DISPUTED` | `resolve_dispute` | The attached case is decided. Resuming on the way needs an open leg or a new final leg | the state that matches where the parcel now is, or `RETURNING` with a new return leg | Support | `DisputeResolved`; `ParcelAtPoint` if it arrived during the dispute |
 | `AT_POINT`, `IN_LOCKER` | `expire` | `pickup_deadline` passed, net of paused time; no handover attempt in its grace period; no claim of the recipient that they paid waits for its first answer (section 9); their code was not locked in the last `grants.locked_holds_hours` (72); the location is not `OFFLINE`, in `FAULT` or `SUSPENDED`, and its parcels were given back the time it was | `EXPIRED` | Expiry job | `ParcelExpired` |
-| `AT_POINT`, `IN_LOCKER` | `refuse` | The recipient saw it, before they gave their code, and does not want it: `NOT_ORDERED`, `DAMAGED` or `CHANGED_MIND` | `EXPIRED` | Whoever holds it, from their device | `RecipientRefusedParcel` |
+| `AT_POINT`, `IN_LOCKER` | `refuse` | The recipient saw it, before they gave their code, and does not want it: `NOT_ORDERED`, `DAMAGED` or `CHANGED_MIND` | `EXPIRED` | Whoever holds it, from their device; the recipient, proved to hold the phone | `RecipientRefusedParcel` |
 | `OUT_FOR_DELIVERY`, `IN_TRANSIT` to a door, with a rider | `refuse` | The same; no return leg is open | `IN_TRANSIT` | The rider's device | `RecipientRefusedParcel` |
-| `AT_POINT`, `IN_LOCKER` | `extend_deadline` | Location has space; within the extension limit | same | Recipient (USSD), support | `DeadlineExtended` |
+| `IN_TRANSIT`, `AT_HUB` to a door | `refuse`, told late by the rider who had it before | The same | same | That rider's device | `RecipientRefusedParcel` |
+| `EXPIRED` | `refuse`, by the recipient themselves | Not said by themselves before; no return leg is open | same | Recipient, after the phone check | `RecipientRefusedParcel` |
+| `IN_TRANSIT`, `AT_HUB`, `EXPIRED` | `answer_refusal` | Refused, and no return leg is open. The recipient denies it (`DENIED`), could not be told (`NOT_TOLD`), or a person found that it is true (`TRUE`) | same; in doubt or not | Support, the recipient on their page, worker | `RefusalAnswered` |
+| `AT_POINT`, `IN_LOCKER` | `extend_deadline` | The recipient asks for more time (`parcels.more_time`): at most `pickup.more_time_times` (2) for a parcel, each time `pickup.more_time_hours` (24) opening hours, counted from the last day, or from now when that is over and the job has not come yet. The place is in service and has room for one more; the parcel is not refused, does not go back and nobody looks for it; the time does not stand still. Asked twice with the same day on the screen it moves once | same | Recipient (page, USSD), support | `DeadlineExtended` |
 | `AT_POINT`, `IN_LOCKER` | `leave_time_to_collect` | The seller confirmed or waived the payment, and less than `pay_on_delivery.collect_after_answer_hours` is left. It never shortens the time and is no extension | same | The seller's answer | `DeadlineExtended` |
 | `AT_POINT`, `IN_LOCKER`, `DISPUTED` | `pause_deadline` | The recipient waits for the seller's answer about a payment; not paused yet | same; `expire` is refused | Worker | `DeadlinePaused` |
 | any with a paused deadline | `resume_deadline` | — | same; `pickup_deadline` moves by the time it was paused | The seller's answer; the worker when the seller was not reached in time (section 9) | `DeadlineResumed` |
@@ -50,18 +55,20 @@ Terminal: `DELIVERED`, `RETURNED`, `CANCELLED`, `LOST`, `DAMAGED`, `DISPOSED`, `
 | any non-terminal | `decide_claim` | Claim approved as lost or damaged | `LOST` or `DAMAGED` | Claim approvers | `ParcelLost`, `ParcelDamaged` |
 | any state in which we have it, on hold | `seize` | Two people agreed to give it to an authority, or wrote down that it was taken (section 20) | `SEIZED` | Operations, second person | `ParcelSeized` |
 
-A refusal is no failed visit. The parcel stays with whoever has it, and the wait ends at once. The seller is told, and so is the recipient, because one person wrote it down. For `delivery.refused_goes_back_minutes` (60) nothing else happens: the recipient's code goes on working, so they can change their mind, and a shop that made the refusal up stops nobody. Then the worker plans the way back (`parcels.send_refused_back`). It waits while the seller still has to say whether a payment came. The seller can plan the way back sooner. A parcel nobody has a price for stands still and becomes a task.
+A refusal is no failed visit. The parcel stays with whoever has it, and the wait ends at once. The seller is told, and so is the recipient, because one person wrote it down. For `delivery.refused_goes_back_minutes` (60) nothing else happens: the recipient's code goes on working, so they can change their mind, and a shop that made the refusal up stops nobody. Then the worker plans the way back (`parcels.send_refused_back`). These minutes count only while support answers (`messages.support_opens_hour` 8 to `support_closes_hour` 20, every day), from when the message went out, or from when it reached a phone that was off. At night it waits for the morning. The message names the moment, and somebody picks up at that moment. A message that failed, that nobody reported on, that could not leave in time or that went to an earlier number is no answer: the refusal is then in doubt (`NOT_TOLD`), and a person calls. It waits while the seller still has to say whether a payment came. Nobody plans the way back before that, not the seller and not our staff, because the recipient was promised the time: they hear `buyer_may_object` with the moment, or `refusal_in_doubt`. What the recipients refuse themselves, after they proved who they are, goes back at once, and nobody asks them whether it is true. A parcel nobody has a price for stands still and becomes a task.
+
+It is the same whether a rider at a door or a shop writes it down. A rider also tells of the visit, which is paid like any other. A rider's refusal goes back by itself only when their phone shows that they were there: near the door, and they met the recipient or called them. Where the address is not on the map, nobody is asked to have been near it. Otherwise the refusal is in doubt: nothing goes back, the seller cannot ask for it, and support has a task (`refusal_in_doubt`). The same happens when the recipient tells support that they never refused it (`POST /parcels/{id}/refusal-denied`), or say so on their own page (`POST /my-parcel/not-refused`). Support ends the task with `sent_back` when it was true, or `resumed` when the recipient wants the parcel. Writing it down again never ends a doubt.
 
 Every recipient may open the parcel in front of whoever holds it, before they pay and before they give the code. No place can switch that off. The exception is goods that nobody else can use once they were opened, from a closed list: cosmetics, underwear, food supplements, hygiene goods. The seller says so at booking (`sealed_goods`), and the recipient is told then, with the kind of goods, so that a false label is seen before the parcel is sent. They can still refuse it unopened.
 
 A failed visit has a reason:
 
-- `NOT_FOUND`, `NOT_ANSWERING`, `CLOSED` and `REFUSED` use up a try. After `REFUSED` the seller can have it back at once.
+- `NOT_FOUND`, `NOT_ANSWERING` and `CLOSED` use up a try. An earlier app also sends `REFUSED` as a failed visit. It is read as a refusal, without a reason (`NOT_SAID`).
 - `UNSAFE` does not.
 - `PAYMENT_NOT_ANSWERED` does not, when the recipient said before that they paid. Else it does.
 - `LEFT_EARLY` is a rider who broke the visit off: rain, the next parcel, no time. It uses up a try only while `delivery.left_early_counts` is on (off).
 
-`delivery.attempt_limit` (3) tries are all. Visits less than `delivery.hours_between_attempts` (4) apart are one visit. Visits that used up no try are counted apart (`uncounted_visits`). After as many of them our staff may send the parcel back; the seller cannot, because nothing says that the recipient failed.
+`delivery.attempt_limit` (3) tries are all. Visits less than `delivery.hours_between_attempts` (4) apart are one visit, in whatever order the server hears of them. Visits that used up no try are counted apart (`uncounted_visits`). After as many of them our staff may send the parcel back; the seller cannot, because nothing says that the recipient failed.
 
 Our own staff give a reason when they send a parcel back. The grounds still come from the parcel. A route is not sold when nobody has a price for the way back from each of its two areas.
 
@@ -120,7 +127,9 @@ Two kinds are about a parcel and not about an event. `code_locked` is above. `st
 | `DISPUTED` | `watch.disputed_hours` | 24 |
 | `IN_CUSTODY` | `watch.in_custody_hours` | 720 |
 
-`BOOKED` and `READY` are still with their seller, and a parcel that waits for its recipient has a last day already. The number for goods in our care only says when somebody looks at them again. It is not how long they have to be kept. A task ends by itself when the parcel moved or the code was replaced. When somebody noted it and the parcel still stands there after the same time, it is raised again.
+`BOOKED` and `READY` are still with their seller, and a parcel that waits for its recipient has a last day already. The number for goods in our care only says when somebody looks at them again. It is not how long they have to be kept. A task ends by itself when the parcel moved or the code was replaced. A third kind, `message_not_delivered`, comes when a message about the parcel reached nobody, and ends when a later one arrives. When somebody noted it and the parcel still stands there after the same time, it is raised again.
+
+Two kinds are what the people of a shop said about a parcel: `not_found_at_shop`, during which it does not expire, and `shop_problem`. The first ends by itself when the parcel moves or turns up. See `apps/api/app/features/counter/DESIGN.md`.
 
 Three kinds are about a person (`person_id`):
 
@@ -197,7 +206,7 @@ A provider callback never settles a payment by itself. It is stored as evidence 
 | From | Command | Guard | To | Who |
 |---|---|---|---|---|
 | — | created with the parcel | `cod_expected > 0`; payee till on file | `EXPECTED` | Booking |
-| `EXPECTED` | `claim_paid` | The device speaks for the holder of the parcel | `CLAIMED_PAID` | Recipient (tells the rider or point; the device records `PAYMENT_CLAIMED`) |
+| `EXPECTED` | `claim_paid` | The device speaks for the holder of the parcel; or the recipient's own page, while the parcel can be given to them | `CLAIMED_PAID` | Recipient (tells the rider or point; the device records `PAYMENT_CLAIMED`; or says it on their page) |
 | `DISPUTED` | `claim_paid` | As above; said fewer than `pay_on_delivery.max_claims` (3) times. All waiting times start again | `CLAIMED_PAID` | Recipient, as above |
 | `EXPECTED`, `CLAIMED_PAID`, `DISPUTED` | `confirm` | From the seller's authenticated session or USSD, or from an authorised till notification | `CONFIRMED` | Seller, integration |
 | `CLAIMED_PAID` | `dispute` | Seller says not received | `DISPUTED` | Seller |
@@ -289,9 +298,20 @@ Case: `OPEN → IN_PROGRESS → WAITING_ON_CUSTOMER ⇄ IN_PROGRESS → RESOLVED
 
 Claim: `OPEN → READY → PREPARED → APPROVED | REFUSED`, with `HALF_DECIDED` between for an owner's matter, and `APPROVED → PAID` when both parts are paid. `REFUSED`, and `APPROVED` before a payment, go back to `READY` by an objection. What is undecided can end `CLOSED`, and opens again when somebody tells of it. Who prepares, who decides and who pays are different people.
 
-## 17. Notification
+## 17. Message
 
-`QUEUED → SENT → DELIVERED`; `SENT → FAILED`; `SENT → UNCONFIRMED` (no delivery report by the deadline) `→ QUEUED` on the second provider. `DELIVERED` comes only from a provider's delivery report.
+| From | What happens | To |
+|---|---|---|
+| — | Something caused it (`message.key`) | `WAITING` |
+| `WAITING` | A provider took it | `ACCEPTED` |
+| `WAITING` | It is not true any more, or the person stopped this kind | `WITHDRAWN`, or `UNKNOWN` when an earlier try may have arrived |
+| `ACCEPTED` | The provider says that it did not arrive, or says nothing in time | `WAITING`, for the next provider |
+| any | A provider says that it arrived | `DELIVERED`, for good |
+| `WAITING` | No provider is left to try | `NOT_DELIVERED`, or `UNKNOWN` when a try may have arrived |
+
+Each provider has one try that left it. A fault of the provider itself does not count. Only a phone that was off gets the message again, after 30 minutes, up to `messages.most_sends`. Messages for which nobody stands at a counter wait for the end of the quiet hours (`messages.quiet_from_hour`, `messages.quiet_until_hour`). Codes never wait.
+
+What is sent when: `docs/runbooks/messages.md`.
 
 ## 18. Invoice and settlement statement
 

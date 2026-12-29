@@ -38,6 +38,12 @@ class RateLimiter(Protocol):
     def wait_left(self, limit: Limit, who: str) -> timedelta | None:
         """How long to wait when the limit is reached. Counts nothing."""
 
+    def left(self, limit: Limit, who: str) -> int:
+        """How many more attempts the limit allows now. Counts nothing."""
+
+    def give_back(self, limit: Limit, who: str) -> None:
+        """Takes the newest attempt back, for one that should not have counted."""
+
     def see(self, limits: Sequence[Limit], who: str, what: Collection[str]) -> Sight:
         """Counts different things, all of them or none. What was seen in the shortest time is
         free. The limits have one name and go from the shortest time to the longest."""

@@ -14,6 +14,7 @@ from app.features.parcels.ports import (
     Locations,
     ParcelRepository,
     PaymentStandings,
+    RefusalAnswers,
     ReturnLegs,
     ReturnNotPricedError,
 )
@@ -87,6 +88,7 @@ class RequestReturnHandler:
         locations: Locations,
         return_legs: ReturnLegs,
         payments: PaymentStandings,
+        refusals_of_recipients: RefusalAnswers,
         journal: ParcelJournal,
         uninvolved: Uninvolved,
         *,
@@ -98,6 +100,7 @@ class RequestReturnHandler:
         self._locations = locations
         self._return_legs = return_legs
         self._payments = payments
+        self._answers = refusals_of_recipients
         self._journal = journal
         self._uninvolved = uninvolved
         self._attempt_limit = visits.attempt_limit
@@ -119,6 +122,7 @@ class RequestReturnHandler:
         grounds = self._grounds(parcel.record, by_staff=by_staff)
         if grounds.already_planned:
             raise refusals.return_already_planned()
+        self._require_agreed(parcel.record)
         reason = grounds.reason()
         if reason is None:
             raise refusals.return_not_possible()
@@ -143,6 +147,22 @@ class RequestReturnHandler:
         self._journal.record("parcel.return_requested", parcel, facts=why)
         return parcel
 
+    def _require_agreed(self, record: ParcelRecord) -> None:
+        """The recipient was promised some time to say that they refused nothing. Goods that were
+        taken into custody are past that."""
+        refusal = record.door_refusal
+        if refusal is None or refusal.by_recipient or record.status == "IN_CUSTODY":
+            return
+        if refusal.in_doubt:
+            raise refusals.refusal_in_doubt()
+        if refusal.reason is None:
+            return
+        objection = self._answers.of(UUID(record.id), refusal.refused_at)
+        if objection.answer == "NOT_TOLD":
+            raise refusals.refusal_in_doubt()
+        if objection.answer == "NOT_YET" and objection.until is not None:
+            raise refusals.buyer_may_object(objection.until)
+
     def _grounds(self, record: ParcelRecord, *, by_staff: bool) -> ReturnGrounds:
         location_id = record.destination.location_id
         card = self._locations.cards([location_id]).get(location_id) if location_id else None
@@ -155,6 +175,7 @@ class RequestReturnHandler:
             destination_unavailable=card is not None and not card.accepts_parcels,
             uncounted_visits=record.uncounted_visits,
             by_our_staff=by_staff,
+            refusal_in_doubt=record.door_refusal is not None and record.door_refusal.in_doubt,
         )
 
 

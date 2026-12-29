@@ -233,6 +233,24 @@ def return_not_possible() -> Conflict:
     )
 
 
+def buyer_may_object(until: datetime) -> Conflict:
+    """`until` is what the message to the recipient says, or a little later when it came late."""
+    return Conflict(
+        "The buyer was told that they can say until then that they did not refuse it. After that it"
+        " comes back by itself.",
+        code="buyer_may_object",
+        details={"until": until.isoformat()},
+    )
+
+
+def refusal_in_doubt() -> Conflict:
+    return Conflict(
+        "We do not know yet whether the buyer refused it. We ask them, and then it comes back or is"
+        " delivered.",
+        code="refusal_in_doubt",
+    )
+
+
 def return_already_planned() -> Conflict:
     return Conflict("This parcel is already on its way back to you.", code="return_already_planned")
 
@@ -359,3 +377,35 @@ def telling_the_person() -> Iterator[None]:
         yield
     except (InvalidParcelDataError, RefusedError) as error:
         raise _refusal(error) from error
+
+
+def goes_back_already() -> Conflict:
+    return Conflict("The time to collect it is over, and it goes back.", code="goes_back")
+
+
+def not_waiting_for_collection() -> Conflict:
+    return Conflict("It does not wait at a shop or in a locker now.", code="not_waiting")
+
+
+def recipient_refused_it() -> Conflict:
+    return Conflict("Its recipient said that they do not want it.", code="refused")
+
+
+def whereabouts_in_doubt() -> Conflict:
+    return Conflict("Somebody is finding out where this parcel is.", code="in_doubt")
+
+
+def time_stands_still() -> Conflict:
+    return Conflict("The time stands still, so no day is lost now.", code="time_stands_still")
+
+
+def place_is_closing() -> Conflict:
+    return Conflict("The place cannot keep parcels any longer.", code="place_is_closing")
+
+
+def no_more_time_left() -> Conflict:
+    return Conflict("More time was given as often as we can.", code="no_more_time")
+
+
+def place_needs_the_room() -> Conflict:
+    return Conflict("The place is full and needs the room.", code="place_is_full")

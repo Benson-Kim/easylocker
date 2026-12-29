@@ -1,5 +1,9 @@
+from collections.abc import Callable
+from datetime import datetime
 from uuid import UUID
 
+from app.features.custody.events import TAKEN_BY_ANOTHER
+from app.features.custody.ports import CollectorNotices
 from app.features.custody.wiring import CustodyPartners, alerts, reviewers_who_left
 from app.features.devices.events import (
     DEVICE_KEY_LOST,
@@ -8,20 +12,39 @@ from app.features.devices.events import (
     DEVICE_SUSPENDED,
 )
 from app.shared.access import Permission
-from app.shared.consumers import Consumer, Message, PermanentFailure, Work
+from app.shared.consumers import Consumer, Lane, Message, PermanentFailure, Work
 from app.shared.ports import Topic
 from app.shared.standing import StillHold, nobody_known
+from app.shared.uow import UnitOfWork
+
+
+def collector_consumers(notices: Callable[[UnitOfWork], CollectorNotices]) -> list[Consumer]:
+    def tell_who_took_it(message: Message, work: Work) -> None:
+        if message.subject is None:
+            raise PermanentFailure("a hand-over names its parcel")
+        payload = message.payload
+        with work.unit_of_work() as uow:
+            notices(uow).taken_by_another(
+                message.subject.id,
+                datetime.fromisoformat(payload["at"]),
+                payload["named_since_ms"],
+                event_id=message.id,
+            )
+
+    name, topics = "custody.tell_who_took_it", (TAKEN_BY_ANOTHER,)
+    return [Consumer(name, topics, tell_who_took_it, lane=Lane.MESSAGE)]
 
 
 def custody_consumers(
     partners: CustodyPartners,
     *,
     code_locked: Topic | None = None,
+    not_told: Topic | None = None,
     role_ended: Topic | None = None,
     still_hold: StillHold = nobody_known,
 ) -> list[Consumer]:
-    """code_locked and role_ended are the topics that say so. Codes and people belong to features
-    that custody does not know."""
+    """The topics say so. Codes, messages and people belong to features that custody does not
+    know."""
 
     def put_tasks_back(message: Message, work: Work) -> None:
         if message.subject is None:
@@ -55,6 +78,13 @@ def custody_consumers(
         with work.unit_of_work() as uow:
             alerts(uow, partners).code_locked(message.subject.id)
 
+    def call_them(message: Message, work: Work) -> None:
+        if message.subject is None:
+            raise PermanentFailure("a message that did not arrive names its parcel")
+        kind, due_at = message.payload["kind"], datetime.fromisoformat(message.payload["due_at"])
+        with work.unit_of_work() as uow:
+            alerts(uow, partners).message_not_delivered(message.subject.id, kind, due_at)
+
     def hold(message: Message, work: Work) -> None:
         if message.subject is None:
             raise PermanentFailure("a phone on hold is named")
@@ -78,11 +108,15 @@ def custody_consumers(
     about_codes = (
         [Consumer("custody.code_locked", (code_locked,), give_to_support)] if code_locked else []
     )
+    about_messages = (
+        [Consumer("custody.message_not_delivered", (not_told,), call_them)] if not_told else []
+    )
     about_people = (
         [Consumer("custody.role_ended", (role_ended,), put_tasks_back)] if role_ended else []
     )
     return [
         *about_codes,
+        *about_messages,
         *about_people,
         Consumer("custody.key_lost", (DEVICE_KEY_LOST,), retire_grants),
         Consumer("custody.phone_on_hold", (DEVICE_SUSPENDED,), hold),

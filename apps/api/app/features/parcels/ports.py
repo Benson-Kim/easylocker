@@ -1,6 +1,6 @@
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from decimal import Decimal
 from typing import Literal, Protocol
 from uuid import UUID
@@ -22,7 +22,7 @@ from app.features.parcels.domain.parcel import Parcel
 from app.features.parcels.domain.quote import ChosenOption, LegPlan, Licensee
 from app.features.parcels.domain.record import ParcelRecord
 from app.features.parcels.domain.saved_recipient import SavedRecipient
-from app.features.parcels.domain.sealed_goods import NAMES, SealedGoods
+from app.features.parcels.domain.sealed_goods import SealedGoods
 from app.features.parcels.domain.seller_limits import SellerRecord
 from app.features.parcels.domain.values import Destination, DestinationKind, TrackingNumber
 from app.shared.scope import Scope
@@ -270,10 +270,9 @@ class PlaceLost:
 
 
 class SellerNotices(Protocol):
-    def place_lost(self, notice: PlaceLost, *, message_id: UUID, timeout: timedelta) -> None: ...
+    """Joins a transaction and sends after it."""
 
-
-KENYA = timezone(timedelta(hours=3))
+    def place_lost(self, notice: PlaceLost, *, event_id: UUID) -> None: ...
 
 
 @dataclass(frozen=True)
@@ -287,20 +286,6 @@ class PlaceNews:
     place: str
     collect_by: datetime | None
 
-    @property
-    def text(self) -> str:
-        if self.collect_by is None:
-            return (
-                f"{self.place} may not be able to give you parcel {self.tracking_number} at the"
-                " moment. Ask there before you go. Your time to collect it stands still until we"
-                " write again."
-            )
-        until = self.collect_by.astimezone(KENYA)
-        return (
-            f"You can collect parcel {self.tracking_number} from {self.place} again, until"
-            f" {until:%d %b %H:%M}."
-        )
-
 
 @dataclass(frozen=True)
 class RefusedParcel:
@@ -311,24 +296,7 @@ class RefusedParcel:
     tracking_number: str
     recipient_phone: Secret = field(repr=False)
     reason: RefusalReason
-
-    @property
-    def for_seller(self) -> str:
-        said = {
-            "NOT_ORDERED": "it is not what they ordered",
-            "DAMAGED": "it is damaged",
-            "CHANGED_MIND": "they do not want it any more",
-        }[self.reason]
-        return (
-            f"The buyer did not take parcel {self.tracking_number}: {said}. It comes back to you."
-        )
-
-    @property
-    def for_recipient(self) -> str:
-        return (
-            f"Parcel {self.tracking_number} was written down as refused by you, and goes back to"
-            " its seller. If you did not refuse it, collect it with your code now or call us."
-        )
+    in_doubt: bool
 
 
 @dataclass(frozen=True)
@@ -337,14 +305,6 @@ class SealedParcel:
     tracking_number: str
     phone: Secret = field(repr=False)
     goods: SealedGoods
-
-    @property
-    def text(self) -> str:
-        return (
-            f"Parcel {self.tracking_number} is booked for you as {NAMES[self.goods]}, which stay"
-            " sealed until you have paid. You can refuse it unopened. If that is not what you"
-            " ordered, tell the seller before it is sent."
-        )
 
 
 @dataclass(frozen=True)
@@ -355,27 +315,40 @@ class PutBackParcel:
     tracking_number: str
     phone: Secret = field(repr=False)
 
-    @property
-    def text(self) -> str:
-        return (
-            f"Whoever delivered parcel {self.tracking_number} says that you gave it back. We are"
-            " looking into it. If you still have it, or never gave it back, call us now."
-        )
+
+@dataclass(frozen=True)
+class Objection:
+    """Whether the recipient let the time to object pass. It runs while somebody answers our
+    phone, from when they were told. NOT_TOLD: the message did not reach them. until is the moment
+    after which their silence counts, as far as it is known now."""
+
+    answer: Literal["AGREED", "NOT_YET", "NOT_TOLD"]
+    until: datetime | None = None
+
+
+class RefusalAnswers(Protocol):
+    def of(self, parcel_id: UUID, refused_at: datetime) -> Objection: ...
+
+
+class RefusalDoubts(Protocol):
+    def ask_a_person(self, parcel_id: UUID) -> None:
+        """Support finds out whether it is true. One task for each parcel."""
 
 
 class RecipientNotices(Protocol):
-    def put_back(self, notice: PutBackParcel, *, message_id: UUID, timeout: timedelta) -> None: ...
+    """Joins a transaction and sends after it."""
 
-    def refused(self, notice: RefusedParcel, *, message_id: UUID, timeout: timedelta) -> None:
+    def put_back(self, notice: PutBackParcel, *, event_id: UUID) -> None: ...
+
+    def refused(self, notice: RefusedParcel, *, event_id: UUID) -> None:
         """To both of them."""
 
-    def sealed(self, notice: SealedParcel, *, message_id: UUID, timeout: timedelta) -> None: ...
+    def sealed(self, notice: SealedParcel, *, event_id: UUID) -> None: ...
 
-    def place_news(self, news: PlaceNews, *, message_id: UUID, timeout: timedelta) -> None: ...
+    def place_news(self, news: PlaceNews, *, event_id: UUID) -> None: ...
 
-
-class ParcelNotices(SellerNotices, RecipientNotices, Protocol):
-    """What one provider has to be able to send."""
+    def more_time(self, parcel_id: UUID, *, event_id: UUID) -> None:
+        """The last day is read when the message leaves."""
 
 
 @dataclass(frozen=True)
@@ -423,6 +396,22 @@ class CodeStandings(Protocol):
     def holds_time_still(self, parcel_id: UUID) -> bool:
         """The recipient has no code that works, because somebody typed too many wrong ones, and
         support has not had enough time yet to give them another."""
+
+
+class MoreTimeRules(Protocol):
+    """How long a parcel may wait beyond its last day, and what stands in the way of that."""
+
+    def times(self) -> int:
+        """How often for one parcel. 0 while nobody is given more time."""
+
+    def last_day(self, location_id: UUID, start: datetime) -> datetime:
+        """The new one. Only opening hours count."""
+
+    def has_room(self, location_id: UUID) -> bool:
+        """For one more parcel than it keeps or expects."""
+
+    def is_in_doubt(self, parcel_id: UUID) -> bool:
+        """Somebody looks into where it is, or it has to stay for another reason."""
 
 
 class RecipientStandings(Protocol):

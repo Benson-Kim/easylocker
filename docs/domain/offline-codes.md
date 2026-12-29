@@ -42,5 +42,5 @@ What a device holds: for each grant a verifier, `HMAC(device key, grant terms, c
 | **Asking for the codes of another device** | The request is signed with the device's own key; messages are made for one device and signed | |
 | **Stolen device** | Revoking it ends its grants and issues new codes | Six digits are few: with the extracted key a thief finds a code from its verifier in seconds. Only the expiry and the revocation limit that |
 | **Database read** | Codes encrypted, verifiers keyed, both under keys kept outside the database | With the keys as well, live codes are readable |
-| **Member of staff** | No route shows a code; reasons are recorded; sends are limited; the address cannot be chosen | Staff who can change a recipient's phone can redirect a code. That change is audited on the parcel |
+| **Member of staff** | No route shows a code; reasons are recorded; sends are limited; the address cannot be chosen; the list of messages shows no code | Staff who can change a recipient's phone can redirect a code. That change is audited on the parcel |
 | **Seller** | Reaches the collect and return codes only | A seller who enters their own number as the recipient's receives both |

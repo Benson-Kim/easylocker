@@ -17,6 +17,7 @@ from app.features.custody.domain.exception import (
     Ruling,
 )
 from app.features.custody.domain.outcome import UNKNOWN_PARCEL
+from app.features.custody.domain.positions import KeptPosition, was_signed, without_position
 from app.features.custody.policy import CustodyPolicy
 from app.features.custody.ports import HolderNames, KnownHolders, NamedHolder
 from app.features.custody.tables import (
@@ -25,7 +26,9 @@ from app.features.custody.tables import (
     CustodyExceptionRow,
     DeviceEventOutcomeRow,
     DeviceEventRow,
+    EventPositionRow,
     StrayEventRow,
+    to_position,
 )
 from app.shared.errors import NotFound
 from app.shared.pagination import Page, PageRequest, fetch_page
@@ -68,6 +71,7 @@ class ReportedEvent:
     occurred_at: datetime | None
     received_at: datetime
     facts: Mapping[str, Any] | None
+    position_is_gone: bool = False
 
 
 @dataclass(frozen=True)
@@ -196,6 +200,8 @@ class ExceptionQueries:
             .order_by(event.receipt_order)
         )
         scoped = within(within(statement, event, EVERYWHERE), outcome, EVERYWHERE)
+        rows = self._session.execute(scoped).all()
+        kept = _positions_of(self._session, [sent.id for sent, _ in rows])
         return [
             ReportedEvent(
                 sent.id,
@@ -207,9 +213,10 @@ class ExceptionQueries:
                 became.flags,
                 sent.occurred_at,
                 sent.received_at,
-                _without_codes(sent.payload),
+                _facts(sent.payload, kept.get(sent.id)),
+                sent.payload is not None and was_signed(sent.payload) and sent.id not in kept,
             )
-            for sent, became in self._session.execute(scoped)
+            for sent, became in rows
         ]
 
     def _strays(self, exception: CustodyExceptionRow) -> list[ReportedEvent]:
@@ -231,10 +238,21 @@ class ExceptionQueries:
         ]
 
 
-def _without_codes(payload: Mapping[str, Any] | None) -> Mapping[str, Any] | None:
+def _positions_of(session: Session, events: Collection[UUID]) -> dict[UUID, KeptPosition]:
+    """What is still kept of where the devices were."""
+    row = EventPositionRow
+    statement = within(select(row).where(row.device_event_id.in_(events)), row, EVERYWHERE)
+    return {item.device_event_id: to_position(item) for item in session.scalars(statement)}
+
+
+def _facts(
+    payload: Mapping[str, Any] | None, position: KeptPosition | None
+) -> Mapping[str, Any] | None:
     if payload is None:
         return None
-    return {name: value for name, value in payload.items() if name not in KEPT_BACK}
+    said = without_position(payload)
+    shown = {name: value for name, value in said.items() if name not in KEPT_BACK}
+    return {**shown, "position": position.signed} if position else shown
 
 
 @dataclass(frozen=True)
@@ -313,7 +331,13 @@ def open_tasks_about_people(session: Session, after: UUID | None, limit: int) ->
 def open_tasks_about_parcels(session: Session, after: UUID | None, limit: int) -> list[UUID]:
     """Those that end by themselves, in the order of their ids."""
     row = CustodyExceptionRow
-    kinds = (ExceptionKind.CODE_LOCKED.value, ExceptionKind.STANDING_STILL.value)
+    kinds = (
+        ExceptionKind.CODE_LOCKED.value,
+        ExceptionKind.STANDING_STILL.value,
+        ExceptionKind.MESSAGE_NOT_DELIVERED.value,
+        ExceptionKind.NOT_FOUND_AT_SHOP.value,
+        ExceptionKind.REFUSAL_IN_DOUBT.value,
+    )
     statement = select(row.id).where(row.status != "resolved", row.kind.in_(kinds))
     if after is not None:
         statement = statement.where(row.id > after)
@@ -425,6 +449,8 @@ class Receipt:
     how: GivenOutHow
     clock_in_doubt: bool
     correction_id: UUID | None
+    taken_by: str | None
+    """Who collected it, when the staff said so. None: nobody was asked, which is no answer."""
 
 
 def receipt_of(session: Session, parcel_id: UUID) -> Receipt | None:
@@ -453,6 +479,7 @@ def receipt_of(session: Session, parcel_id: UUID) -> Receipt | None:
         _how_given_out(session, link, flags),
         "CLOCK_SUSPECT" in flags,
         link.correction_id,
+        link.taken_by,
     )
 
 
@@ -466,3 +493,52 @@ def _how_given_out(session: Session, link: CustodyEventRow, flags: Sequence[str]
     kinds = session.scalars(within(select(task.kind), task, accepted)).all()
     right = {kind.value for kind in CODE_WAS_RIGHT}
     return GivenOutHow.CODE if kinds and right.issuperset(kinds) else GivenOutHow.TWO_PEOPLE
+
+
+def searches_open(session: Session, parcel_ids: Collection[UUID]) -> Mapping[UUID, UUID]:
+    """For each of these parcels that its shop cannot find, the task about it."""
+    row = CustodyExceptionRow
+    statement = select(row.parcel_id, row.id).where(
+        row.parcel_id.in_(parcel_ids),
+        row.status != "resolved",
+        row.kind == ExceptionKind.NOT_FOUND_AT_SHOP.value,
+    )
+    found = session.execute(within(statement, row, EVERYWHERE))
+    return {parcel_id: exception_id for parcel_id, exception_id in found if parcel_id is not None}
+
+
+def last_moves(session: Session, parcel_ids: Collection[UUID]) -> Mapping[UUID, UUID]:
+    """The newest entry of the chain of each parcel that has one."""
+    row = CustodyEventRow
+    statement = (
+        select(row.parcel_id, row.id)
+        .where(row.parcel_id.in_(parcel_ids))
+        .distinct(row.parcel_id)
+        .order_by(row.parcel_id, row.chain_order.desc())
+    )
+    found = session.execute(within(statement, row, EVERYWHERE))
+    return {parcel_id: move_id for parcel_id, move_id in found}
+
+
+def was_at(session: Session, parcel_id: UUID, location_id: UUID) -> bool:
+    row = CustodyEventRow
+    at = select(row.id).where(
+        row.parcel_id == parcel_id,
+        or_(
+            and_(row.from_kind == "LOCATION", row.from_id == location_id),
+            and_(row.to_kind == "LOCATION", row.to_id == location_id),
+        ),
+    )
+    return session.scalars(within(at.limit(1), row, EVERYWHERE)).first() is not None
+
+
+def is_arrival_in_doubt(session: Session, parcel_id: UUID) -> bool:
+    """Somebody looks into a hand-off of this parcel that only the one who gave it away told us
+    of."""
+    row = CustodyExceptionRow
+    task = select(row.id).where(
+        row.parcel_id == parcel_id,
+        row.kind == ExceptionKind.UNCONFIRMED.value,
+        row.status != ExceptionStatus.RESOLVED.value,
+    )
+    return session.scalar(within(task, row, EVERYWHERE).limit(1)) is not None

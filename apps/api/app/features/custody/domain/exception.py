@@ -30,6 +30,10 @@ class ExceptionKind(str, Enum):
     LEFT_WITH_PARCELS = "left_with_parcels"
     RIDER_SILENT = "rider_silent"
     RELEASED_IN_FAULT = "released_in_fault"
+    MESSAGE_NOT_DELIVERED = "message_not_delivered"
+    NOT_FOUND_AT_SHOP = "not_found_at_shop"
+    SHOP_PROBLEM = "shop_problem"
+    REFUSAL_IN_DOUBT = "refusal_in_doubt"
     RELEASED_ON_HOLD = "released_on_hold"
 
 
@@ -151,6 +155,12 @@ class CustodyException:
             self.status is ExceptionStatus.OPEN and self.due_at is not None and self.due_at <= now
         )
 
+    def is_about(self, detail: str, now: datetime) -> None:
+        """More was heard since it was opened."""
+        self._require_unresolved()
+        self.detail = detail
+        self._saved(now)
+
     def settle_itself(self, now: datetime) -> None:
         """What was missing has come, or what stood still has moved, so nobody has to decide."""
         self._require_unresolved()
@@ -187,6 +197,6 @@ class CustodyException:
 def _ways_to_end(kind: ExceptionKind) -> tuple[Ruling, ...]:
     if kind in CONFLICTS:
         return Ruling.ACCEPTED, Ruling.REJECTED
-    if kind is ExceptionKind.PUT_BACK:
+    if kind in (ExceptionKind.PUT_BACK, ExceptionKind.REFUSAL_IN_DOUBT):
         return Ruling.RESUMED, Ruling.SENT_BACK
     return (Ruling.NOTED,)
