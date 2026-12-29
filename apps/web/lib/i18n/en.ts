@@ -5,6 +5,7 @@ import type { invitedEn } from "./invited.en";
 import type { correctionsEn } from "./corrections.en";
 import type { holdersEn } from "./holders.en";
 import type { peopleEn } from "./people.en";
+import type { settingNamesEn } from "./settingNames.en";
 import type { staffEn } from "./staff.en";
 
 export const en = {
@@ -791,6 +792,7 @@ type OwnKey = keyof typeof en;
 export type MessageKey =
   | OwnKey
   | keyof typeof demoEn
+  | keyof typeof settingNamesEn
   | keyof typeof staffEn
   | keyof typeof correctionsEn
   | keyof typeof holdersEn

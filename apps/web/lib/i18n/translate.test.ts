@@ -15,6 +15,8 @@ import { invitedEn } from "./invited.en";
 import { invitedSw } from "./invited.sw";
 import { peopleEn } from "./people.en";
 import { peopleSw } from "./people.sw";
+import { settingNamesEn } from "./settingNames.en";
+import { settingNamesSw } from "./settingNames.sw";
 import { staffEn } from "./staff.en";
 import { staffSw } from "./staff.sw";
 import { createTranslator, fill } from "./translate";
@@ -22,6 +24,7 @@ import { createTranslator, fill } from "./translate";
 const en = {
   ...ownEn,
   ...staffEn,
+  ...settingNamesEn,
   ...peopleEn,
   ...holdersEn,
   ...correctionsEn,
@@ -32,6 +35,7 @@ const en = {
 const sw = {
   ...ownSw,
   ...staffSw,
+  ...settingNamesSw,
   ...peopleSw,
   ...holdersSw,
   ...correctionsSw,

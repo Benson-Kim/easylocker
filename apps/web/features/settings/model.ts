@@ -1,3 +1,5 @@
+import "../../lib/i18n/settingNames";
+
 import { amountFrom, wholeFrom } from "../../components/staff/typed";
 import type { Words } from "../../components/staff/words";
 import { formatMoney } from "../../lib/format/values";
