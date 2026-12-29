@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Collection, Sequence
 from datetime import datetime
-from typing import Literal, cast
+from typing import Literal, cast, get_args
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -16,6 +16,8 @@ from app.features.buyers.domain.story import Happening, Spot
 from app.features.buyers.domain.waiting import DAYS_SHOWN, NEWS_IS_OLD_AFTER, Place, PlaceDay
 from app.features.buyers.ports import (
     Door,
+    MoreTime,
+    NoMoreTime,
     Payment,
     Preferences,
     RefusalReason,
@@ -55,6 +57,7 @@ from app.features.messages.wiring import (
     tell_phone_check,
     usual_language,
 )
+from app.features.parcels.commands.more_time import AskForMoreTime
 from app.features.parcels.queries import (
     AddressCard,
     ParcelNews,
@@ -65,11 +68,11 @@ from app.features.parcels.queries import (
     phones_corrected_at,
     was_refused_early,
 )
-from app.features.parcels.wiring import refusing
+from app.features.parcels.wiring import ParcelPartners, more_time, refusing
 from app.features.pay_on_delivery.domain.record import CodStatus
 from app.features.pay_on_delivery.queries import payments_of
 from app.shared.access import Permission
-from app.shared.errors import NotFound
+from app.shared.errors import Conflict, NotFound
 from app.shared.keys import KeyRing
 from app.shared.uow import UnitOfWork
 from easylocker_rules.custody import ParcelState
@@ -250,6 +253,26 @@ class RefusedParcels:
         self, parcel_id: UUID, reason: RefusalReason, proved_by: str
     ) -> Literal["not_sent", "goes_back"]:
         return self._refusing.refuse(parcel_id, reason, proved_by)
+
+
+class MoreTimeForBuyers:
+    def __init__(self, uow: UnitOfWork, partners: ParcelPartners) -> None:
+        self._session = uow.session
+        self._command = more_time(uow, partners)
+
+    def of(self, parcel_id: UUID) -> MoreTime:
+        parcel = parcel_for_its_recipient(self._session, parcel_id)
+        was_given = parcel is not None and parcel.times_extended > 0
+        try:
+            offer = self._command.offer(parcel_id)
+        except Conflict as refusal:
+            if refusal.code not in get_args(NoMoreTime):
+                raise
+            return MoreTime(was_given, not_possible=cast(NoMoreTime, refusal.code))
+        return MoreTime(was_given, offer.last_day, offer.new_last_day, offer.times_left)
+
+    def give(self, parcel_id: UUID, last_day: datetime) -> None:
+        self._command.give(AskForMoreTime(parcel_id, last_day, "recipient_on_the_page"))
 
 
 class NewsForRecipients:

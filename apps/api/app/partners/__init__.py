@@ -28,6 +28,7 @@ from app.partners.buyers import (
     CodesForBuyers,
     LivePhoneChecks,
     MessagesOfRecipients,
+    MoreTimeForBuyers,
     NewsForRecipients,
     ParcelsOfBuyers,
     RefusedParcels,
@@ -144,6 +145,7 @@ def buyer_partners(
         refuses=RefusedParcels,
         tells=NewsForRecipients,
         chooses=lambda uow: MessagesOfRecipients(uow, messages),
+        more_time=lambda uow: MoreTimeForBuyers(uow, PARCEL_PARTNERS),
         tell_staff_of_many_checks=tell_staff_of_many_phone_checks,
     )
 

@@ -148,6 +148,36 @@ class CodesAgain(Protocol):
         """False when the old one still works, or when none was sent yet."""
 
 
+NoMoreTime = Literal[
+    "goes_back",
+    "not_waiting",
+    "refused",
+    "in_doubt",
+    "time_stands_still",
+    "place_is_closing",
+    "no_more_time",
+    "place_is_full",
+]
+
+
+@dataclass(frozen=True)
+class MoreTime:
+    """What asking for more time would do now, or why it does nothing."""
+
+    was_given: bool
+    last_day: datetime | None = None
+    new_last_day: datetime | None = None
+    times_left: int = 0
+    not_possible: NoMoreTime | None = None
+
+
+class GivesMoreTime(Protocol):
+    def of(self, parcel_id: UUID) -> MoreTime: ...
+
+    def give(self, parcel_id: UUID, last_day: datetime) -> None:
+        """`last_day` is the one they saw, so that pressing twice gives it once."""
+
+
 RefusalReason = Literal["NOT_ORDERED", "CHANGED_MIND"]
 
 
