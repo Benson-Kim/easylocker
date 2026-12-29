@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 from typing import Any, TypeVar
 from uuid import UUID, uuid4
 
-from sqlalchemy import ColumnElement, and_, func, or_, select, update
+from sqlalchemy import ColumnElement, and_, any_, func, literal, not_, or_, select, true, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 from sqlalchemy.sql import Delete, Select, Update
@@ -355,6 +355,25 @@ class SqlChain:
         )
         self._session.flush()
 
+    def moved_since(self, parcel_id: UUID, moment: datetime) -> bool:
+        row = CustodyEventRow
+        statement = _handoffs(select(row.id), parcel_id).where(row.created_at > moment).limit(1)
+        return self._session.scalar(_all(statement, row)) is not None
+
+    def last_certain(self, parcel_id: UUID, *, but_the_last: bool) -> datetime | None:
+        row, outcome = CustodyEventRow, DeviceEventOutcomeRow
+        doubtful = or_(
+            outcome.awaiting_confirmation, literal("CLOCK_SUSPECT") == any_(outcome.flags)
+        )
+        certain = func.coalesce(not_(doubtful), true()).label("certain")
+        statement = (
+            _handoffs(select(row.occurred_at, certain), parcel_id)
+            .outerjoin(outcome, outcome.device_event_id == row.device_event_id)
+            .order_by(row.chain_order.desc())
+        )
+        found = self._session.execute(_all(_all(statement, row), outcome)).all()
+        return next((at for at, sure in found[1 if but_the_last else 0 :] if sure), None)
+
     def log_access(self, record: AccessRecord) -> None:
         self._session.add(
             AccessLogRow(
@@ -472,6 +491,13 @@ class SqlExceptions:
         )
 
 
+def _handoffs(statement: Select[Any], parcel_id: UUID) -> Select[Any]:
+    """Without the entries that only settle an event and leave the parcel where it is."""
+    row = CustodyEventRow
+    moved = or_(row.from_kind != row.to_kind, row.from_id != row.to_id)
+    return statement.where(row.parcel_id == parcel_id, moved)
+
+
 class SqlCorrections:
     def __init__(self, session: Session) -> None:
         self._session = session
@@ -504,6 +530,13 @@ class SqlCorrections:
             .execution_options(populate_existing=True)
         ).one_or_none()
         return to_correction(row) if row else None
+
+    def last_made(self, parcel_id: UUID) -> Correction | None:
+        row = CustodyCorrectionRow
+        made = select(row).where(row.parcel_id == parcel_id, row.applied_at.is_not(None))
+        newest = made.order_by(row.applied_at.desc(), row.id).limit(1)
+        found = self._session.scalars(_all(newest, row)).one_or_none()
+        return to_correction(found) if found else None
 
     def save(self, correction: Correction, expected_version: int) -> None:
         update_versioned(

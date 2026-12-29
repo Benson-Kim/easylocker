@@ -22,8 +22,10 @@ from app.features.access_grants.ports import (
     Stored,
 )
 from app.shared.errors import Conflict, NotFound, StaleVersion
+from app.shared.ports import Subject
 from app.shared.request_context import RequestContext
 from app.shared.scope import Scope
+from app.shared.uninvolved import Uninvolved
 
 
 @dataclass(frozen=True)
@@ -53,6 +55,7 @@ class Sending:
         throttle: SendingThrottle,
         rules: GrantRules,
         second_person: SecondPerson,
+        uninvolved: Uninvolved,
     ) -> None:
         self._context = context
         self._policy = policy
@@ -63,6 +66,7 @@ class Sending:
         self._throttle = throttle
         self._rules = rules
         self._second_person = second_person
+        self._uninvolved = uninvolved
 
     def permit_managing(self) -> None:
         self._policy.manage(self._context.actor)
@@ -133,6 +137,7 @@ class Sending:
         stored = self._grants.find(grant_id) if parcel else None
         if parcel is None or stored is None:
             raise NotFound("There is no such code.")
+        self._uninvolved.require(Subject("parcel", parcel.id), self._context.actor.id)
         return stored, parcel
 
     def _send_again(self, stored: Stored, parcel_id: UUID, reason: str) -> Stored:

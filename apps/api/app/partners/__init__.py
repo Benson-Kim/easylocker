@@ -12,12 +12,14 @@ from app.features.access_grants.wiring import (
     grants_for_custody,
 )
 from app.features.capacity.wiring import capacity_commands
-from app.features.custody.wiring import CustodyPartners
+from app.features.custody.wiring import CustodyPartners, objecting
 from app.features.devices.wiring import DeviceRegistry
+from app.features.parcels.ports import Objections
 from app.features.parcels.wiring import ParcelPartners
 from app.features.pay_on_delivery.wiring import CounterPartners, PayeePartners, claiming
 from app.features.settings.queries import SqlSettingValues
 from app.features.settings.wiring import setting_commands
+from app.partners.answering import PeopleWhoAnswer, holders_spoken_for
 from app.partners.booking import BookableQuotes
 from app.partners.custody import ParcelFacts, ParcelsForCustody
 from app.partners.devices import (
@@ -40,6 +42,7 @@ from app.partners.organisations import (
     RegisteredSellers,
     RidersAndPlaces,
 )
+from app.partners.own_parcels import is_own_parcel
 from app.partners.payments import (
     AdministratorsOfSellers,
     AnswerersOfSellers,
@@ -58,6 +61,12 @@ from app.partners.returns import PricedReturns
 from app.partners.seller_rules import LimitsAsSettings, RulesFromSettings, VisitsFromSettings
 from app.partners.watching import LockedCodes, WatchedParcels, WatchedRiders
 from app.shared.settings import CodeSettings
+from app.shared.uow import UnitOfWork
+
+
+def _objections(uow: UnitOfWork) -> Objections:
+    return objecting(uow, CUSTODY_PARTNERS)
+
 
 PARCEL_PARTNERS = ParcelPartners(
     quotes=BookableQuotes,
@@ -78,6 +87,8 @@ PARCEL_PARTNERS = ParcelPartners(
     visit_rules=VisitsFromSettings,
     arrivals=lambda uow: OccupiedPlaces(uow.session, capacity_commands(uow), uow.context.now()),
     outages=OutagesOfPlaces,
+    is_own=is_own_parcel,
+    objections=_objections,
 )
 PAYEE_PARTNERS = PayeePartners(administrators=AdministratorsOfSellers)
 COUNTER_PARTNERS = CounterPartners(sender=asks_what_is_paid, holder=speaks_for)
@@ -105,6 +116,9 @@ def custody_partners(tools: Callable[[], AccessGrantTools]) -> CustodyPartners:
         names=NamesOfHolders,
         watched=WatchedParcels,
         people=WatchedRiders,
+        is_own=is_own_parcel,
+        answering=PeopleWhoAnswer,
+        spoken_for=holders_spoken_for,
     )
 
 

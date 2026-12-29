@@ -7,6 +7,7 @@ from app.features.approvals.ports import Approvals, Standing, ValidFor
 from app.shared.errors import Conflict, Forbidden, NotFound
 from app.shared.ports import AuditRecord, AuditTrail, Subject
 from app.shared.request_context import ActorKind, RequestContext
+from app.shared.uninvolved import Uninvolved
 
 __all__ = ["ApprovalCommands", "ApprovalDecision", "ApprovalKind", "ApprovalsInUse", "AskApproval"]
 
@@ -39,12 +40,14 @@ class ApprovalCommands:
         valid_for: ValidFor,
         audit: AuditTrail,
         policy: ApprovalPolicy,
+        uninvolved: Uninvolved,
     ) -> None:
         self._context = context
         self._approvals = approvals
         self._valid_for = valid_for
         self._audit = audit
         self._policy = policy
+        self._uninvolved = uninvolved
 
     def permit_ask(self, kind: ApprovalKind) -> None:
         self._policy.decide(self._context.actor, kind)
@@ -55,6 +58,7 @@ class ApprovalCommands:
     def ask(self, command: AskApproval) -> Approval:
         self.permit_ask(command.kind)
         now = self._context.now()
+        self._uninvolved.require(command.kind.about(command.subject_id), self._person())
         self._replace_lapsed(command)
         approval = Approval.ask(
             command.kind,
@@ -70,6 +74,7 @@ class ApprovalCommands:
 
     def approve(self, command: ApprovalDecision) -> Approval:
         approval = self._at_version(command)
+        self._uninvolved.require(approval.kind.about(approval.subject_id), self._person())
         approval.approve(self._person(), self._context.now())
         return self._saved(approval, command.version, "approval.approved")
 

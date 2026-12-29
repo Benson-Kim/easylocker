@@ -30,6 +30,7 @@ from app.partners import (
     custody_partners,
     supply_partners,
 )
+from app.partners.own_parcels import is_own_parcel
 from app.shared.clock import Clock, SystemClock
 from app.shared.consumers import Consumers
 from app.shared.engine import build_engine, build_sessions
@@ -42,7 +43,7 @@ from app.shared.limits import RateLimiter
 from app.shared.logs import configure_logging, log_event
 from app.shared.rate_limits import build_rate_limiter
 from app.shared.settings import Settings, get_settings
-from app.shared.standing import StillHold
+from app.shared.standing import IsOwn, StillHold
 from app.shared.uow import Transactions
 
 logger = logging.getLogger(__name__)
@@ -73,6 +74,7 @@ def create_app(
     payees: PayeePartners = PAYEE_PARTNERS,
     authenticate: Authenticate | None = None,
     still_hold: StillHold = staff_hold,
+    is_own: IsOwn = is_own_parcel,
     rate_limiter: RateLimiter | None = None,
 ) -> FastAPI:
     @asynccontextmanager
@@ -101,8 +103,11 @@ def create_app(
             authenticate=authenticate or identity.authenticator(transactions, time),
             still_hold=still_hold,
             names_of=staff_names,
+            is_own=is_own,
         )
-        grant_tools = AccessGrantTools(GrantKeys(active.grant_code_key_ring), still_hold=still_hold)
+        grant_tools = AccessGrantTools(
+            GrantKeys(active.grant_code_key_ring), still_hold=still_hold, is_own=is_own
+        )
         app.state.access_grant_tools = grant_tools
         app.state.parcel_partners = partners or PARCEL_PARTNERS
         app.state.custody_partners = custody or custody_partners(lambda: grant_tools)

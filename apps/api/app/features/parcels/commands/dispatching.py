@@ -10,7 +10,9 @@ from app.features.parcels.domain.parcel import Parcel
 from app.features.parcels.policy import ParcelPolicy
 from app.features.parcels.ports import ParcelRepository, Riders
 from app.shared.errors import Unauthenticated
+from app.shared.ports import Subject
 from app.shared.request_context import RequestContext
+from app.shared.uninvolved import Uninvolved, own_parcel
 
 
 @dataclass(frozen=True)
@@ -31,12 +33,14 @@ class DispatchHandler:
         parcels: ParcelRepository,
         riders: Riders,
         journal: ParcelJournal,
+        uninvolved: Uninvolved,
     ) -> None:
         self._context = context
         self._policy = policy
         self._parcels = parcels
         self._riders = riders
         self._journal = journal
+        self._uninvolved = uninvolved
 
     def permit(self, parcel_id: UUID) -> None:
         if not self._parcels.is_owned(self._policy.dispatch(self._context.actor), parcel_id):
@@ -45,12 +49,17 @@ class DispatchHandler:
     def handle(self, command: GiveToRider) -> Parcel:
         scope = self._policy.dispatch(self._context.actor)
         parcel = load_at_version(self._parcels, scope, command.parcel_id, command.version)
+        self._uninvolved.require(Subject("parcel", command.parcel_id), self._context.actor.id)
         leg = parcel.record.route.next_to_start
         if leg is None:
             raise refusals.no_leg_to_give()
         employers = self._riders.employers_of(command.rider_id)
         if not employers:
             raise refusals.rider_not_found()
+        if command.rider_id == self._context.actor.id:
+            raise own_parcel()
+        if not self._riders.can_fetch_codes(command.rider_id):
+            raise refusals.rider_has_no_phone()
         payee = leg.payee_organisation_id
         carrier = Carrier(payee if payee in employers else employers[0], str(command.rider_id))
         if leg.carrier == carrier:

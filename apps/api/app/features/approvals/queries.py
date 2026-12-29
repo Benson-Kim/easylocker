@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
 from app.features.approvals.domain import ApprovalKind, ApprovalStatus
@@ -106,3 +106,15 @@ def _card(row: ApprovalRow, now: datetime, names: Mapping[UUID, str]) -> Approva
         decided_at=row.decided_at,
         used_at=row.used_at,
     )
+
+
+def people_who_agreed(session: Session, kind: ApprovalKind, subject_id: UUID) -> set[UUID]:
+    """Who asked for the step that was taken, and who approved it."""
+    row = ApprovalRow
+    used = and_(
+        row.kind == kind.value,
+        row.subject_id == subject_id,
+        row.status == ApprovalStatus.USED.value,
+    )
+    found = session.execute(within(select(row.requested_by, row.decided_by), row, used))
+    return {person for people in found for person in people if person is not None}

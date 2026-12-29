@@ -123,6 +123,9 @@ Each row is something the code relies on being true. "Enforced by" names the mec
 | I110 | Staff get a buyer's number only by asking for it, and each time it is written down | `ParcelDetail.contact_withheld`; `/parcels/{id}/recipient-contact` | `test_staff_ask_for_a_number_by_itself` | P16 |
 | I111 | Nobody accepts an invitation that is too old, or a staff role that one of the two behind it may not give any more | `Membership.has_ended`; `MemberCommands._require_agreed` | `test_an_invitation_ends_after_a_week_and_is_easily_given_again`, `test_an_invitation_ends_when_somebody_behind_it_leaves` | P07 |
 | I112 | Whoever took part in something that others have to hear of cannot put it away | `StaffNotice.see` with `took_part` | `test_the_first_colleague_hears_that_they_came_in_alone`, `test_the_others_hear_of_everybody_who_can_agree_from_now_on` | P07 |
+| I117 | Nobody of our staff decides about a parcel that is for them or from a seller they work or worked for, neither alone nor as one of two | `Uninvolved`, asked by each step of staff about one parcel and by `ApprovalCommands`; `is_own_parcel` | `test_the_recipient_neither_writes_nor_agrees_nor_applies`, `test_a_number_somebody_gave_us_to_call_is_theirs_too`, `test_staff_do_nothing_else_with_their_own_parcel`, `test_nobody_names_themselves` | P18 |
+| I118 | What two people agreed to about a holder ends when the parcel changes hands | `Correction.apply`; `Chain.moved_since` | `test_an_agreement_ends_when_the_parcel_changed_hands_and_came_back` | P18 |
+| I119 | Whoever is made answerable by our word hears of it and can object, and only somebody without a part in it decides | `Answering.tell`, `Objecting`, `require_third_person` | `test_a_rider_hears_that_they_answer_for_a_parcel_and_can_object`, `test_the_people_of_a_shop_hear_it_too`, `test_a_seller_reads_who_sent_it_back_and_can_deny_that_they_asked` | P18 |
 
 ## Pilot rules
 
