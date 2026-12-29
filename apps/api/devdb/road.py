@@ -224,11 +224,11 @@ class Road:
         [job] = [job for job in jobs if job.name == name]
         return job.run(self.service.kernel.transactions, self.service.clock)
 
-    def rider(self) -> Phone:
-        return self.rider_with_two_phones(1)[0]
+    def rider(self, name: str = "New Person") -> Phone:
+        return self.rider_with_two_phones(1, name)[0]
 
-    def rider_with_two_phones(self, count: int = 2) -> list[Phone]:
-        person = self.service.join(self.admin, "rider")
+    def rider_with_two_phones(self, count: int = 2, name: str = "New Person") -> list[Phone]:
+        person = self.service.join(self.admin, "rider", name=name)
         user_id = person.session()["person"]["id"]
         holder = HolderRef(kind="RIDER", id=user_id)
         first = self._pair(person, "field_phone", holder)

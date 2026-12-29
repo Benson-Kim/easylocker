@@ -204,7 +204,8 @@ def rider_of(market):
 def given(trip, query):
     """Tries to give a parcel to a rider whose papers are as the test says."""
     files = Files(trip.market, query)
-    _, rider = rider_of(trip.market)
+    rider = trip.road.rider("Otieno James Ouma").holder.id
+    trip.market.service.fresh(trip.market.admin)
     files.throw_away(rider)
     parcel = trip.book()
 
