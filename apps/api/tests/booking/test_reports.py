@@ -373,7 +373,7 @@ def test_the_seller_hears_that_there_is_a_report_and_the_rest_only_with_a_yes(
     assert "wrong or empty" in text
     path = f"/parcels/{parcel}/case"
     seen = trip.seller.get(path)
-    shown = done(seen)
+    shown = done(seen)["case"]
     assert (shown["kind"], shown["seller_may_see"], shown["entries"]) == (
         "wrong_or_empty",
         False,
@@ -384,10 +384,10 @@ def test_the_seller_hears_that_there_is_a_report_and_the_rest_only_with_a_yes(
     assert trip.seller.get(f"{path}/photos/{found['id']}").status_code == 404
     done(owner.send("POST", "/report/seller-may-see", {"may_see": True}))
     done(say(support, case_of(support, parcel), "question", "Was the seal broken?"))
-    assert [entry["body"] for entry in done(trip.seller.get(path))["entries"]] == [WORDS]
+    assert [entry["body"] for entry in done(trip.seller.get(path))["case"]["entries"]] == [WORDS]
     assert done(trip.seller.get(f"{path}/photos/{found['id']}"))["media_type"] == "image/jpeg"
     done(owner.send("POST", "/report/seller-may-see", {"may_see": False}))
-    assert done(trip.seller.get(path))["entries"] == []
+    assert done(trip.seller.get(path))["case"]["entries"] == []
     assert trip.seller.get(f"{path}/photos/{found['id']}").status_code == 404
 
 
@@ -397,7 +397,7 @@ def test_a_seller_who_may_be_the_one_who_asked_for_more_hears_nothing(
     done(report(buyer(parcel), kind="payment_query", trouble="asked_for_more", words=""))
     post.work()
     assert not [one for one in post.taken if "tells us" in one.text]
-    assert refusal(trip.seller.get(f"/parcels/{parcel}/case")) == (404, "no_report")
+    assert done(trip.seller.get(f"/parcels/{parcel}/case"))["case"] is None
 
 
 def test_another_seller_learns_nothing(trip, parcel, buyer) -> None:
