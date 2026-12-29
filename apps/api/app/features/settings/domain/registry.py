@@ -26,7 +26,13 @@ T = TypeVar("T")
 PLATFORM_ONLY = frozenset({ScopeKind.PLATFORM})
 PER_ORGANISATION = frozenset({ScopeKind.PLATFORM, ScopeKind.ORGANISATION})
 DOWN_TO_LOCATION = frozenset(ScopeKind)
-TWO_PEOPLE_DECIDE = ("approvals.", "grants.", "staff.", "locations.interim_activation")
+TWO_PEOPLE_DECIDE = (
+    "approvals.",
+    "grants.",
+    "staff.",
+    "visits.",
+    "locations.interim_activation",
+)
 
 
 @dataclass(frozen=True)
@@ -43,7 +49,8 @@ class SettingKey(Generic[T]):
 
     @property
     def needs_two(self) -> bool:
-        """These say when a second person is needed, or how hard a code is to guess. Whoever could
+        """These say when a second person is needed, how hard a code is to guess,
+        or what a rider is paid for. Whoever could
         change them alone could switch the others off."""
         return self.name.startswith(TWO_PEOPLE_DECIDE)
 

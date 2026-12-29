@@ -9,6 +9,7 @@ from app.features.parcels.domain.facts import (
     AttemptFailure,
     CancelReason,
     DisputeReason,
+    RefusalFinding,
     RefusalReason,
     ReturnReason,
 )
@@ -180,7 +181,11 @@ class RecipientRefusedParcel(ParcelEvent):
 
 @dataclass(frozen=True, kw_only=True)
 class RefusalAnswered(ParcelEvent):
+    """`reason` is DENIED when the recipient says that they did not refuse, NOT_TOLD when nobody
+    could ask them, and TRUE when a person found that they did."""
+
     in_doubt: bool
+    reason: RefusalFinding
 
 
 @dataclass(frozen=True, kw_only=True)

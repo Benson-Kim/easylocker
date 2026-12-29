@@ -449,7 +449,6 @@ class SqlExceptions:
                 stray_event_id=exception.stray_event_id,
                 first_missing=exception.first_missing,
                 last_missing=exception.last_missing,
-                detail=exception.detail,
                 due_at=exception.due_at,
                 person_id=exception.person_id,
                 **_exception_values(exception),
@@ -587,6 +586,7 @@ class SqlCorrections:
 def _exception_values(exception: CustodyException) -> dict[str, Any]:
     return {
         "status": exception.status.value,
+        "detail": exception.detail,
         "reviewer_id": exception.reviewer_id,
         "ruling": exception.ruling.value if exception.ruling else None,
         "resolution": exception.resolution,

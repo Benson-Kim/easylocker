@@ -1,4 +1,3 @@
-from datetime import timedelta
 from uuid import UUID
 
 from app.features.parcels.commands.journal import ParcelJournal
@@ -7,6 +6,7 @@ from app.features.parcels.ports import (
     ParcelRepository,
     PaymentStandings,
     PutBackParcel,
+    RefusalAnswers,
     RefusedParcel,
     ReturnLegs,
     ReturnNotPricedError,
@@ -19,7 +19,8 @@ ANY_ATTEMPTS = 1
 
 
 class SendingRefusedBack:
-    """A refused parcel goes home without anybody asking for it."""
+    """A refused parcel goes home without anybody asking for it, once its recipient was told and had
+    the time to object. When they could not be told, silence is no answer."""
 
     def __init__(
         self,
@@ -27,12 +28,14 @@ class SendingRefusedBack:
         parcels: ParcelRepository,
         payments: PaymentStandings,
         return_legs: ReturnLegs,
+        answers: RefusalAnswers,
         journal: ParcelJournal,
     ) -> None:
         self._context = context
         self._parcels = parcels
         self._payments = payments
         self._return_legs = return_legs
+        self._answers = answers
         self._journal = journal
 
     def send_back(self, parcel_id: UUID) -> bool:
@@ -45,7 +48,13 @@ class SendingRefusedBack:
         refusal = parcel.record.door_refusal
         if refusal is None or refusal.reason is None or refusal.in_doubt:
             return False
-        if self._payments.waits_for_answer(parcel_id):
+        answer = self._answers.of(parcel_id, refusal.refused_at)
+        if answer == "NOT_TOLD":
+            parcel.doubt_refusal("NOT_TOLD", self._context.now())
+            self._parcels.save(parcel)
+            self._journal.record("parcel.refusal_answered", parcel)
+            self._answers.ask_a_person(parcel_id)
+        if answer != "AGREED" or self._payments.waits_for_answer(parcel_id):
             return False
         try:
             leg = self._return_legs.plan(parcel.record)
@@ -57,9 +66,7 @@ class SendingRefusedBack:
         return True
 
 
-def refused_notice(
-    parcels: ParcelRepository, parcel_id: UUID, stays: timedelta
-) -> RefusedParcel | None:
+def refused_notice(parcels: ParcelRepository, parcel_id: UUID) -> RefusedParcel | None:
     """None once the recipient took it after all, or agreed to another place."""
     parcel = parcels.get_for_custody(parcel_id)
     refusal = parcel.record.door_refusal if parcel else None
@@ -73,8 +80,6 @@ def refused_notice(
         Secret(record.recipient.phone.e164),
         refusal.reason,
         in_doubt=refusal.in_doubt,
-        until=refusal.refused_at + stays,
-        at_a_door=record.destination.kind == "DOOR",
     )
 
 

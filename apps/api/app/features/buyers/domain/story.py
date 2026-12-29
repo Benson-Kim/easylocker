@@ -16,6 +16,9 @@ StepKind = Literal[
     "WITH_RIDER",
     "TRIED",
     "REFUSED",
+    "REFUSAL_DENIED",
+    "REFUSAL_TRUE",
+    "WANTED_AFTER_ALL",
     "HANDED_OVER",
     "REPORTED",
     "TIME_ENDED",
@@ -30,7 +33,6 @@ StepKind = Literal[
 MissedReason = Literal[
     "NOT_ANSWERING",
     "NOT_FOUND",
-    "REFUSED",
     "UNSAFE",
     "CLOSED",
     "PAYMENT_NOT_ANSWERED",
@@ -47,6 +49,7 @@ _STEPS: dict[str, StepKind] = {
     "ParcelOutForDelivery": "WITH_RIDER",
     "DeliveryAttemptFailed": "TRIED",
     "RecipientRefusedParcel": "REFUSED",
+    "RedeliveryAccepted": "WANTED_AFTER_ALL",
     "ParcelDelivered": "HANDED_OVER",
     "ParcelDisputed": "REPORTED",
     "ParcelExpired": "TIME_ENDED",
@@ -60,6 +63,10 @@ _STEPS: dict[str, StepKind] = {
     "ParcelDisposed": "DISPOSED",
 }
 """Whatever is not here concerns only those who carry the parcel."""
+
+
+_FINDINGS: dict[str | None, StepKind] = {"DENIED": "REFUSAL_DENIED", "TRUE": "REFUSAL_TRUE"}
+"""What came of a refusal. That we could not reach them is for support."""
 
 
 @dataclass(frozen=True)
@@ -92,13 +99,29 @@ class Missed:
     reason: MissedReason
 
 
+ENDS_A_VISIT = (
+    "ParcelOutForDelivery",
+    "ParcelRedirected",
+    "RecipientRefusedParcel",
+    "RedeliveryAccepted",
+)
+
+
 def steps_of(news: Sequence[Happening]) -> list[Step]:
     """Newest first, as they came. Only a parcel that leaves a hub has left for somewhere."""
     return [
-        Step(_STEPS[item.type], item.at, item.spot, item.is_confirmed)
+        Step(kind, item.at, item.spot, item.is_confirmed)
         for item in news
-        if item.type in _STEPS and (item.type != "ParcelInTransit" or item.from_status == "AT_HUB")
+        if (kind := _kind_of(item)) is not None
     ]
+
+
+def _kind_of(item: Happening) -> StepKind | None:
+    if item.type == "RefusalAnswered":
+        return _FINDINGS.get(item.reason)
+    if item.type == "ParcelInTransit" and item.from_status != "AT_HUB":
+        return None
+    return _STEPS.get(item.type)
 
 
 def missed_visit(status: ParcelState, news: Sequence[Happening]) -> Missed | None:
@@ -106,7 +129,7 @@ def missed_visit(status: ParcelState, news: Sequence[Happening]) -> Missed | Non
     if status not in ("IN_TRANSIT", "AT_HUB"):
         return None
     for item in news:
-        if item.type in ("ParcelOutForDelivery", "ParcelRedirected", "RecipientRefusedParcel"):
+        if item.type in ENDS_A_VISIT:
             return None
         if item.type == "DeliveryAttemptFailed" and item.reason in get_args(MissedReason):
             return Missed(item.at, item.reason)  # type: ignore[arg-type]

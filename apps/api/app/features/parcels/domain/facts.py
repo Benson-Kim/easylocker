@@ -25,6 +25,7 @@ PayOnDeliveryStatus = Literal["EXPECTED", "CLAIMED_PAID", "CONFIRMED", "DISPUTED
 RefusalReason = Literal["NOT_ORDERED", "DAMAGED", "CHANGED_MIND", "NOT_SAID"]
 """Why a recipient does not take a parcel that they were shown. NOT_SAID as well when an earlier app
 could not say it."""
+RefusalFinding = Literal["DENIED", "NOT_TOLD", "TRUE"]
 AttemptFailure = Literal[
     "NOT_FOUND",
     "NOT_ANSWERING",

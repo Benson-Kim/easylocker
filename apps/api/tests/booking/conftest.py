@@ -12,6 +12,7 @@ from devdb.custody import DeviceWorld
 from devdb.identity import Person, Service, done
 from devdb.partners import custody_stand_ins
 from devdb.places import EVERY_DAY, SIZE, new_location, rule, terms_of
+from devdb.post import Post
 from devdb.road import Road
 from fastapi.testclient import TestClient
 from sqlalchemy import text
@@ -546,3 +547,12 @@ def buyer(browser, query):
         return opened
 
     return new
+
+
+@pytest.fixture
+def post(trip) -> Post:
+    """The road's own worker sends real messages as well."""
+    post = Post(trip.market.service, trip.road.inbox)
+    trip.road._consumers = post.consumers
+    trip.market.set("messages.support_phone", "0712 000 999")
+    return post

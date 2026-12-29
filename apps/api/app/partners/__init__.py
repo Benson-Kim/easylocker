@@ -70,6 +70,7 @@ from app.partners.places import (
     OccupiedPlaces,
     OutagesOfPlaces,
 )
+from app.partners.refusals import AnswersOfRecipients, DenialsOfBuyers
 from app.partners.returns import PricedReturns
 from app.partners.seller_rules import LimitsAsSettings, RulesFromSettings, VisitsFromSettings
 from app.partners.visits import DoorsOfParcels, KeptVisits, TriesOfParcels
@@ -96,6 +97,7 @@ PARCEL_PARTNERS = ParcelPartners(
     visit_rules=VisitsFromSettings,
     arrivals=lambda uow: OccupiedPlaces(uow.session, capacity_commands(uow), uow.context.now()),
     outages=OutagesOfPlaces,
+    refusals=AnswersOfRecipients,
 )
 PAYEE_PARTNERS = PayeePartners(administrators=AdministratorsOfSellers)
 COUNTER_PARTNERS = CounterPartners(sender=asks_what_is_paid, holder=speaks_for)
@@ -148,7 +150,12 @@ def counter_peers(custody: CustodyPartners) -> CounterPeers:
 
 
 def buyer_partners(tools: Callable[[], AccessGrantTools]) -> BuyerPartners:
-    return BuyerPartners(seen=ParcelsOfBuyers, codes=lambda uow: CodesForBuyers(uow, tools()))
+    custody = custody_partners(tools)
+    return BuyerPartners(
+        seen=ParcelsOfBuyers,
+        codes=lambda uow: CodesForBuyers(uow, tools()),
+        denials=lambda uow: DenialsOfBuyers(uow, custody),
+    )
 
 
 def supply_partners(registry: DeviceRegistry, signing_secret: bytes) -> SupplyPartners:

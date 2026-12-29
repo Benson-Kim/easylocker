@@ -94,6 +94,8 @@ class SeenParcel:
     expected_on: date | None
     is_late: bool
     refusal_reason: str | None
+    refusal_in_doubt: bool
+    object_until: datetime | None
     news: Sequence[Happening]
     has_earlier_news: bool
 
@@ -114,6 +116,11 @@ class WhatBuyersSee(Protocol):
 
 class CodesAgain(Protocol):
     def send_again(self, parcel_id: UUID, count: Callable[[], None]) -> None: ...
+
+
+class Denials(Protocol):
+    def deny(self, parcel_id: UUID) -> None:
+        """They never refused it, so a person looks. Raises Conflict when nobody said they did."""
 
 
 @dataclass

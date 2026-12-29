@@ -89,6 +89,7 @@ CAN_WAIT = frozenset(
         Kind.PLACE_OUT,
         Kind.PLACE_BACK,
         Kind.SEALED,
+        Kind.REFUSED,
         Kind.REFUSED_BY_BUYER,
         Kind.TERMS_WILL_CHANGE,
     }

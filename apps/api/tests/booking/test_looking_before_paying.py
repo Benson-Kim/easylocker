@@ -50,10 +50,12 @@ def seen(trip, parcel):
     return done(trip.seller.get(f"/parcels/{parcel}"))
 
 
-def test_what_was_not_ordered_goes_back_by_itself(trip, told) -> None:
+def test_what_was_not_ordered_goes_back_by_itself(trip, post) -> None:
     parcel = trip.at_point(trip.book())
 
     assert refuse(trip.shop, parcel) == APPLIED
+    post.work()
+    post.arrive()
 
     shown = seen(trip, parcel)
     assert (shown["status"], shown["refusal_reason"]) == ("EXPIRED", "NOT_ORDERED")
@@ -120,11 +122,13 @@ def test_a_refusal_after_the_delivery_counts_for_nothing(trip) -> None:
     assert trip.road.status(parcel) == "DELIVERED"
 
 
-def test_nothing_goes_back_while_the_seller_has_not_said_if_the_money_came(trip) -> None:
+def test_nothing_goes_back_while_the_seller_has_not_said_if_the_money_came(trip, post) -> None:
     trip.take_pay_on_delivery()
     parcel = trip.at_point(trip.book(pay_on_delivery="500"))
     trip.paid_by_word(parcel, trip.shop)
     refuse(trip.shop, parcel)
+    post.work()
+    post.arrive()
     trip.clock.advance(timedelta(minutes=60))
     assert send_back(trip) == 0
 

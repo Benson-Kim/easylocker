@@ -2751,7 +2751,6 @@ export interface MissedView {
   reason:
     | "NOT_ANSWERING"
     | "NOT_FOUND"
-    | "REFUSED"
     | "UNSAFE"
     | "CLOSED"
     | "PAYMENT_NOT_ANSWERED"
@@ -2824,8 +2823,18 @@ export interface MyParcelView {
   money: MoneyView | null;
   /** Number */
   number: string;
+  /**
+   * Object Until
+   * What the SMS about the refusal said. It goes back after that, unless they say on `/my-parcel/not-refused` or by phone that they did not refuse. Empty while nobody was told, and in doubt.
+   */
+  object_until: string | null;
   /** Where it is collected. */
   place: WaitingPlaceView | null;
+  /**
+   * Refusal In Doubt
+   * A person finds out first whether it is true. Until then it goes nowhere.
+   */
+  refusal_in_doubt: boolean;
   /**
    * Refused At
    * Whoever holds it wrote that the recipient does not want it. Their code still works.
@@ -6253,6 +6262,9 @@ export interface StepView {
     | "WITH_RIDER"
     | "TRIED"
     | "REFUSED"
+    | "REFUSAL_DENIED"
+    | "REFUSAL_TRUE"
+    | "WANTED_AFTER_ALL"
     | "HANDED_OVER"
     | "REPORTED"
     | "TIME_ENDED"
@@ -9339,6 +9351,30 @@ export namespace MyParcel {
       "idempotency-key": string;
     };
     export type ResponseBody = EnteredView;
+  }
+
+  /**
+   * @description The parcel goes nowhere until a person has spoken to them. Saying it twice changes nothing. 409 `not_refused` when nobody wrote a refusal down.
+   * @tags my-parcel
+   * @name SayThatIDidNotRefuseMyParcelNotRefusedPost
+   * @summary Say That I Did Not Refuse
+   * @request POST:/my-parcel/not-refused
+   * @secure
+   */
+  export namespace SayThatIDidNotRefuseMyParcelNotRefusedPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = DoneView;
   }
 
   /**

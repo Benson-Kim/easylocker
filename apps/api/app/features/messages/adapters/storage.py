@@ -33,7 +33,7 @@ from app.shared.tenancy import SCOPED, within
 from app.shared.versioning import update_versioned
 
 DAYS = frozenset({"day"})
-MOMENTS = frozenset({"until", "said_at"})
+MOMENTS = frozenset({"until", "said_at", "call_by", "page_by", "object_until"})
 JUDGED_AT_ONCE = 20
 JUDGED_SINCE = timedelta(hours=1)
 FORGOTTEN_AT_ONCE = 1000

@@ -299,7 +299,7 @@ class ParcelInHand:
         if self._parcel.record.door_refusal is None:
             raise MovementRefusedError("NotRefused")
         if self._parcel.record.route.open_return_leg is None:
-            self._answer_refusal(self._parcel.doubt_refusal, case_id)
+            self._answer_refusal(partial(self._parcel.doubt_refusal, "DENIED"), case_id)
 
     def refusal_stands(self, case_id: UUID) -> None:
         """Nothing is left to do when it is on its way back, or was delivered after all."""

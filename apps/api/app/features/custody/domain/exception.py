@@ -144,6 +144,12 @@ class CustodyException:
             self.status is ExceptionStatus.OPEN and self.due_at is not None and self.due_at <= now
         )
 
+    def is_about(self, detail: str, now: datetime) -> None:
+        """More was heard since it was opened."""
+        self._require_unresolved()
+        self.detail = detail
+        self._saved(now)
+
     def settle_itself(self, now: datetime) -> None:
         """What was missing has come, or what stood still has moved, so nobody has to decide."""
         self._require_unresolved()

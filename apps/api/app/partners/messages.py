@@ -54,6 +54,7 @@ from app.features.parcels.queries import (
     parcels_on_their_way,
     parcels_to_tell_about,
     phones_corrected_at,
+    refusal_of,
     waits_that_end,
 )
 from app.features.parcels.wiring import hold_parcel
@@ -66,6 +67,7 @@ from app.features.pay_on_delivery.ports import (
 )
 from app.features.pay_on_delivery.queries import payments_of
 from app.features.settings.queries import PICKUP_MINIMUM_NOTICE_HOURS, SqlSettingValues
+from app.partners.refusals import time_to_object
 from app.shared.access import Permission
 from app.shared.consumers import PermanentFailure, Work
 from app.shared.errors import Unavailable
@@ -196,6 +198,8 @@ class WhatIsTrue:
             return self._late(message)
         if kind is Kind.GOING_BACK:
             return {} if parcel.goes_back and not parcel.was_refused else None
+        if kind in {Kind.REFUSED, Kind.REFUSED_BY_BUYER}:
+            return self._refused(message, parcel.id)
         if kind is Kind.CODE_LOCKED:
             return {} if locked_since(self._session, parcel.id) else None
         if kind in {Kind.PAYMENT_ASKED, Kind.PAYMENT_REMINDER, Kind.PAYMENT_WAITS}:
@@ -207,6 +211,25 @@ class WhatIsTrue:
         if kind in {Kind.PLACE_OUT, Kind.PLACE_BACK}:
             return self._place(parcel) if parcel.is_there else None
         return {}
+
+    def _refused(self, message: Any, parcel_id: UUID) -> dict[str, Any] | None:
+        """The time to object is counted from now, because the message may have waited."""
+        refusal = refusal_of(self._session, parcel_id)
+        if refusal is None:
+            return None
+        waits = refusal.in_doubt and not refusal.goes_back
+        if message.kind is Kind.REFUSED_BY_BUYER:
+            return {"doubt": "yes" if waits else None}
+        by = "call" if contact_now(self._session, self._now).phone else "page"
+        said: dict[str, Any] = dict.fromkeys(
+            ("call", "call_by", "call_now", "page", "page_by", "page_now", "object_until")
+        )
+        if refusal.goes_back:
+            return {**said, f"{by}_now": "yes"}
+        if waits:
+            return {**said, by: "yes"}
+        until = time_to_object(self._session, self._now, self._now)
+        return {**said, f"{by}_by": until, "object_until": until}
 
     def _phone_check(self, check_id: UUID) -> dict[str, Any] | None:
         """The minutes that are left, because the message may have waited."""

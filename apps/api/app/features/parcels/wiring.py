@@ -57,6 +57,7 @@ from app.features.parcels.ports import (
     PutBackParcel,
     Quotes,
     RecipientStandings,
+    RefusalAnswers,
     RefusedParcel,
     ReturnLegs,
     Riders,
@@ -112,6 +113,7 @@ class ParcelPartners:
     visit_rules: Callable[[Session, datetime], VisitRulesInForce]
     arrivals: Callable[[UnitOfWork], Arrivals]
     outages: Callable[[Session], Outages]
+    refusals: Callable[[UnitOfWork], RefusalAnswers]
 
 
 def _tracking_numbers() -> TrackingNumbers:
@@ -196,9 +198,7 @@ def place_outages(uow: UnitOfWork, partners: ParcelPartners) -> PlaceOutages:
 
 
 def refused_parcel(uow: UnitOfWork, parcel_id: UUID) -> RefusedParcel | None:
-    values = SqlSettingValues(uow.session)
-    stays = values.value(DELIVERY_REFUSED_GOES_BACK_MINUTES, uow.context.now())
-    return refused_notice(parcels(uow), parcel_id, timedelta(minutes=stays))
+    return refused_notice(parcels(uow), parcel_id)
 
 
 def put_back_parcel(uow: UnitOfWork, parcel_id: UUID) -> PutBackParcel | None:
@@ -395,6 +395,7 @@ def parcel_jobs(partners: ParcelPartners) -> list[Job]:
                     parcels(uow),
                     partners.payment_standings(uow.session),
                     partners.return_legs(uow.session, uow.context.now()),
+                    partners.refusals(uow),
                     journal(uow),
                 ).send_back(parcel_id)
         return sent

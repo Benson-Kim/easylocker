@@ -23,8 +23,8 @@ from app.features.custody.commands.correcting import Correcting
 from app.features.custody.commands.intake import Placed, ReceiveBatch
 from app.features.custody.commands.movements import Movements
 from app.features.custody.commands.reviewers import ReviewersWhoLeft
-from app.features.custody.commands.support import SupportCommands
-from app.features.custody.domain.exception import ExceptionKind
+from app.features.custody.commands.support import RefusalDenials, SupportCommands
+from app.features.custody.domain.exception import CustodyException, ExceptionKind
 from app.features.custody.domain.log import Entry
 from app.features.custody.policy import CustodyPolicy
 from app.features.custody.ports import (
@@ -184,7 +184,7 @@ def support_commands(uow: UnitOfWork, partners: CustodyPartners) -> SupportComma
         partners.two_people(uow),
         uow.audit,
         CustodyPolicy(),
-        alerts(uow, partners),
+        refusal_denials(uow, partners),
     )
 
 
@@ -221,6 +221,23 @@ def alerts(uow: UnitOfWork, partners: CustodyPartners) -> Alerts:
         partners.watched(session, uow.context.now()),
         partners.people(uow),
         _rules(uow),
+    )
+
+
+def ask_about_a_refusal(uow: UnitOfWork, parcel_id: UUID) -> None:
+    """The recipient could not be told of it. The caller holds the parcel."""
+    now, kind = uow.context.now(), ExceptionKind.REFUSAL_IN_DOUBT
+    exceptions = SqlExceptions(uow.session)
+    if exceptions.open_about_parcel(parcel_id, kind) is None:
+        due_at = now + _rules(uow).at(now).decide_within
+        exceptions.add(
+            CustodyException.open(kind, now, parcel_id=parcel_id, detail="NOT_TOLD", due_at=due_at)
+        )
+
+
+def refusal_denials(uow: UnitOfWork, partners: CustodyPartners) -> RefusalDenials:
+    return RefusalDenials(
+        partners.parcels(uow), SqlOutcomes(uow.session), alerts(uow, partners), uow.audit
     )
 
 

@@ -1,18 +1,16 @@
 """A buyer does not want the parcel. It is the same whether a rider or a shop writes it down: no
 try is lost, the parcel goes back, and the buyer is told. Nobody can use it to get rid of one."""
 
+import re
 from datetime import timedelta
 from uuid import uuid4
 
 import pytest
 from devdb.identity import done, refusal
 
-from app.features.parcels.consumers import recipient_consumers
 from app.features.parcels.wiring import parcel_jobs
 from app.partners import PARCEL_PARTNERS
-from app.shared.consumers import Consumers, Lane
 from device_sim.payloads import Position
-from worker.delivery import LaneWorker
 
 APPLIED = ("APPLIED", None)
 MINUTE = 60_000
@@ -22,14 +20,13 @@ KIND = "refusal_in_doubt"
 
 
 @pytest.fixture
-def door(trip, database):
-    return Door(trip, database)
+def door(trip, database, post):
+    return Door(trip, database, post)
 
 
 class Door:
-    def __init__(self, trip, database) -> None:
-        self.trip, self.database, self.rider = trip, database, trip.rider
-        self.told = []
+    def __init__(self, trip, database, post) -> None:
+        self.trip, self.database, self.post, self.rider = trip, database, post, trip.rider
 
     def parcel(self, *, on_the_map=True, **changes) -> str:
         parcel = self.trip.at_hub(self.trip.book_to_door(**changes))
@@ -62,9 +59,15 @@ class Door:
         fields = {"parcel_id": parcel, "reason": reason, "visit": self.visit(**visit)}
         self.rider.device.record_unchecked("RECIPIENT_REFUSED", fields)
 
-    def refuse(self, parcel, reason="NOT_ORDERED", **visit) -> None:
+    def refuse(self, parcel, reason="NOT_ORDERED", *, told=True, **visit) -> None:
         self.write(parcel, reason, **visit)
         assert self.rider.sync()[-1] == APPLIED
+        if told:
+            self.tell()
+
+    def tell(self) -> None:
+        self.post.work()
+        self.post.arrive()
 
     def seen(self, parcel):
         return done(self.trip.seller.get(f"/parcels/{parcel}"))
@@ -93,17 +96,11 @@ class Door:
         path = f"/parcels/{parcel}/refusal-denied"
         return (person or self.trip.support()).send("POST", path, None)
 
-    def messages(self):
-        def heard(notice, **_):
-            self.told.append(notice)
+    def buyer_read(self) -> list[str]:
+        return [text for text in self.post.to("5678") if "refused parcel" in text]
 
-        sender = type("Told", (), {"refused": staticmethod(heard)})()
-        consumers = Consumers(recipient_consumers(PARCEL_PARTNERS, lambda uow: sender))
-        transactions = self.trip.market.service.kernel.transactions
-        worker = LaneWorker(transactions, consumers, self.trip.clock, lane=Lane.MESSAGE)
-        while worker.deliver_next():
-            pass
-        return self.told
+    def seller_read(self) -> list[str]:
+        return [text for text in self.post.to(self.trip.seller.phone[-9:]) if "buyer" in text]
 
 
 def test_a_refusal_at_the_door_costs_no_try_is_paid_and_starts_the_way_back(door) -> None:
@@ -130,6 +127,7 @@ def test_the_older_form_is_the_same_refusal(door, earlier) -> None:
         fields["visit"] = visit
     door.rider.device.record_unchecked("ATTEMPT_FAILED", fields)
     assert door.rider.sync() == [APPLIED]
+    door.tell()
 
     shown = door.seen(parcel)
     assert (shown["refusal_reason"], shown["failed_attempts"]) == ("NOT_SAID", 0)
@@ -181,19 +179,42 @@ def test_a_second_record_does_not_talk_the_doubt_away_and_tells_nobody_twice(doo
 
     assert len(door.task(parcel)) == 1
     assert door.send_back() == 0
-    assert len(door.messages()) == 1
+    assert len(door.buyer_read()) == 1
 
 
 def test_the_buyer_hears_of_it_and_how_to_object(door) -> None:
     door.refuse(door.parcel())
-    [notice] = door.messages()
-    assert (notice.reason, notice.in_doubt) == ("NOT_ORDERED", False)
+    [text] = door.buyer_read()
+    assert re.search(
+        r"You did not\? Call 0712000999 by \w+ \d+ \w+ \d\d:\d\d, or it goes back", text
+    )
+    [told] = door.seller_read()
+    assert "It comes back to you, unless they object." in told
 
 
-def test_a_seller_is_not_promised_a_parcel_that_is_still_in_doubt(door) -> None:
+def test_nobody_is_told_that_it_goes_back_while_that_is_in_doubt(door) -> None:
     door.refuse(door.parcel(), at=AWAY)
-    [notice] = door.messages()
-    assert notice.in_doubt is True
+    [text], [told] = door.buyer_read(), door.seller_read()
+    assert "It stays until we know." in text
+    assert "goes back" not in text
+    assert "comes back" not in told
+    assert "ask them first" in told
+
+
+def test_a_message_to_the_wrong_number_told_the_buyer_nothing(door) -> None:
+    parcel = door.parcel()
+    door.refuse(parcel)
+    door.trip.clock.advance(timedelta(minutes=10))
+    door.post.correct_phone(parcel, "0722000111")
+
+    assert door.send_back(24 * 60) == 0
+    assert [item["detail"] for item in door.task(parcel)] == ["NOT_TOLD"]
+
+
+def test_a_buyer_who_gave_no_reason_and_their_seller_are_both_told(door) -> None:
+    door.refuse(door.parcel(), "NOT_SAID")
+    assert (len(door.buyer_read()), len(door.seller_read())) == (1, 1)
+    assert "they gave no reason" in door.seller_read()[0]
 
 
 def test_a_refusal_the_buyer_denies_waits_for_a_person_who_lets_it_go_out_again(door) -> None:
@@ -216,6 +237,13 @@ def test_a_person_can_find_that_the_refusal_stands(door) -> None:
     assert door.send_back() == 0
     done(door.decide(parcel, "sent_back"))
     assert door.send_back(0) == 1
+
+
+def test_a_task_that_was_open_already_says_that_the_buyer_denies_it(door) -> None:
+    parcel = door.parcel()
+    door.refuse(parcel, at=AWAY)
+    done(door.deny(parcel))
+    assert [item["detail"] for item in door.task(parcel)] == ["DENIED"]
 
 
 def test_denying_twice_is_one_task_and_only_staff_do_it(door) -> None:
@@ -253,6 +281,7 @@ def test_a_phone_that_syncs_after_the_hub_took_it_back_still_says_that_it_was_re
     trip.hub_desk.take(parcel, door.rider.holder)
     trip.hub_desk.sync()
     assert door.rider.sync() == [APPLIED]
+    door.tell()
 
     shown = door.seen(parcel)
     assert (shown["status"], shown["refusal_reason"]) == ("AT_HUB", "NOT_ORDERED")

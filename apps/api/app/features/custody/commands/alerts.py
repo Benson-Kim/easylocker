@@ -134,8 +134,9 @@ class Alerts:
             self._exceptions.add(found)
         return found.id
 
-    def refusal_denied(self, parcel_id: UUID) -> UUID:
-        """One task for each parcel. The caller holds the parcel."""
+    def refusal_denied(self, parcel_id: UUID) -> tuple[UUID, bool]:
+        """The task about it, and whether this is news. One that was open for another reason says
+        now that they deny it. The caller holds the parcel."""
         kind, now = ExceptionKind.REFUSAL_IN_DOUBT, self._context.now()
         found = self._exceptions.open_about_parcel(parcel_id, kind)
         if found is None:
@@ -144,7 +145,13 @@ class Alerts:
                 kind, now, parcel_id=parcel_id, detail=DENIED, due_at=due_at
             )
             self._exceptions.add(found)
-        return found.id
+            return found.id, True
+        if found.detail == DENIED:
+            return found.id, False
+        before = found.version
+        found.is_about(DENIED, now)
+        self._exceptions.save(found, before)
+        return found.id, True
 
     def found_at_shop(self, parcel_id: UUID) -> None:
         found = self._exceptions.open_about_parcel(parcel_id, ExceptionKind.NOT_FOUND_AT_SHOP)

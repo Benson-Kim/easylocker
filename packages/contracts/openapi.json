@@ -5648,7 +5648,6 @@
             "enum": [
               "NOT_ANSWERING",
               "NOT_FOUND",
-              "REFUSED",
               "UNSAFE",
               "CLOSED",
               "PAYMENT_NOT_ANSWERED",
@@ -5853,6 +5852,19 @@
             "title": "Number",
             "type": "string"
           },
+          "object_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the SMS about the refusal said. It goes back after that, unless they say on `/my-parcel/not-refused` or by phone that they did not refuse. Empty while nobody was told, and in doubt.",
+            "title": "Object Until"
+          },
           "place": {
             "anyOf": [
               {
@@ -5863,6 +5875,11 @@
               }
             ],
             "description": "Where it is collected."
+          },
+          "refusal_in_doubt": {
+            "description": "A person finds out first whether it is true. Until then it goes nowhere.",
+            "title": "Refusal In Doubt",
+            "type": "boolean"
           },
           "refused_at": {
             "anyOf": [
@@ -5955,6 +5972,8 @@
           "accepted_at",
           "missed",
           "refused_at",
+          "refusal_in_doubt",
+          "object_until",
           "steps",
           "has_earlier_steps"
         ],
@@ -14059,6 +14078,9 @@
               "WITH_RIDER",
               "TRIED",
               "REFUSED",
+              "REFUSAL_DENIED",
+              "REFUSAL_TRUE",
+              "WANTED_AFTER_ALL",
               "HANDED_OVER",
               "REPORTED",
               "TIME_ENDED",
@@ -23488,6 +23510,77 @@
           }
         ],
         "summary": "Open A Link",
+        "tags": [
+          "my-parcel"
+        ]
+      }
+    },
+    "/my-parcel/not-refused": {
+      "post": {
+        "description": "The parcel goes nowhere until a person has spoken to them. Saying it twice changes nothing.\n409 `not_refused` when nobody wrote a refusal down.",
+        "operationId": "say_that_i_did_not_refuse_my_parcel_not_refused_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoneView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "ParcelVisit": []
+          }
+        ],
+        "summary": "Say That I Did Not Refuse",
         "tags": [
           "my-parcel"
         ]

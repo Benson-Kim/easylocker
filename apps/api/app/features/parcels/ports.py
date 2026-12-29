@@ -291,8 +291,6 @@ class RefusedParcel:
     recipient_phone: Secret = field(repr=False)
     reason: RefusalReason
     in_doubt: bool
-    until: datetime
-    at_a_door: bool
 
 
 @dataclass(frozen=True)
@@ -310,6 +308,18 @@ class PutBackParcel:
     parcel_id: UUID
     tracking_number: str
     phone: Secret = field(repr=False)
+
+
+RefusalAnswer = Literal["AGREED", "NOT_YET", "NOT_TOLD"]
+
+
+class RefusalAnswers(Protocol):
+    def of(self, parcel_id: UUID, refused_at: datetime) -> RefusalAnswer:
+        """Whether the recipient let the time to object pass. It runs while somebody answers our
+        phone, from when they were told. NOT_TOLD: the message did not reach them."""
+
+    def ask_a_person(self, parcel_id: UUID) -> None:
+        """Support finds out whether it is true. One task for each parcel."""
 
 
 class RecipientNotices(Protocol):

@@ -16,7 +16,7 @@ from app.features.buyers.commands.entering import Doorkeeper, Entering, OpenVisi
 from app.features.buyers.commands.following import Following
 from app.features.buyers.commands.throttle import CodeThrottle, WayInThrottle
 from app.features.buyers.policy import BuyerPolicy
-from app.features.buyers.ports import CodesAgain, WhatBuyersSee
+from app.features.buyers.ports import CodesAgain, Denials, WhatBuyersSee
 from app.features.buyers.queries import BuyerQueries
 from app.features.identity.wiring import tell_staff_of_a_search
 from app.shared.clock import Clock
@@ -36,6 +36,7 @@ class BuyerPartners:
 
     seen: Callable[[Session, datetime], WhatBuyersSee]
     codes: Callable[[UnitOfWork], CodesAgain]
+    denials: Callable[[UnitOfWork], Denials]
 
 
 def find_visit(session: Session, context: RequestContext, token: Secret | None) -> OpenVisit | None:
@@ -67,6 +68,7 @@ def following(uow: UnitOfWork, partners: BuyerPartners) -> Following:
         SqlWhatTheySaid(session, now),
         partners.seen(session, now),
         partners.codes(uow),
+        partners.denials(uow),
         uow.audit,
     )
 

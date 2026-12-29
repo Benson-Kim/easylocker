@@ -44,6 +44,7 @@ from app.features.parcels.domain.facts import (
     PaymentFacts,
     RecipientConsent,
     RedirectOffer,
+    RefusalFinding,
     RefusalReason,
     ReportedProblem,
     Resumption,
@@ -462,15 +463,16 @@ class Parcel:
             partial(events.RecipientRefusedParcel, reason=reason),
         )
 
-    def doubt_refusal(self, now: datetime) -> None:
-        """The recipient says that they never refused it. It goes nowhere until a person knows."""
-        self._answer_refusal(now, in_doubt=True)
+    def doubt_refusal(self, why: Literal["DENIED", "NOT_TOLD"], now: datetime) -> None:
+        """The recipient says that they never refused it, or was never told. It goes nowhere until
+        a person knows."""
+        self._answer_refusal(why, now)
 
     def uphold_refusal(self, now: datetime) -> None:
         """A person found out that it is true, so it goes back."""
-        self._answer_refusal(now, in_doubt=False)
+        self._answer_refusal("TRUE", now)
 
-    def _answer_refusal(self, now: datetime, *, in_doubt: bool) -> None:
+    def _answer_refusal(self, finding: RefusalFinding, now: datetime) -> None:
         self._require("answer_refusal", now)
         refusal = self._record.door_refusal
         if refusal is None:
@@ -479,8 +481,8 @@ class Parcel:
             raise GuardRefusedError("the parcel is already going back to the seller")
         self._commit(
             now,
-            replace(self._record, door_refusal=replace(refusal, in_doubt=in_doubt)),
-            partial(events.RefusalAnswered, in_doubt=in_doubt),
+            replace(self._record, door_refusal=replace(refusal, in_doubt=finding != "TRUE")),
+            partial(events.RefusalAnswered, in_doubt=finding != "TRUE", reason=finding),
         )
 
     def accept_redelivery(self, consent: RecipientConsent, now: datetime) -> None:

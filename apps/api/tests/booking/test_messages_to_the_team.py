@@ -6,18 +6,9 @@ from datetime import timedelta
 import pytest
 from devdb.identity import done
 from devdb.places import terms_of
-from devdb.post import Post
 
 from app.features.messages.domain.failure import Failure
 from app.features.messages.domain.message import Refused
-
-
-@pytest.fixture
-def post(trip) -> Post:
-    post = Post(trip.market.service, trip.road.inbox)
-    trip.road._consumers = post.consumers
-    trip.market.set("messages.support_phone", "0712 000 999")
-    return post
 
 
 def sent_to(post, person) -> list[str]:

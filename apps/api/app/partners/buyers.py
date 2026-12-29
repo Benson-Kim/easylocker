@@ -23,7 +23,7 @@ from app.features.locations.queries import (
     out_since,
     was_open_for,
 )
-from app.features.messages.queries import last_code_message, nothing_gets_out_since
+from app.features.messages.queries import last_code_message, nothing_gets_out_since, refusal_notice
 from app.features.messages.wiring import ExpectedDay, expected_day
 from app.features.parcels.queries import (
     AddressCard,
@@ -32,6 +32,7 @@ from app.features.parcels.queries import (
     parcel_for_its_recipient,
     parcels_to_tell_about,
     phones_corrected_at,
+    refusal_of,
 )
 from app.features.pay_on_delivery.domain.record import CodStatus
 from app.features.pay_on_delivery.queries import payments_of
@@ -67,6 +68,8 @@ class ParcelsOfBuyers:
             payment = PAYMENTS.get(paid.status, "to_pay") if paid else "to_pay"
         here = places.get(found.location_id) if found.location_id else None
         expected = self._expected(parcel_id, found)
+        refusal = refusal_of(session, parcel_id)
+        notice = refusal_notice(session, parcel_id, refusal.refused_at) if refusal else None
         return SeenParcel(
             number=found.tracking_number,
             seller=organisation_names(session, [found.seller_id]).get(found.seller_id, ""),
@@ -86,6 +89,8 @@ class ParcelsOfBuyers:
             expected_on=expected.day if expected else None,
             is_late=expected.is_late if expected else False,
             refusal_reason=found.refusal_reason,
+            refusal_in_doubt=refusal is not None and refusal.in_doubt,
+            object_until=notice.object_until if notice else None,
             news=[_happening(item, places) for item in found.news],
             has_earlier_news=found.has_earlier_news,
         )

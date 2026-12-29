@@ -53,6 +53,39 @@ class ResolveException:
     approval_id: UUID | None = None
 
 
+class RefusalDenials:
+    """A recipient says that they never refused their parcel, to support or on its page. Whoever
+    calls this has made sure that they speak for the recipient."""
+
+    def __init__(
+        self, parcels: Parcels, outcomes: Outcomes, alerts: Alerts, audit: AuditTrail
+    ) -> None:
+        self._parcels = parcels
+        self._outcomes = outcomes
+        self._alerts = alerts
+        self._audit = audit
+
+    def denied(self, parcel_id: UUID) -> UUID:
+        """The task about it, the same one when it was denied before."""
+        self._outcomes.lock_parcel(parcel_id)
+        parcel = self._parcels.lock(parcel_id)
+        if parcel is None:
+            raise NotFound("Parcel not found.")
+        task_id, is_news = self._alerts.refusal_denied(parcel_id)
+        if not is_news:
+            return task_id
+        try:
+            parcel.refusal_denied(task_id)
+        except MovementRefusedError:
+            raise Conflict("Nobody wrote down a refusal.", code="not_refused") from None
+        self._audit.record(
+            AuditRecord(
+                "parcel.refusal_denied", Subject("parcel", parcel_id), {"task_id": str(task_id)}
+            )
+        )
+        return task_id
+
+
 class SupportCommands:
     """What people decide about the custody log. Each decision is recorded, with who made it."""
 
@@ -72,9 +105,9 @@ class SupportCommands:
         two_people: TwoPeople,
         audit: AuditTrail,
         policy: CustodyPolicy,
-        alerts: Alerts,
+        denials: RefusalDenials,
     ) -> None:
-        self._alerts = alerts
+        self._denials = denials
         self._context = context
         self._devices = devices
         self._known_devices = known_devices
@@ -136,21 +169,7 @@ class SupportCommands:
     def refusal_denied(self, parcel_id: UUID) -> UUID:
         """The recipient told support that they never refused it."""
         self.permit_resolving()
-        self._outcomes.lock_parcel(parcel_id)
-        parcel = self._parcels.lock(parcel_id)
-        if parcel is None:
-            raise NotFound("Parcel not found.")
-        task_id = self._alerts.refusal_denied(parcel_id)
-        try:
-            parcel.refusal_denied(task_id)
-        except MovementRefusedError:
-            raise Conflict("Nobody wrote down a refusal.", code="not_refused") from None
-        self._audit.record(
-            AuditRecord(
-                "parcel.refusal_denied", Subject("parcel", parcel_id), {"task_id": str(task_id)}
-            )
-        )
-        return task_id
+        return self._denials.denied(parcel_id)
 
     def review(self, exception_id: UUID, version: int) -> None:
         found = self._locked(exception_id, version)

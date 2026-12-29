@@ -829,6 +829,29 @@ def refusal_in_doubt(session: Session, parcel_id: UUID) -> bool:
     return session.scalars(within(statement, row, EVERY_PARCEL)).one_or_none() is not None
 
 
+@dataclass(frozen=True)
+class RefusalCard:
+    refused_at: datetime
+    in_doubt: bool
+    goes_back: bool
+
+
+def refusal_of(session: Session, parcel_id: UUID) -> RefusalCard | None:
+    """None when it was not refused, was given out after all or has reached another end."""
+    row = ParcelRow
+    statement = select(
+        row.door_refused_at, row.refusal_in_doubt, _goes_back().label("goes_back")
+    ).where(
+        row.id == parcel_id,
+        row.door_refused_at.is_not(None),
+        row.status.in_(["IN_TRANSIT", "AT_HUB", "EXPIRED", "RETURNING"]),
+    )
+    found = session.execute(within(statement, row, EVERY_PARCEL)).one_or_none()
+    if found is None or found.door_refused_at is None:
+        return None
+    return RefusalCard(found.door_refused_at, found.refusal_in_doubt, found.goes_back)
+
+
 def refused_since(session: Session, moment: datetime) -> Sequence[UUID]:
     """Refused with a reason and without a doubt, and nobody has planned the way back."""
     row, leg = ParcelRow, ParcelLegRow
