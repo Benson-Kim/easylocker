@@ -11,12 +11,12 @@ Terminal: `DELIVERED`, `RETURNED`, `CANCELLED`, `LOST`, `DAMAGED`, `DISPOSED`.
 | From | Command | Guard | To | Who | Events |
 |---|---|---|---|---|---|
 | — | `book` | Quote valid and from the area of the seller's collection address; fits the chosen option; contents and value declared; none of the refused goods; prohibited-items accepted; recipient phone confirmed; within the seller's limits; the first parcels pass a staffed point | `BOOKED`; `READY` at once when there is no platform fee | Seller, carrier desk (walk-in) | `ParcelBooked`; `ParcelReady` as well without a fee |
-| `BOOKED` | `confirm_fee` | Platform fee `PAID`, or seller's fee balance covers it | `READY` | Payment applier | `ParcelReady` |
+| `BOOKED` | `confirm_fee` | What the seller owes (`Price.owed`, ADR 0024) is `PAID` | `READY` | Payment applier | `ParcelReady` |
 | `BOOKED`, `READY` | `cancel` | No custody event applied yet | `CANCELLED` | Seller, operations | `ParcelCancelled` |
 | `BOOKED`, `READY` | `recipient_refuse` | Before first custody event | `CANCELLED` | Recipient (link, USSD) | `ParcelRefusedBeforeDispatch` |
 | `CANCELLED` | apply `COLLECT` | Custody checks; the event was refused only because the parcel had ended | `RETURNING` with a free return leg; the cancel reason stays | Custody applier | `CustodyChanged`, `ReturnPlanned`, `ParcelReturning` |
 | `BOOKED`, `READY`, on the way (`IN_TRANSIT`, `AT_HUB`) | `correct_recipient_phone` | New number confirmed; final leg not started | same | Seller, support | `RecipientPhoneCorrected` |
-| `READY`, or `BOOKED` once the fee is settled | apply `COLLECT` | Custody checks pass; platform fee settled; one of a seller's first parcels with a drop-off goes to that shop or the destination point | `IN_TRANSIT`; `AT_POINT` if dropped off at the destination point | Custody applier | `ParcelCollected`; `ParcelReady` first if it was `BOOKED` |
+| `READY`, or `BOOKED` once the fee is settled | apply `COLLECT` | Custody checks pass; what the seller owes is settled; one of a seller's first parcels with a drop-off goes to that shop or the destination point | `IN_TRANSIT`; `AT_POINT` if dropped off at the destination point | Custody applier | `ParcelCollected`; `ParcelReady` first if it was `BOOKED` |
 | `IN_TRANSIT` | apply `TRANSFER` to hub or desk that is not the destination | Custody checks | `AT_HUB` | Custody applier | `ParcelAtHub` |
 | `AT_HUB` | apply `TRANSFER` out | Custody checks | `IN_TRANSIT` | Custody applier | `ParcelInTransit` |
 | `IN_TRANSIT` | `start_final_leg` (door) | Rider holds the parcel and accepted the delivery job. After a failed attempt with reason `REFUSED`: only once the parcel is redirected or `accept_redelivery` is recorded | `OUT_FOR_DELIVERY` | Rider | `ParcelOutForDelivery` |
@@ -192,7 +192,7 @@ A provider callback never settles a payment by itself. It is stored as evidence 
 
 **Late money**: a closed payment that the provider confirms with the right amount becomes `PAID` by itself while its bill still waits for exactly this money. Any other waits for finance.
 
-**Bill of fees** (`fee_bill`): our fee for 1 to 50 parcels of one seller. `OPEN → PAID` when a payment for it settles; `OPEN → CLOSED` when the seller chooses its parcels for another bill and nothing is underway; `CLOSED → PAID` when money comes after all and no other bill holds its parcels. A parcel is on one open or paid bill at a time. When a bill is paid each of its parcels gets `confirm_fee`; one that was cancelled by then becomes a finance case.
+**Bill** (`fee_bill`): the price of 1 to 50 parcels of one seller. `OPEN → PAID` when a payment for it settles; `OPEN → CLOSED` when the seller chooses its parcels for another bill and nothing is underway; `CLOSED → PAID` when money comes after all and no other bill holds its parcels. A parcel is on one open or paid bill at a time. When a bill is paid each of its parcels gets `confirm_fee`; one that was cancelled by then becomes a finance case.
 
 ## 9. Pay-on-delivery record
 

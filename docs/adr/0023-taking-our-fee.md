@@ -4,12 +4,12 @@ Status: accepted, 2026-12-29. No M-Pesa account exists yet. Everything was tried
 
 ## Context
 
-ADR 0003 and 0018 say that we collect our own fee and nothing else, first by M-Pesa. Its callbacks carry no signature, are sent once, and can be lost, repeated, late or made up. A prompt is not recognised as a repeat. The query for a prompt names no receipt, and developers have seen it call a paid prompt failed in the sandbox. A seller can also pay by hand and type a wrong account or amount.
+ADR 0018 says that a seller pays first by M-Pesa, and ADR 0024 how much. Its callbacks carry no signature, are sent once, and can be lost, repeated, late or made up. A prompt is not recognised as a repeat. The query for a prompt names no receipt, and developers have seen it call a paid prompt failed in the sandbox. A seller can also pay by hand and type a wrong account or amount.
 
 ## Decision
 
-- **A bill** holds our fee for 1 to 50 parcels and never changes. A parcel is on one open or paid bill at a time, by a unique index.
-- **What is due** is `parcel.platform_fee`. Whether the seller owes us the whole price instead is the owner's decision; it is changed in one place, `unpaid_fees` in `parcels/queries.py`, together with `Parcel.confirm_fee`.
+- **A bill** holds the price of 1 to 50 parcels and never changes. A parcel is on one open or paid bill at a time, by a unique index.
+- **What is due** is the whole price of the parcel (ADR 0024), said in one place, `Price.owed`.
 - **One prompt at a time.** It is written down before M-Pesa is called and never sent twice. After "no answer" we ask what became of it.
 - **A callback only makes us ask.** Money counts when M-Pesa's answer to our own question says so: the query for the prompt, or the list of money that came in, with our account reference and a receipt that counts nowhere else.
 - **A no never beats a receipt.** When the query says no and a callback had named a receipt, the payment stays unknown until the list has that receipt or, after an hour, does not have it. Otherwise the seller could be asked twice.
@@ -37,4 +37,4 @@ A lost callback costs the seller up to `payment.callback_wait_seconds` (90) of w
 
 ## What would make us revisit
 
-Signed callbacks. A list that turns out to be late or incomplete. A decision that sellers pay the whole price to us.
+Signed callbacks. A list that turns out to be late or incomplete. A list that ends sooner than two days.

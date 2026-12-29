@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 from typing import Protocol
 from uuid import UUID
 
-from app.features.payments.domain.bill import FeeBill
+from app.features.payments.domain.bill import BillPart, FeeBill, TakenAs
 from app.features.payments.domain.events import FinanceCaseReason
 from app.features.payments.domain.money import Money
 from app.features.payments.domain.payment import Payment
@@ -162,6 +162,13 @@ class DueFee:
 
     parcel_id: UUID
     money: Money
+    parts: tuple[BillPart, ...]
+
+
+class CarriageTerms(Protocol):
+    """Reads the contracts with those who carry and keep parcels for us."""
+
+    def taken_as(self, payee_id: UUID, label: str, at: datetime) -> TakenAs: ...
 
 
 class FeesDue(Protocol):

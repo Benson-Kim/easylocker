@@ -4,7 +4,7 @@
 |---|---|
 | [0001](0001-market-kenya-first.md) | D1 First market: Kenya |
 | [0002](0002-three-businesses-one-launch.md) | D2 Business model: all three lines, launched together |
-| [0003](0003-money-fee-only.md) | D3 Money: the platform collects only its own fee |
+| [0003](0003-money-fee-only.md) | D3 Money: the platform collects only its own fee (the amount: see 0024) |
 | [0004](0004-contracts-are-party-agreements.md) | D4 Contracts: an agreement with a party in a role |
 | [0005](0005-lockers-local-rs485-build.md) | D5 Locker hardware: local build on RS-485 lock boards |
 | [0006](0006-proof-by-one-time-code.md) | D6 Proof of handover: a code the receiver holds |
@@ -22,3 +22,4 @@
 | [0018](0018-payment-methods.md) | Payment methods: M-Pesa, Airtel Money, bank or PesaLink, crypto |
 | [0019](0019-points-before-lockers.md) | Launch: staffed points first, lockers wait for an anchor customer |
 | [0023](0023-taking-our-fee.md) | Taking our fee: one bill, one prompt at a time, and only M-Pesa's own answer settles |
+| [0024](0024-the-seller-pays-the-whole-price.md) | The seller pays the whole price before a parcel travels, and whose money it is stays open |

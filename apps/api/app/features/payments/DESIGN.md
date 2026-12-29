@@ -1,6 +1,6 @@
 # Payments: domain design
 
-Collects the platform's own fee. Decisions and what is only assumed of M-Pesa: ADR 0023. How to run it: `docs/runbooks/payments.md`.
+Collects the price of a delivery from the seller (ADR 0024). Decisions and what is only assumed of M-Pesa: ADR 0023. How to run it: `docs/runbooks/payments.md`.
 
 ## How it fits together
 

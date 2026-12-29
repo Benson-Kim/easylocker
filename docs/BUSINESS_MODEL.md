@@ -15,7 +15,7 @@ The owner's decisions are recorded in `docs/adr/`. Four differ from what this do
 | Licence | Through licensed carriers | Through carriers and our own licence in parallel | Licence fees and conditions |
 | Scale | 500 parcels a day | 5,000 parcels a day, 200 points, 50 lockers | Roughly KES 22 to 30 million for 50 locally built lockers at research 06's estimates |
 
-Unchanged: Kenya first, and the platform collects only its own fee. Each differing decision carries a tripwire in its record: a measured result that should pause that line.
+Unchanged: Kenya first, and the platform never touches what buyers pay for goods. Sellers pay the price of the delivery to us (ADR 0024, proposed). Each differing decision carries a tripwire in its record: a measured result that should pause that line.
 
 ## 1. The business in one paragraph
 

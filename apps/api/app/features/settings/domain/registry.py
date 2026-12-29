@@ -414,6 +414,14 @@ PAYMENT_CALLBACK_WAIT_SECONDS = SettingKey(
     90,
     in_use=True,
 )
+PAYMENT_SELLERS_PAY_FIRST = SettingKey(
+    "payment.sellers_pay_first",
+    "Whether a seller pays the price before a new booking travels. Off, new bookings cost nothing:"
+    " for a test without a payment account.",
+    Switch(),
+    True,
+    in_use=True,
+)
 PAYMENT_UNKNOWN_DEADLINE_HOURS = SettingKey(
     "payment.unknown_deadline_hours",
     "How long a payment may stay unknown before finance gets a case.",
@@ -635,6 +643,7 @@ _KEYS: tuple[SettingKey[Any], ...] = (
         DOWN_TO_LOCATION,
     ),
     PAYMENT_CALLBACK_WAIT_SECONDS,
+    PAYMENT_SELLERS_PAY_FIRST,
     PAYMENT_UNKNOWN_DEADLINE_HOURS,
     PICKUP_EXPIRY_GRACE_MINUTES,
 )

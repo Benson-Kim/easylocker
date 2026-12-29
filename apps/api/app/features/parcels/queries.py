@@ -716,28 +716,47 @@ def is_from_or_for(
     return session.scalar(within(statement, row, EVERY_PARCEL)) is not None
 
 
+PricePart = Mapping[str, Any]
+"""One line of a price as it was quoted: `label`, `amount` and `payee_organisation_id`."""
+
+
 @dataclass(frozen=True)
 class UnpaidFee:
     parcel_id: UUID
     amount: Decimal
     currency: str
+    parts: Sequence[PricePart]
+
+
+def _owed() -> ColumnElement[Decimal]:
+    """As `Price.owed`."""
+    return func.coalesce(ParcelRow.asked, ParcelRow.platform_fee)
 
 
 def _waits_for_its_fee() -> ColumnElement[bool]:
-    return and_(ParcelRow.status == "BOOKED", ParcelRow.platform_fee > 0)
+    return and_(ParcelRow.status == "BOOKED", _owed() > 0)
+
+
+def _parts_owed(asked: Decimal | None, breakdown: Sequence[PricePart]) -> list[PricePart]:
+    if asked is not None:
+        return list(breakdown)
+    return [line for line in breakdown if line["label"] == "platform_fee"]
 
 
 def unpaid_fees(
     session: Session, seller_id: UUID, parcel_ids: Collection[UUID]
 ) -> Sequence[UnpaidFee]:
-    """Our own fee, which a seller pays before a parcel travels. Those that ended, or need no fee
-    any more, are left out."""
+    """What a seller pays before their parcels travel. Those that ended, or owe nothing any more,
+    are left out."""
     row = ParcelRow
-    wanted = select(row.id, row.platform_fee, row.currency).where(
+    wanted = select(row.id, _owed(), row.currency, row.asked, row.price_breakdown).where(
         row.id.in_(parcel_ids), _waits_for_its_fee()
     )
     statement = within(wanted, row, Scope.organisation(seller_id)).order_by(row.created_at, row.id)
-    return [UnpaidFee(*found) for found in session.execute(statement)]
+    return [
+        UnpaidFee(parcel_id, amount, currency, _parts_owed(asked, breakdown))
+        for parcel_id, amount, currency, asked, breakdown in session.execute(statement)
+    ]
 
 
 @dataclass(frozen=True)
@@ -766,7 +785,7 @@ def unpaid_parcels(session: Session, scope: Scope, request: PageRequest) -> Page
             found.id,
             found.tracking_number,
             found.recipient_name,
-            found.platform_fee,
+            found.platform_fee if found.asked is None else found.asked,
             found.currency,
             found.created_at,
         )
@@ -777,7 +796,7 @@ def unpaid_parcels(session: Session, scope: Scope, request: PageRequest) -> Page
 
 def unpaid_total(session: Session, scope: Scope) -> tuple[int, Decimal]:
     row = ParcelRow
-    wanted = select(func.count(), func.coalesce(func.sum(row.platform_fee), 0))
+    wanted = select(func.count(), func.coalesce(func.sum(_owed()), 0)).select_from(row)
     count, total = session.execute(within(wanted.where(_waits_for_its_fee()), row, scope)).one()
     return count, Decimal(total)
 

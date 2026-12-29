@@ -15,6 +15,7 @@ from app.features.settings.queries import (
     DELIVERY_ATTEMPT_LIMIT,
     DELIVERY_HOURS_BETWEEN_ATTEMPTS,
     DELIVERY_LEFT_EARLY_COUNTS,
+    PAYMENT_SELLERS_PAY_FIRST,
     SELLERS_MAX_DECLARED_VALUE,
     SELLERS_PARCELS_PER_DAY,
     SELLERS_STAFFED_FIRST_PARCELS,
@@ -31,6 +32,7 @@ KEYS = (
     BOOKINGS_PER_SELLER_PER_MINUTE,
     BOOKINGS_PREPAY_REFUSALS_PER_DAY,
     SELLERS_STAFFED_FIRST_PARCELS,
+    PAYMENT_SELLERS_PAY_FIRST,
     *LIMITS,
 )
 
@@ -53,6 +55,7 @@ class RulesFromSettings:
             parcels_per_day=found[SELLERS_PARCELS_PER_DAY.name],
             max_declared_value=found[SELLERS_MAX_DECLARED_VALUE.name],
             staffed_first_parcels=found[SELLERS_STAFFED_FIRST_PARCELS.name],
+            pays_first=found[PAYMENT_SELLERS_PAY_FIRST.name],
         )
 
     def limits_version(self, seller_id: UUID) -> int:

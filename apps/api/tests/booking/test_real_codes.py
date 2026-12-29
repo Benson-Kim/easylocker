@@ -372,8 +372,7 @@ def test_a_return_ends_with_the_sellers_own_code(trip) -> None:
 
 
 def test_a_parcel_whose_fee_is_owed_gets_no_code(trip, query) -> None:
-    trip.clock.advance(timedelta(seconds=1))
-    trip.market.publish(rule("platform_fee", "10.00"), kind="platform")
+    trip.market.set("payment.sellers_pay_first", value=True, version=1)
     parcel = trip.book()
 
     assert trip.road.status(parcel) == "BOOKED"

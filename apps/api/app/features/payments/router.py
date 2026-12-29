@@ -227,12 +227,14 @@ def ask_for_fees(body: NewBill, writes: SignedInWrites, desk: Desk, limiter: Lim
     wanted = AskForFees(tuple(body.parcel_ids), Secret(body.phone), body.expected_total)
 
     def ask(uow: UnitOfWork) -> Any:
-        bill_id = asking_for_fees(uow, provider).ask(wanted, prompt_throttle(limiter))
+        bill_id = asking_for_fees(uow, provider, desk.carriage_terms).ask(
+            wanted, prompt_throttle(limiter)
+        )
         return _shown(uow, desk, bill_id)
 
     return writes.run(
         ask,
-        permit=lambda uow: asking_for_fees(uow, provider).permit(),
+        permit=lambda uow: asking_for_fees(uow, provider, desk.carriage_terms).permit(),
         view=BillView,
         status_code=201,
         reload=lambda uow, kept: _shown(uow, desk, UUID(kept["id"])),
@@ -252,13 +254,13 @@ def ask_again(
     provider = _provider(desk)
 
     def ask(uow: UnitOfWork) -> Any:
-        commands = asking_for_fees(uow, provider)
+        commands = asking_for_fees(uow, provider, desk.carriage_terms)
         commands.ask_again(bill_id, Secret(body.phone), prompt_throttle(limiter))
         return _shown(uow, desk, bill_id)
 
     return writes.run(
         ask,
-        permit=lambda uow: asking_for_fees(uow, provider).permit(),
+        permit=lambda uow: asking_for_fees(uow, provider, desk.carriage_terms).permit(),
         view=BillView,
         reload=lambda uow, kept: _shown(uow, desk, UUID(kept["id"])),
     )

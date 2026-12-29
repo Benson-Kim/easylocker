@@ -133,7 +133,10 @@ class BookParcelHandler:
             goal = self._goal(command.destination, scope)
             option = self._priced(command, area, goal, seller_id)
             acceptance = self._acceptance(command, area, seller_id, rules)
-            booking = self._booking(command, option, acceptance, seller_id)
+            booking = replace(
+                self._booking(command, option, acceptance, seller_id),
+                seller_pays_first=rules.pays_first,
+            )
             self._limits.require_allowed_value(
                 booking.contents.declared_value, rules, option.total.currency
             )

@@ -9,6 +9,16 @@ _LIMIT = Decimal(10) ** 10
 _CENT = Decimal("0.01")
 
 
+WHOLE_ONLY = frozenset({"KES"})
+"""Sellers pay by M-Pesa, which takes no cents, so a price with some could not be paid at all."""
+
+
+def has_cents(money: "Money") -> bool:
+    """In a currency where nobody can pay them."""
+    whole = money.amount.to_integral_value()
+    return money.currency in WHOLE_ONLY and money.amount != whole
+
+
 def require_currency(value: str) -> None:
     if not _CURRENCY.fullmatch(value):
         raise ValidationFailed("A currency is three capital letters.", code="invalid_currency")

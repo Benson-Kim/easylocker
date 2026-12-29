@@ -57,10 +57,8 @@ def test_booking_records_the_quote_and_starts_with_the_seller(world):
     assert kinds(parcel) == [events.ParcelBooked]
 
 
-def test_a_parcel_without_a_fee_waits_for_no_payment(world):
-    free = replace(world.option(), platform_fee=world.money(0))
-
-    parcel = Parcel.book(world.booking(option=free), world.now)
+def test_a_parcel_that_owes_nothing_waits_for_no_payment(world):
+    parcel = Parcel.book(world.booking(seller_pays_first=False), world.now)
 
     assert (parcel.status, parcel.version) == ("READY", 1)
     booked, ready = parcel.pull_events()
@@ -88,11 +86,20 @@ def test_booking_guards(world):
         Parcel.book(world.booking(), datetime(2030, 3, 4))
 
 
-def test_the_fee_must_cover_the_platform_fee(world):
+@pytest.mark.parametrize("amount", ["50.00", "249.99"])
+def test_the_whole_price_is_owed_and_not_only_our_own_fee(world, amount):
     parcel = world.booked()
     parcel.pull_events()
-    short = FeeSettlement("FEE_BALANCE", "balance-1", world.money("49.99"))
+    assert parcel.record.price.owed == world.money(250)
+    short = FeeSettlement("FEE_BALANCE", "balance-1", world.money(amount))
     refuses(parcel, errors.PaymentOutstandingError, lambda: parcel.confirm_fee(short, world.now))
+
+
+def test_a_parcel_booked_before_the_price_was_kept_owes_the_fee_it_was_told(world):
+    booked = world.booked().record
+    parcel = Parcel(replace(booked, price=replace(booked.price, asked=None)))
+    parcel.confirm_fee(world.settlement(50), world.now)
+    assert parcel.status == "READY"
 
 
 def first_parcel(world, destination, drop_off=None):

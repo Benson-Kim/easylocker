@@ -6,7 +6,7 @@ from uuid import UUID, uuid4
 
 from app.shared.areas import area_key
 from app.shared.errors import ValidationFailed
-from app.shared.money import Money
+from app.shared.money import Money, has_cents
 
 HEAVIEST_G = 1_000_000
 MOST_RULES = 500
@@ -39,10 +39,6 @@ ALLOWED_LEGS = {
     CardKind.PARTY: frozenset(LegKind) - {LegKind.PLATFORM_FEE},
     CardKind.PLATFORM: frozenset({LegKind.PLATFORM_FEE}),
 }
-
-
-WHOLE_ONLY = "KES"
-"""Sellers pay our fee by M-Pesa, so a fee with cents could not be paid at all."""
 
 
 @dataclass(frozen=True)
@@ -124,16 +120,12 @@ class Rate:
     terms: RuleTerms
 
 
-def _has_cents(terms: RuleTerms) -> bool:
-    return terms.price.amount != terms.price.amount.to_integral_value()
-
-
 def make_rules(kind: CardKind, currency: str, terms: Sequence[RuleTerms]) -> tuple[RateRule, ...]:
     if len(terms) > MOST_RULES:
         raise ValidationFailed(f"A rate card has at most {MOST_RULES} rules.", code="too_many")
-    if kind is CardKind.PLATFORM and currency == WHOLE_ONLY and any(map(_has_cents, terms)):
+    if any(has_cents(rule.price) for rule in terms):
         raise ValidationFailed(
-            "Our fee is in whole shillings. M-Pesa takes no cents.", code="fee_not_whole"
+            "Prices are in whole shillings. M-Pesa takes no cents.", code="price_not_whole"
         )
     if any(rule.leg_kind not in ALLOWED_LEGS[kind] for rule in terms):
         raise ValidationFailed(

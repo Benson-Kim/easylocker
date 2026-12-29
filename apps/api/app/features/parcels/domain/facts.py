@@ -58,7 +58,7 @@ def _require_not_negative(duration: timedelta) -> None:
 
 @dataclass(frozen=True)
 class FeeSettlement:
-    """The platform fee as provider-confirmed PAID, or as taken from the seller's fee balance."""
+    """What the seller owes: provider-confirmed as PAID, or taken from a balance they have."""
 
     source: Literal["PAYMENT", "FEE_BALANCE"]
     reference: str
@@ -72,7 +72,7 @@ class FeeSettlement:
 
 @dataclass(frozen=True)
 class PaymentFacts:
-    platform_fee_settled: bool
+    fee_settled: bool
     release_fee_outstanding: bool
     pay_on_delivery: PayOnDeliveryStatus | None
     answer_overdue: bool = False
@@ -85,8 +85,8 @@ class PaymentFacts:
             require_member(self.pay_on_delivery, PayOnDeliveryStatus, "a pay-on-delivery status")
 
     def require_collectable(self) -> None:
-        if not self.platform_fee_settled:
-            raise PaymentOutstandingError("platform fee")
+        if not self.fee_settled:
+            raise PaymentOutstandingError("price")
 
     def require_releasable(self, expected_on_delivery: Money) -> None:
         self.require_collectable()

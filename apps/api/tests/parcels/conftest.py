@@ -205,7 +205,7 @@ class World:
         leg = self.leg(self.new_id("leg"), "FINAL", start, destination.place)
         return replace(RedirectOffer(destination, leg, self.limit, True), **changes)
 
-    def settlement(self, amount=50):
+    def settlement(self, amount=250):
         return FeeSettlement("PAYMENT", "payment-1", self.money(amount))
 
     def ready(self, destination=None, **changes):

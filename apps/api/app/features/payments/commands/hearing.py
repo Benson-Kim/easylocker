@@ -74,7 +74,7 @@ class Hearing:
         bill = held.bill
         terms = PaymentTerms(
             subject=PaymentSubject(SubjectKind.FEE_BILL, bill.id),
-            kind=PaymentKind.PLATFORM_FEE,
+            kind=PaymentKind.CARRIAGE,
             direction=Direction.IN,
             money=bill.total,
             method=PaymentMethod.MPESA_PAYBILL,

@@ -75,7 +75,7 @@ def kes(amount: str) -> Money:
     return Money(Decimal(amount), "KES")
 
 
-def terms(key="key-1", kind=PaymentKind.PLATFORM_FEE, method=PaymentMethod.MPESA_STK, **changes):
+def terms(key="key-1", kind=PaymentKind.CARRIAGE, method=PaymentMethod.MPESA_STK, **changes):
     fields = {
         "subject": PARCEL,
         "kind": kind,
@@ -455,7 +455,7 @@ def test_an_unanswered_prompt_is_unknown_and_asked_about() -> None:
 
 
 @pytest.mark.parametrize("status", sorted(OPEN))
-@pytest.mark.parametrize("kind", [PaymentKind.PLATFORM_FEE, PaymentKind.PENALTY])
+@pytest.mark.parametrize("kind", [PaymentKind.CARRIAGE, PaymentKind.PENALTY])
 def test_no_new_prompt_while_one_is_unresolved(status, kind) -> None:
     with pytest.raises(PromptUnresolvedError):
         open_charge(UUID(int=2), terms("key-2", kind), NOW, [payment_in(status)])

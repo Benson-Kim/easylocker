@@ -1,5 +1,6 @@
 from collections.abc import Collection, Mapping, Sequence
 from datetime import datetime, timedelta
+from decimal import Decimal
 from functools import partial
 from typing import Any
 from uuid import UUID, uuid4
@@ -9,7 +10,13 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.features.parcels.queries import unpaid_fees
-from app.features.payments.domain.bill import BillLine, BillStatus, FeeBill
+from app.features.payments.domain.bill import (
+    BillLine,
+    BillPart,
+    BillStatus,
+    FeeBill,
+    TakenAs,
+)
 from app.features.payments.domain.events import FinanceCaseReason
 from app.features.payments.domain.money import Money
 from app.features.payments.domain.payment import (
@@ -21,9 +28,10 @@ from app.features.payments.domain.terms import (
     PaymentSubject,
     SubjectKind,
 )
-from app.features.payments.ports import DueFee, PaymentTimes
+from app.features.payments.ports import CarriageTerms, DueFee, PaymentTimes
 from app.features.payments.tables import (
     FeeBillLineRow,
+    FeeBillPartRow,
     FeeBillRow,
     FinanceCaseRow,
     PaymentEventRow,
@@ -248,10 +256,11 @@ class SqlBills:
         if added is None:
             return False
         for line in bill.lines:
+            line_id = uuid4()
             _insert(
                 self._session,
                 FeeBillLineRow,
-                id=uuid4(),
+                id=line_id,
                 seller_organisation_id=bill.seller_id,
                 fee_bill_id=bill.id,
                 parcel_id=line.parcel_id,
@@ -259,6 +268,19 @@ class SqlBills:
                 is_held=True,
                 **written,
             )
+            for place, part in enumerate(line.parts):
+                _insert(
+                    self._session,
+                    FeeBillPartRow,
+                    id=uuid4(),
+                    fee_bill_line_id=line_id,
+                    place=place,
+                    label=part.label,
+                    amount=part.money.amount,
+                    payee_organisation_id=part.payee_id,
+                    taken_as=part.taken_as.value,
+                    created_at=bill.created_at,
+                )
         return True
 
     def save(self, bill: FeeBill) -> None:
@@ -312,7 +334,8 @@ class SqlBills:
         )
         rows = self._session.scalars(statement).all()
         lines = self._lines_of([row.id for row in rows])
-        return [_bill(row, lines[row.id]) for row in rows]
+        parts = self._parts_of([line.id for found in lines.values() for line in found])
+        return [_bill(row, lines[row.id], parts) for row in rows]
 
     def _lines_of(self, bill_ids: Collection[UUID]) -> Mapping[UUID, list[FeeBillLineRow]]:
         row = FeeBillLineRow
@@ -322,19 +345,42 @@ class SqlBills:
             found[line.fee_bill_id].append(line)
         return found
 
+    def _parts_of(self, line_ids: Collection[UUID]) -> Mapping[UUID, list[FeeBillPartRow]]:
+        row = FeeBillPartRow
+        found: dict[UUID, list[FeeBillPartRow]] = {line_id: [] for line_id in line_ids}
+        statement = select(row).where(row.fee_bill_line_id.in_(line_ids)).order_by(row.place)
+        for part in self._session.scalars(statement):
+            found[part.fee_bill_line_id].append(part)
+        return found
+
 
 class FeesOfParcels:
     """What the parcels say is due. Whoever changes the amount that a seller pays changes it
     there."""
 
-    def __init__(self, session: Session) -> None:
+    def __init__(self, session: Session, terms: CarriageTerms, now: datetime) -> None:
         self._session = session
+        self._terms = terms
+        self._now = now
 
     def among(self, seller_id: UUID, parcel_ids: Collection[UUID]) -> Sequence[DueFee]:
         return [
-            DueFee(due.parcel_id, Money(due.amount, due.currency))
+            DueFee(
+                due.parcel_id,
+                Money(due.amount, due.currency),
+                tuple(self._part(part, due.currency) for part in due.parts),
+            )
             for due in unpaid_fees(self._session, seller_id, parcel_ids)
         ]
+
+    def _part(self, part: Mapping[str, Any], currency: str) -> BillPart:
+        label, payee_id = part["label"], UUID(part["payee_organisation_id"])
+        return BillPart(
+            label,
+            Money(Decimal(part["amount"]), currency),
+            payee_id,
+            self._terms.taken_as(payee_id, label, self._now),
+        )
 
 
 class SqlCases:
@@ -392,12 +438,31 @@ def _how_it_stands(bill: FeeBill) -> dict[str, Any]:
     }
 
 
-def _bill(row: FeeBillRow, lines: Sequence[FeeBillLineRow]) -> FeeBill:
+def _bill(
+    row: FeeBillRow,
+    lines: Sequence[FeeBillLineRow],
+    parts: Mapping[UUID, Sequence[FeeBillPartRow]],
+) -> FeeBill:
     return FeeBill(
         id=row.id,
         seller_id=row.organisation_id,
         reference=row.reference,
-        lines=tuple(BillLine(line.parcel_id, Money(line.amount, row.currency)) for line in lines),
+        lines=tuple(
+            BillLine(
+                line.parcel_id,
+                Money(line.amount, row.currency),
+                tuple(
+                    BillPart(
+                        part.label,
+                        Money(part.amount, row.currency),
+                        part.payee_organisation_id,
+                        TakenAs(part.taken_as),
+                    )
+                    for part in parts[line.id]
+                ),
+            )
+            for line in lines
+        ),
         asked_by=row.asked_by_id,
         created_at=row.created_at,
         status=BillStatus(row.status),

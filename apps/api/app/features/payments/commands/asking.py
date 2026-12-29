@@ -148,7 +148,7 @@ class AskingForFees:
                 id=uuid4(),
                 seller_id=seller_id,
                 reference=new_reference(self._random_below),
-                lines=tuple(BillLine(fee.parcel_id, fee.money) for fee in due),
+                lines=tuple(BillLine(fee.parcel_id, fee.money, fee.parts) for fee in due),
                 asked_by=self._context.actor.id,
                 created_at=self._context.now(),
             )
@@ -159,7 +159,7 @@ class AskingForFees:
     def _charge(self, bill: FeeBill, phone: Secret, earlier: list[Payment]) -> None:
         terms = PaymentTerms(
             subject=subject_of(bill),
-            kind=PaymentKind.PLATFORM_FEE,
+            kind=PaymentKind.CARRIAGE,
             direction=Direction.IN,
             money=bill.total,
             method=PaymentMethod.MPESA_STK,

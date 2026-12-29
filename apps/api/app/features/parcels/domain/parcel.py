@@ -117,6 +117,7 @@ class Booking:
     option: ChosenOption
     expected_on_delivery: Money
     acceptance: Acceptance = field(default_factory=Acceptance)
+    seller_pays_first: bool = True
 
     def __post_init__(self) -> None:
         require_text(self.parcel_id, "a parcel id")
@@ -147,11 +148,12 @@ class Parcel:
 
     @classmethod
     def book(cls, booking: Booking, now: datetime) -> "Parcel":
-        """Without a platform fee there is no payment to wait for, so it is ready at once."""
+        """When the seller owes nothing there is no payment to wait for, so it is ready at once."""
         require_aware(now)
         option = booking.option
         option.require_usable(booking.size, now)
-        owes_nothing = option.platform_fee.is_zero
+        price = option.price(seller_pays_first=booking.seller_pays_first)
+        owes_nothing = price.owed.is_zero
         parcel = cls(
             ParcelRecord(
                 id=booking.parcel_id,
@@ -164,7 +166,7 @@ class Parcel:
                 size=booking.size,
                 contents=booking.contents,
                 service=option.service,
-                price=option.price,
+                price=price,
                 destination=option.destination,
                 expected_on_delivery=booking.expected_on_delivery,
                 status="READY" if owes_nothing else "BOOKED",
@@ -239,7 +241,7 @@ class Parcel:
         return CustodyParcel(
             state=self._record.status,
             holder=self._record.holder,
-            payment_outstanding=not payments.platform_fee_settled,
+            payment_outstanding=not payments.fee_settled,
             delivery=None
             if delivery is None
             else Delivery(
@@ -262,8 +264,8 @@ class Parcel:
 
     def confirm_fee(self, settlement: FeeSettlement, now: datetime) -> None:
         self._require("confirm_fee", now)
-        if not settlement.amount.covers(self._record.price.platform_fee):
-            raise PaymentOutstandingError("platform fee")
+        if not settlement.amount.covers(self._record.price.owed):
+            raise PaymentOutstandingError("price")
         self._commit(now, replace(self._record, status="READY"), partial(events.ParcelReady))
 
     def cancel(self, reason: CancelReason, now: datetime, note: str = "") -> None:

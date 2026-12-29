@@ -98,6 +98,19 @@ class Market:
         path = f"/setting-requests/{asked['id']}/approve"
         return done(second.send("POST", path, {"version": 1}))
 
+    def ask_no_seller_for_money(self) -> None:
+        """What two people decide for a test without a payment account. Written at once, because
+        almost every test of a parcel on its way begins with it."""
+        with self.service.kernel.transactions.sessions.begin() as session:
+            session.execute(
+                text(
+                    "INSERT INTO setting (id, name, value, effective_from, revision, changed_by,"
+                    " reason, created_at) SELECT gen_random_uuid(), 'payment.sellers_pay_first',"
+                    " 'false', :now, 1, id, 'For a test', :now FROM \"user\" LIMIT 1"
+                ),
+                {"now": self.service.clock.now()},
+            )
+
     def two_of_operations(self) -> tuple[Person, Person]:
         """Both signed in just now."""
         if self.colleague is None:
@@ -203,8 +216,8 @@ def market(database, clock):
 @dataclass
 class Counter:
     """A shop with a paired phone, and a seller whose buyers pay there. Everything is real but
-    the codes: nothing in the running system gives the custody applier any yet. There is no
-    platform fee, because nothing collects it yet either."""
+    the codes: nothing in the running system gives the custody applier any yet. No seller is asked
+    for money."""
 
     market: Market
     crew: Crew
@@ -326,7 +339,7 @@ def counter(market, clock) -> Counter:
     fakes = FakeCustodyPartners()
     market.service.app.state.custody_partners = custody_stand_ins(fakes)
     clock.advance(timedelta(seconds=1))
-    market.publish(rule("platform_fee", "0.00"), kind="platform")
+    market.ask_no_seller_for_money()
     world = DeviceWorld(market.service.client, clock, fakes, has_operator=True)
     crew, place = Crew(world), market.place()
     world.known.add(UUID(place))
@@ -453,7 +466,7 @@ class Trip:
 @pytest.fixture
 def trip(market, clock) -> Trip:
     clock.advance(timedelta(seconds=1))
-    market.publish(rule("platform_fee", "0.00"), kind="platform")
+    market.ask_no_seller_for_money()
     hub, last_hub = market.hub(CBD), market.hub(WESTLANDS)
     point = market.place(area=WESTLANDS)
     seller = market.seller()

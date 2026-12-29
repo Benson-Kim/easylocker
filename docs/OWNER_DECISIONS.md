@@ -1,6 +1,6 @@
 # Decisions taken by the integrator for the owner
 
-The owner said "take the best decisions" on 2026-12-25, and accepted rows 16 to 25 the same day and rows 28 to 46 on 2026-12-27. Rows 26 and 27 are proposed. Each is built as one rule or setting so it can be changed. Say so to reverse any of them.
+The owner said "take the best decisions" on 2026-12-25, and accepted rows 16 to 25 the same day and rows 28 to 46 on 2026-12-27. Rows 26, 27, 47 and 48 are proposed. Each is built as one rule or setting so it can be changed. Say so to reverse any of them.
 
 | # | Question | Decision | Why |
 |---|---|---|---|
@@ -50,5 +50,7 @@ The owner said "take the best decisions" on 2026-12-25, and accepted rows 16 to 
 | 44 | When a parcel will arrive | An expected day is shown and never promised | A promise we cannot keep costs more trust than none |
 | 45 | The message "on its way" | Has no link | People learn to distrust links in messages, and thieves send them |
 | 46 | Doors for customers | Only after pickup points work | One thing at a time |
+| 47 | What a seller pays us | The whole quoted price before the parcel travels, not only our own fee. Whose money the parts for the carrier and the shop are is open: a lawyer and an accountant settle it, and the contract says it (ADR 0024). *Proposed 2026-12-29* | Otherwise nobody is asked for most of the price, and riders and shops go unpaid |
+| 48 | A switch that lets bookings travel unpaid | Exists, two people, normally on "pay first" (`payment.sellers_pay_first`). *Proposed 2026-12-29* | Without a payment account a test could not start |
 
 Still the owner's alone: questions for a lawyer (courier licence and locker drops, data protection impact assessment 60 days before storing learned locations, crypto), who reviews the Swahili, first sellers and sites, and access to the Safaricom and tax authority checks.

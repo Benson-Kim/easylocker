@@ -33,7 +33,7 @@ class KnownPayments:
         parcel_id = UUID(record.id)
         settled = (
             record.status != "BOOKED"
-            or record.price.platform_fee.is_zero
+            or record.price.owed.is_zero
             or is_fee_paid(self._session, parcel_id)
         )
         due = not record.expected_on_delivery.is_zero

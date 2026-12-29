@@ -16,12 +16,15 @@ from devdb.identity import done, refusal
 from devdb.places import rule
 from devdb.till import PAYER, REPORT_SECRET, Till
 
+from app.features.payments.domain.bill import TakenAs
 from app.features.payments.queries import is_fee_paid
 from app.shared.consumers import Lane
 from app.shared.network import ClientAddress
 from app.shared.rate_limits import LocalRateLimiter
 from worker.delivery import LaneWorker
 
+PRICE = "130.00"
+"""For the rider 100, for the shop 20, for us 10."""
 STATUS = "SELECT status FROM parcel ORDER BY created_at, id"
 PAYMENTS = "SELECT status, method, failed_because FROM payment ORDER BY created_at, id"
 CASES = "SELECT reason FROM finance_case ORDER BY created_at, reason"
@@ -64,14 +67,14 @@ def soon(till, seconds: int = 11) -> None:
 def test_a_booking_is_paid_with_one_prompt_and_may_travel(till, seller, book, query) -> None:
     parcel = book()
     waiting = done(seller.get("/fees/due"))
-    assert (waiting["count"], waiting["total"]) == (1, "10.00")
+    assert (waiting["count"], waiting["total"]) == (1, PRICE)
     assert waiting["items"][0]["bill"] is None
     asked = done(till.ask(seller, parcel))
-    assert (asked["state"], asked["amount"], asked["phone_ends_in"]) == ("asking", "10.00", "99")
+    assert (asked["state"], asked["amount"], asked["phone_ends_in"]) == ("asking", PRICE, "99")
     assert asked["by_hand"] is None
     till.work()
     [prompt] = till.daraja.prompts
-    assert (prompt.phone, prompt.amount) == ("254712000999", "10")
+    assert (prompt.phone, prompt.amount) == ("254712000999", "130")
     assert till.bill(seller, asked["id"])["state"] == "on_the_phone"
     assert query(STATUS) == [("BOOKED",)]
 
@@ -93,9 +96,9 @@ def test_a_booking_is_paid_with_one_prompt_and_may_travel(till, seller, book, qu
 def test_several_bookings_are_one_payment(till, seller, book, query) -> None:
     parcels = [book() for _ in range(3)]
     asked = done(till.ask(seller, *parcels))
-    assert (asked["amount"], len(asked["parcels"])) == ("30.00", 3)
+    assert (asked["amount"], len(asked["parcels"])) == ("390.00", 3)
     till.work()
-    assert [prompt.amount for prompt in till.daraja.prompts] == ["30"]
+    assert [prompt.amount for prompt in till.daraja.prompts] == ["390"]
     soon(till)
     till.report(till.daraja.callback())
     till.work()
@@ -189,7 +192,7 @@ def test_a_double_press_and_many_at_once_ask_once(till, seller, book, query) -> 
     key = "k" * 32
     assert (
         done(till.ask(seller, parcel, key=key))["id"]
-        == done(till.ask(seller, parcel, key=key, expected_total="10.00"))["id"]
+        == done(till.ask(seller, parcel, key=key, expected_total=PRICE))["id"]
     )
     other = book()
     with ThreadPoolExecutor(6) as pool:
@@ -281,7 +284,7 @@ def test_paid_by_prompt_and_by_hand_goes_to_finance_once(till, seller, book, que
     till.work()
     [(account,)] = query("SELECT reference FROM fee_bill")
     for _ in range(2):
-        till.report(till.daraja.pay_by_hand(account, "10.00"), "transfer")
+        till.report(till.daraja.pay_by_hand(account, PRICE), "transfer")
         till.work()
     till.pass_time(3)
     assert till.bill(seller, bill["id"])["state"] == "paid"
@@ -289,7 +292,7 @@ def test_paid_by_prompt_and_by_hand_goes_to_finance_once(till, seller, book, que
     assert query(CASES) == [("paid_twice",)] * 2
 
 
-@pytest.mark.parametrize("amount", ["9.00", "1000.00"])
+@pytest.mark.parametrize("amount", ["129.00", "1300.00"])
 def test_another_amount_is_held_and_a_person_looks(till, seller, book, query, amount) -> None:
     till.daraja.fates = [Fate(ends="1032")]
     bill = done(till.ask(seller, book()))
@@ -310,7 +313,7 @@ def test_another_amount_is_held_and_a_person_looks(till, seller, book, query, am
 def test_money_that_names_no_bill_is_kept(till, seller, book, query, caplog) -> None:
     caplog.set_level(logging.DEBUG)
     for typed in ("0712345678", "MAMA MBOGA", "", "1234567890123"):
-        assert till.report(till.daraja.pay_by_hand(typed, "10.00"), "transfer").status_code == 200
+        assert till.report(till.daraja.pay_by_hand(typed, PRICE), "transfer").status_code == 200
     till.work()
     assert query(EVENTS) == [(4, 0)]
     assert query(PAYMENTS) == []
@@ -345,7 +348,7 @@ def test_paid_late_and_again_with_a_second_prompt_is_a_case(till, seller, book, 
     till.report(till.daraja.callback(till.daraja.prompts[0]))
     till.work()
     assert query(CASES) == [("paid_after_closing",)]
-    assert query("SELECT held_amount::text FROM payment WHERE paid_but_unsettled") == [("10.00",)]
+    assert query("SELECT held_amount::text FROM payment WHERE paid_but_unsettled") == [(PRICE,)]
 
 
 def test_a_no_against_a_receipt_waits_for_the_list(till, seller, book, query) -> None:
@@ -385,7 +388,7 @@ def test_a_forged_success_pays_nothing(till, seller, book, query) -> None:
     till.work()
     soon(till)
     reference = till.daraja.prompts[0].reference
-    assert till.report(callback(reference, "0", "10", "FORGED0001")).status_code == 200
+    assert till.report(callback(reference, "0", "130", "FORGED0001")).status_code == 200
     till.work()
     assert till.bill(seller, bill["id"])["state"] == "checking"
     till.pass_time(180, step=10)
@@ -404,10 +407,10 @@ def test_a_real_receipt_of_another_bill_pays_nothing_here(
     other = done(till.ask(seller, book()))
     till.work()
     soon(till)
-    till.report(callback(till.daraja.prompts[1].reference, "0", "10", receipt))
+    till.report(callback(till.daraja.prompts[1].reference, "0", "130", receipt))
     till.work()
     [(account,)] = query("SELECT reference FROM fee_bill ORDER BY created_at DESC LIMIT 1")
-    till.report(confirmation(receipt, account, "10.00"), "transfer")
+    till.report(confirmation(receipt, account, PRICE), "transfer")
     till.work()
     till.pass_time(30, step=5)
     assert till.bill(seller, other["id"])["state"] != "paid"
@@ -463,7 +466,7 @@ def test_a_stranger_cannot_see_or_pay_and_staff_only_look(
     prompts = f"/fee-bills/{bill['id']}/prompts"
     assert other.send("POST", prompts, {"phone": PAYER}).status_code == 404
     finance = market.service.join(market.admin, "finance")
-    assert done(finance.get(f"/fee-bills/{bill['id']}"))["amount"] == "10.00"
+    assert done(finance.get(f"/fee-bills/{bill['id']}"))["amount"] == PRICE
     assert finance.send("POST", prompts, {"phone": PAYER}).status_code == 403
     assert market.operations.get("/fee-bills").status_code == 403
 
@@ -486,7 +489,7 @@ def test_what_cannot_be_a_request_is_refused(till, seller, book, changes) -> Non
 def test_the_amount_is_the_one_on_the_screen(till, seller, book) -> None:
     answer = till.ask(seller, book(), expected_total="1.00")
     assert refusal(answer) == (409, "total_changed")
-    assert answer.json()["error"]["details"] == {"total": "10.00", "currency": "KES"}
+    assert answer.json()["error"]["details"] == {"total": PRICE, "currency": "KES"}
 
 
 def test_a_parcel_that_was_cancelled_drops_out(till, seller, book, query) -> None:
@@ -534,7 +537,7 @@ def test_money_for_a_bill_that_was_given_up(till, seller, book, query) -> None:
     till.work()
     till.pass_time(3)
     assert till.bill(seller, both["id"])["state"] == "paid"
-    till.report(till.daraja.pay_by_hand(account, "10.00"), "transfer")
+    till.report(till.daraja.pay_by_hand(account, PRICE), "transfer")
     till.work()
     assert query(CASES) == [("paid_for_nothing",)]
 
@@ -599,13 +602,12 @@ def test_no_fee_is_set_that_nobody_could_pay(market) -> None:
     rules = [rule("platform_fee", "10.50")]
     body = {"kind": "platform", "name": "Prices", "currency": "KES", "rules": rules}
     answer = market.operations.send("POST", "/rate-cards", body)
-    assert refusal(answer) == (422, "fee_not_whole")
+    assert refusal(answer) == (422, "price_not_whole")
 
 
 @pytest.fixture
 def owing(trip):
-    trip.clock.advance(timedelta(seconds=1))
-    trip.market.publish(rule("platform_fee", "10.00"), kind="platform")
+    trip.market.set("payment.sellers_pay_first", value=True, version=1)
     return trip
 
 
@@ -643,3 +645,59 @@ def test_paid_counts_before_the_parcel_has_heard_of_it(till, seller, book, query
     with market.service.kernel.transactions.sessions() as session:
         assert is_fee_paid(session, UUID(parcel))
         assert not is_fee_paid(session, uuid4())
+
+
+def test_the_bill_keeps_what_the_price_is_made_of_and_claims_nothing_about_it(
+    till, seller, book, query
+) -> None:
+    done(till.ask(seller, book()))
+    parts = query("SELECT label, amount::text, taken_as FROM fee_bill_part ORDER BY place")
+    assert parts == [
+        ("collect", "100.00", "not_said"),
+        ("point_handling", "20.00", "not_said"),
+        ("platform_fee", "10.00", "ours"),
+    ]
+
+
+def test_a_contract_that_says_so_makes_a_part_the_carriers_money(
+    till, market, seller, book, query
+) -> None:
+    class Contracts:
+        def taken_as(self, payee_id, label, at) -> TakenAs:
+            return TakenAs.FOR_THE_CARRIER if label == "collect" else TakenAs.OURS
+
+    market.service.app.state.payment_desk = replace(till.desk, carriage_terms=Contracts())
+    done(till.ask(seller, book()))
+    assert query("SELECT taken_as FROM fee_bill_part ORDER BY place") == [
+        ("for_the_carrier",),
+        ("ours",),
+        ("ours",),
+    ]
+
+
+def test_while_no_seller_is_asked_for_money_a_new_booking_goes_at_once(
+    till, market, seller, book, query
+) -> None:
+    book()
+    market.service.clock.advance(timedelta(seconds=1))
+    market.set("payment.sellers_pay_first", value=False)
+    book()
+    assert query("SELECT status, asked::text FROM parcel ORDER BY created_at, id") == [
+        ("BOOKED", PRICE),
+        ("READY", "0.00"),
+    ]
+    assert done(seller.get("/fees/due"))["count"] == 1
+
+
+def test_a_parcel_booked_before_the_price_was_kept_owes_what_it_was_told(
+    till, seller, book, query, database: Database
+) -> None:
+    parcel = book()
+    with database.cluster.connect_admin(database.name) as connection:
+        connection.execute("UPDATE parcel SET asked = NULL")
+    asked = done(till.ask(seller, parcel))
+    assert asked["amount"] == "10.00"
+    assert query("SELECT label FROM fee_bill_part") == [("platform_fee",)]
+    till.work()
+    till.pass_time(3)
+    assert query(STATUS) == [("READY",)]

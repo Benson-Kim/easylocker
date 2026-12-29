@@ -1,6 +1,6 @@
 # ADR 0018: Payment methods for the platform fee
 
-Status: accepted, 2026-12-24
+Status: accepted, 2026-12-24. What is collected: see ADR 0024
 
 ## Context
 

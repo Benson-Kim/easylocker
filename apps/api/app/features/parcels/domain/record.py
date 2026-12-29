@@ -224,7 +224,7 @@ class ParcelRecord:
         return self.status != "AT_POINT" or self.destination.is_point(self.holder.id)
 
     def _mixes_currencies(self) -> bool:
-        amounts = [self.price.platform_fee, self.expected_on_delivery]
+        amounts = [self.price.platform_fee, self.price.owed, self.expected_on_delivery]
         amounts += [line.amount for line in self.price.lines]
         amounts += [leg.price for leg in self.route.legs]
         if self.contents.declared_value is not None:

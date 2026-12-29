@@ -829,7 +829,7 @@ def test_every_command_refuses_a_naive_time(world, attempts):
 def test_payment_refusals_say_what_is_due(world):
     owed = world.money(100)
     for payments, due in (
-        (PaymentFacts(False, False, None), "platform fee"),
+        (PaymentFacts(False, False, None), "price"),
         (PaymentFacts(True, True, None), "release fee"),
         (PaymentFacts(True, False, "EXPECTED"), "pay on delivery"),
     ):
@@ -930,6 +930,7 @@ def test_a_stored_parcel_does_not_depend_on_the_quote_it_came_from(world):
         "platform_fee",
         "lines",
         "liability_cap",
+        "asked",
     }
     assert not any("ChosenOption" in str(field.type) for field in fields(record))
     rebuilt = replace(
@@ -940,6 +941,7 @@ def test_a_stored_parcel_does_not_depend_on_the_quote_it_came_from(world):
             world.money(50),
             record.price.lines,
             world.money(5000),
+            world.money(250),
         ),
     )
     assert Parcel(rebuilt).record == record

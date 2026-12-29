@@ -1,6 +1,6 @@
 # ADR 0003: D3 Money: the platform collects only its own fee
 
-Status: accepted, 2026-12-24
+Status: accepted, 2026-12-24. Changed by ADR 0024: the seller pays the whole price, not only our fee. What it says about pay-on-delivery stands
 
 ## Context
 

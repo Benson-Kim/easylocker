@@ -5,15 +5,14 @@ from uuid import uuid4
 
 import pytest
 from devdb.identity import done, refusal
-from devdb.places import rule
 from devdb.road import Road
 
 
 @pytest.fixture
 def free(market):
-    """Nothing collects a platform fee yet, and a parcel that owes one gets no rider."""
+    """A parcel that is not paid gets no rider."""
     market.service.clock.advance(timedelta(seconds=1))
-    market.publish(rule("platform_fee", "0.00"), kind="platform")
+    market.ask_no_seller_for_money()
     return market
 
 

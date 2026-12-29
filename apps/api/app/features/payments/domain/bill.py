@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
@@ -16,15 +17,35 @@ class BillStatus(str, Enum):
     CLOSED = "closed"
 
 
+class TakenAs(str, Enum):
+    """Whose money a part of the price is once we have it. The contract with whoever does that
+    part says so, and nobody else: as long as it does not, no paper of ours may claim either."""
+
+    OURS = "ours"
+    FOR_THE_CARRIER = "for_the_carrier"
+    NOT_SAID = "not_said"
+
+
+@dataclass(frozen=True)
+class BillPart:
+    """One line of the price as it was quoted, and who does the work it is for."""
+
+    label: str
+    money: Money
+    payee_id: UUID
+    taken_as: TakenAs
+
+
 @dataclass(frozen=True)
 class BillLine:
     parcel_id: UUID
     money: Money
+    parts: tuple[BillPart, ...]
 
 
 @dataclass
 class FeeBill:
-    """Our fee for one parcel or for several together. What is asked never changes: when a parcel
+    """The price of one parcel or of several together. What is asked never changes: when a parcel
     drops out, the bill is closed and another one is made. While it is open or paid no other bill
     holds its parcels."""
 
@@ -44,6 +65,8 @@ class FeeBill:
             raise InvalidPaymentError("a bill is for 1 to 50 different parcels")
         if any(line.money.is_zero() for line in self.lines):
             raise InvalidPaymentError("nothing is due for one of the parcels")
+        if any(line.money != _sum(line.parts) for line in self.lines):
+            raise InvalidPaymentError("the parts of a price do not add up to it")
 
     @property
     def total(self) -> Money:
@@ -65,3 +88,7 @@ class FeeBill:
         if self.status is BillStatus.PAID:
             raise BillNotOpenError("this bill is paid")
         self.status, self.paid_by, self.ended_at = BillStatus.PAID, payment_id, now
+
+
+def _sum(parts: Sequence[BillPart]) -> Money | None:
+    return reduce(Money.plus, (part.money for part in parts)) if parts else None

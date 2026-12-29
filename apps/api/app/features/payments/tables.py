@@ -16,7 +16,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.features.payments.domain.bill import BillStatus
+from app.features.payments.domain.bill import BillStatus, TakenAs
 from app.features.payments.domain.events import FinanceCaseReason
 from app.features.payments.domain.evidence import Evidence
 from app.features.payments.domain.money import Money
@@ -41,7 +41,7 @@ IS_PROMPT = "direction = 'in' AND method = 'mpesa_stk'"
 
 
 class FeeBillRow(Identified, OrganisationOwned, Updated, Base):
-    """Our fee for one parcel or several, which a seller pays at once. The payments for it are in
+    """The price of one parcel or several, which a seller pays at once. The payments for it are in
     `payment`, with this as their subject."""
 
     __tablename__ = "fee_bill"
@@ -90,6 +90,26 @@ class FeeBillLineRow(Identified, OrganisationOwned, Updated, Base):
     parcel_id: Mapped[UUID] = mapped_column(ForeignKey("parcel.id"))
     amount: Mapped[Decimal] = mapped_column(AMOUNT)
     is_held: Mapped[bool]
+
+
+class FeeBillPartRow(Identified, Created, Base):
+    """What a line is made of, for whom, and whose money it is by the contract of that day."""
+
+    __tablename__ = "fee_bill_part"
+    __table_args__ = (
+        CheckConstraint("amount >= 0", name="amount"),
+        one_of("taken_as", *(taken.value for taken in TakenAs), name="taken_as"),
+        UniqueConstraint("fee_bill_line_id", "place"),
+        Index(None, "payee_organisation_id"),
+        {"info": {APPEND_ONLY: True}},
+    )
+
+    fee_bill_line_id: Mapped[UUID] = mapped_column(ForeignKey("fee_bill_line.id"))
+    place: Mapped[int]
+    label: Mapped[str] = mapped_column(Text)
+    amount: Mapped[Decimal] = mapped_column(AMOUNT)
+    payee_organisation_id: Mapped[UUID] = mapped_column(ForeignKey("organisation.id"))
+    taken_as: Mapped[str] = mapped_column(Text)
 
 
 class PaymentRow(Identified, Versioned, OrganisationOwned, Updated, Base):

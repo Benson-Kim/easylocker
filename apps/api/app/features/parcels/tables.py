@@ -123,6 +123,7 @@ class ParcelRow(Identified, Versioned, OrganisationOwned, Updated, Base):
         one_of("holder_kind", *get_args(HolderKind), name="holder_kind"),
         one_of("cancel_reason", *get_args(CancelReason), name="cancel_reason"),
         one_of("dispute_reason", *DISPUTE_REASONS, name="dispute_reason"),
+        CheckConstraint("asked >= 0", name="asked"),
         CheckConstraint(
             "length_mm > 0 AND width_mm > 0 AND height_mm > 0 AND weight_g > 0", name="size"
         ),
@@ -241,6 +242,7 @@ class ParcelRow(Identified, Versioned, OrganisationOwned, Updated, Base):
     price_total: Mapped[Decimal] = mapped_column(AMOUNT)
     liability_cap: Mapped[Decimal | None] = mapped_column(AMOUNT)
     platform_fee: Mapped[Decimal] = mapped_column(AMOUNT)
+    asked: Mapped[Decimal | None] = mapped_column(AMOUNT)
     currency: Mapped[str] = mapped_column(CURRENCY)
     price_breakdown: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
     cod_expected: Mapped[Decimal] = mapped_column(AMOUNT)

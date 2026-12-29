@@ -32,7 +32,7 @@ from app.partners.devices import (
     sender_of,
     speaks_for,
 )
-from app.partners.not_built import NoCompartments, NoPaperCodes
+from app.partners.not_built import NoCarriageContracts, NoCompartments, NoPaperCodes
 from app.partners.organisations import (
     ApprovedCustody,
     ApprovedDecisions,
@@ -92,6 +92,7 @@ PARCEL_PARTNERS = ParcelPartners(
     is_own=is_own_parcel,
     objections=_objections,
 )
+CARRIAGE_TERMS = NoCarriageContracts()
 PAYEE_PARTNERS = PayeePartners(administrators=AdministratorsOfSellers)
 COUNTER_PARTNERS = CounterPartners(sender=asks_what_is_paid, holder=speaks_for)
 

@@ -49,7 +49,7 @@ class Till:
         self.port: PaymentGateway = self.gateway
         terms = PaymentTerms(
             PaymentSubject(SubjectKind.PARCEL, UUID(int=9)),
-            PaymentKind.PLATFORM_FEE,
+            PaymentKind.CARRIAGE,
             Direction.IN,
             FEE,
             PaymentMethod.MPESA_STK,

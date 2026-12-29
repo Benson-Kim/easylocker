@@ -5,7 +5,14 @@ from uuid import UUID
 
 import pytest
 
-from app.features.payments.domain.bill import MOST_LINES, BillLine, BillStatus, FeeBill
+from app.features.payments.domain.bill import (
+    MOST_LINES,
+    BillLine,
+    BillPart,
+    BillStatus,
+    FeeBill,
+    TakenAs,
+)
 from app.features.payments.domain.errors import BillNotOpenError, InvalidPaymentError
 from app.features.payments.domain.money import Money
 from app.features.payments.domain.reference import new_reference, read_reference
@@ -13,9 +20,14 @@ from app.features.payments.domain.reference import new_reference, read_reference
 NOW = datetime(2026, 1, 5, 9, 0, tzinfo=timezone.utc)
 
 
+def part(amount: str, taken_as: TakenAs = TakenAs.NOT_SAID) -> BillPart:
+    return BillPart("collect", Money(Decimal(amount), "KES"), UUID(int=70), taken_as)
+
+
 def lines(*amounts: str) -> tuple[BillLine, ...]:
     return tuple(
-        BillLine(UUID(int=n), Money(Decimal(amount), "KES")) for n, amount in enumerate(amounts, 1)
+        BillLine(UUID(int=n), Money(Decimal(amount), "KES"), (part(amount),))
+        for n, amount in enumerate(amounts, 1)
     )
 
 
@@ -73,3 +85,10 @@ def test_spaces_and_strokes_do_no_harm(written) -> None:
 @pytest.mark.parametrize("typed", ["", "0712345678", "MAMA MBOGA", "1" * 13, "٣" * 10, "1" * 500])
 def test_what_people_type_instead_names_no_bill(typed) -> None:
     assert read_reference(typed) is None
+
+
+@pytest.mark.parametrize("parts", [(), (part("19"),), (part("20"), part("1"))])
+def test_the_parts_of_a_price_add_up_to_it(parts) -> None:
+    line = BillLine(UUID(int=1), Money(Decimal("20"), "KES"), parts)
+    with pytest.raises(InvalidPaymentError):
+        FeeBill(UUID(int=99), UUID(int=98), "1", (line,), None, NOW)

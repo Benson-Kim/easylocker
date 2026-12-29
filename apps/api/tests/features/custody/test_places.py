@@ -461,5 +461,5 @@ def test_nobody_is_said_to_have_paid(crew, status, fee, settled):
     price = replace(record.price, platform_fee=Money(Decimal(fee), "KES"))
     asked = replace(record, status=status, price=price)
     facts = crew.world.run(lambda uow: KnownPayments(uow.session).facts_for(asked))
-    assert facts.platform_fee_settled is settled
+    assert facts.fee_settled is settled
     assert facts.pay_on_delivery is None

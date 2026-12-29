@@ -10,6 +10,7 @@ from httpx2 import Response
 from app.features.payments.adapters.daraja import SANDBOX, Daraja, DarajaAccount
 from app.features.payments.consumers import payment_consumers
 from app.features.payments.wiring import WATCH_PAYMENTS, PaymentDesk
+from app.partners import CARRIAGE_TERMS
 from app.partners.payments import confirm_fee
 from app.shared.consumers import Consumers, Lane
 from app.shared.secret import Secret
@@ -35,7 +36,7 @@ class Till:
             Secret(f"https://api.example.test/payment-reports/{REPORT_SECRET}"),
         )
         self.provider = Daraja(self.daraja.client(), account, service.clock)
-        self.desk = PaymentDesk(self.provider, REPORT_SECRET, (), PAYBILL)
+        self.desk = PaymentDesk(self.provider, REPORT_SECRET, (), PAYBILL, CARRIAGE_TERMS)
         service.app.state.payment_desk = self.desk
         self.consumers = Consumers(payment_consumers(lambda: self.provider, confirm_fee))
 

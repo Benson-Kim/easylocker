@@ -26,7 +26,7 @@ from app.features.payments.commands.unneeded import Unneeded
 from app.features.payments.domain.provider import ProviderEvent, StatusAnswer
 from app.features.payments.events import QUERY_DUE
 from app.features.payments.policy import PaymentPolicy
-from app.features.payments.ports import PaymentProvider, Transfer, UnreadableReport
+from app.features.payments.ports import CarriageTerms, PaymentProvider, Transfer, UnreadableReport
 from app.features.payments.queries import (
     FeeQueries,
     paid_for,
@@ -66,6 +66,7 @@ class PaymentDesk:
     report_secret: str | None
     reports_from: Sequence[IPv4Network | IPv6Network]
     paybill: str | None
+    carriage_terms: CarriageTerms
 
     def may_report(self, address: ClientAddress) -> bool:
         if not self.reports_from:
@@ -75,7 +76,7 @@ class PaymentDesk:
         )
 
 
-def desk_from(settings: PaymentSettings, clock: Clock) -> PaymentDesk:
+def desk_from(settings: PaymentSettings, clock: Clock, terms: CarriageTerms) -> PaymentDesk:
     """Phones and shops need the web server when nobody can pay. So it starts without a provider,
     and says so in its log. The worker does not start."""
     try:
@@ -89,6 +90,7 @@ def desk_from(settings: PaymentSettings, clock: Clock) -> PaymentDesk:
         secret.get_secret_value() if secret else None,
         settings.payment_reports_from,
         settings.mpesa_shortcode,
+        terms,
     )
 
 
@@ -104,11 +106,13 @@ def _settling(uow: UnitOfWork, payments: SqlPayments, bills: SqlBills) -> Settli
     return Settling(uow.context, bills, payments, SqlCases(uow.session), uow.outbox, uow.audit)
 
 
-def asking_for_fees(uow: UnitOfWork, provider: PaymentProvider) -> AskingForFees:
+def asking_for_fees(
+    uow: UnitOfWork, provider: PaymentProvider, terms: CarriageTerms
+) -> AskingForFees:
     return AskingForFees(
         uow.context,
         PaymentPolicy(),
-        FeesOfParcels(uow.session),
+        FeesOfParcels(uow.session, terms, uow.context.now()),
         _bills(uow),
         _payments(uow),
         uow.outbox,

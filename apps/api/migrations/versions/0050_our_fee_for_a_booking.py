@@ -21,6 +21,8 @@ AMOUNT = sa.Numeric(precision=12, scale=2)
 
 
 def upgrade() -> None:
+    op.add_column("parcel", sa.Column("asked", AMOUNT, nullable=True))
+    op.create_check_constraint(op.f("ck_parcel_asked"), "parcel", "asked >= 0")
     op.create_table('fee_bill',
     sa.Column('seller_organisation_id', sa.Uuid(), nullable=False),
     sa.Column('reference', sa.Text(), nullable=False),
@@ -85,7 +87,7 @@ def upgrade() -> None:
     sa.CheckConstraint("(direction = 'out') = (kind = 'refund') AND (direction = 'out') = (refund_of_id IS NOT NULL)", name=op.f('ck_payment_only_a_refund_goes_out')),
     sa.CheckConstraint("direction IN ('in', 'out')", name=op.f('ck_payment_direction')),
     sa.CheckConstraint("failed_because IN ('not_enough_money', 'wrong_pin', 'over_a_limit', 'phone_not_reached', 'not_answered', 'cancelled_by_payer', 'too_soon_again', 'provider_down', 'not_said')", name=op.f('ck_payment_failed_because')),
-    sa.CheckConstraint("kind IN ('platform_fee', 'storage_extension', 'subscription', 'site_rent', 'penalty', 'refund')", name=op.f('ck_payment_kind')),
+    sa.CheckConstraint("kind IN ('carriage', 'storage_extension', 'subscription', 'site_rent', 'penalty', 'refund')", name=op.f('ck_payment_kind')),
     sa.CheckConstraint("method IN ('mpesa_stk', 'mpesa_paybill', 'bank_transfer', 'card')", name=op.f('ck_payment_method')),
     sa.CheckConstraint("status IN ('pending', 'unknown', 'paid', 'failed', 'cancelled', 'expired', 'partially_refunded', 'refunded')", name=op.f('ck_payment_status')),
     sa.CheckConstraint("subject_kind IN ('parcel', 'storage_extension', 'invoice', 'fee_bill', 'fee_topup')", name=op.f('ck_payment_subject_kind')),
@@ -169,12 +171,47 @@ def upgrade() -> None:
     )
     op.create_index('uq_fee_bill_line_held', 'fee_bill_line', ['parcel_id'], unique=True, postgresql_where=sa.text('is_held'))
 
+    op.create_table(
+        "fee_bill_part",
+        sa.Column("fee_bill_line_id", sa.Uuid(), nullable=False),
+        sa.Column("place", sa.Integer(), nullable=False),
+        sa.Column("label", sa.Text(), nullable=False),
+        sa.Column("amount", AMOUNT, nullable=False),
+        sa.Column("payee_organisation_id", sa.Uuid(), nullable=False),
+        sa.Column("taken_as", sa.Text(), nullable=False),
+        sa.Column("id", sa.Uuid(), nullable=False),
+        sa.Column("created_at", MOMENT, nullable=False),
+        sa.CheckConstraint("amount >= 0", name=op.f("ck_fee_bill_part_amount")),
+        sa.CheckConstraint(
+            "taken_as IN ('ours', 'for_the_carrier', 'not_said')",
+            name=op.f("ck_fee_bill_part_taken_as"),
+        ),
+        sa.ForeignKeyConstraint(
+            ["fee_bill_line_id"],
+            ["fee_bill_line.id"],
+            name=op.f("fk_fee_bill_part_fee_bill_line_id_fee_bill_line"),
+        ),
+        sa.ForeignKeyConstraint(
+            ["payee_organisation_id"],
+            ["organisation.id"],
+            name=op.f("fk_fee_bill_part_payee_organisation_id_organisation"),
+        ),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_fee_bill_part")),
+        sa.UniqueConstraint(
+            "fee_bill_line_id", "place", name=op.f("uq_fee_bill_part_fee_bill_line_id_place")
+        ),
+    )
+    op.create_index(
+        op.f("ix_fee_bill_part_payee_organisation_id"), "fee_bill_part", ["payee_organisation_id"]
+    )
     for table in ("fee_bill", "fee_bill_line", "payment", "payment_query", "finance_case"):
         allow_insert_update(table)
     make_append_only("payment_event")
+    make_append_only("fee_bill_part")
 
 
 def downgrade() -> None:
+    op.drop_table("fee_bill_part")
     op.drop_table("fee_bill_line")
     op.drop_table("payment_query")
     op.drop_table("payment_event")
@@ -182,3 +219,5 @@ def downgrade() -> None:
     op.drop_constraint("fk_fee_bill_paid_by_payment_id_payment", "fee_bill", type_="foreignkey")
     op.drop_table("payment")
     op.drop_table("fee_bill")
+    op.drop_constraint(op.f("ck_parcel_asked"), "parcel", type_="check")
+    op.drop_column("parcel", "asked")

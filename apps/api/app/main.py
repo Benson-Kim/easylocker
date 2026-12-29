@@ -26,6 +26,7 @@ from app.features.payments.wiring import desk_from
 from app.features.pricing.router import router as pricing_router
 from app.features.settings.router import ROUTERS as SETTING_ROUTERS
 from app.partners import (
+    CARRIAGE_TERMS,
     COUNTER_PARTNERS,
     PARCEL_PARTNERS,
     PAYEE_PARTNERS,
@@ -116,7 +117,7 @@ def create_app(
         app.state.custody_partners = custody or custody_partners(lambda: grant_tools)
         app.state.payee_partners = payees
         app.state.counter_partners = COUNTER_PARTNERS
-        app.state.payment_desk = desk_from(active, time)
+        app.state.payment_desk = desk_from(active, time, CARRIAGE_TERMS)
         if active.in_development:
             _publish_documentation(app)
         log_event(logger, logging.INFO, "app.started", environment=active.environment)

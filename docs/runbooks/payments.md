@@ -1,6 +1,6 @@
-# Runbook: our fee
+# Runbook: what sellers pay us
 
-Design: ADR 0023 and `app/features/payments/DESIGN.md`. Nothing here is about what buyers pay sellers: that never passes through us.
+Design: ADR 0023, ADR 0024 and `app/features/payments/DESIGN.md`. Nothing here is about what buyers pay sellers: that never passes through us.
 
 ## Setting it up
 
@@ -14,6 +14,8 @@ Design: ADR 0023 and `app/features/payments/DESIGN.md`. Nothing here is about wh
 Without a provider the web server starts, logs `payments.nobody_can_pay` and answers `no_provider`. The worker does not start outside development.
 
 ## Without an account
+
+Nothing travels unpaid. For a test without an account two people set `payment.sellers_pay_first` to off at `/setting-requests`: from then on new bookings cost nothing. Set it on again before the first seller pays.
 
 In development the pretend till takes no money. The last two digits of the phone say how it ends: `01` cancelled, `02` wrong PIN, `03` not enough money, `04` phone not reached, `05` never said, `06` M-Pesa down, `07` no reply. Anything else is paid after 8 seconds.
 

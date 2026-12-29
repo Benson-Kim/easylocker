@@ -229,6 +229,8 @@ class SellerRules:
     parcels_per_day: int
     max_declared_value: Decimal
     staffed_first_parcels: int
+    pays_first: bool = True
+    """False while no seller is asked for money."""
 
 
 class RulesOfSellers(Protocol):

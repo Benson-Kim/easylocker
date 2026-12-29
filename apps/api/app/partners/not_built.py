@@ -1,7 +1,12 @@
 """What is true today of features that do not exist yet. Nothing here pretends: no
 manifest was printed and no locker fitted."""
 
+from datetime import datetime
 from uuid import UUID
+
+from app.features.payments.domain.bill import TakenAs
+
+OUR_FEE = "platform_fee"
 
 
 class NoPaperCodes:
@@ -18,3 +23,12 @@ class NoCompartments:
 
     def is_reserved_for(self, compartment_id: str, parcel_id: str) -> bool:
         return False
+
+
+class NoCarriageContracts:
+    """No contract with a carrier or a shop is kept here yet, so nobody has said whether we sell
+    the carriage and buy it from them, or are their agent and take their part for them. Our own
+    fee is ours either way."""
+
+    def taken_as(self, payee_id: UUID, label: str, at: datetime) -> TakenAs:
+        return TakenAs.OURS if label == OUR_FEE else TakenAs.NOT_SAID

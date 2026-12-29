@@ -14,7 +14,7 @@ class Direction(str, Enum):
 
 
 class PaymentKind(str, Enum):
-    PLATFORM_FEE = "platform_fee"
+    CARRIAGE = "carriage"
     STORAGE_EXTENSION = "storage_extension"
     SUBSCRIPTION = "subscription"
     SITE_RENT = "site_rent"

@@ -4,7 +4,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from app.shared.errors import Conflict, Forbidden, StaleVersion, ValidationFailed
-from app.shared.money import Money
+from app.shared.money import Money, has_cents
 
 MOST_PARCELS = 100_000
 MOST_HOLD_DAYS = 90
@@ -30,6 +30,14 @@ class AgreedTerms:
             and self.commission.amount >= other.commission.amount
             and self.max_hold_days <= other.max_hold_days
             and self.max_parcels == other.max_parcels
+        )
+
+
+def _require_payable(agreed: AgreedTerms) -> None:
+    """It is part of what a seller pays."""
+    if has_cents(agreed.commission):
+        raise ValidationFailed(
+            "The commission is in whole shillings. M-Pesa takes no cents.", code="price_not_whole"
         )
 
 
@@ -64,6 +72,7 @@ class PointTerms:
 
     @classmethod
     def agree(cls, location_id: UUID, agreed: AgreedTerms, now: datetime) -> "PointTerms":
+        _require_payable(agreed)
         return cls(uuid4(), location_id, agreed, 1, now, now)
 
     def in_force(self, today: date) -> bool:
@@ -72,6 +81,7 @@ class PointTerms:
     def revise(
         self, expected_version: int, agreed: AgreedTerms, today: date, now: datetime
     ) -> None:
+        _require_payable(agreed)
         if self.version != expected_version:
             raise StaleVersion
         if self.in_force(today) and agreed.effective_from > today:
@@ -92,6 +102,7 @@ class PointTerms:
         now: datetime,
     ) -> None:
         """Replaces whatever was proposed before, also when it was approved."""
+        _require_payable(agreed)
         if self.version != expected_version:
             raise StaleVersion
         self._require_notice(agreed, notice)

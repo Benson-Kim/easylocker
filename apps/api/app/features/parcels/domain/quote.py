@@ -67,6 +67,14 @@ class Price:
     liability_cap: Money | None = None
     """The most we pay when it is lost or damaged, as the quote said. None on a parcel booked
     before this was kept."""
+    asked: Money | None = None
+    """What the seller was asked at booking. None on a parcel booked before this was kept."""
+
+    @property
+    def owed(self) -> Money:
+        """What the seller pays before the parcel travels. This is the only place that says so,
+        with its twin for lists in `queries.py`. It says nothing about whose money it is."""
+        return self.platform_fee if self.asked is None else self.asked
 
 
 def require_fit(size: ParcelSize, limit: ParcelSize) -> None:
@@ -123,10 +131,15 @@ class ChosenOption:
         if len({leg.id for leg in self.legs}) != len(self.legs):
             raise InvalidParcelDataError("two legs share an id")
 
-    @property
-    def price(self) -> Price:
+    def price(self, *, seller_pays_first: bool) -> Price:
+        """The whole price, or nothing while no seller is asked for money."""
         return Price(
-            self.quote_id, self.total, self.platform_fee, self.price_lines, self.liability_cap
+            self.quote_id,
+            self.total,
+            self.platform_fee,
+            self.price_lines,
+            self.liability_cap,
+            self.total if seller_pays_first else Money.zero(self.total.currency),
         )
 
     def require_usable(self, size: ParcelSize, now: datetime) -> None:
