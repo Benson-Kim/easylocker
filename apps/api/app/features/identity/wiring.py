@@ -60,6 +60,7 @@ from app.features.settings.queries import (
 )
 from app.shared.access import Permission
 from app.shared.clock import Clock
+from app.shared.keys import KeyRing
 from app.shared.limits import RateLimiter
 from app.shared.ports import Subject
 from app.shared.request_context import RequestContext
@@ -265,6 +266,10 @@ def build_identity(settings: Settings, limiter: RateLimiter) -> Identity:
         limiter=limiter,
         policy=IdentityPolicy(),
     )
+
+
+def sign_in_codes(keys: KeyRing) -> Codes:
+    return KeyedCodes(keys)
 
 
 def code_commands(uow: UnitOfWork, codes: Codes) -> CodeCommands:

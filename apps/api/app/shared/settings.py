@@ -2,8 +2,16 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, Field, PostgresDsn, RedisDsn, SecretStr, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import (
+    AfterValidator,
+    Field,
+    HttpUrl,
+    PostgresDsn,
+    RedisDsn,
+    SecretStr,
+    field_validator,
+)
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 from app.shared.keys import KeyRing
 from app.shared.request_hash import RequestHasher
@@ -11,6 +19,8 @@ from app.shared.request_hash import RequestHasher
 REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
 ENV_FILES = (REPOSITORY_ROOT / ".env", REPOSITORY_ROOT / ".local" / "db.env")
 Environment = Literal["local", "test", "ci", "staging", "production"]
+SENDER_NAME = r"^[A-Za-z0-9_-]{3,11}$"
+"""What Safaricom registers: at most 11 characters and no space."""
 DEVELOPMENT_ENVIRONMENTS = frozenset({"local", "test"})
 
 
@@ -50,7 +60,33 @@ class CodeSettings(DatabaseSettings):
         return KeyRing.parse(self.grant_code_keys.get_secret_value())
 
 
-class Settings(CodeSettings):
+SmsProviderName = Literal["africastalking", "infobip", "console"]
+
+
+class MessageSettings(DatabaseSettings):
+    """Who sends our messages, the preferred provider first. Nothing here has a value of its own,
+    so a server without them knows that it can send nothing."""
+
+    sms_providers: Annotated[tuple[SmsProviderName, ...], NoDecode] = ()
+    sms_report_secret: SecretStr | None = Field(default=None, min_length=32, max_length=128)
+    public_api_url: HttpUrl | None = None
+    africastalking_username: str | None = None
+    africastalking_api_key: SecretStr | None = None
+    africastalking_sender: str | None = Field(default=None, pattern=SENDER_NAME)
+    infobip_base_url: HttpUrl | None = None
+    infobip_api_key: SecretStr | None = None
+    infobip_sender: str | None = Field(default=None, pattern=SENDER_NAME)
+    infobip_signing_secret: SecretStr | None = Field(default=None, min_length=16)
+
+    @field_validator("sms_providers", mode="before")
+    @classmethod
+    def split_the_names(cls, value: object) -> object:
+        if isinstance(value, str):
+            return tuple(name.strip() for name in value.split(",") if name.strip())
+        return value
+
+
+class Settings(CodeSettings, MessageSettings):
     redis_url: RedisDsn = Field(repr=False)
     request_hash_keys: Keys
     tax_id_keys: Keys

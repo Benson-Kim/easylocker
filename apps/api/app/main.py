@@ -18,6 +18,8 @@ from app.features.identity.queries import staff_hold
 from app.features.identity.router import router as identity_router
 from app.features.identity.wiring import build_identity
 from app.features.locations.router import ROUTERS as LOCATION_ROUTERS
+from app.features.messages.router import router as messages_router
+from app.features.messages.wiring import MessageDesk, desk_from
 from app.features.parcels.router import ROUTERS as PARCEL_ROUTERS
 from app.features.parcels.wiring import ParcelPartners
 from app.features.pay_on_delivery.router import router as pay_on_delivery_router
@@ -28,7 +30,9 @@ from app.partners import (
     COUNTER_PARTNERS,
     PARCEL_PARTNERS,
     PAYEE_PARTNERS,
+    buyer_partners,
     custody_partners,
+    message_partners,
     supply_partners,
 )
 from app.shared.clock import Clock, SystemClock
@@ -60,6 +64,7 @@ FEATURE_ROUTERS: Sequence[APIRouter] = (
     custody_router,
     access_grants_router,
     approvals_router,
+    messages_router,
     *BUYER_ROUTERS,
 )
 
@@ -76,6 +81,7 @@ def create_app(
     authenticate: Authenticate | None = None,
     still_hold: StillHold = staff_hold,
     rate_limiter: RateLimiter | None = None,
+    message_desk: MessageDesk | None = None,
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -107,6 +113,9 @@ def create_app(
         app.state.access_grant_tools = grant_tools
         app.state.parcel_partners = partners or PARCEL_PARTNERS
         app.state.custody_partners = custody or custody_partners(lambda: grant_tools)
+        app.state.message_desk = message_desk or desk_from(active)
+        app.state.message_partners = message_partners(lambda: grant_tools, lambda: identity.codes)
+        app.state.buyer_partners = buyer_partners(lambda: grant_tools)
         app.state.payee_partners = payees
         app.state.counter_partners = COUNTER_PARTNERS
         if active.in_development:

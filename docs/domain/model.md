@@ -82,7 +82,7 @@ erDiagram
 
 **saved_recipient** **v** — `organisation_id →`, `name text`, `phone text`, `email text?`, `address_id →?` (of the same organisation). **U** `(organisation_id, phone)`.
 
-**notification_preference** — `subject_kind text`, `subject_id uuid`, `event_type text`, `channel text`, `enabled bool`. **U** on the four.
+**message_preference** — `phone text` **U**, `language text`, `stopped text[]` (coming, last_day, late). Of people without an account, by the number their parcels are booked for. What a person needs to get a parcel cannot be stopped.
 
 **recipient_flag** — `phone_hash bytes U`, `prepay_required bool`, `accessibility_low_door bool`, `refusals int`, `preferred_language text?`. Keyed by a hash of the phone so it survives across sellers without building a profile.
 
@@ -136,7 +136,7 @@ Check: exactly one of `destination_location_id`, `destination_address_id`. Check
 
 **parcel_photo** — `parcel_id →`, `stage text` (booking, collect, deposit, handover, dispute), `object_key text`, `content_sha256 bytes`, `taken_by_device →?`.
 
-**buyer_visit** — `parcel_id → I`, `token_hash bytes U`, `phone_mark bytes` (made from the token and the recipient's phone, so a corrected phone ends it), `standing text` (link, reader, owner), `expires_at ts I`. One browser of somebody without an account, for one parcel. Deleted once expired. **buyer_link** — the same without a standing, and `opened_by uuid?` (the visit that pressed it first). Made by the seller to pass on; no message of ours carries it.
+**buyer_visit** — `parcel_id → I`, `token_hash bytes U`, `phone_mark bytes` (made from the token and the recipient's phone, so a corrected phone ends it), `standing text` (link, reader, owner), `expires_at ts I`. One browser of somebody without an account, for one parcel. Deleted once expired. **buyer_link** — the same without a standing, and `opened_by uuid?` (the visit that pressed it first). Made by the seller to pass on; no message of ours carries it. **buyer_parcel** — `parcel_id → U`, `accepted_at ts?` (the recipient said that it is theirs; it does not count once the phone was corrected), `code_asked_at ts?` (they last asked for the code again).
 
 ## 6. Custody and devices
 
@@ -210,7 +210,9 @@ Payment, grant and unlock columns added by the domain work, to be folded into th
 
 ## 9. Messaging
 
-**notification** — `recipient_kind text` (user, organisation, parcel_recipient), `recipient_id uuid?`, `address text` (phone or email), `parcel_id →?`, `event_type text`, `channel text` (sms, email, push, in_app, ussd_push), `template_key text`, `template_version int`, `language text`, `provider text?`, `provider_reference text?`, `status text`, `attempts int`, `dedupe_key text U`, `sent_at ts?`, `delivered_at ts?`. Rendered bodies containing codes are not stored.
+**message** — `key text` **U** (what caused it), `kind text`, `parcel_id →?`, `also_about uuid[]` (more parcels in the same text), `seller_id →?`, `person_id →?` (empty for a recipient), `grant_id uuid?`, `language text`, `template_version int?`, `fields json`, `text text?` (never when it holds a code), `status text` (waiting, accepted, delivered, not_delivered, unknown, withdrawn), `unsent text?`, `not_before ts`, `stuck_since ts?`, `delivered_at ts?`. It never holds a phone number.
+**message_attempt** — `message_id →`, `number int` (**U** with message), `provider text`, `reference text?` (**U** with provider), `parts int?`, `status text` (sending, accepted, refused, delivered, failed, unknown), `because text?`, `started_at ts`, `answered_at ts?`, `reported_at ts?`.
+**message_early_report** — a report that overtook the provider's answer; removed after 3 days. **message_route** — `provider text` **U**, `faults int`, `rests_until ts?`, `distrusted_until ts?`. **message_outage** — `began_at ts`, `ended_at ts?`; one goes on at most.
 
 **ussd_session** — `session_ref text U`, `phone text I`, `flow text`, `step int`, `state json`, `committed bool`, `expires_at ts`.
 
@@ -256,7 +258,7 @@ Payment, grant and unlock columns added by the domain work, to be folded into th
 | Outbox claim | `outbox (lane, available_at, position) where done_at is null and not dead` |
 | Outbox order per subject | `outbox (consumer, subject_kind, subject_id, position) where done_at is null` |
 | Unknown payments | `payment (unknown_since) where status = 'UNKNOWN'` |
-| Unconfirmed notifications | `notification (status, sent_at) where status = 'SENT'` |
+| Messages of a parcel, of a state, and those that find no way out | `message (parcel_id, created_at)`, `message (status, created_at)`, `message (stuck_since)` where set |
 | Compliance lapsing | `compliance_record (valid_to) where status = 'valid'` |
 
 ## 12. What happened to each README entity
@@ -271,7 +273,7 @@ Payment, grant and unlock columns added by the domain work, to be folded into th
 | RECIPIENT | Snapshot columns on `parcel`; `saved_recipient`; `pickup_code_hash` replaced by `access_grant` |
 | PARCEL | `parcel`, `parcel_leg`, `parcel_event` |
 | ACCESS_LOG | `access_log`, backed by `device_event` and `custody_event` |
-| NOTIFICATION | `notification` |
+| NOTIFICATION | `message` |
 | PAYMENT | `payment`, `payment_event`; `refundable_value` becomes `parcel.cod_expected` and `cod_record` |
 | COURIER | `rider_profile` (salary dropped) |
 | VEHICLE, VEHICLE_USAGE | `vehicle`, `vehicle_usage` |

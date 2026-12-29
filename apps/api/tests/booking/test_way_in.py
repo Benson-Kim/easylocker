@@ -9,14 +9,12 @@ from time import sleep
 import pytest
 from devdb.buyers import Browser
 from devdb.identity import done, refusal
-from fastapi.testclient import TestClient
 
 from app.features.buyers.commands import throttle
 from app.features.buyers.router import ROUTERS
 from app.features.buyers.wiring import FORGET_VISITS
 from app.shared.http.looks import look_at_list, look_at_parcel
 from app.shared.limits import Limit
-from app.shared.rate_limits import LocalRateLimiter
 from easylocker_rules import generate_tracking_number
 
 DIGITS = "5678"
@@ -37,22 +35,6 @@ def parcel(market, seller):
 @pytest.fixture
 def number(parcel) -> str:
     return parcel["tracking_number"]
-
-
-@pytest.fixture
-def limits(market):
-    market.service.app.state.rate_limiter = LocalRateLimiter(market.service.clock)
-
-
-@pytest.fixture
-def browser(market):
-    """Each has an address of its own unless it is given one."""
-
-    def new(address: str | None = None) -> Browser:
-        address = address or f"10.0.{next(NUMBERS) % 250}.{next(NUMBERS) % 250}"
-        return Browser(TestClient(market.service.app, client=(address, 50_000)))
-
-    return new
 
 
 def unknown_number() -> str:

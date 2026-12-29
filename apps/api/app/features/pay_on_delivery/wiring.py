@@ -178,6 +178,8 @@ def seller_question(
         return None
     return SellerQuestion(
         parcel_id,
+        record.seller_id,
+        person_id,
         contact[0],
         record.expected,
         record.payee.described if record.payee else None,

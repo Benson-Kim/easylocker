@@ -1,9 +1,11 @@
 from dataclasses import dataclass, field
 from datetime import timedelta
+from itertools import count
 from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
+from devdb.buyers import Browser
 from devdb.callers import settings_for
 from devdb.crew import Crew, Unit
 from devdb.custody import DeviceWorld
@@ -35,6 +37,7 @@ from device_sim.payloads import HolderRef
 from easylocker_rules import Grant
 from worker.delivery import LaneWorker
 
+ADDRESSES = count(1)
 CBD, WESTLANDS = "Nairobi CBD", "Westlands"
 PHONE = "0712345678"
 
@@ -270,7 +273,7 @@ class Counter:
 
     def messages(self) -> list[Any]:
         """Delivers what waits in the outbox, and returns what was said since the last time."""
-        consumers = Consumers(pay_on_delivery_consumers(AnswerersOfSellers, lambda: self))
+        consumers = Consumers(pay_on_delivery_consumers(AnswerersOfSellers, lambda work: self))
         sessions = self.market.service.kernel.transactions.sessions
         worker = LaneWorker(
             Transactions(sessions, consumers), consumers, self.clock, lane=Lane.MESSAGE
@@ -514,3 +517,32 @@ class Desk:
 @pytest.fixture
 def desk(trip) -> Desk:
     return Desk(trip)
+
+
+@pytest.fixture
+def limits(market):
+    market.service.app.state.rate_limiter = LocalRateLimiter(market.service.clock)
+
+
+@pytest.fixture
+def browser(market):
+    """Each has an address of its own unless it is given one."""
+
+    def new(address: str | None = None) -> Browser:
+        address = address or f"10.0.{next(ADDRESSES) % 250}.{next(ADDRESSES) % 250}"
+        return Browser(TestClient(market.service.app, client=(address, 50_000)))
+
+    return new
+
+
+@pytest.fixture
+def buyer(browser, query):
+    """Whoever gave the digits of a parcel, in a browser of their own."""
+
+    def new(parcel: str, digits: str = "5678") -> Browser:
+        [[number]] = query(f"SELECT tracking_number FROM parcel WHERE id = '{UUID(parcel)}'")  # noqa: S608
+        opened: Browser = browser()
+        done(opened.open(number, digits))
+        return opened
+
+    return new

@@ -1,10 +1,8 @@
 import json
-import logging
 import secrets
-import sys
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from datetime import datetime, timedelta
-from typing import Any, TextIO
+from typing import Any
 from uuid import UUID
 
 from cryptography.exceptions import InvalidTag
@@ -32,7 +30,6 @@ from app.features.access_grants.domain.needs import OpenLeg, ParcelFacts
 from app.features.access_grants.domain.sealing import CODE_DIGITS, ServerKey
 from app.features.access_grants.domain.times import to_ms
 from app.features.access_grants.ports import (
-    CodeMessage,
     OpenGrant,
     RulesInForce,
     Stored,
@@ -65,14 +62,11 @@ from app.features.settings.queries import (
 )
 from app.shared.errors import Conflict, Forbidden
 from app.shared.keys import KeyRing
-from app.shared.logs import log_event
 from app.shared.scope import Scope
 from app.shared.tenancy import within
 from app.shared.uow import UnitOfWork
 from app.shared.versioning import update_versioned
 from easylocker_rules import ArmedGrant, CodeEntry, GrantTerms, Holder
-
-logger = logging.getLogger(__name__)
 
 NONCE_BYTES = 12
 VERSION_BYTES = 4
@@ -732,36 +726,3 @@ class ApprovedByTwo:
             raise Forbidden(
                 "One of the two who approved this has to do it.", code="not_an_approver"
             )
-
-
-class ConsoleCodeNotifier:
-    """For development. The code is written only to a terminal someone is looking at. When the
-    output goes to a file or a collector it is a log, and the code is left out."""
-
-    def __init__(self, terminal: TextIO | None = None) -> None:
-        self._terminal = terminal or sys.stdout
-
-    def send(self, message: CodeMessage, *, message_id: UUID, timeout: timedelta) -> None:
-        shown = self._terminal.isatty()
-        if shown:
-            self._terminal.write(
-                f"To {message.holder.kind.value} {message.holder.id}: your code to"
-                f" {message.purpose.value} parcel {message.parcel_id} is"
-                f" {message.code.reveal()}. It works until {message.expires_at:%d %b %H:%M} UTC.\n"
-            )
-            self._terminal.flush()
-        log_event(
-            logger,
-            logging.INFO,
-            "access_grant_message.printed" if shown else "access_grant_message.not_shown",
-            message_id=str(message_id),
-        )
-
-    def tell_locked(self, parcel_id: UUID, *, message_id: UUID, timeout: timedelta) -> None:
-        log_event(
-            logger,
-            logging.INFO,
-            "access_grant_message.locked",
-            message_id=str(message_id),
-            parcel_id=str(parcel_id),
-        )

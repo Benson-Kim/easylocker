@@ -284,8 +284,24 @@ def open_tasks_about_people(session: Session, after: UUID | None, limit: int) ->
 def open_tasks_about_parcels(session: Session, after: UUID | None, limit: int) -> list[UUID]:
     """Those that end by themselves, in the order of their ids."""
     row = CustodyExceptionRow
-    kinds = (ExceptionKind.CODE_LOCKED.value, ExceptionKind.STANDING_STILL.value)
+    kinds = (
+        ExceptionKind.CODE_LOCKED.value,
+        ExceptionKind.STANDING_STILL.value,
+        ExceptionKind.MESSAGE_NOT_DELIVERED.value,
+    )
     statement = select(row.id).where(row.status != "resolved", row.kind.in_(kinds))
     if after is not None:
         statement = statement.where(row.id > after)
     return list(session.scalars(within(statement.order_by(row.id).limit(limit), row, EVERYWHERE)))
+
+
+def is_arrival_in_doubt(session: Session, parcel_id: UUID) -> bool:
+    """Somebody looks into a hand-off of this parcel that only the one who gave it away told us
+    of."""
+    row = CustodyExceptionRow
+    task = select(row.id).where(
+        row.parcel_id == parcel_id,
+        row.kind == ExceptionKind.UNCONFIRMED.value,
+        row.status != ExceptionStatus.RESOLVED.value,
+    )
+    return session.scalar(within(task, row, EVERYWHERE).limit(1)) is not None

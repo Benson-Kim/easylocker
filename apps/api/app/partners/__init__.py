@@ -11,14 +11,19 @@ from app.features.access_grants.wiring import (
     SupplyPartners,
     grants_for_custody,
 )
+from app.features.buyers.wiring import BuyerPartners
 from app.features.capacity.wiring import capacity_commands
 from app.features.custody.wiring import CustodyPartners
 from app.features.devices.wiring import DeviceRegistry
+from app.features.identity.ports import Codes
+from app.features.identity.wiring import sign_in_codes
+from app.features.messages.wiring import MessagePartners
 from app.features.parcels.wiring import ParcelPartners
 from app.features.pay_on_delivery.wiring import CounterPartners, PayeePartners, claiming
 from app.features.settings.queries import SqlSettingValues
 from app.features.settings.wiring import setting_commands
 from app.partners.booking import BookableQuotes
+from app.partners.buyers import CodesForBuyers, ParcelsOfBuyers
 from app.partners.custody import ParcelFacts, ParcelsForCustody
 from app.partners.devices import (
     AnsweredBySellers,
@@ -29,6 +34,7 @@ from app.partners.devices import (
     sender_of,
     speaks_for,
 )
+from app.partners.messages import ParcelStories, RecipientsOfParcels, WhatIsTrue
 from app.partners.not_built import NoCompartments, NoPaperCodes
 from app.partners.organisations import (
     ApprovedCustody,
@@ -117,6 +123,10 @@ def grant_tools_from_settings() -> AccessGrantTools:
 CUSTODY_PARTNERS = custody_partners(grant_tools_from_settings)
 
 
+def buyer_partners(tools: Callable[[], AccessGrantTools]) -> BuyerPartners:
+    return BuyerPartners(seen=ParcelsOfBuyers, codes=lambda uow: CodesForBuyers(uow, tools()))
+
+
 def supply_partners(registry: DeviceRegistry, signing_secret: bytes) -> SupplyPartners:
     return SupplyPartners(
         sender=sender_of,
@@ -126,3 +136,21 @@ def supply_partners(registry: DeviceRegistry, signing_secret: bytes) -> SupplyPa
         asks_to_hand_on=asks_to_hand_on,
         colleagues=ColleaguesOfRiders,
     )
+
+
+@lru_cache
+def sign_in_codes_from_settings() -> Codes:
+    return sign_in_codes(CodeSettings().login_code_key_ring)
+
+
+def message_partners(
+    tools: Callable[[], AccessGrantTools], codes: Callable[[], Codes]
+) -> MessagePartners:
+    return MessagePartners(
+        facts=lambda uow: WhatIsTrue(uow, tools(), codes()),
+        parcels=ParcelStories,
+        recipients=RecipientsOfParcels,
+    )
+
+
+MESSAGE_PARTNERS = message_partners(grant_tools_from_settings, sign_in_codes_from_settings)

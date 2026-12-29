@@ -1,3 +1,4 @@
+from datetime import datetime
 from uuid import UUID
 
 from app.features.custody.domain.exception import CustodyException, ExceptionKind
@@ -84,6 +85,20 @@ class Alerts:
                 now,
                 parcel_id=parcel_id,
                 due_at=now + self._rules.at(now).answer_locked_within,
+            )
+        )
+
+    def message_not_delivered(self, parcel_id: UUID, message: str, due_at: datetime) -> bool:
+        """Somebody was to hear of their parcel and did not. A person calls them."""
+        if not self._watched.reached_nobody(parcel_id):
+            return False
+        return self._exceptions.add(
+            CustodyException.open(
+                ExceptionKind.MESSAGE_NOT_DELIVERED,
+                self._context.now(),
+                parcel_id=parcel_id,
+                detail=message,
+                due_at=due_at,
             )
         )
 
@@ -184,6 +199,8 @@ class Alerts:
             return False
         if found.kind is ExceptionKind.CODE_LOCKED:
             is_over = not self._watched.has_no_code(found.parcel_id)
+        elif found.kind is ExceptionKind.MESSAGE_NOT_DELIVERED:
+            is_over = not self._watched.reached_nobody(found.parcel_id)
         else:
             is_over = self._watched.moved_since(found.parcel_id, found.created_at)
         if is_over:

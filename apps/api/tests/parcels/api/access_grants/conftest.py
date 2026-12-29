@@ -10,6 +10,7 @@ from devdb.callers import TEST_KEYS, Caller, settings_for, stub_sign_in
 from devdb.limits import NoLimits
 from devdb.partners import stand_ins
 from devdb.standing import ALWAYS_FRESH, everybody_stays
+from devdb.telling import NobodyIsTold, opened_for
 from sqlalchemy import select, true
 
 from app.features.access_grants.adapters import GrantKeys, PlatformSigner
@@ -54,12 +55,12 @@ class Inbox:
     broken: bool = False
     locked: list[UUID] = field(default_factory=list)
 
-    def send(self, message: CodeMessage, *, message_id: UUID, timeout: timedelta) -> None:
+    def send(self, message: CodeMessage, *, message_id: UUID) -> None:
         if self.broken:
             raise TimeoutError
         self.messages.append((message_id, message))
 
-    def tell_locked(self, parcel_id: UUID, *, message_id: UUID, timeout: timedelta) -> None:
+    def tell_locked(self, parcel_id: UUID, *, message_id: UUID) -> None:
         self.locked.append(parcel_id)
 
     @property
@@ -180,7 +181,9 @@ class Codes:
         """Runs what waits in the outbox for this feature, until nothing is left."""
         consumers = {
             consumer.name: consumer
-            for consumer in access_grant_consumers(lambda: GrantDelivery(self.tools, self.inbox))
+            for consumer in access_grant_consumers(
+                lambda: GrantDelivery(self.tools, opened_for(self.tools, self.inbox))
+            )
         }
         while waiting := [row for row in self.outbox() if row.id not in self.delivered]:
             for row in waiting:
@@ -283,8 +286,8 @@ def api(database, clock, fakes, inbox, tools, limiter) -> Any:
         clock,
         consumers=Consumers(
             [
-                *parcel_consumers(partners),
-                *access_grant_consumers(lambda: GrantDelivery(tools, inbox)),
+                *parcel_consumers(partners, lambda uow: NobodyIsTold()),
+                *access_grant_consumers(lambda: GrantDelivery(tools, opened_for(tools, inbox))),
             ]
         ),
         partners=partners,

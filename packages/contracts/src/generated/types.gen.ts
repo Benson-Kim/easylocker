@@ -6,6 +6,12 @@ export type WaiveReason =
   | "OTHER";
 
 /**
+ * Unsent
+ * Why nothing was sent, or nothing more.
+ */
+export type Unsent = "not_needed" | "stopped" | "nobody_to_tell";
+
+/**
  * SuspensionReason
  * Why a device is on hold. LEFT is what the server writes when its person's work ended.
  */
@@ -64,6 +70,9 @@ export type Settlement =
 
 /** Service */
 export type Service = "same_day" | "next_day" | "standard";
+
+/** SentTo */
+export type SentTo = "recipient" | "earlier_recipient" | "seller" | "person";
 
 /** Ruling */
 export type Ruling =
@@ -144,6 +153,7 @@ export type Permission =
   | "locations.read"
   | "manifests.dispatch"
   | "manifests.read"
+  | "messages.read"
   | "notifications.read"
   | "organisations.read"
   | "organisations.register"
@@ -204,6 +214,15 @@ export type NotOffered =
   | "parcel_too_big"
   | "no_way_back";
 
+/** MessageStatus */
+export type MessageStatus =
+  | "waiting"
+  | "accepted"
+  | "delivered"
+  | "not_delivered"
+  | "unknown"
+  | "withdrawn";
+
 /** MemberStatus */
 export type MemberStatus = "invited" | "active" | "removed";
 
@@ -235,6 +254,52 @@ export type LegKind =
   | "locker_handling"
   | "return"
   | "platform_fee";
+
+/** Language */
+export type Language = "en" | "sw";
+
+/** Kind */
+export type Kind =
+  | "coming"
+  | "code_at_shop"
+  | "code_for_door"
+  | "code_replaced"
+  | "pay_seller"
+  | "last_day"
+  | "late"
+  | "going_back"
+  | "fee_returned"
+  | "code_locked"
+  | "payment_waits"
+  | "payment_wait_ended"
+  | "payment_came"
+  | "payment_not_found"
+  | "payment_waived"
+  | "money_to_come_back"
+  | "money_said_repaid"
+  | "sealed"
+  | "refused"
+  | "put_back"
+  | "place_out"
+  | "place_back"
+  | "code_for_pick_up"
+  | "code_for_return"
+  | "code_for_hand_on"
+  | "late_to_buyers"
+  | "payment_asked"
+  | "payment_reminder"
+  | "money_to_pay_back"
+  | "place_lost"
+  | "refused_by_buyer"
+  | "sign_in_code"
+  | "password_changed"
+  | "email_not_accepted"
+  | "till_changed"
+  | "phone_on_hold"
+  | "terms_will_change"
+  | "emergency_admin"
+  | "many_parcels"
+  | "way_in_searched";
 
 /**
  * KeyProtection
@@ -281,6 +346,23 @@ export type GrantPurpose =
   | "return"
   | "service";
 
+/**
+ * Failure
+ * Why a message did not get there, as far as anybody told us.
+ */
+export type Failure =
+  | "phone_off"
+  | "wrong_number"
+  | "blocked"
+  | "no_route"
+  | "not_said"
+  | "no_answer"
+  | "no_report"
+  | "no_credit"
+  | "not_allowed"
+  | "unreachable"
+  | "provider_fault";
+
 /** ExceptionStatus */
 export type ExceptionStatus = "open" | "in_review" | "escalated" | "resolved";
 
@@ -310,7 +392,8 @@ export type ExceptionKind =
   | "phone_on_hold"
   | "left_with_parcels"
   | "rider_silent"
-  | "released_in_fault";
+  | "released_in_fault"
+  | "message_not_delivered";
 
 /** DocumentKind */
 export type DocumentKind =
@@ -362,6 +445,19 @@ export type CardStatus = "draft" | "published" | "retired";
 
 /** CardKind */
 export type CardKind = "party" | "platform";
+
+/**
+ * AttemptStatus
+ * REFUSED never left the provider. FAILED did, and somebody says that it did not arrive.
+ * UNKNOWN may have arrived.
+ */
+export type AttemptStatus =
+  | "sending"
+  | "accepted"
+  | "refused"
+  | "delivered"
+  | "failed"
+  | "unknown";
 
 /** ApprovalStatus */
 export type ApprovalStatus =
@@ -733,6 +829,31 @@ export interface ArmedParcel {
   tracking_number: string;
 }
 
+/** AttemptItem */
+export interface AttemptItem {
+  /** Answered At */
+  answered_at: string | null;
+  because: Failure | null;
+  /** Parts */
+  parts: number | null;
+  /** Provider */
+  provider: string;
+  /** Reported At */
+  reported_at: string | null;
+  /** Whose number it went to, never which. earlier_recipient is the number the parcel had before it was corrected. */
+  sent_to: SentTo;
+  /**
+   * Started At
+   * @format date-time
+   */
+  started_at: string;
+  /**
+   * REFUSED never left the provider. FAILED did, and somebody says that it did not arrive.
+   * UNKNOWN may have arrived.
+   */
+  status: AttemptStatus;
+}
+
 /** BatchAnswer */
 export interface BatchAnswer {
   /**
@@ -984,6 +1105,45 @@ export interface CodeRequestView {
   valid_for_seconds: number;
 }
 
+/** CodeStateView */
+export interface CodeStateView {
+  /** Again At */
+  again_at?: string | null;
+  /**
+   * Arrival
+   * What the network said about the SMS.
+   */
+  arrival?: "arrived" | "failed" | "not_said" | null;
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Is Another
+   * An earlier code has stopped working.
+   * @default false
+   */
+  is_another?: boolean;
+  /** Kind */
+  kind:
+    | "ready"
+    | "sent"
+    | "too_often"
+    | "locked"
+    | "not_yet"
+    | "cannot_send"
+    | "not_needed";
+  /** Per */
+  per?: "hour" | "day" | null;
+  /** Reference */
+  reference?: string | null;
+  /** Sent At */
+  sent_at?: string | null;
+  /** Times */
+  times?: number | null;
+}
+
 /** CodesForDevice */
 export interface CodesForDevice {
   /**
@@ -1056,6 +1216,29 @@ export interface CollectionHere {
    * @max 2147483646
    */
   version: number;
+}
+
+/** ContactView */
+export interface ContactView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Closes Hour */
+  closes_hour: number;
+  /** Opens Hour */
+  opens_hour: number;
+  /**
+   * Sender Names
+   * The names our messages come from.
+   */
+  sender_names: string[];
+  /**
+   * Support Phone
+   * Empty until a number has been chosen.
+   */
+  support_phone: string | null;
 }
 
 /** CorrectionApplied */
@@ -1154,6 +1337,25 @@ export interface DayExceptionModel {
    * @format date
    */
   on_date: string;
+}
+
+/** DayView */
+export interface DayView {
+  /**
+   * Hours
+   * Empty when it stays closed all day.
+   */
+  hours: HoursView[];
+  /**
+   * Is Unusual
+   * Set for this date alone, as for a holiday.
+   */
+  is_unusual: boolean;
+  /**
+   * On
+   * @format date
+   */
+  on: string;
 }
 
 /** DecisionItem */
@@ -1556,6 +1758,23 @@ export interface DocumentView {
   size_bytes: number;
   /** Version */
   version: number;
+}
+
+/** DoneView */
+export interface DoneView {
+  /**
+   * Done
+   * @default true
+   */
+  done?: true;
+}
+
+/** DoorView */
+export interface DoorView {
+  /** Area */
+  area: string | null;
+  /** Near */
+  near: string;
 }
 
 /** EmergencyContact */
@@ -2014,6 +2233,20 @@ export interface HoursModel {
   opens: string;
 }
 
+/** HoursView */
+export interface HoursView {
+  /**
+   * Closes
+   * `00:00` is the end of that day.
+   */
+  closes: string;
+  /**
+   * Opens
+   * As `08:00`, by the clock of the place.
+   */
+  opens: string;
+}
+
 /** InvitationView */
 export interface InvitationView {
   /**
@@ -2238,6 +2471,79 @@ export interface MemberView {
   version: number;
 }
 
+/**
+ * MessageItem
+ * `text` is empty when the message holds a code: nobody is shown one here.
+ */
+export interface MessageItem {
+  /** Attempts */
+  attempts: AttemptItem[];
+  /**
+   * Audience
+   * recipient, or person for somebody with an account.
+   */
+  audience: string;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Delivered At */
+  delivered_at: string | null;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  kind: Kind;
+  language: Language;
+  /**
+   * Not Before
+   * @format date-time
+   */
+  not_before: string;
+  /** Parcel Id */
+  parcel_id: string | null;
+  status: MessageStatus;
+  /** Template Version */
+  template_version: number | null;
+  /** Text */
+  text: string | null;
+  /** Why nothing was sent, or nothing more. */
+  unsent: Unsent | null;
+}
+
+/** MessagePage */
+export interface MessagePage {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: MessageItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
+/** MissedView */
+export interface MissedView {
+  /**
+   * At
+   * @format date-time
+   */
+  at: string;
+  /** Reason */
+  reason:
+    | "NOT_ANSWERING"
+    | "NOT_FOUND"
+    | "REFUSED"
+    | "UNSAFE"
+    | "CLOSED"
+    | "PAYMENT_NOT_ANSWERED"
+    | "LEFT_EARLY";
+}
+
 /** MissingOptionItem */
 export interface MissingOptionItem {
   destination_kind: DestinationKind | null;
@@ -2253,6 +2559,92 @@ export interface MoneyItem {
   amount: string;
   /** Currency */
   currency: string;
+}
+
+/** MoneyView */
+export interface MoneyView {
+  /** Amount */
+  amount: string;
+  /** Currency */
+  currency: string;
+  /**
+   * State
+   * `said_paid` waits for the seller to say that it came: nobody pays twice.
+   */
+  state: "nothing" | "to_pay" | "said_paid" | "settled";
+}
+
+/** MyParcelView */
+export interface MyParcelView {
+  /** Accepted At */
+  accepted_at: string | null;
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Contents */
+  contents: string;
+  /** Where it is brought. */
+  door: DoorView | null;
+  /** Expected On */
+  expected_on: string | null;
+  /** Goes Back */
+  goes_back: boolean;
+  /** Has Earlier Steps */
+  has_earlier_steps: boolean;
+  /**
+   * Is In Doubt
+   * Somebody looks into whether the place really has it. Do not send anyone there.
+   */
+  is_in_doubt: boolean;
+  /** Is Late */
+  is_late: boolean;
+  missed: MissedView | null;
+  /** What the recipient pays the seller. */
+  money: MoneyView | null;
+  /** Number */
+  number: string;
+  /** Where it is collected. */
+  place: AppFeaturesBuyersRouterPlaceView | null;
+  /**
+   * Refused At
+   * Whoever holds it wrote that the recipient does not want it. Their code still works.
+   */
+  refused_at: string | null;
+  /**
+   * Sealed Goods
+   * Stays shut until the code was given.
+   */
+  sealed_goods: string | null;
+  /** Seller */
+  seller: string;
+  /** Status */
+  status:
+    | "BOOKED"
+    | "READY"
+    | "IN_TRANSIT"
+    | "AT_HUB"
+    | "OUT_FOR_DELIVERY"
+    | "AT_POINT"
+    | "IN_LOCKER"
+    | "DISPUTED"
+    | "EXPIRED"
+    | "RETURNING"
+    | "IN_CUSTODY"
+    | "DELIVERED"
+    | "RETURNED"
+    | "CANCELLED"
+    | "LOST"
+    | "DAMAGED"
+    | "DISPOSED";
+  /**
+   * Steps
+   * Newest first.
+   */
+  steps: StepView[];
+  /** While it waits at its place. */
+  wait: WaitView | null;
 }
 
 /** NamedHolderView */
@@ -3629,30 +4021,6 @@ export interface PinRequest {
   longitude: number;
 }
 
-/** PlaceView */
-export interface PlaceView {
-  /**
-   * As Of
-   * @format date-time
-   */
-  as_of: string;
-  /**
-   * Kept Until
-   * @format date-time
-   */
-  kept_until: string;
-  /**
-   * Location Id
-   * @format uuid
-   */
-  location_id: string;
-  /**
-   * Parcel Id
-   * @format uuid
-   */
-  parcel_id: string;
-}
-
 /** PlatformKey */
 export interface PlatformKey {
   /** Alg */
@@ -4370,6 +4738,30 @@ export interface RoleChange {
    * @max 2147483646
    */
   version: number;
+}
+
+/** RouteItem */
+export interface RouteItem {
+  because: Failure | null;
+  /** Delivered */
+  delivered: number;
+  /** Handed Over */
+  handed_over: number;
+  /**
+   * Is Distrusted
+   * Few of its messages arrive, so it goes last.
+   */
+  is_distrusted: boolean;
+  /** Is Resting */
+  is_resting: boolean;
+  /** No Report */
+  no_report: number;
+  /** Not Delivered */
+  not_delivered: number;
+  /** Provider */
+  provider: string;
+  /** Refused */
+  refused: number;
 }
 
 /** RuleItem */
@@ -5108,6 +5500,14 @@ export interface SizeView {
   width_mm: number;
 }
 
+/** SpotView */
+export interface SpotView {
+  /** Area */
+  area: string;
+  /** Name */
+  name: string;
+}
+
 /** StaffConflictItem */
 export interface StaffConflictItem {
   /** Full Name */
@@ -5502,6 +5902,84 @@ export interface StandingView {
   standing: "nobody" | "link" | "reader" | "owner";
 }
 
+/** StepView */
+export interface StepView {
+  /**
+   * At
+   * @format date-time
+   */
+  at: string;
+  /**
+   * Is Confirmed
+   * False when only one side has told us so far.
+   */
+  is_confirmed: boolean;
+  /** Kind */
+  kind:
+    | "BOOKED"
+    | "COLLECTED"
+    | "AT_HUB"
+    | "LEFT_FOR"
+    | "AT_POINT"
+    | "WITH_RIDER"
+    | "TRIED"
+    | "REFUSED"
+    | "HANDED_OVER"
+    | "REPORTED"
+    | "TIME_ENDED"
+    | "LEFT_FOR_SELLER"
+    | "BACK_WITH_SELLER"
+    | "IN_CUSTODY"
+    | "CANCELLED"
+    | "LOST"
+    | "DAMAGED"
+    | "DISPOSED";
+  spot: SpotView | null;
+}
+
+/**
+ * SummaryView
+ * For the morning page. `slow` counts the messages that were not there within ten minutes,
+ * out of the `judged` ones that are older than that.
+ */
+export interface SummaryView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Asked For */
+  asked_for: number;
+  /** Delivered */
+  delivered: number;
+  /**
+   * Has A Provider
+   * False when this server was given none: then nothing is sent and no report is taken.
+   */
+  has_a_provider: boolean;
+  /** Judged */
+  judged: number;
+  /** Not Delivered */
+  not_delivered: number;
+  /** Nothing Gets Out Since */
+  nothing_gets_out_since: string | null;
+  /** Routes */
+  routes: RouteItem[];
+  /**
+   * Since
+   * @format date-time
+   */
+  since: string;
+  /** Slow */
+  slow: number;
+  /** Support Phone Is Set */
+  support_phone_is_set: boolean;
+  /** Unknown */
+  unknown: number;
+  /** Waiting */
+  waiting: number;
+}
+
 /** SuspendDevice */
 export interface SuspendDevice {
   /**
@@ -5615,6 +6093,20 @@ export interface TillView {
   version: number;
 }
 
+/** WaitView */
+export interface WaitView {
+  /**
+   * Days Left
+   * What is left of the time that stands still.
+   */
+  days_left: number | null;
+  /**
+   * Until
+   * Empty while the time stands still.
+   */
+  until: string | null;
+}
+
 /** WaiverRequest */
 export interface WaiverRequest {
   /**
@@ -5659,6 +6151,35 @@ export interface WeekdayHoursModel {
    * @max 6
    */
   weekday: number;
+}
+
+/** PlaceView */
+export interface AppFeaturesBuyersRouterPlaceView {
+  /** Area */
+  area: string;
+  /**
+   * Days
+   * Two weeks from today on.
+   */
+  days: DayView[];
+  /**
+   * Gives Out
+   * False while no parcel can be collected there.
+   */
+  gives_out: boolean;
+  /**
+   * Is Silent
+   * Nobody heard from it although it was open for hours, so the news may be old.
+   */
+  is_silent: boolean;
+  /** Landmark */
+  landmark: string | null;
+  /** Last Heard At */
+  last_heard_at: string | null;
+  /** Name */
+  name: string;
+  /** Out Since */
+  out_since: string | null;
 }
 
 /** LocationView */
@@ -5747,6 +6268,30 @@ export interface AppFeaturesParcelsRouterViewsLocationView {
   opening_hours: OpeningHoursView[];
   /** Status */
   status: string;
+}
+
+/** PlaceView */
+export interface AppFeaturesParcelsRouterViewsPlaceView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Kept Until
+   * @format date-time
+   */
+  kept_until: string;
+  /**
+   * Location Id
+   * @format uuid
+   */
+  location_id: string;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
 }
 
 /** LiabilityCap */
@@ -7776,6 +8321,74 @@ export namespace Locations {
   }
 }
 
+export namespace Messages {
+  /**
+   * No description
+   * @tags messages
+   * @name ListMessagesMessagesGet
+   * @summary List Messages
+   * @request GET:/messages
+   * @secure
+   */
+  export namespace ListMessagesMessagesGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /** Status */
+      status?: MessageStatus | null;
+      /** Kind */
+      kind?: Kind | null;
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = MessagePage;
+  }
+
+  /**
+   * No description
+   * @tags messages
+   * @name SummariseMessagesMessagesSummaryGet
+   * @summary Summarise Messages
+   * @request GET:/messages/summary
+   * @secure
+   */
+  export namespace SummariseMessagesMessagesSummaryGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * Hours
+       * @min 1
+       * @max 744
+       * @default 24
+       */
+      hours?: number;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = SummaryView;
+  }
+}
+
 export namespace MyParcel {
   /**
    * No description
@@ -7791,6 +8404,70 @@ export namespace MyParcel {
     export type RequestBody = never;
     export type RequestHeaders = {};
     export type ResponseBody = StandingView;
+  }
+
+  /**
+   * @description Before it leaves the seller. After that 409 `already_left`.
+   * @tags my-parcel
+   * @name SayThatItIsMineMyParcelAcceptPost
+   * @summary Say That It Is Mine
+   * @request POST:/my-parcel/accept
+   * @secure
+   */
+  export namespace SayThatItIsMineMyParcelAcceptPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = DoneView;
+  }
+
+  /**
+   * @description Never the code itself. `not_needed` when nobody can be given this parcel now.
+   * @tags my-parcel
+   * @name WhatBecameOfMyCodeMyParcelCodeGet
+   * @summary What Became Of My Code
+   * @request GET:/my-parcel/code
+   * @secure
+   */
+  export namespace WhatBecameOfMyCodeMyParcelCodeGet {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = CodeStateView;
+  }
+
+  /**
+   * @description By SMS to the phone on the parcel. 409 `code_locked`, `not_there_yet` or `no_code_needed`, and 429 `asked_too_often` after 3 in an hour or 6 in a day. Within two minutes of the last one it succeeds and nothing more is sent.
+   * @tags my-parcel
+   * @name SendMyCodeAgainMyParcelCodePost
+   * @summary Send My Code Again
+   * @request POST:/my-parcel/code
+   * @secure
+   */
+  export namespace SendMyCodeAgainMyParcelCodePost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = DoneView;
   }
 
   /**
@@ -7903,6 +8580,22 @@ export namespace MyParcel {
       "idempotency-key": string;
     };
     export type ResponseBody = EnteredView;
+  }
+
+  /**
+   * @description 403 `digits_needed` for a browser that opened a link after somebody else had.
+   * @tags my-parcel
+   * @name SeeMyParcelMyParcelParcelGet
+   * @summary See My Parcel
+   * @request GET:/my-parcel/parcel
+   * @secure
+   */
+  export namespace SeeMyParcelMyParcelParcelGet {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = MyParcelView;
   }
 }
 
@@ -8468,6 +9161,44 @@ export namespace Parcels {
   }
 
   /**
+   * @description What was sent about a parcel, the newest first.
+   * @tags messages
+   * @name ListMessagesOfParcelParcelsParcelIdMessagesGet
+   * @summary List Messages Of Parcel
+   * @request GET:/parcels/{parcel_id}/messages
+   * @secure
+   */
+  export namespace ListMessagesOfParcelParcelsParcelIdMessagesGet {
+    export type RequestParams = {
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcelId: string;
+    };
+    export type RequestQuery = {
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = MessagePage;
+  }
+
+  /**
    * @description Takes the place at the pickup point or locker again after its reservation ran out. Harmless while it is still kept. Refused with `no_capacity` when the place is full.
    * @tags parcels
    * @name KeepPlaceParcelsParcelIdPlacePost
@@ -8499,7 +9230,7 @@ export namespace Parcels {
        */
       "x-expected-organisation"?: string | null;
     };
-    export type ResponseBody = PlaceView;
+    export type ResponseBody = AppFeaturesParcelsRouterViewsPlaceView;
   }
 
   /**
@@ -9209,6 +9940,23 @@ export namespace RateCards {
       "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = RateCardView;
+  }
+}
+
+export namespace Recipient {
+  /**
+   * @description How to reach us, for every page a recipient sees.
+   * @tags messages
+   * @name ShowContactRecipientContactGet
+   * @summary Show Contact
+   * @request GET:/recipient/contact
+   */
+  export namespace ShowContactRecipientContactGet {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = ContactView;
   }
 }
 
