@@ -26,6 +26,7 @@ class SubjectKind(str, Enum):
     PARCEL = "parcel"
     STORAGE_EXTENSION = "storage_extension"
     INVOICE = "invoice"
+    FEE_BILL = "fee_bill"
     FEE_TOPUP = "fee_topup"
 
 

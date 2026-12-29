@@ -29,6 +29,7 @@ from app.features.payments.domain.events import (
 from app.features.payments.domain.evidence import Evidence
 from app.features.payments.domain.money import Money
 from app.features.payments.domain.provider import (
+    Because,
     PromptAccepted,
     PromptRefused,
     PromptReply,
@@ -120,6 +121,7 @@ class Payment:
     first_heard_at: datetime | None = None
     unknown_since: datetime | None = None
     settled_at: datetime | None = None
+    failed_because: Because | None = None
     evidence: Evidence = field(default_factory=Evidence)
     paid_but_unsettled: bool = False
     held_money: Money | None = None
@@ -137,6 +139,11 @@ class Payment:
     @property
     def is_open(self) -> bool:
         return self.status in _OPEN
+
+    @property
+    def is_underway(self) -> bool:
+        """Money may still come for it, so nothing else may be asked for the same thing."""
+        return self.is_open or self.paid_but_unsettled
 
     @property
     def holds_paid_charge(self) -> bool:
@@ -184,6 +191,7 @@ class Payment:
             and self.first_heard_at is None
         )
         if certainly_not_sent:
+            self.failed_because = reply.because  # type: ignore[union-attr]
             return self._settle(PaymentStatus.FAILED, now)
         moved = self.status is PaymentStatus.PENDING and self.prompt_reference is None
         if moved:
@@ -264,6 +272,9 @@ class Payment:
             return Outcome(Disposition.IGNORED)
         if self.paid_but_unsettled:
             return Outcome(Disposition.RECORDED, self._ask() if self._wants_an_answer else ())
+        if self.evidence.claims_payment and not answer.denies_report:
+            return self._note_contradiction(answer.answered_at)
+        self.failed_because = answer.because
         return self._settle(_STATUS_FOR[answer.verdict], answer.answered_at)
 
     def stop_waiting(self, now: datetime, callback_wait: timedelta) -> Outcome:
@@ -282,6 +293,10 @@ class Payment:
         if not has_passed(self.unknown_since, deadline, now):
             return Outcome(Disposition.IGNORED)
         return Outcome(Disposition.RECORDED, self._raise_case(FinanceCaseReason.UNRESOLVED))
+
+    def note_paid_for_nothing(self) -> Events:
+        """What it was for is paid, given up or cancelled by now, so this has to be refunded."""
+        return self._raise_case(FinanceCaseReason.PAID_FOR_NOTHING)
 
     def note_paid_twice(self) -> Events:
         """Another payment already covers this charge, so this one has to be refunded."""
@@ -392,6 +407,14 @@ class Payment:
         if self.status is PaymentStatus.PENDING:
             self._become_unknown(answer.answered_at)
         return Outcome(Disposition.RECORDED, (self._ask() if amount is None else ()) + cases)
+
+    def _note_contradiction(self, now: datetime) -> Outcome:
+        """One message says paid, with a receipt, and the answer says no. Whichever is wrong,
+        closing it would let the payer be asked twice for one thing."""
+        if self.status is PaymentStatus.PENDING:
+            self._become_unknown(now)
+        case = self._raise_case(FinanceCaseReason.CONTRADICTED)
+        return Outcome(Disposition.RECORDED, self._ask() + case)
 
     def _confirmed_amount(self) -> Money | None:
         """Where we fixed the amount, silence confirms it unless a callback says otherwise."""

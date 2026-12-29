@@ -37,6 +37,7 @@ from app.features.payments.domain.payment import (
     RefundState,
 )
 from app.features.payments.domain.provider import (
+    Because,
     PromptAccepted,
     PromptRefused,
     PromptUnanswered,
@@ -302,6 +303,27 @@ def test_an_answer_is_used_once() -> None:
     assert payment.status is S.UNKNOWN
 
 
+@pytest.mark.parametrize("says_no", [Verdict.FAILED, Verdict.CANCELLED, Verdict.EXPIRED])
+def test_a_no_against_a_reported_receipt_never_frees_the_payer_to_be_asked_again(says_no) -> None:
+    payment = payment_in(S.PENDING)
+    payment.apply_event(event(Verdict.PAID, "receipt-1", amount=FEE))
+    outcome = tell(payment, says_no)
+    assert payment.status is S.UNKNOWN
+    assert FinanceCaseRequired(payment.id, FinanceCaseReason.CONTRADICTED) in outcome.events
+    with pytest.raises(PromptUnresolvedError):
+        open_charge(UUID(int=2), terms("key-2"), NOW, [payment])
+    tell(payment, Verdict.PAID, FEE, "receipt-1")
+    assert payment.status is S.PAID
+
+
+def test_a_receipt_that_the_provider_does_not_know_ends_a_forged_report() -> None:
+    payment = payment_in(S.PENDING)
+    payment.apply_event(event(Verdict.PAID, "receipt-1", amount=FEE))
+    tell(payment, Verdict.CANCELLED, denies_report=True, because=Because.CANCELLED_BY_PAYER)
+    assert payment.status is S.CANCELLED
+    assert payment.failed_because is Because.CANCELLED_BY_PAYER
+
+
 def test_a_second_prompt_reference_is_refused() -> None:
     payment = payment_in(S.PENDING)
     with pytest.raises(ProviderMismatchError):
@@ -331,7 +353,7 @@ CALLBACK_SAYS_1 = "callback says 1"
         ([(Verdict.PAID, kes("1")), (Verdict.FAILED, None)], S.UNKNOWN),
         ([(Verdict.PAID, None), CALLBACK_SAYS_1], S.PAID),
         ([CALLBACK_SAYS_1, (Verdict.PAID, None), (Verdict.PAID, FEE)], S.PAID),
-        ([CALLBACK_SAYS_1, (Verdict.FAILED, None)], S.FAILED),
+        ([CALLBACK_SAYS_1, (Verdict.FAILED, None)], S.UNKNOWN),
     ],
 )
 def test_a_disputed_amount_is_not_settled_by_an_answer_without_one(steps, status) -> None:

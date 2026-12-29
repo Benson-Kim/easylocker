@@ -23,7 +23,9 @@ _DAMM = (
 )
 
 
-def _damm(digits: str) -> int:
+def check_digit(digits: str) -> int:
+    """Finds every wrong digit and every two neighbours that changed places. It is 0 for digits
+    that end in their own."""
     state = 0
     for digit in digits:
         state = _DAMM[state][int(digit)]
@@ -36,12 +38,12 @@ def generate_tracking_number(random_below: Callable[[int], int]) -> str:
     for digit in drawn:
         require_integer(digit, maximum=9)
     body = "".join(str(int(digit)) for digit in drawn)
-    return f"{body}{_damm(body)}"
+    return f"{body}{check_digit(body)}"
 
 
 def parse_tracking_number(text: str) -> str | None:
     require_string(text)
     compact = _SEPARATORS.sub("", clean_pasted(text))
-    if not _FORMAT.fullmatch(compact) or _damm(compact) != 0:
+    if not _FORMAT.fullmatch(compact) or check_digit(compact) != 0:
         return None
     return compact

@@ -8,6 +8,7 @@ import pytest
 
 from app.features.payments.domain.charging import open_charge
 from app.features.payments.domain.errors import PromptAlreadySentError
+from app.features.payments.domain.events import FinanceCaseReason
 from app.features.payments.domain.money import Money
 from app.features.payments.domain.payment import Disposition, Payment, PaymentStatus
 from app.features.payments.domain.provider import QueryAsked, Verdict
@@ -141,12 +142,13 @@ def test_out_of_order_callbacks_do_not_undo_a_payment() -> None:
     assert till.payment.status is PaymentStatus.PAID
 
 
-def test_a_forged_success_does_not_settle_a_failed_payment() -> None:
+def test_a_forged_success_settles_nothing_and_is_looked_into() -> None:
     till = Till(Script(Verdict.FAILED, callbacks=(Callback(Verdict.PAID),)))
     till.wait(5 * SECOND)
     assert till.payment.status is PaymentStatus.PENDING
     till.ask()
-    assert till.payment.status is PaymentStatus.FAILED
+    assert till.payment.status is PaymentStatus.UNKNOWN
+    assert FinanceCaseReason.CONTRADICTED in till.payment.cases_raised
 
 
 def test_a_timed_out_request_is_settled_by_our_own_key_and_not_sent_twice() -> None:

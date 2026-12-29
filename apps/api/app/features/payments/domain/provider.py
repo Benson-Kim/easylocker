@@ -11,6 +11,20 @@ from app.features.payments.domain.money import Money
 from app.features.payments.domain.times import require_aware
 
 
+class Because(str, Enum):
+    """Why no money moved, as far as it helps whoever pays."""
+
+    NOT_ENOUGH_MONEY = "not_enough_money"
+    WRONG_PIN = "wrong_pin"
+    OVER_A_LIMIT = "over_a_limit"
+    PHONE_NOT_REACHED = "phone_not_reached"
+    NOT_ANSWERED = "not_answered"
+    CANCELLED_BY_PAYER = "cancelled_by_payer"
+    TOO_SOON_AGAIN = "too_soon_again"
+    PROVIDER_DOWN = "provider_down"
+    NOT_SAID = "not_said"
+
+
 class Verdict(str, Enum):
     PAID = "paid"
     FAILED = "failed"
@@ -48,7 +62,8 @@ class StatusAnswer:
     """The provider's answer to a query we sent, at once or later.
 
     An unlisted code or an error is UNDECIDED. Anything that cannot be tied to one of our queries
-    is a ProviderEvent instead.
+    is a ProviderEvent instead. `denies_report` is set when the provider was asked about the very
+    receipt that a callback named, and does not know it.
     """
 
     query_id: UUID
@@ -59,6 +74,8 @@ class StatusAnswer:
     prompt_reference: str | None = None
     amount: Money | None = None
     receipt: str | None = field(default=None, repr=False)
+    because: Because | None = None
+    denies_report: bool = False
 
     def __post_init__(self) -> None:
         require_aware(self.answered_at)
@@ -76,6 +93,8 @@ class PromptAccepted:
 @dataclass(frozen=True)
 class PromptRefused:
     """The provider said no and certainly did not act. Anything less certain is unanswered."""
+
+    because: Because = Because.NOT_SAID
 
 
 @dataclass(frozen=True)

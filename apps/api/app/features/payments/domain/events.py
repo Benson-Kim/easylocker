@@ -10,6 +10,8 @@ class FinanceCaseReason(str, Enum):
     PAID_TWICE = "paid_twice"
     RECEIPT_CONFLICT = "receipt_conflict"
     OVER_REFUNDED = "over_refunded"
+    CONTRADICTED = "contradicted"
+    PAID_FOR_NOTHING = "paid_for_nothing"
 
 
 @dataclass(frozen=True)

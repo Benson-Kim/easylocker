@@ -50,3 +50,7 @@ class NothingHeldError(PaymentError):
 
 class RefundTooLargeError(PaymentError):
     code = "refund_too_large"
+
+
+class BillNotOpenError(PaymentError):
+    code = "bill_not_open"

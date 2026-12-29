@@ -40,6 +40,14 @@ def open_charge(
     return Charge(Payment(payment_id, terms, now), (PaymentRequested(payment_id),))
 
 
+def note_transfer(payment_id: UUID, terms: PaymentTerms, now: datetime) -> Payment:
+    """Money that the payer sent by themselves, as its provider told us. It has moved, so nothing
+    about the subject can refuse it. The provider still has to confirm it."""
+    if not terms.payer_starts:
+        raise InvalidPaymentError("only a payer's own transfer comes without being asked for")
+    return Payment(payment_id, terms, now)
+
+
 def flag_double_payments(payments: Sequence[Payment]) -> tuple[PaymentDomainEvent, ...]:
     """Run after any payment of a subject becomes paid, with every payment of that subject.
 
