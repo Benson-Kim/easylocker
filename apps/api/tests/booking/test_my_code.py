@@ -2,6 +2,7 @@
 
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
+from uuid import UUID, uuid4
 
 import pytest
 from devdb.identity import done, refusal
@@ -9,7 +10,10 @@ from devdb.post import Post
 from devdb.road import another_code
 
 from app.features.messages.domain.failure import Failure
+from app.features.messages.domain.kinds import Wish
 from app.features.messages.domain.message import Refused
+from app.features.messages.wiring import tell_phone_check
+from app.shared.request_context import Actor, RequestContext
 
 
 @pytest.fixture
@@ -229,3 +233,18 @@ def test_the_code_is_in_no_answer_log_or_record(trip, post, parcel, buyer, query
         assert "712345678" not in text
     asked = "SELECT snapshot->>'reason' FROM audit_entry WHERE action = 'access_grant.resent'"
     assert query(asked) == [("asked_by_recipient",)]
+
+
+def test_a_code_that_proves_a_phone_is_not_taken_for_the_one_to_collect(
+    trip, post, parcel, buyer
+) -> None:
+    opened = buyer(parcel)
+    post.clear()
+    done(opened.send("POST", "/code", {}))
+    post.work()
+    post.arrive()
+    trip.clock.advance(timedelta(minutes=1))
+    context = RequestContext(Actor.system(), "a check", trip.clock)
+    with trip.market.service.kernel.transactions.begin(context) as uow:
+        tell_phone_check(uow, UUID(parcel), uuid4(), Wish.REFUSE)
+    assert state(opened)["arrival"] == "arrived"

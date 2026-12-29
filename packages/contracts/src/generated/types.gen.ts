@@ -282,6 +282,7 @@ export type Kind =
   | "put_back"
   | "place_out"
   | "place_back"
+  | "phone_check"
   | "code_for_pick_up"
   | "code_for_return"
   | "code_for_hand_on"

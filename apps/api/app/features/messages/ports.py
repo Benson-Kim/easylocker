@@ -65,6 +65,18 @@ class Standing:
 NOT_NEEDED = Standing(needed=False)
 
 
+@dataclass(frozen=True)
+class PhoneCheck:
+    code: Secret
+    works_until: datetime
+
+
+class PhoneChecks(Protocol):
+    def live(self, check_id: UUID) -> PhoneCheck | None:
+        """The same code each time for one check, so that a second provider sends the same. None
+        once it was used, replaced or is over, and when the phone was corrected since."""
+
+
 class Facts(Protocol):
     def of(self, message: OutgoingMessage) -> Standing:
         """Read again before each attempt, in its transaction."""

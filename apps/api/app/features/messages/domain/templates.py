@@ -16,7 +16,7 @@ from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from app.features.messages.domain.kinds import CODES, FOR_THE_RECIPIENT, Kind, Language
+from app.features.messages.domain.kinds import COLLECTION_CODES, Kind, Language, Wish
 from app.features.messages.domain.numbers import ParcelNumber, namings
 from app.features.messages.domain.wording import parts_of
 
@@ -77,6 +77,15 @@ _HELP_EN, _HELP_SW = _help()
 _NO_LINKS = MappingProxyType({EN: " We never send payment links.", SW: " Hatutumi link za malipo."})
 _NOT_YOURS_EN, _NOT_YOURS_SW = _help("Not yours?", "Si chako?")
 _NOT_YOU_EN, _NOT_YOU_SW = _help("Not you? Call", "Si wewe? Piga", 1)
+
+WISHES: Mapping[Wish, Mapping[str, str]] = MappingProxyType(
+    {
+        Wish.OTHER_COLLECTOR: {"en": "let somebody else collect", "sw": "mtu mwingine achukue"},
+        Wish.OTHER_PLACE: {"en": "change the place of", "sw": "kubadilisha mahali pa"},
+        Wish.REFUSE: {"en": "refuse", "sw": "kukataa"},
+    }
+)
+"""Each goes on with the parcel. Whoever is talked into reading a code aloud sees what it does."""
 
 TEMPLATES: Mapping[Kind, Template] = MappingProxyType(
     {
@@ -383,6 +392,20 @@ TEMPLATES: Mapping[Kind, Template] = MappingProxyType(
                 Piece(" Msaada {help}", 1),
             ],
         ),
+        Kind.PHONE_CHECK: _t(
+            [
+                "{shop}: type {code} on our page to {wish} parcel {parcel}.",
+                Piece(" It works for {minutes} minutes.", 1),
+                " It is not the code to collect. We never call to ask for it.",
+                Piece(" You did not ask? Do nothing.", 2),
+            ],
+            [
+                "{shop}: andika {code} kwenye ukurasa wetu ili {wish} kifurushi {parcel}.",
+                Piece(" Inatumika dakika {minutes}.", 1),
+                " Si msimbo wa kuchukua. Hatupigi simu kuiuliza.",
+                Piece(" Hukuomba? Usifanye chochote.", 2),
+            ],
+        ),
         Kind.REFUSED_BY_BUYER: _t(
             [
                 "EasyLocker: the buyer did not take parcel {parcel}: {reason}.",
@@ -634,9 +657,8 @@ def render(
     pieces = TEMPLATES[kind].pieces[language]
     if any(number.is_new for number in numbers):
         pieces = _with_no_links(pieces, language)
-    of_a_code = kind in CODES and kind in FOR_THE_RECIPIENT
     text, naming = "", None
-    for naming in namings(numbers, whole_if_it_fits=of_a_code):
+    for naming in namings(numbers, whole_if_it_fits=kind in COLLECTION_CODES):
         text = _fitted(pieces, {**said, "parcel": naming.parcel, "parcels": naming.parcels})
         if parts_of(text) == 1:
             break
