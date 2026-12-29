@@ -50,7 +50,12 @@ from app.features.identity.domain.staff import APPROVERS
 from app.features.identity.events import NOTICE_DUE
 from app.features.identity.policy import IdentityPolicy
 from app.features.identity.ports import Codes, DocumentStore, Passwords, TaxIds, Tokens
-from app.features.identity.queries import IdentityQueries, holders_of_staff_role, staff_hold
+from app.features.identity.queries import (
+    IdentityQueries,
+    administrators_of_sellers,
+    holders_of_staff_role,
+    staff_hold,
+)
 from app.features.identity.queries.invitations import Invitations
 from app.features.identity.queries.staff import StaffQueries
 from app.features.settings.queries import (
@@ -328,6 +333,15 @@ def tell_terms_change(uow: UnitOfWork, host_id: UUID) -> int:
         payload = {"notice": Notice.TERMS_WILL_CHANGE.value}
         uow.outbox.enqueue(NOTICE_DUE, payload, subject=Subject("user", user_id))
     return len(people)
+
+
+def tell_sellers_of_terms(uow: UnitOfWork, after: UUID | None, limit: int) -> UUID | None:
+    """Every person who can bind an active seller, some at a time. The last one, or None."""
+    people = administrators_of_sellers(uow.session, after, limit)
+    for person_id in people:
+        payload = {"notice": Notice.SELLER_TERMS.value}
+        uow.outbox.enqueue(NOTICE_DUE, payload, subject=Subject("user", person_id))
+    return people[-1] if people else None
 
 
 def tell_hold_overdue(uow: UnitOfWork) -> None:

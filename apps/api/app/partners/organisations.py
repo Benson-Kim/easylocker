@@ -1,5 +1,6 @@
 from collections.abc import Collection, Mapping, Sequence
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -24,6 +25,7 @@ from app.features.identity.queries import (
 from app.features.locations.queries import directory
 from app.features.parcels.domain.quote import Licensee
 from app.features.parcels.ports import RiderCard
+from app.features.terms.queries import standing_of
 from app.shared.errors import Conflict
 from app.shared.uow import UnitOfWork
 from easylocker_rules import Holder
@@ -45,6 +47,11 @@ class RegisteredSellers:
     def in_good_standing_since(self, organisation_id: UUID) -> datetime | None:
         found = seller_standing(self._session, organisation_id)
         return found.active_since if found else None
+
+    def terms_standing(
+        self, organisation_id: UUID, now: datetime
+    ) -> Literal["agreed", "not_agreed", "missing"]:
+        return standing_of(self._session, organisation_id, now)
 
 
 class IdentityParties:

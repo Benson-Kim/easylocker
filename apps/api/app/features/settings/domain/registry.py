@@ -42,6 +42,7 @@ TWO_PEOPLE_DECIDE = (
     "sellers.max_declared_value",
     "sellers.staffed_first_parcels",
     "staff.",
+    "terms.",
     "watch.",
 )
 
@@ -194,6 +195,13 @@ HOLDS_REVIEW_EVERY_HOURS = SettingKey(
     "How often somebody has to look at a hold again. It never ends by itself.",
     WholeNumber(1, 24 * 7),
     24,
+    in_use=True,
+)
+TERMS_NOTICE_DAYS = SettingKey(
+    "terms.notice_days",
+    "How many days before new terms start sellers have to hear of them.",
+    WholeNumber(1, 180),
+    30,
     in_use=True,
 )
 INVITATIONS_VALID_DAYS = SettingKey(
@@ -673,6 +681,7 @@ _KEYS: tuple[SettingKey[Any], ...] = (
     GRANTS_WRONG_TRIES_WINDOW_MINUTES,
     HOLDS_AGREE_WITHIN_HOURS,
     HOLDS_REVIEW_EVERY_HOURS,
+    TERMS_NOTICE_DAYS,
     INVITATIONS_VALID_DAYS,
     LIABILITY_CAP_AMOUNT,
     SettingKey(

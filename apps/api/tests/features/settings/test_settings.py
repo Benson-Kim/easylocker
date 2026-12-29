@@ -136,6 +136,7 @@ def test_every_setting_is_listed_and_says_whether_it_is_used(places: Places) -> 
         "staff.day_looks_told_after",
         "holds.agree_within_hours",
         "holds.review_every_hours",
+        "terms.notice_days",
         "invitations.valid_days",
         "staff.fresh_minutes",
         "staff.idle_minutes",

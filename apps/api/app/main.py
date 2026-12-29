@@ -25,6 +25,7 @@ from app.features.pay_on_delivery.router import router as pay_on_delivery_router
 from app.features.pay_on_delivery.wiring import PayeePartners
 from app.features.pricing.router import router as pricing_router
 from app.features.settings.router import ROUTERS as SETTING_ROUTERS
+from app.features.terms.router import router as terms_router
 from app.partners import (
     COUNTER_PARTNERS,
     PARCEL_PARTNERS,
@@ -60,6 +61,7 @@ FEATURE_ROUTERS: Sequence[APIRouter] = (
     *COMPLIANCE_ROUTERS,
     pricing_router,
     holds_router,
+    terms_router,
     *PARCEL_ROUTERS,
     pay_on_delivery_router,
     devices_router,

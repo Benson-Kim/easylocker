@@ -1,5 +1,7 @@
 from dataclasses import replace
-from typing import Any
+from datetime import datetime
+from typing import Any, Literal
+from uuid import UUID
 
 from app.features.custody.fakes import FakeCustodyPartners
 from app.features.custody.wiring import CustodyPartners
@@ -21,6 +23,13 @@ from app.partners.places import FaultsOfPlaces
 from app.partners.watching import WatchedParcels, WatchedRiders
 
 
+class SellersWhoAgreed(RegisteredSellers):
+    """Tests of parcels are not about terms."""
+
+    def terms_standing(self, organisation_id: UUID, now: datetime) -> Literal["agreed"]:
+        return "agreed"
+
+
 def _always(partner: Any) -> Any:
     return lambda *_: partner
 
@@ -35,7 +44,7 @@ def stand_ins(fakes: FakePartners) -> ParcelPartners:
         parties=_always(fakes.parties),
         return_legs=_always(fakes.return_legs),
         riders=RegisteredRiders,
-        sellers=RegisteredSellers,
+        sellers=SellersWhoAgreed,
         rules=_always(fakes.rules),
         limit_changes=PARCEL_PARTNERS.limit_changes,
         pay_on_delivery=_always(fakes.payments),

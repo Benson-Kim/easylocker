@@ -171,6 +171,11 @@ class BookParcelHandler:
         status = self._partners.sellers.status(seller_id)
         if status != ACTIVE:
             raise refusals.seller_not_active(status)
+        terms = self._partners.sellers.terms_standing(seller_id, self._context.now())
+        if terms == "missing":
+            raise refusals.terms_missing()
+        if terms != "agreed":
+            raise refusals.terms_not_agreed()
 
     def _priced(self, command: BookParcel, area: str, goal: Goal, seller_id: UUID) -> ChosenOption:
         try:

@@ -11,6 +11,9 @@ export type WaiveReason =
 /** VehicleKind */
 export type VehicleKind = "motorcycle" | "three_wheeler" | "light_vehicle";
 
+/** TermsStatus */
+export type TermsStatus = "draft" | "published" | "withdrawn";
+
 /**
  * SuspensionReason
  * Why a device is on hold. LEFT is what the server writes when its person's work ended.
@@ -133,6 +136,8 @@ export type Permission =
   | "holds.decide"
   | "holds.manage"
   | "compliance.read"
+  | "terms.manage"
+  | "terms.read"
   | "contracts.read"
   | "custody_exceptions.read"
   | "custody_exceptions.resolve"
@@ -276,6 +281,9 @@ export type LegKind =
   | "locker_handling"
   | "return"
   | "platform_fee";
+
+/** Language */
+export type Language = "en" | "sw";
 
 /**
  * KeyProtection
@@ -493,6 +501,48 @@ export type ActorKind =
   | "system"
   | "anonymous";
 
+/** AcceptanceItem */
+export interface AcceptanceItem {
+  /**
+   * Accepted By
+   * @format uuid
+   */
+  accepted_by: string;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Digest */
+  digest: string;
+  language: Language;
+  /** Number */
+  number: number;
+  /**
+   * Organisation Id
+   * @format uuid
+   */
+  organisation_id: string;
+  /**
+   * Terms Id
+   * @format uuid
+   */
+  terms_id: string;
+}
+
+/** AcceptancePage */
+export interface AcceptancePage {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: AcceptanceItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
 /**
  * ActivationReason
  * version is the location's. The request holds only while the location stays as it is.
@@ -675,6 +725,32 @@ export interface AgreedTermsItem {
   max_hold_days: number;
   /** Max Parcels */
   max_parcels: number;
+}
+
+/** AgreedView */
+export interface AgreedView {
+  /** Agreed */
+  agreed: boolean;
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Terms Id
+   * @format uuid
+   */
+  terms_id: string;
+}
+
+/** Agreement */
+export interface Agreement {
+  /**
+   * Digest
+   * @pattern ^[0-9a-f]{64}$
+   */
+  digest: string;
+  language: Language;
 }
 
 /** AnswerRequest */
@@ -3070,6 +3146,40 @@ export interface NewStaffRequest {
   reason: string;
   /** In order of precedence: the first role a person holds is the one history records. */
   role: Role;
+}
+
+/** NewTerms */
+export interface NewTerms {
+  /**
+   * Approved Reference
+   * Where the approval of this text is kept, and by whom it was given.
+   * @minLength 1
+   * @maxLength 300
+   */
+  approved_reference: string;
+  /**
+   * Starts At
+   * Left out: as soon as the notice to sellers allows.
+   */
+  starts_at?: string | null;
+  /**
+   * Text En
+   * @minLength 1
+   * @maxLength 60000
+   */
+  text_en: string;
+  /**
+   * Text Sw
+   * @minLength 1
+   * @maxLength 60000
+   */
+  text_sw: string;
+  /**
+   * What Changed
+   * @minLength 1
+   * @maxLength 1000
+   */
+  what_changed: string;
 }
 
 /**
@@ -6217,6 +6327,31 @@ export interface StaffStepItem {
   role: Role;
 }
 
+/** StandingView */
+export interface StandingView {
+  /** Agreed */
+  agreed: boolean;
+  /** Agreed To Coming */
+  agreed_to_coming: boolean;
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Coming
+   * These come next, and can be agreed to already.
+   */
+  coming: string | null;
+  /**
+   * In Force
+   * Empty while there are none, and nobody can book.
+   */
+  in_force: string | null;
+  /** Starts At */
+  starts_at: string | null;
+}
+
 /** SuspendDevice */
 export interface SuspendDevice {
   /**
@@ -6256,6 +6391,52 @@ export interface TaxNumber {
   value: string;
 }
 
+/** TermsItem */
+export interface TermsItem {
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Number */
+  number: number | null;
+  /** Published At */
+  published_at: string | null;
+  /** Published By Name */
+  published_by_name: string | null;
+  /** Starts At */
+  starts_at: string | null;
+  status: TermsStatus;
+  /** Version */
+  version: number;
+  /** Wanted Start */
+  wanted_start: string | null;
+  /** What Changed */
+  what_changed: string;
+  /** Withdrawn At */
+  withdrawn_at: string | null;
+  /** Written By Name */
+  written_by_name: string | null;
+}
+
+/** TermsPage */
+export interface TermsPage {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: TermsItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
 /**
  * TermsReplacement
  * version is 0 when the location has no terms yet.
@@ -6293,6 +6474,37 @@ export interface TermsReplacement {
   version: number;
 }
 
+/**
+ * TermsShownView
+ * `text` is plain text: show it as it is, and never as HTML. Send `digest` back to agree.
+ */
+export interface TermsShownView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Digest */
+  digest: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  language: Language;
+  /** Number */
+  number: number;
+  /**
+   * Starts At
+   * @format date-time
+   */
+  starts_at: string;
+  /** Text */
+  text: string;
+  /** What Changed */
+  what_changed: string;
+}
+
 /** TermsVersion */
 export interface TermsVersion {
   /**
@@ -6301,6 +6513,50 @@ export interface TermsVersion {
    * @max 2147483646
    */
   version: number;
+}
+
+/** TermsView */
+export interface TermsView {
+  /** Approved Reference */
+  approved_reference: string;
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Number */
+  number: number | null;
+  /** Published At */
+  published_at: string | null;
+  /** Published By Name */
+  published_by_name: string | null;
+  /** Starts At */
+  starts_at: string | null;
+  status: TermsStatus;
+  /** Text En */
+  text_en: string;
+  /** Text Sw */
+  text_sw: string;
+  /** Version */
+  version: number;
+  /** Wanted Start */
+  wanted_start: string | null;
+  /** What Changed */
+  what_changed: string;
+  /** Withdrawn At */
+  withdrawn_at: string | null;
+  /** Written By Name */
+  written_by_name: string | null;
 }
 
 /** TillView */
@@ -12045,5 +12301,317 @@ export namespace StaffRequests {
       "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = StaffRequestView;
+  }
+}
+
+export namespace Terms {
+  /**
+   * No description
+   * @tags terms
+   * @name ListTermsTermsGet
+   * @summary List Terms
+   * @request GET:/terms
+   * @secure
+   */
+  export namespace ListTermsTermsGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = TermsPage;
+  }
+
+  /**
+   * @description Nobody sees it but our staff until somebody else publishes it.
+   * @tags terms
+   * @name WriteTermsTermsPost
+   * @summary Write Terms
+   * @request POST:/terms
+   * @secure
+   */
+  export namespace WriteTermsTermsPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = NewTerms;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = TermsView;
+  }
+
+  /**
+   * @description What a seller agreed to, newest first. A seller reads its own.
+   * @tags terms
+   * @name ListAcceptancesTermsAcceptancesGet
+   * @summary List Acceptances
+   * @request GET:/terms/acceptances
+   * @secure
+   */
+  export namespace ListAcceptancesTermsAcceptancesGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /** Organisation Id */
+      organisation_id?: string | null;
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = AcceptancePage;
+  }
+
+  /**
+   * No description
+   * @tags terms
+   * @name ReadTermsThatComeNextTermsComingGet
+   * @summary Read Terms That Come Next
+   * @request GET:/terms/coming
+   */
+  export namespace ReadTermsThatComeNextTermsComingGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /** @default "en" */
+      language?: Language;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = TermsShownView;
+  }
+
+  /**
+   * @description What a seller agrees to. `terms_missing` while there are none.
+   * @tags terms
+   * @name ReadTermsInForceTermsInForceGet
+   * @summary Read Terms In Force
+   * @request GET:/terms/in-force
+   */
+  export namespace ReadTermsInForceTermsInForceGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /** @default "en" */
+      language?: Language;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = TermsShownView;
+  }
+
+  /**
+   * @description Also a text that others have replaced.
+   * @tags terms
+   * @name ReadPublishedTermsTermsPublishedTermsIdGet
+   * @summary Read Published Terms
+   * @request GET:/terms/published/{terms_id}
+   */
+  export namespace ReadPublishedTermsTermsPublishedTermsIdGet {
+    export type RequestParams = {
+      /**
+       * Terms Id
+       * @format uuid
+       */
+      termsId: string;
+    };
+    export type RequestQuery = {
+      /** @default "en" */
+      language?: Language;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = TermsShownView;
+  }
+
+  /**
+   * @description Whether the seller this person works for has agreed.
+   * @tags terms
+   * @name ReadOwnStandingTermsStandingGet
+   * @summary Read Own Standing
+   * @request GET:/terms/standing
+   * @secure
+   */
+  export namespace ReadOwnStandingTermsStandingGet {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = StandingView;
+  }
+
+  /**
+   * No description
+   * @tags terms
+   * @name ReadTermsTermsTermsIdGet
+   * @summary Read Terms
+   * @request GET:/terms/{terms_id}
+   * @secure
+   */
+  export namespace ReadTermsTermsTermsIdGet {
+    export type RequestParams = {
+      /**
+       * Terms Id
+       * @format uuid
+       */
+      termsId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = TermsView;
+  }
+
+  /**
+   * @description For an administrator of a seller. `other_text` when the digest is not that of these terms, and `terms_replaced` when others are in force.
+   * @tags terms
+   * @name AgreeToTermsTermsTermsIdAgreePost
+   * @summary Agree To Terms
+   * @request POST:/terms/{terms_id}/agree
+   * @secure
+   */
+  export namespace AgreeToTermsTermsTermsIdAgreePost {
+    export type RequestParams = {
+      /**
+       * Terms Id
+       * @format uuid
+       */
+      termsId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = Agreement;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = AgreedView;
+  }
+
+  /**
+   * @description By somebody else than who wrote it, signed in just now. Every seller is told, and it starts `terms.notice_days` later. The first text of all starts at once.
+   * @tags terms
+   * @name PublishTermsTermsTermsIdPublishPost
+   * @summary Publish Terms
+   * @request POST:/terms/{terms_id}/publish
+   * @secure
+   */
+  export namespace PublishTermsTermsTermsIdPublishPost {
+    export type RequestParams = {
+      /**
+       * Terms Id
+       * @format uuid
+       */
+      termsId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = TermsVersion;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = TermsView;
+  }
+
+  /**
+   * @description Only before it starts (`terms_in_force`).
+   * @tags terms
+   * @name WithdrawTermsTermsTermsIdWithdrawPost
+   * @summary Withdraw Terms
+   * @request POST:/terms/{terms_id}/withdraw
+   * @secure
+   */
+  export namespace WithdrawTermsTermsTermsIdWithdrawPost {
+    export type RequestParams = {
+      /**
+       * Terms Id
+       * @format uuid
+       */
+      termsId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = TermsVersion;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = TermsView;
   }
 }

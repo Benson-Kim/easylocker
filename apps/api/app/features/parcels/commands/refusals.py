@@ -38,6 +38,20 @@ def seller_not_active(status: str | None) -> Conflict:
     return Conflict(reason, code="seller_not_active", details={"status": status})
 
 
+def terms_missing() -> Conflict:
+    return Conflict(
+        "We cannot take bookings yet, because our terms are not published.", code="terms_missing"
+    )
+
+
+def terms_not_agreed() -> Conflict:
+    return Conflict(
+        "Our terms are new to you or have changed. An administrator of your business reads them"
+        " and agrees, then you can book.",
+        code="terms_not_agreed",
+    )
+
+
 def parcel_on_hold() -> Conflict:
     """The same words to everybody, whatever the reason is."""
     return Conflict(

@@ -9,6 +9,7 @@ from app.features.identity.queries import staff_hold
 from app.features.locations.consumers import location_consumers
 from app.features.parcels.consumers import parcel_consumers, recipient_consumers
 from app.features.pay_on_delivery.consumers import pay_on_delivery_consumers
+from app.features.terms.consumers import terms_consumers
 from app.partners import CUSTODY_PARTNERS, PARCEL_PARTNERS
 from app.partners.payments import AnswerersOfSellers
 from app.shared.consumers import Consumers
@@ -20,6 +21,7 @@ CONSUMERS = Consumers(
         *device_consumers(),
         *location_consumers(),
         *hold_consumers(),
+        *terms_consumers(),
         *parcel_consumers(PARCEL_PARTNERS),
         *recipient_consumers(PARCEL_PARTNERS),
         *custody_consumers(

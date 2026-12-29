@@ -11,6 +11,7 @@ from app.features.parcels import tables as parcels
 from app.features.pay_on_delivery import tables as pay_on_delivery
 from app.features.pricing import tables as pricing
 from app.features.settings import tables as settings
+from app.features.terms import tables as terms
 from app.shared import audit, idempotency, outbox
 from app.shared.database import Base
 
@@ -32,6 +33,7 @@ __all__ = [
     "pay_on_delivery",
     "pricing",
     "settings",
+    "terms",
 ]
 
 metadata = Base.metadata

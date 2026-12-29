@@ -220,6 +220,11 @@ class Sellers(Protocol):
     def in_good_standing_since(self, organisation_id: UUID) -> datetime | None:
         """When it was approved, or last reinstated. None unless it is active."""
 
+    def terms_standing(
+        self, organisation_id: UUID, now: datetime
+    ) -> Literal["agreed", "not_agreed", "missing"]:
+        """Whether it agreed to the terms in force now."""
+
 
 @dataclass(frozen=True)
 class SellerRules:

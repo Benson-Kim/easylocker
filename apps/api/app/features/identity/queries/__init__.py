@@ -433,6 +433,27 @@ def sellers_and_numbers_of(
     return frozenset(sellers), frozenset(number for number in numbers if number)
 
 
+def administrators_of_sellers(database: Database, after: UUID | None, limit: int) -> Sequence[UUID]:
+    """In the order of their ids, each once."""
+    active = and_(
+        MemberRow.status == MemberStatus.ACTIVE.value,
+        RoleRow.key == Role.SELLER_ADMIN.value,
+        OrganisationRow.status == OrganisationStatus.ACTIVE.value,
+    )
+    statement = (
+        select(MemberRow.user_id)
+        .distinct()
+        .join(RoleRow, RoleRow.id == MemberRow.role_id)
+        .join(OrganisationRow, OrganisationRow.id == MemberRow.organisation_id)
+        .order_by(MemberRow.user_id)
+        .limit(limit)
+    )
+    if after is not None:
+        statement = statement.where(MemberRow.user_id > after)
+    scoped = within(within(statement, MemberRow, active), OrganisationRow, active)
+    return database.scalars(scoped).all()
+
+
 def staff_of_place(database: Database, organisations: Collection[UUID]) -> list[UUID]:
     """Everybody who works at the shops of these hosts."""
     return _at_a_place(database, MemberRow.user_id, MemberRow.organisation_id.in_(organisations))
