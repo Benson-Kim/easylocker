@@ -30,6 +30,24 @@ export interface Visit {
 
 export type EarlyReason = LeftBecause;
 
+/** Where a parcel goes and to whom, as the job says. */
+export interface Door {
+  readonly person: string;
+  readonly name: string;
+  readonly directions: string | null;
+  readonly pin: Position | null;
+}
+
+/** What the visits of other parcels already say about where the rider stands now. */
+export interface SharedStop {
+  readonly id: string;
+  /** Kept when it is the same person as well: nobody waits and calls twice at one door. */
+  readonly arrivedAtMs: number | null;
+  readonly calls: readonly Call[];
+}
+
+const ONE_STOP = { metres: 50, pauseMs: 30 * 60_000, stillThereMs: 5 * 60_000 } as const;
+
 /** Until the server sends its own numbers. They are evidence for a person, never a verdict. */
 export const VISIT_RULES = { waitMs: 8 * 60_000, calls: 3, sellerAnswerMs: 15 * 60_000 } as const;
 
@@ -41,15 +59,21 @@ export class Visits {
     parcelId: string,
     seen: Pick<Visit, "arrivedAtMs" | "position" | "distanceM">,
     recordKey: string,
+    doorOf: (parcelId: string) => Door | null = () => null,
   ): Promise<Visit> {
     return this.records.within(async (tx) => {
       const open = await readIn<Visit>(tx, "app_visits", parcelId);
       if (open !== null && open.leftAtMs === null) return open;
+      const others = (await allIn<Visit>(tx, "app_visits")).filter(
+        (other) => other.parcelId !== parcelId,
+      );
+      const stop = sharedStop(seen, doorOf(parcelId), others, doorOf);
       const visit: Visit = {
-        id: recordKey,
+        id: stop?.id ?? recordKey,
         parcelId,
         ...seen,
-        calls: [],
+        arrivedAtMs: stop?.arrivedAtMs ?? seen.arrivedAtMs,
+        calls: stop?.calls ?? [],
         claimedPaidAtMs: null,
         recordKey,
         leftAtMs: null,
@@ -105,6 +129,47 @@ export class Visits {
       return next;
     });
   }
+}
+
+/**
+ * One stop is one visit, however many parcels it is for. The server decides about the pay by the
+ * places; this only says what the phone knows, so that nobody has to be asked.
+ */
+export function sharedStop(
+  here: Pick<Visit, "arrivedAtMs" | "position">,
+  door: Door | null,
+  others: readonly Visit[],
+  doorOf: (parcelId: string) => Door | null,
+): SharedStop | null {
+  const pauseMs = ({ leftAtMs }: Visit) =>
+    Math.max(0, here.arrivedAtMs - (leftAtMs ?? here.arrivedAtMs));
+  const [last] = others
+    .filter((other) => other.arrivedAtMs <= here.arrivedAtMs && pauseMs(other) <= ONE_STOP.pauseMs)
+    .filter((other) => isOnePlace(here.position, door, other.position, doorOf(other.parcelId)))
+    .sort((a, b) => b.arrivedAtMs - a.arrivedAtMs);
+  if (last === undefined) return null;
+  const isSamePerson = door !== null && doorOf(last.parcelId)?.person === door.person;
+  const isStillThere = isSamePerson && pauseMs(last) <= ONE_STOP.stillThereMs;
+  return isStillThere
+    ? { id: last.id, arrivedAtMs: last.arrivedAtMs, calls: last.calls }
+    : { id: last.id, arrivedAtMs: null, calls: [] };
+}
+
+function isOnePlace(
+  here: Position | null,
+  door: Door | null,
+  there: Position | null,
+  other: Door | null,
+): boolean {
+  const isClose = (a: Position, b: Position) => metresBetween(a, b) <= ONE_STOP.metres;
+  if (door !== null && other !== null) {
+    if (door.pin !== null && other.pin !== null) return isClose(door.pin, other.pin);
+    const isSaidAlike = door.name === other.name && door.directions === other.directions;
+    if (isSaidAlike && door.directions !== null) return true;
+  }
+  if (here === null || there === null) return false;
+  const isSharp = here.accuracy_m <= ONE_STOP.metres && there.accuracy_m <= ONE_STOP.metres;
+  return isSharp && isClose(here, there);
 }
 
 export function toldStop(

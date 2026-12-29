@@ -9,7 +9,7 @@ import type { Job, JobParcel, Shift, Trip, Work } from "../work/ports";
 import { type Day, dayOf, type SeenTrip, seenNow, tripNews, type TripNews } from "./trips";
 import type { DeviceEvent } from "../offline/wire/deviceEvent";
 import { type StopReason, WHOLE_STOP } from "../offline/wire/payloads";
-import { type EarlyReason, toldStop, type Visit, Visits } from "../work/visits";
+import { type Door, type EarlyReason, toldStop, type Visit, Visits } from "../work/visits";
 
 export interface RiderView extends WorkView {
   readonly held: readonly Held[];
@@ -124,6 +124,15 @@ export class RiderDesk extends WorkDesk<RiderView> {
       work.value.jobs.find(({ parcels }) => parcels.some((one) => one.parcelId === parcelId)) ??
       null
     );
+  }
+
+  doorOf(parcelId: string): Door | null {
+    const job =
+      this.jobOf(parcelId) ??
+      this.ownJobs.find(({ parcels }) => parcels.some((one) => one.parcelId === parcelId));
+    if (job === undefined || job === null) return null;
+    const { name, directions, pin } = job.place;
+    return { person: job.person, name, directions, pin: pin?.position ?? null };
   }
 
   protected async readOwn(book: Book): Promise<Partial<RiderView>> {

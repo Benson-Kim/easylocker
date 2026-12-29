@@ -10,7 +10,9 @@ export async function arrive({ desk, phone, clock }: Needs, parcelId: string, ke
   const pin = desk.jobOf(parcelId)?.place.pin ?? null;
   const distanceM =
     position === null || pin === null ? null : metresBetween(position, pin.position);
-  await desk.visits.arrive(parcelId, { arrivedAtMs, position, distanceM }, key);
+  await desk.visits.arrive(parcelId, { arrivedAtMs, position, distanceM }, key, (id) =>
+    desk.doorOf(id),
+  );
   await desk.refresh();
 }
 

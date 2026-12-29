@@ -67,3 +67,68 @@ test("the distance to a pin is right to a few metres", () => {
   expect(metres).toBeGreaterThan(995);
   expect(metres).toBeLessThan(1_006);
 });
+
+const GATE = { lat_e7: -12_676_000, lon_e7: 368_108_000, accuracy_m: 12 };
+const flat = (person: string, directions: string | null = "Blue gate") => ({
+  person,
+  name: "Westlands",
+  directions,
+  pin: null,
+});
+
+test("six parcels in one building are one visit, and each neighbour is still waited for", async () => {
+  const { visits } = visitsOn();
+  const doors: Record<string, ReturnType<typeof flat>> = { a: flat("Asha"), b: flat("Brian") };
+  const doorOf = (parcelId: string) => doors[parcelId] ?? null;
+  await visits.arrive("a", seen, "one", doorOf);
+  await visits.called("a", { atMs: 2_000, result: "DIALLER" });
+  await visits.leave("a", 9 * MINUTE);
+
+  const next = await visits.arrive("b", { ...seen, arrivedAtMs: 12 * MINUTE }, "two", doorOf);
+
+  expect(next).toMatchObject({ id: "one", recordKey: "two", arrivedAtMs: 12 * MINUTE, calls: [] });
+});
+
+test("nobody waits and calls again for a second parcel of the same person", async () => {
+  const { visits } = visitsOn();
+  const doorOf = () => flat("Asha");
+  await visits.arrive("a", seen, "one", doorOf);
+  await visits.called("a", { atMs: 2_000, result: "DIALLER" });
+  await visits.leave("a", 9 * MINUTE);
+
+  const next = await visits.arrive("b", { ...seen, arrivedAtMs: 10 * MINUTE }, "two", doorOf);
+  expect(next).toMatchObject({ id: "one", arrivedAtMs: 1_000 });
+  expect(next.calls).toHaveLength(1);
+
+  await visits.leave("b", 10 * MINUTE);
+  const later = await visits.arrive("c", { ...seen, arrivedAtMs: 25 * MINUTE }, "three", doorOf);
+  expect(later).toMatchObject({ id: "one", arrivedAtMs: 25 * MINUTE, calls: [] });
+});
+
+test.each([
+  ["an hour later", { arrivedAtMs: 70 * MINUTE, position: GATE }, flat("Asha")],
+  ["at another gate", { arrivedAtMs: 10 * MINUTE, position: null }, flat("Asha", "Red gate")],
+  ["in an area without a door", { arrivedAtMs: 10 * MINUTE, position: null }, flat("Asha", null)],
+  [
+    "with a vague position",
+    { arrivedAtMs: 10 * MINUTE, position: { ...GATE, accuracy_m: 400 } },
+    flat("Asha", null),
+  ],
+])("a visit %s is a visit of its own", async (_, when, door) => {
+  const { visits } = visitsOn();
+  const doorOf = (parcelId: string) => (parcelId === "b" ? door : flat("Asha", null));
+  await visits.arrive("a", { ...seen, position: GATE }, "one", doorOf);
+  await visits.leave("a", 9 * MINUTE);
+
+  const next = await visits.arrive("b", { ...seen, ...when }, "two", doorOf);
+
+  expect(next.id).toBe("two");
+});
+
+test("two positions close together are one visit when no job says where the parcels go", async () => {
+  const { visits } = visitsOn();
+  await visits.arrive("a", { ...seen, position: GATE }, "one");
+  const near = { ...GATE, lat_e7: GATE.lat_e7 + 2_000 };
+  const next = await visits.arrive("b", { ...seen, arrivedAtMs: MINUTE, position: near }, "two");
+  expect(next.id).toBe("one");
+});
