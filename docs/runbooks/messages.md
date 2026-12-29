@@ -26,6 +26,7 @@ To change the secret: set the new one, restart, change the address at Africa's T
 | `late`, `late_to_buyers` | Recipient, seller | From `messages.late_from_hour` on the expected day, or `messages.last_hour` when a rider is out with it. One for all parcels of a seller to one person. Again only when the new day is over, and at most `messages.most_late_notices` times |
 | `going_back`, `refused`, `refused_by_buyer`, `put_back`, `sealed`, `place_out`, `place_back` | Recipient or seller | As it happens |
 | `code_locked` | Recipient | Wrong codes locked it |
+| `phone_check` | Recipient | Somebody asked on the page to let another person collect, to change the place or to refuse. The code proves that they hold the phone. It names what it does, collects nothing, and is no task for support when it fails, because whoever asked is still at the page |
 | `payment_…`, `money_…` | Both | Pay on delivery, `docs/domain/state-machines.md` section 9 |
 | `code_for_pick_up`, `code_for_return`, `place_lost` | Everybody who runs the seller's account | As it happens |
 | `code_for_hand_on` | The colleague who takes parcels over | When they are asked. One code for all of them |
@@ -69,6 +70,10 @@ Ask for the last five digits of the parcel. The buyer's own page answers the sam
 ## Many at once
 
 Codes have a lane of their own with 4 threads. Each message takes one call to a provider, so a worker sends about 4 codes for each call time: with half a second for a call, 1,000 codes in about two minutes. Start a second worker with `--lanes code` for more. On a test machine with 2 busy cores and a provider that answers in 20 ms, 5,000 messages at once were all sent once, in 3 minutes and 16 seconds. The 1,000 codes among them were done after 73 seconds. A real provider is slower.
+
+## A code that proves a phone
+
+`tell_phone_check(uow, parcel_id, check_id, wish)` in `messages/wiring.py` sends it, once for each check, in the lane for codes. The feature that asks gives `message_partners` its `PhoneChecks`: `live(check_id)` returns the code and until when it works, the same code each time, and nothing once it was used, replaced, is over, or the phone was corrected. The code is read when the message leaves and is not stored here. The feature that asks also limits how often. Code that means the code to collect uses `COLLECTION_CODES`, never `CODES`.
 
 ## Not built: replies and missed calls
 

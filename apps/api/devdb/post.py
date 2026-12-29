@@ -32,7 +32,9 @@ from app.features.parcels.domain.values import ConfirmedPhone
 from app.features.parcels.events import PARCEL_CHANGED
 from app.features.parcels.wiring import journal, parcels
 from app.features.pay_on_delivery.consumers import pay_on_delivery_consumers
+from app.partners import message_partners
 from app.partners.messages import (
+    NoPhoneChecks,
     PaymentMessages,
     QueuedCodes,
     QueuedParcelNotices,
@@ -72,14 +74,16 @@ class _Both:
 
 
 class Post:
-    def __init__(self, service: Service, inbox: Any = None) -> None:
+    def __init__(self, service: Service, inbox: Any = None, checks: Any = NoPhoneChecks) -> None:
         self.service = service
         self.one = ScriptedProvider("one")
         self.two = ScriptedProvider("two", names_attempts_itself=False, can_be_asked=True)
         self.providers = [self.one, self.two]
         state = service.app.state
         state.message_desk = MessageDesk(self.providers, REPORT_SECRET, ["DUKA", "DUKA2"])
-        partners, tools = state.message_partners, state.access_grant_tools
+        tools = state.access_grant_tools
+        partners = message_partners(lambda: tools, lambda: service.identity.codes, checks)
+        state.message_partners = partners
 
         def told(uow: UnitOfWork) -> _Both:
             return _Both(uow, OpenedCodes(uow, tools, inbox) if inbox else None)

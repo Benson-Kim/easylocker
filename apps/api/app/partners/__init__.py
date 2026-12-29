@@ -17,6 +17,7 @@ from app.features.custody.wiring import CustodyPartners
 from app.features.devices.wiring import DeviceRegistry
 from app.features.identity.ports import Codes
 from app.features.identity.wiring import sign_in_codes
+from app.features.messages.ports import PhoneChecks
 from app.features.messages.wiring import MessagePartners
 from app.features.parcels.wiring import ParcelPartners
 from app.features.pay_on_delivery.wiring import CounterPartners, PayeePartners, claiming
@@ -34,7 +35,7 @@ from app.partners.devices import (
     sender_of,
     speaks_for,
 )
-from app.partners.messages import ParcelStories, RecipientsOfParcels, WhatIsTrue
+from app.partners.messages import NoPhoneChecks, ParcelStories, RecipientsOfParcels, WhatIsTrue
 from app.partners.not_built import NoCompartments, NoPaperCodes
 from app.partners.organisations import (
     ApprovedCustody,
@@ -64,6 +65,7 @@ from app.partners.returns import PricedReturns
 from app.partners.seller_rules import LimitsAsSettings, RulesFromSettings, VisitsFromSettings
 from app.partners.watching import LockedCodes, WatchedParcels, WatchedRiders
 from app.shared.settings import CodeSettings
+from app.shared.uow import UnitOfWork
 
 PARCEL_PARTNERS = ParcelPartners(
     quotes=BookableQuotes,
@@ -144,10 +146,12 @@ def sign_in_codes_from_settings() -> Codes:
 
 
 def message_partners(
-    tools: Callable[[], AccessGrantTools], codes: Callable[[], Codes]
+    tools: Callable[[], AccessGrantTools],
+    codes: Callable[[], Codes],
+    phone_checks: Callable[[UnitOfWork], PhoneChecks] = NoPhoneChecks,
 ) -> MessagePartners:
     return MessagePartners(
-        facts=lambda uow: WhatIsTrue(uow, tools(), codes()),
+        facts=lambda uow: WhatIsTrue(uow, tools(), codes(), phone_checks(uow)),
         parcels=ParcelStories,
         recipients=RecipientsOfParcels,
     )

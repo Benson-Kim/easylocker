@@ -7,6 +7,7 @@ from uuid import uuid4
 
 import pytest
 from devdb.identity import GOOD_PASSWORD, Person, done, refusal
+from devdb.written import without_random
 
 from app.features.identity.domain.notices import Notice
 
@@ -151,4 +152,4 @@ def test_a_repeated_change_is_made_once_and_its_number_is_not_kept_with_the_answ
     assert (first.json(), again.headers["Idempotency-Replayed"]) == (again.json(), "true")
     assert len(notices(market)) == 1
     kept = query(f"SELECT response::text FROM idempotency_record WHERE key = '{key}'")  # noqa: S608
-    assert "55501" not in kept[0][0]
+    assert "55501" not in without_random(kept[0][0])

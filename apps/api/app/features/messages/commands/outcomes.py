@@ -14,6 +14,11 @@ STARTS_THE_TIME = frozenset({Kind.CODE_AT_SHOP, Kind.CODE_REPLACED})
 """The recipient can only collect what they have a code for."""
 
 
+ONLY_WHILE_THEY_WAIT = frozenset({Kind.PHONE_CHECK})
+"""Whoever asked sits at the page, which says what to do. A task would come too late, and anybody
+at the page could make many."""
+
+
 class Outcomes:
     """What follows when a message arrived, or when it did not."""
 
@@ -46,6 +51,8 @@ class Outcomes:
         """Whether a text without a code arrived is not worth a person's time when nobody said
         that it did not."""
         message.give_up(now, because)
+        if message.kind in ONLY_WHILE_THEY_WAIT:
+            return
         unsure = message.status is MessageStatus.UNKNOWN and not message.holds_a_code
         if message.about.parcel_id is None or unsure:
             return

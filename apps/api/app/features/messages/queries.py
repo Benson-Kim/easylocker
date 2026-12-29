@@ -8,7 +8,7 @@ from sqlalchemy import ColumnElement, and_, exists, false, func, or_, select, tr
 from sqlalchemy.orm import Session, aliased
 
 from app.features.messages.domain.failure import Unsent
-from app.features.messages.domain.kinds import CODES, FOR_THE_RECIPIENT, Kind
+from app.features.messages.domain.kinds import CODES, COLLECTION_CODES, FOR_THE_RECIPIENT, Kind
 from app.features.messages.domain.message import GIVEN_WHOLE, AttemptStatus, MessageStatus, SentTo
 from app.features.messages.policy import MessagePolicy
 from app.features.messages.tables import (
@@ -24,7 +24,7 @@ from app.shared.tenancy import within
 SHOWN_TO_A_RECIPIENT = 20
 QUICK = timedelta(minutes=10)
 """How soon a message has to be there to count as delivered in time."""
-_CODES = [kind.value for kind in CODES]
+_CODES = [kind.value for kind in CODES - {Kind.PHONE_CHECK}]
 _RECIPIENTS = [kind.value for kind in FOR_THE_RECIPIENT]
 
 
@@ -292,7 +292,7 @@ def was_sent_a_code(session: Session, parcel_id: UUID, *, besides: UUID) -> bool
     row = MessageRow
     earlier = and_(
         row.parcel_id == parcel_id,
-        row.kind.in_([kind.value for kind in CODES & FOR_THE_RECIPIENT]),
+        row.kind.in_([kind.value for kind in COLLECTION_CODES]),
         row.grant_id != besides,
         row.status != MessageStatus.WITHDRAWN.value,
     )
@@ -348,7 +348,10 @@ def reached_nobody(session: Session, parcel_id: UUID) -> bool:
         later,
         later.parcel_id == failed.parcel_id,
     )
-    still_needed = failed.unsent.is_distinct_from(Unsent.NOT_NEEDED.value)
+    still_needed = and_(
+        failed.unsent.is_distinct_from(Unsent.NOT_NEEDED.value),
+        failed.kind != Kind.PHONE_CHECK.value,
+    )
     statement = select(failed.id).where(lost, still_needed, ~exists(made_up_for)).limit(1)
     return session.scalar(within(statement, failed, failed.parcel_id == parcel_id)) is not None
 
@@ -357,7 +360,7 @@ def has_not_heard_of_the_code(session: Session, parcel_id: UUID) -> datetime | N
     """Since when a message with the recipient's code has been on its way, when none has arrived.
     None when one did, or when none was sent."""
     row = MessageRow
-    codes = [kind.value for kind in CODES & FOR_THE_RECIPIENT]
+    codes = [kind.value for kind in COLLECTION_CODES]
     mine = and_(row.parcel_id == parcel_id, row.kind.in_(codes))
     withdrawn = row.status == MessageStatus.WITHDRAWN.value
     statement = select(

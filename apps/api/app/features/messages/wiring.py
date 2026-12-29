@@ -23,10 +23,11 @@ from app.features.messages.commands.reporting import Reporting
 from app.features.messages.commands.sending import Later, Sending, Settled
 from app.features.messages.commands.telling import Draft, Telling
 from app.features.messages.commands.watching import Watching
-from app.features.messages.domain.kinds import Kind, Language
+from app.features.messages.domain.kinds import Kind, Language, Wish
 from app.features.messages.domain.message import About, MessageStatus, Report
 from app.features.messages.domain.numbers import ParcelNumber
 from app.features.messages.domain.opening_words import opening_words
+from app.features.messages.domain.templates import WISHES
 from app.features.messages.domain.wording import safe_name
 from app.features.messages.policy import MessagePolicy
 from app.features.messages.ports import (
@@ -267,6 +268,14 @@ def show_sent_to_recipient(
     message it was. Never what it said. The caller has let this recipient in."""
     since = partners.recipients(uow).corrected_at([parcel_id]).get(parcel_id)
     return sent_to_recipient(uow.session, parcel_id, since=since)
+
+
+def tell_phone_check(uow: UnitOfWork, parcel_id: UUID, check_id: UUID, wish: Wish) -> None:
+    """Sends the code of a check to the recipient's phone, once for each check. The code is asked
+    for when the message leaves. The caller limits how often somebody may ask."""
+    fields = {"check": str(check_id), "wish": dict(WISHES[wish])}
+    draft = Draft(f"phone_check:{check_id}", Kind.PHONE_CHECK, About(parcel_id=parcel_id), fields)
+    telling(uow).tell(draft)
 
 
 def choose_for_recipient(

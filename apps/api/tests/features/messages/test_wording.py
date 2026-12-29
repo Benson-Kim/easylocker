@@ -7,10 +7,17 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from app.features.messages.domain.kinds import CODES, FOR_THE_RECIPIENT, Kind, Language
+from app.features.messages.domain.kinds import (
+    CODES,
+    COLLECTION_CODES,
+    FOR_THE_RECIPIENT,
+    Kind,
+    Language,
+    Wish,
+)
 from app.features.messages.domain.numbers import ParcelNumber
 from app.features.messages.domain.opening_words import opening_words
-from app.features.messages.domain.templates import TEMPLATES, MissingField, render
+from app.features.messages.domain.templates import TEMPLATES, WISHES, MissingField, render
 from app.features.messages.domain.wording import (
     BASIC,
     EXTENDED,
@@ -43,6 +50,7 @@ LONGEST = {
     "sealed": None,
     "number": 25,
     "on_the_road": None,
+    "wish": WISHES[Wish.OTHER_COLLECTOR],
     "goods": {"en": "food supplements", "sw": "bidhaa za usafi"},
     "reason": {"en": "they do not want it now", "sw": "hakitaki tena"},
 }
@@ -85,6 +93,8 @@ TO_THE_BUYER = sorted(FOR_THE_RECIPIENT)
 CROWDED = {
     (Kind.PAYMENT_WAITS, Language.ENGLISH),
     (Kind.MONEY_TO_COME_BACK, Language.ENGLISH),
+    (Kind.PHONE_CHECK, Language.ENGLISH),
+    (Kind.PHONE_CHECK, Language.SWAHILI),
     (Kind.CODE_REPLACED, Language.ENGLISH),
     (Kind.CODE_REPLACED, Language.SWAHILI),
     (Kind.PLACE_OUT, Language.ENGLISH),
@@ -109,7 +119,7 @@ def test_whichever_text_is_the_first_holds_the_whole_number(kind, language) -> N
 def test_later_texts_are_short_but_the_code_brings_the_whole_number_again(kind, language) -> None:
     later = render(kind, language, {**LONGEST, "count": None}, NAIROBI, NUMBERS[:1])
     assert parts_of(later.text) == 1
-    assert (WHOLE in later.text) is (kind in CODES)
+    assert (WHOLE in later.text) is (kind in COLLECTION_CODES)
     assert "44156" in later.text
 
 
@@ -187,6 +197,39 @@ def test_a_message_to_a_buyer_starts_with_the_shop_they_know(language) -> None:
     assert text.startswith("Wanjiku Fashion Hous: ")
     for needed in ("44156", "Mama Njeri Supermarket A", "482916", "18:30"):
         assert needed in text
+
+
+CHECKS = [(wish, language) for wish in Wish for language in Language]
+
+
+@pytest.mark.parametrize("numbers", [NEW[:1], NUMBERS[:1]])
+@pytest.mark.parametrize(("wish", "language"), CHECKS)
+def test_the_code_that_proves_a_phone_cannot_be_taken_for_the_one_to_collect(
+    wish, language, numbers
+) -> None:
+    fields = {**LONGEST, "wish": WISHES[wish]}
+    text = render(Kind.PHONE_CHECK, language, fields, NAIROBI, numbers).text
+    collect = render(Kind.CODE_AT_SHOP, language, LONGEST, NAIROBI, numbers).text
+    code_word, not_to_collect, never_call = {
+        Language.ENGLISH: ("Code", "not the code to collect", "We never call to ask for it"),
+        Language.SWAHILI: ("Msimbo", "Si msimbo wa kuchukua", "Hatupigi simu kuiuliza"),
+    }[language]
+    assert parts_of(text) == 1, (len(text), text)
+    assert not_to_collect in text
+    assert never_call in text
+    assert WISHES[wish][language.value] in text
+    assert f"{code_word} 482916" in collect
+    assert f"{code_word} 482916".lower() not in text.lower()
+    assert "Mama Njeri" not in text
+    assert NO_LINKS[language] not in text or numbers[0].is_new
+
+
+def test_the_code_that_proves_a_phone_with_usual_names() -> None:
+    usual = {**LONGEST, "shop": "Njeri Fabrics", "wish": WISHES[Wish.REFUSE]}
+    assert render(Kind.PHONE_CHECK, Language.ENGLISH, usual, NAIROBI, NUMBERS[:1]).text == (
+        "Njeri Fabrics: type 482916 on our page to refuse parcel 44156."
+        " It is not the code to collect. We never call to ask for it. You did not ask? Do nothing."
+    )
 
 
 def test_the_code_message_with_usual_names_says_everything() -> None:

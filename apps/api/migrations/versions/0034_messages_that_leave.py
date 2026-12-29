@@ -22,7 +22,8 @@ KINDS = (
     "'last_day', 'late', 'going_back', 'fee_returned', 'code_locked', "
     "'payment_waits', 'payment_wait_ended', 'payment_came', 'payment_not_found', "
     "'payment_waived', 'money_to_come_back', 'money_said_repaid', 'sealed', "
-    "'refused', 'put_back', 'place_out', 'place_back', 'code_for_pick_up', "
+    "'refused', 'put_back', 'place_out', 'place_back', 'phone_check', "
+    "'code_for_pick_up', "
     "'code_for_return', 'code_for_hand_on', 'late_to_buyers', 'payment_asked', "
     "'payment_reminder', 'money_to_pay_back', 'place_lost', 'refused_by_buyer', "
     "'sign_in_code', 'password_changed', 'email_not_accepted', 'till_changed', "
@@ -82,7 +83,7 @@ def _message() -> None:
     sa.Column('created_at', MOMENT, nullable=False),
     sa.CheckConstraint("(status = 'delivered') = (delivered_at IS NOT NULL)", name=op.f('ck_message_delivered')),
     sa.CheckConstraint(KINDS, name=op.f('ck_message_kind')),
-    sa.CheckConstraint("kind NOT IN ('code_at_shop', 'code_for_door', 'code_replaced', 'code_for_pick_up', 'code_for_return', 'code_for_hand_on', 'sign_in_code') OR text IS NULL", name=op.f('ck_message_no_code_is_kept')),
+    sa.CheckConstraint("kind NOT IN ('code_at_shop', 'code_for_door', 'code_replaced', 'phone_check', 'code_for_pick_up', 'code_for_return', 'code_for_hand_on', 'sign_in_code') OR text IS NULL", name=op.f('ck_message_no_code_is_kept')),
     sa.CheckConstraint("language IN ('en', 'sw')", name=op.f('ck_message_language')),
     sa.CheckConstraint("status IN ('waiting', 'accepted', 'delivered', 'not_delivered', 'unknown', 'withdrawn')", name=op.f('ck_message_status')),
     sa.CheckConstraint("unsent IN ('not_needed', 'stopped', 'nobody_to_tell')", name=op.f('ck_message_unsent')),

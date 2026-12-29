@@ -3,6 +3,7 @@ from contextlib import suppress
 from uuid import UUID
 
 import pytest
+from devdb.written import without_random
 
 from app.features.access_grants.adapters import PlatformSigner
 from app.features.access_grants.wiring import issuing
@@ -41,7 +42,7 @@ def test_code_absent_from_logs_and_rows(
             errors.append(repr(error) + str(error))
     codes.redeem(new, codes.code_of(new))
 
-    secrets = {*inbox.codes, row.verifier.hex(), new.verifier.hex()}
+    secrets = {row.verifier.hex(), new.verifier.hex()}
     secrets |= {made.batch.batch.arm[0].verifier, codes.devices.keys[device_id].hex(), "g" * 32}
     assert len(inbox.codes) == 3
     written = {table: str(query(f"SELECT * FROM {table}")) for table in WRITTEN}  # noqa: S608
@@ -54,6 +55,7 @@ def test_code_absent_from_logs_and_rows(
     }
     for place, text in places.items():
         assert not [secret for secret in secrets if secret in text], place
+        assert not [code for code in inbox.codes if code in without_random(text)], place
     for table in TABLES:
         content = str(query(f"SELECT t::text FROM {table} t"))  # noqa: S608
         assert not [code for code in inbox.codes if f",{code}," in content], table
