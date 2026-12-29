@@ -11,6 +11,8 @@ import { languageCookie, languageFrom } from "./languagePreference";
 import { sw as ownSw, swahiliReviewState } from "./sw";
 import { correctionsEn } from "./corrections.en";
 import { correctionsSw } from "./corrections.sw";
+import { deviceWordsEn } from "./deviceWords.en";
+import { deviceWordsSw } from "./deviceWords.sw";
 import { holdersEn } from "./holders.en";
 import { holdersSw } from "./holders.sw";
 import { invitedEn } from "./invited.en";
@@ -38,6 +40,7 @@ const en = {
   ...placeWordsEn,
   ...holdersEn,
   ...withMeEn,
+  ...deviceWordsEn,
   ...objectionEn,
   ...correctionsEn,
   ...invitedEn,
@@ -53,6 +56,7 @@ const sw = {
   ...placeWordsSw,
   ...holdersSw,
   ...withMeSw,
+  ...deviceWordsSw,
   ...objectionSw,
   ...correctionsSw,
   ...invitedSw,

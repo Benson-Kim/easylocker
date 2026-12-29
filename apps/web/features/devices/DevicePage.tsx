@@ -22,6 +22,7 @@ import type { Consequence } from "../../components/staff/WillHappen";
 import { agoWords, momentWords, shortId } from "../../components/staff/words";
 import { useNow } from "../../lib/clock/ClockProvider";
 import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
+import "../../lib/i18n/deviceWords";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { hasMessage } from "../../lib/i18n/translate";
 import { deviceHref, placeHref } from "../../lib/navigation/staffPaths";

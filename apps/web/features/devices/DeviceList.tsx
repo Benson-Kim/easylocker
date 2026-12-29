@@ -10,6 +10,7 @@ import { type StaffColumn, StaffList, type StaffRow } from "../../components/sta
 import styles from "../../components/staff/Staff.module.css";
 import { agoWords } from "../../components/staff/words";
 import { useNow } from "../../lib/clock/ClockProvider";
+import "../../lib/i18n/deviceWords";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { deviceHref } from "../../lib/navigation/staffPaths";
 import { usePaged } from "../../lib/usePaged";

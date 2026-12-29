@@ -4,6 +4,7 @@ import type { demoStaffEn } from "./demoStaff.en";
 import { sellerEn } from "./seller.en";
 import type { invitedEn } from "./invited.en";
 import type { correctionsEn } from "./corrections.en";
+import type { deviceWordsEn } from "./deviceWords.en";
 import type { holdersEn } from "./holders.en";
 import type { objectionEn } from "./objection.en";
 import type { withMeEn } from "./withMe.en";
@@ -835,6 +836,7 @@ export type MessageKey =
   | keyof typeof correctionsEn
   | keyof typeof holdersEn
   | keyof typeof withMeEn
+  | keyof typeof deviceWordsEn
   | keyof typeof objectionEn
   | keyof typeof peopleEn
   | keyof typeof invitedEn
