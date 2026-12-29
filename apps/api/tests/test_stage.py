@@ -1,5 +1,8 @@
 """The stage on which the field app's own test runs against this server."""
 
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
 import httpx2
 import pytest
 from devdb.stage import SERVER, STEPS, staged
@@ -48,6 +51,16 @@ def test_the_clock_moves_only_when_it_is_told_to(stage) -> None:
     assert play(stage, "now")["ms"] == before
     play(stage, "advance", minutes=9)
     assert play(stage, "now")["ms"] == before + 9 * 60_000
+
+
+def test_a_journey_starts_in_the_morning_and_a_morning_stays_as_it_is(stage) -> None:
+    play(stage, "advance", minutes=11 * 60)
+    play(stage, "morning")
+    nine = play(stage, "now")["ms"]
+    assert datetime.fromtimestamp(nine / 1000, ZoneInfo("Africa/Nairobi")).hour == 9
+    play(stage, "advance", minutes=30)
+    play(stage, "morning")
+    assert play(stage, "now")["ms"] == nine + 30 * 60_000
 
 
 def test_a_step_that_does_not_exist_or_goes_wrong_says_so(stage) -> None:

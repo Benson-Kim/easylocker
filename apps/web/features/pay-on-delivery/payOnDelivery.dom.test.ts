@@ -142,10 +142,11 @@ describe("the list", () => {
     setScreen("wide");
     open();
     expect(await received()).toBeTruthy();
-    await waitFor(() => {
-      expect(screen.getAllByRole("columnheader", { name: "Did it arrive?" })).toHaveLength(2);
-      expect(screen.getAllByRole("columnheader", { name: "Buyer" })).toHaveLength(3);
-    });
+    // Each group has a table of its own, and they do not all come at once.
+    await waitFor(() =>
+      expect(screen.getAllByRole("columnheader", { name: "Buyer" })).toHaveLength(3),
+    );
+    expect(screen.getAllByRole("columnheader", { name: "Did it arrive?" })).toHaveLength(2);
     expect(screen.queryByRole("columnheader", { name: "Recipient" })).toBeNull();
   });
 
