@@ -6,6 +6,8 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from app.features.capacity.commands import CapacityCommands
+from app.features.capacity.wiring import capacity_commands
+from app.features.custody.queries import is_arrival_in_doubt
 from app.features.locations.queries import (
     DirectoryEntry,
     LocationKind,
@@ -18,11 +20,14 @@ from app.features.parcels.ports import LocationCard, OpeningHours, PlaceClosedEr
 from app.features.settings.queries import (
     PICKUP_LOCKER_WINDOW_HOURS,
     PICKUP_MINIMUM_NOTICE_HOURS,
+    PICKUP_MORE_TIME_HOURS,
+    PICKUP_MORE_TIME_TIMES,
     PICKUP_STAFFED_WINDOW_HOURS,
     Placement,
     SqlSettingValues,
 )
 from app.shared.errors import Conflict, NotFound, Unavailable
+from app.shared.uow import UnitOfWork
 from easylocker_rules import Holder, ParcelSize
 
 KINDS: dict[LocationKind, Literal["POINT", "LOCKER", "DESK", "HUB"]] = {
@@ -119,13 +124,42 @@ class OccupiedPlaces:
         )
 
     def _after_open_hours(self, location_id: UUID, start: datetime, hours: int) -> datetime:
-        """A place without opening hours is not a reason to refuse what already happened, so its
-        hours run around the clock."""
-        window = timedelta(hours=hours)
-        try:
-            return SqlLocationsForBooking(self._session).pickup_deadline(location_id, start, window)
-        except Conflict:
-            return start + window
+        return after_open_hours(self._session, location_id, start, hours)
+
+
+def after_open_hours(session: Session, location_id: UUID, start: datetime, hours: int) -> datetime:
+    """A place without opening hours is not a reason to refuse what already happened, so its hours
+    run around the clock."""
+    window = timedelta(hours=hours)
+    try:
+        return SqlLocationsForBooking(session).pickup_deadline(location_id, start, window)
+    except Conflict:
+        return start + window
+
+
+class MoreTimeAtPlaces:
+    """No parcel is held for the authorities yet. Whatever records that has to be asked in
+    is_in_doubt as well."""
+
+    def __init__(self, uow: UnitOfWork) -> None:
+        self._session = uow.session
+        self._now = uow.context.now()
+        self._capacity = capacity_commands(uow)
+        self._values = SqlSettingValues(uow.session)
+
+    def times(self) -> int:
+        return self._values.value(PICKUP_MORE_TIME_TIMES, self._now)
+
+    def last_day(self, location_id: UUID, start: datetime) -> datetime:
+        placement = Placement(location_id=location_id)
+        hours = self._values.value(PICKUP_MORE_TIME_HOURS, self._now, placement)
+        return after_open_hours(self._session, location_id, start, hours)
+
+    def has_room(self, location_id: UUID) -> bool:
+        return self._capacity.has_room(location_id)
+
+    def is_in_doubt(self, parcel_id: UUID) -> bool:
+        return is_arrival_in_doubt(self._session, parcel_id)
 
 
 class OutagesOfPlaces:

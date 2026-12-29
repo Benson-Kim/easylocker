@@ -40,6 +40,7 @@ TWO_PEOPLE_DECIDE = (
     "messages.take_over_minutes",
     "pay_on_delivery.",
     "payment.",
+    "pickup.more_time",
     "points.",
     "pricing.currency",
     "riders.",
@@ -359,6 +360,21 @@ PICKUP_MINIMUM_NOTICE_HOURS = SettingKey(
     WholeNumber(1, 24 * 30),
     24,
     DOWN_TO_LOCATION,
+    in_use=True,
+)
+PICKUP_MORE_TIME_HOURS = SettingKey(
+    "pickup.more_time_hours",
+    "Opening hours a parcel waits longer each time its recipient asks for more time.",
+    WholeNumber(1, 24 * 14),
+    24,
+    DOWN_TO_LOCATION,
+    in_use=True,
+)
+PICKUP_MORE_TIME_TIMES = SettingKey(
+    "pickup.more_time_times",
+    "How often a recipient may ask for more time for one parcel. 0 stops it.",
+    WholeNumber(0, 10),
+    2,
     in_use=True,
 )
 PICKUP_STAFFED_WINDOW_HOURS = SettingKey(
@@ -693,6 +709,8 @@ _KEYS: tuple[SettingKey[Any], ...] = (
     CUSTODY_UNCONFIRMED_ALERT_HOURS,
     PICKUP_LOCKER_WINDOW_HOURS,
     PICKUP_MINIMUM_NOTICE_HOURS,
+    PICKUP_MORE_TIME_HOURS,
+    PICKUP_MORE_TIME_TIMES,
     PICKUP_STAFFED_WINDOW_HOURS,
     SettingKey(
         "grants.code_length",

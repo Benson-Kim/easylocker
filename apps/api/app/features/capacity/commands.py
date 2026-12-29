@@ -160,6 +160,15 @@ class CapacityCommands:
             self._announce_lost(hold.parcel_id, location_id)
         return len(expired)
 
+    def has_room(self, location_id: UUID) -> bool:
+        """For one more parcel than it keeps or expects. A place that is full or over its limit
+        needs its shelf for those that are on their way."""
+        space = self._spaces.lock(location_id)
+        if space is None or COUNTED not in space.limits:
+            return False
+        held = self._holds.count_active(location_id, COUNTED, self._context.now())
+        return held < space.limits[COUNTED]
+
     def holds_place(self, parcel_id: UUID) -> bool:
         current = self._holds.active_of(parcel_id)
         return current is not None and not current.has_expired(self._context.now())

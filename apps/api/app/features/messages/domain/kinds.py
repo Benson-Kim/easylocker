@@ -32,6 +32,7 @@ class Kind(str, Enum):
     PLACE_OUT = "place_out"
     PLACE_BACK = "place_back"
     PHONE_CHECK = "phone_check"
+    MORE_TIME = "more_time"
 
     CODE_FOR_PICK_UP = "code_for_pick_up"
     CODE_FOR_RETURN = "code_for_return"

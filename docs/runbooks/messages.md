@@ -22,6 +22,7 @@ To change the secret: set the new one, restart, change the address at Africa's T
 | `code_for_door` | Recipient | The last leg to a door is the next one |
 | `code_replaced` | Recipient, seller | A new code after an earlier one was sent |
 | `pay_seller` | Recipient | With the arrival, when money is due. Never in the message with the code |
+| `more_time` | Recipient | They asked for more time and got it. The new last day, to show to a shop that still sees the old one |
 | `last_day` | Recipient | 24 hours before the time to collect ends. Again when that moves |
 | `late`, `late_to_buyers` | Recipient, seller | From `messages.late_from_hour` on the expected day, or `messages.last_hour` when a rider is out with it. One for all parcels of a seller to one person. Again only when the new day is over, and at most `messages.most_late_notices` times |
 | `going_back`, `refused`, `refused_by_buyer`, `put_back`, `sealed`, `place_out`, `place_back` | Recipient or seller | As it happens |
