@@ -27,6 +27,7 @@ PER_ORGANISATION = frozenset({ScopeKind.PLATFORM, ScopeKind.ORGANISATION})
 DOWN_TO_LOCATION = frozenset(ScopeKind)
 TWO_PEOPLE_DECIDE = (
     "approvals.",
+    "claims.",
     "custody.",
     "grants.",
     "holds.",
@@ -202,6 +203,55 @@ TERMS_NOTICE_DAYS = SettingKey(
     "How many days before new terms start sellers have to hear of them.",
     WholeNumber(1, 180),
     30,
+    in_use=True,
+)
+CLAIMS_DECIDE_WITHIN_DAYS = SettingKey(
+    "claims.decide_within_days",
+    "Days from the last paper until a claim is decided.",
+    WholeNumber(1, 30),
+    7,
+    in_use=True,
+)
+CLAIMS_PAY_WITHIN_DAYS = SettingKey(
+    "claims.pay_within_days",
+    "Days from the decision until a claim is paid.",
+    WholeNumber(1, 30),
+    7,
+    in_use=True,
+)
+CLAIMS_ALARM_AFTER_DAYS = SettingKey(
+    "claims.alarm_after_days",
+    "Days after we were told when an unpaid claim raises an alarm.",
+    WholeNumber(1, 89),
+    60,
+    in_use=True,
+)
+CLAIMS_WALL_AFTER_DAYS = SettingKey(
+    "claims.wall_after_days",
+    "Days after we were told by which a claim is paid at the latest.",
+    WholeNumber(30, 90),
+    90,
+    in_use=True,
+)
+CLAIMS_MISSING_AFTER_HOURS = SettingKey(
+    "claims.missing_after_hours",
+    "Hours without any record of a parcel on its way until a claim opens by itself.",
+    WholeNumber(24, 336),
+    72,
+    in_use=True,
+)
+CLAIMS_LOST_AFTER_WORKING_DAYS = SettingKey(
+    "claims.lost_after_working_days",
+    "Working days without any record until a parcel counts as lost.",
+    WholeNumber(1, 60),
+    15,
+    in_use=True,
+)
+CLAIMS_SELLERS_TELL_WITHIN_DAYS = SettingKey(
+    "claims.sellers_tell_within_days",
+    "Days after a parcel ended in which a seller can report by itself. Our staff can always.",
+    WholeNumber(7, 730),
+    183,
     in_use=True,
 )
 INVITATIONS_VALID_DAYS = SettingKey(
@@ -682,6 +732,13 @@ _KEYS: tuple[SettingKey[Any], ...] = (
     HOLDS_AGREE_WITHIN_HOURS,
     HOLDS_REVIEW_EVERY_HOURS,
     TERMS_NOTICE_DAYS,
+    CLAIMS_DECIDE_WITHIN_DAYS,
+    CLAIMS_PAY_WITHIN_DAYS,
+    CLAIMS_ALARM_AFTER_DAYS,
+    CLAIMS_WALL_AFTER_DAYS,
+    CLAIMS_MISSING_AFTER_HOURS,
+    CLAIMS_LOST_AFTER_WORKING_DAYS,
+    CLAIMS_SELLERS_TELL_WITHIN_DAYS,
     INVITATIONS_VALID_DAYS,
     LIABILITY_CAP_AMOUNT,
     SettingKey(

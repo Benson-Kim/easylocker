@@ -8,6 +8,7 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from app.features.access_grants.queries import parcel_of_code
+from app.features.claims.queries import parcel_of_claim
 from app.features.custody.queries import parcel_of_correction, parcel_of_exception
 from app.features.identity.queries import sellers_and_numbers_of
 from app.features.parcels.queries import is_from_or_for
@@ -26,6 +27,7 @@ PARCEL_OF: Mapping[str, ParcelOf] = MappingProxyType(
         "access_grant": parcel_of_code,
         "custody_exception": parcel_of_exception,
         "custody_correction": parcel_of_correction,
+        "claim": parcel_of_claim,
     }
 )
 

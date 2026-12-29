@@ -70,6 +70,8 @@ RULES = MappingProxyType(
             Permission.USERS_READ,
         ),
         Role.OPERATIONS: _staff(
+            Permission.CLAIMS_DECIDE_GRAVE,
+            Permission.CLAIMS_READ,
             Permission.ACCESS_GRANTS_MANAGE,
             Permission.APPROVALS_DECIDE,
             Permission.COMPLIANCE_MANAGE,
@@ -111,6 +113,7 @@ RULES = MappingProxyType(
             Permission.USERS_READ,
         ),
         Role.SUPPORT: _staff(
+            Permission.CLAIMS_PREPARE,
             Permission.ACCESS_GRANTS_MANAGE,
             Permission.APPROVALS_DECIDE,
             Permission.CASES_READ,
@@ -131,6 +134,9 @@ RULES = MappingProxyType(
             Permission.USERS_READ,
         ),
         Role.FINANCE: _staff(
+            Permission.CLAIMS_DECIDE,
+            Permission.CLAIMS_DECIDE_GRAVE,
+            Permission.CLAIMS_PAY,
             Permission.CLAIMS_READ,
             Permission.CONTRACTS_READ,
             Permission.INVOICES_READ,
@@ -147,6 +153,7 @@ RULES = MappingProxyType(
         ),
         Role.SELLER_ADMIN: _member(
             {OrganisationKind.SELLER},
+            Permission.CLAIMS_FILE,
             Permission.ACCESS_GRANTS_RESEND_OWN,
             Permission.DEVICES_MANAGE,
             Permission.DEVICES_READ,
@@ -166,6 +173,7 @@ RULES = MappingProxyType(
         ),
         Role.SELLER_STAFF: _member(
             {OrganisationKind.SELLER},
+            Permission.CLAIMS_FILE,
             Permission.ACCESS_GRANTS_RESEND_OWN,
             Permission.NOTIFICATIONS_READ,
             Permission.ORGANISATIONS_READ,

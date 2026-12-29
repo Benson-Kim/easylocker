@@ -254,7 +254,7 @@ class Claim:
             self.look_because = LookBecause.FOUND_AFTER_DECISION
         self._touch(now)
 
-    def close(self, by: UUID, now: datetime) -> None:
+    def close(self, now: datetime) -> None:
         """The claimant took it back."""
         if self.status not in UNDECIDED:
             raise _wrong_status(self.status)
@@ -322,7 +322,7 @@ class Claim:
             "status": self.status.value,
             "goods": str(self.goods) if self.goods is not None else None,
             "price": str(self.price) if self.price is not None else None,
-            "not_paid": answer.not_paid.value if answer and answer.not_paid else None,
+            "refused_because": answer.not_paid.value if answer and answer.not_paid else None,
             "no_limit": answer.no_limit.value if answer and answer.no_limit else None,
             "terms_of": answer.terms_of.value if answer else None,
             "look_because": self.look_because.value if self.look_because else None,

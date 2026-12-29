@@ -1,5 +1,6 @@
 from app.features.access_grants.consumers import access_grant_consumers
 from app.features.access_grants.events import CODE_LOCKED
+from app.features.claims.consumers import claim_consumers
 from app.features.custody.consumers import custody_consumers
 from app.features.devices.consumers import device_consumers
 from app.features.holds.consumers import hold_consumers
@@ -22,6 +23,7 @@ CONSUMERS = Consumers(
         *location_consumers(),
         *hold_consumers(),
         *terms_consumers(),
+        *claim_consumers(),
         *parcel_consumers(PARCEL_PARTNERS),
         *recipient_consumers(PARCEL_PARTNERS),
         *custody_consumers(

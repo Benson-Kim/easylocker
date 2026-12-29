@@ -19,7 +19,7 @@ from sqlalchemy import (
     true,
     tuple_,
 )
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from app.features.holds.queries import Held, HeldStanding, HoldScope, standing_of, standings_of
 from app.features.parcels.domain.facts import PayOnDeliveryStatus
@@ -528,6 +528,7 @@ def _address_cards(
 
 
 EVERY_PARCEL = Scope.all_organisations()
+MOVING = ("IN_TRANSIT", "AT_HUB", "OUT_FOR_DELIVERY", "RETURNING")
 
 
 def parcels_going_on() -> Select[tuple[UUID]]:
@@ -604,6 +605,65 @@ def standing_still(
             if len(found) < DUE_AT_ONCE:
                 break
             after = found[-1]
+
+
+def without_hand_off_since(
+    session: Session, moment: datetime, after: UUID | None, limit: int
+) -> Sequence[UUID]:
+    """On their way with us, and nobody recorded a hand-off since. In the order of their ids."""
+    row, event = ParcelRow, ParcelEventRow
+    moved = (
+        within(select(event.id), event, event.parcel_id == row.id)
+        .where(event.type == "CustodyChanged", event.created_at > moment)
+        .exists()
+    )
+    statement = select(row.id).where(row.status.in_(MOVING), row.created_at <= moment, ~moved)
+    if after is not None:
+        statement = statement.where(row.id > after)
+    return session.scalars(within(statement.order_by(row.id).limit(limit), row, EVERY_PARCEL)).all()
+
+
+@dataclass(frozen=True)
+class ParcelInClaim:
+    """answers: who had it when it went wrong. For a delivered one that is who gave it out, and
+    while a hand-off is not confirmed, who says that they gave it on."""
+
+    status: str
+    changed_at: datetime
+    answers: Holder
+
+
+def parcel_shown(session: Session, parcel_id: UUID) -> ParcelInClaim:
+    row = session.scalars(
+        within(select(ParcelRow), ParcelRow, EVERY_PARCEL).where(ParcelRow.id == parcel_id)
+    ).one()
+    waiting = row.unconfirmed_handoffs
+    answers = Holder(row.holder_kind, str(row.holder_id))
+    if row.delivered_from_kind and row.delivered_from_id and row.status == "DELIVERED":
+        answers = Holder(row.delivered_from_kind, str(row.delivered_from_id))
+    if waiting:
+        answers = Holder(**waiting[0]["from_holder"])
+    return ParcelInClaim(row.status, row.updated_at, answers)
+
+
+def last_hand_off_at(session: Session, parcel_id: UUID) -> datetime | None:
+    """When the newest one was recorded here."""
+    event = ParcelEventRow
+    its = and_(event.parcel_id == parcel_id, event.type == "CustodyChanged")
+    found: datetime | None = session.scalar(within(select(func.max(event.created_at)), event, its))
+    return found
+
+
+def sent_to_same_number(session: Session, parcel_id: UUID, since: datetime) -> Sequence[UUID]:
+    """The newest other parcels to the recipient of this one."""
+    row, other = ParcelRow, aliased(ParcelRow)
+    phone = select(row.recipient_phone).where(row.id == parcel_id)
+    number = session.scalar(within(phone, row, EVERY_PARCEL))
+    theirs = select(other.id).where(
+        other.recipient_phone == number, other.id != parcel_id, other.created_at >= since
+    )
+    newest = theirs.order_by(other.created_at.desc(), other.id).limit(MAX_HANDOFFS)
+    return session.scalars(within(newest, other, EVERY_PARCEL)).all()
 
 
 def changed_at(session: Session, parcel_id: UUID) -> datetime | None:

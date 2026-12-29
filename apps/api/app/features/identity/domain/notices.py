@@ -16,6 +16,9 @@ class Notice(str, Enum):
     HOLD_OVERDUE = "hold_overdue"
     MADE_ANSWERABLE = "made_answerable"
     SELLER_TERMS = "seller_terms"
+    GRAVE_CLAIM = "grave_claim"
+    CLAIMS_WAIT = "claims_wait"
+    CLAIM_ANSWERED = "claim_answered"
 
     @property
     def text(self) -> str:
@@ -54,6 +57,17 @@ _TEXTS = {
     Notice.HOLD_OVERDUE: (
         "A hold on parcels in EasyLocker waits for somebody. Nothing under it moves until people"
         " decide. Look at the holds on the staff page."
+    ),
+    Notice.GRAVE_CLAIM: (
+        "A claim at EasyLocker says that our own side did wrong, or that our limit does not count."
+        " Two people decide about it. Open the claims to see it."
+    ),
+    Notice.CLAIMS_WAIT: (
+        "A claim for a lost or damaged parcel waits for you in EasyLocker. Look at the claims list."
+    ),
+    Notice.CLAIM_ANSWERED: (
+        "There is news about your claim for a parcel. Open EasyLocker to read our answer, the"
+        " reason, and what you can do if you do not agree."
     ),
     Notice.SELLER_TERMS: (
         "The EasyLocker terms for sellers will change. Open EasyLocker to read what is new and"

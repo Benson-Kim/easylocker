@@ -344,6 +344,30 @@ def tell_sellers_of_terms(uow: UnitOfWork, after: UUID | None, limit: int) -> UU
     return people[-1] if people else None
 
 
+class TellAboutClaims:
+    def __init__(self, uow: UnitOfWork) -> None:
+        self._uow = uow
+
+    def tell_administrators(self) -> None:
+        """The owner has to know of it."""
+        self._tell(
+            holders_of_staff_role(self._uow.session, [Role.SYSTEM_ADMIN]), Notice.GRAVE_CLAIM
+        )
+
+    def tell_who_decides(self) -> None:
+        self._tell(holders_of_staff_role(self._uow.session, [Role.FINANCE]), Notice.CLAIMS_WAIT)
+
+    def tell_seller(self, seller_id: UUID) -> None:
+        role = ADMINISTRATORS[OrganisationKind.SELLER]
+        people = SqlMemberships(self._uow.session).active_holders(seller_id, role)
+        self._tell(people, Notice.CLAIM_ANSWERED)
+
+    def _tell(self, people: Collection[UUID], notice: Notice) -> None:
+        for person_id in people:
+            payload = {"notice": notice.value}
+            self._uow.outbox.enqueue(NOTICE_DUE, payload, subject=Subject("user", person_id))
+
+
 def tell_hold_overdue(uow: UnitOfWork) -> None:
     for person_id in holders_of_staff_role(uow.session, [Role.OPERATIONS]):
         payload = {"notice": Notice.HOLD_OVERDUE.value}

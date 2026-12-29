@@ -14,6 +14,9 @@ export type VehicleKind = "motorcycle" | "three_wheeler" | "light_vehicle";
 /** TermsStatus */
 export type TermsStatus = "draft" | "published" | "withdrawn";
 
+/** TermsOf */
+export type TermsOf = "ours" | "carrier";
+
 /**
  * SuspensionReason
  * Why a device is on hold. LEFT is what the server writes when its person's work ended.
@@ -57,6 +60,12 @@ export type StaffNoticeKind =
   | "many_parcels"
   | "many_parcels_in_a_day"
   | "new_approver";
+
+/**
+ * Side
+ * Who says that something is wrong. SYSTEM: nothing was heard of the parcel for too long.
+ */
+export type Side = "seller" | "buyer" | "system";
 
 /**
  * Settlement
@@ -132,6 +141,11 @@ export type Permission =
   | "audit.read"
   | "cases.read"
   | "claims.read"
+  | "claims.file"
+  | "claims.prepare"
+  | "claims.decide"
+  | "claims.decide_grave"
+  | "claims.pay"
   | "compliance.manage"
   | "holds.decide"
   | "holds.manage"
@@ -196,6 +210,12 @@ export type Permission =
  */
 export type PayeeKind = "TILL" | "POCHI";
 
+/**
+ * Part
+ * What is paid. PRICE is all that the seller paid for the parcel.
+ */
+export type Part = "goods" | "price";
+
 /** PaperStatus */
 export type PaperStatus = "waiting" | "checked" | "refused" | "withdrawn";
 
@@ -238,6 +258,15 @@ export type OrganisationKind =
   | "point_host"
   | "site_host";
 
+/** NotPaid */
+export type NotPaid =
+  | "refused_goods"
+  | "false_contents"
+  | "badly_packed"
+  | "not_with_us"
+  | "no_loss"
+  | "not_shown";
+
 /** NotOffered */
 export type NotOffered =
   | "no_rate"
@@ -247,8 +276,27 @@ export type NotOffered =
   | "no_way_back"
   | "no_licensed_carrier";
 
+/**
+ * NoLimit
+ * Why the most we pay does not count. A person states it, and a second one agrees.
+ */
+export type NoLimit =
+  | "theft_by_our_side"
+  | "on_purpose"
+  | "gross_carelessness"
+  | "no_right_code";
+
 /** MemberStatus */
 export type MemberStatus = "invited" | "active" | "removed";
+
+/**
+ * LookBecause
+ * What somebody has to look at, though the claim itself goes on as it is.
+ */
+export type LookBecause =
+  | "paid_in_doubt"
+  | "told_after_payment"
+  | "found_after_decision";
 
 /** LocationStatus */
 export type LocationStatus =
@@ -465,6 +513,38 @@ export type CodStatus =
   | "CONFIRMED"
   | "DISPUTED"
   | "WAIVED";
+
+/** ClaimStep */
+export type ClaimStep =
+  | "told"
+  | "papers"
+  | "prepared"
+  | "sent_back"
+  | "agreed"
+  | "approved"
+  | "refused"
+  | "objected"
+  | "closed"
+  | "paid"
+  | "looked";
+
+/**
+ * ClaimStatus
+ * OPEN waits for papers, READY for somebody who prepares an answer, PREPARED for who decides,
+ * HALF_DECIDED for the second one. CLOSED: found, or taken back.
+ */
+export type ClaimStatus =
+  | "open"
+  | "ready"
+  | "prepared"
+  | "half_decided"
+  | "approved"
+  | "refused"
+  | "paid"
+  | "closed";
+
+/** ClaimKind */
+export type ClaimKind = "lost" | "damaged" | "missing_goods";
 
 /**
  * CheckedHow
@@ -770,6 +850,20 @@ export interface AnswerRequest {
    * @max 2147483646
    */
   version: number;
+}
+
+/**
+ * AnswersFor
+ * Who had it when it went wrong, by the record. Empty and `is_disputed` while somebody
+ * objects: then nobody is charged.
+ */
+export interface AnswersFor {
+  /** Id */
+  id: string | null;
+  /** Is Disputed */
+  is_disputed: boolean;
+  /** Kind */
+  kind: string | null;
 }
 
 /**
@@ -1162,6 +1256,216 @@ export interface CarrierView {
   licence_number: string;
   /** Name */
   name: string;
+}
+
+/** ClaimItem */
+export interface ClaimItem {
+  /**
+   * Alarm At
+   * @format date-time
+   */
+  alarm_at: string;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Decide By */
+  decide_by: string | null;
+  /** Due At */
+  due_at: string | null;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Incident Id */
+  incident_id: string | null;
+  kind: ClaimKind;
+  look_because: LookBecause | null;
+  /**
+   * Organisation Id
+   * @format uuid
+   */
+  organisation_id: string;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  /** Pay By */
+  pay_by: string | null;
+  /**
+   * OPEN waits for papers, READY for somebody who prepares an answer, PREPARED for who decides,
+   * HALF_DECIDED for the second one. CLOSED: found, or taken back.
+   */
+  status: ClaimStatus;
+  /**
+   * Told At
+   * @format date-time
+   */
+  told_at: string;
+  /** Who says that something is wrong. SYSTEM: nothing was heard of the parcel for too long. */
+  told_by: Side;
+  /** Tracking Number */
+  tracking_number: string | null;
+  /** Version */
+  version: number;
+  /**
+   * Wall At
+   * @format date-time
+   */
+  wall_at: string;
+}
+
+/** ClaimPage */
+export interface ClaimPage {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: ClaimItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
+/** ClaimView */
+export interface ClaimView {
+  /**
+   * Alarm At
+   * @format date-time
+   */
+  alarm_at: string;
+  /**
+   * Who had it when it went wrong, by the record. Empty and `is_disputed` while somebody
+   * objects: then nobody is charged.
+   */
+  answers: AnswersFor;
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Buyer Told
+   * Tell them that the seller is paid and not they, and that we do not hold their money: they ask the seller for it.
+   */
+  buyer_told: boolean;
+  /** Carrier Terms */
+  carrier_terms: string | null;
+  /** Counts As Lost */
+  counts_as_lost: boolean;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Currency */
+  currency: string;
+  /** Decide By */
+  decide_by: string | null;
+  /** Decided At */
+  decided_at: string | null;
+  /** Decided By Name */
+  decided_by_name: string | null;
+  /** Declared Value */
+  declared_value: string | null;
+  /** Due At */
+  due_at: string | null;
+  /** Earlier Of Recipient */
+  earlier_of_recipient: number;
+  /**
+   * Earlier Of Seller
+   * Claims in 180 days. A sign, not a reason.
+   */
+  earlier_of_seller: number;
+  /** Evidence */
+  evidence: string | null;
+  /** Goods */
+  goods: string | null;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Incident Id */
+  incident_id: string | null;
+  /**
+   * Is In Doubt
+   * On hold or objected to. Nothing is paid until then.
+   */
+  is_in_doubt: boolean;
+  /** Is Owners Matter */
+  is_owners_matter: boolean;
+  /**
+   * Is Sealed
+   * Nobody looked inside before it left.
+   */
+  is_sealed: boolean;
+  kind: ClaimKind;
+  /** Last Record At */
+  last_record_at: string | null;
+  /** Limit At Booking */
+  limit_at_booking: string | null;
+  look_because: LookBecause | null;
+  no_limit: NoLimit | null;
+  not_paid: NotPaid | null;
+  /** Notes */
+  notes: AppFeaturesClaimsRouterNoteView[];
+  /**
+   * Organisation Id
+   * @format uuid
+   */
+  organisation_id: string;
+  /** Paid */
+  paid: PaidPart[];
+  /** Papers At */
+  papers_at: string | null;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  /** Pay By */
+  pay_by: string | null;
+  /** Prepared By Name */
+  prepared_by_name: string | null;
+  /** Price */
+  price: string | null;
+  /** Price Paid */
+  price_paid: string;
+  /** Proven Value */
+  proven_value: string | null;
+  /** Reason */
+  reason: string | null;
+  /** Second By Name */
+  second_by_name: string | null;
+  /**
+   * OPEN waits for papers, READY for somebody who prepares an answer, PREPARED for who decides,
+   * HALF_DECIDED for the second one. CLOSED: found, or taken back.
+   */
+  status: ClaimStatus;
+  /** Terms Id */
+  terms_id: string | null;
+  terms_of: TermsOf | null;
+  /**
+   * Told At
+   * @format date-time
+   */
+  told_at: string;
+  /** Who says that something is wrong. SYSTEM: nothing was heard of the parcel for too long. */
+  told_by: Side;
+  /** Tracking Number */
+  tracking_number: string | null;
+  /** Version */
+  version: number;
+  /**
+   * Wall At
+   * @format date-time
+   */
+  wall_at: string;
 }
 
 /**
@@ -2187,6 +2491,30 @@ export interface HandOverRequest {
   version: number;
 }
 
+/** HandPayment */
+export interface HandPayment {
+  /**
+   * Paid At
+   * @format date-time
+   */
+  paid_at: string;
+  /** What is paid. PRICE is all that the seller paid for the parcel. */
+  part: Part;
+  /**
+   * Reference
+   * @minLength 4
+   * @maxLength 64
+   * @pattern ^[A-Za-z0-9-]+$
+   */
+  reference: string;
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+}
+
 /**
  * HandoffView
  * `unconfirmed` means only one side has reported it so far.
@@ -2276,7 +2604,7 @@ export interface HoldView {
   /** In Force Since */
   in_force_since: string | null;
   /** Notes */
-  notes: NoteView[];
+  notes: AppFeaturesHoldsRouterNoteView[];
   /**
    * Placed By
    * @format uuid
@@ -2346,6 +2674,39 @@ export interface HoursModel {
    * @format time
    */
   opens: string;
+}
+
+/** Incident */
+export interface Incident {
+  kind: ClaimKind;
+  /**
+   * Note
+   * @minLength 3
+   * @maxLength 2000
+   */
+  note: string;
+  /**
+   * Parcel Ids
+   * @maxItems 50
+   * @minItems 1
+   */
+  parcel_ids: string[];
+}
+
+/** IncidentView */
+export interface IncidentView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Claims */
+  claims: number;
+  /**
+   * Incident Id
+   * @format uuid
+   */
+  incident_id: string;
 }
 
 /** InvitationView */
@@ -3254,23 +3615,14 @@ export interface NotAsked {
   parcel_id: string;
 }
 
-/** NoteView */
-export interface NoteView {
+/** Objection */
+export interface Objection {
   /**
-   * At
-   * @format date-time
+   * Note
+   * @minLength 3
+   * @maxLength 2000
    */
-  at: string;
-  /**
-   * By
-   * @format uuid
-   */
-  by: string;
-  /** By Name */
-  by_name: string | null;
-  step: HoldStep;
-  /** Text */
-  text: string;
+  note: string;
 }
 
 /** ObjectionView */
@@ -3449,6 +3801,181 @@ export interface OrganisationView {
   updated_at: string;
   /** Version */
   version: number;
+}
+
+/** OwnClaim */
+export interface OwnClaim {
+  kind: ClaimKind;
+  /**
+   * Note
+   * What happened. No codes and no phone numbers.
+   * @minLength 3
+   * @maxLength 2000
+   */
+  note: string;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+}
+
+/**
+ * OwnClaimItem
+ * `buyer_told` is not said here: a seller hears what we answer, and not who else asked.
+ */
+export interface OwnClaimItem {
+  /** Can Object */
+  can_object: boolean;
+  /** Currency */
+  currency: string;
+  /** Decide By */
+  decide_by: string | null;
+  /** Decided At */
+  decided_at: string | null;
+  /** Declared Value */
+  declared_value: string | null;
+  /**
+   * Goods
+   * Set once it is decided.
+   */
+  goods: string | null;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  kind: ClaimKind;
+  /** Limit At Booking */
+  limit_at_booking: string | null;
+  not_paid: NotPaid | null;
+  /** Paid */
+  paid: PaidPart[];
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  /** Pay By */
+  pay_by: string | null;
+  /** Price */
+  price: string | null;
+  /** Reason */
+  reason: string | null;
+  /**
+   * OPEN waits for papers, READY for somebody who prepares an answer, PREPARED for who decides,
+   * HALF_DECIDED for the second one. CLOSED: found, or taken back.
+   */
+  status: ClaimStatus;
+  /**
+   * Told At
+   * @format date-time
+   */
+  told_at: string;
+  /** Tracking Number */
+  tracking_number: string | null;
+  /** Version */
+  version: number;
+  /**
+   * Wall At
+   * The last day to pay it, if it is paid.
+   * @format date-time
+   */
+  wall_at: string;
+}
+
+/** OwnClaimPage */
+export interface OwnClaimPage {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: OwnClaimItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
+/** OwnClaimView */
+export interface OwnClaimView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Can Object */
+  can_object: boolean;
+  /** Currency */
+  currency: string;
+  /** Decide By */
+  decide_by: string | null;
+  /** Decided At */
+  decided_at: string | null;
+  /** Declared Value */
+  declared_value: string | null;
+  /**
+   * Goods
+   * Set once it is decided.
+   */
+  goods: string | null;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  kind: ClaimKind;
+  /** Limit At Booking */
+  limit_at_booking: string | null;
+  not_paid: NotPaid | null;
+  /** Paid */
+  paid: PaidPart[];
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  /** Pay By */
+  pay_by: string | null;
+  /** Price */
+  price: string | null;
+  /** Reason */
+  reason: string | null;
+  /**
+   * OPEN waits for papers, READY for somebody who prepares an answer, PREPARED for who decides,
+   * HALF_DECIDED for the second one. CLOSED: found, or taken back.
+   */
+  status: ClaimStatus;
+  /**
+   * Told At
+   * @format date-time
+   */
+  told_at: string;
+  /** Tracking Number */
+  tracking_number: string | null;
+  /** Version */
+  version: number;
+  /**
+   * Wall At
+   * The last day to pay it, if it is paid.
+   * @format date-time
+   */
+  wall_at: string;
+}
+
+/** PaidPart */
+export interface PaidPart {
+  /** By Name */
+  by_name: string | null;
+  /**
+   * Paid At
+   * @format date-time
+   */
+  paid_at: string;
+  /** What is paid. PRICE is all that the seller paid for the parcel. */
+  part: Part;
+  /** Reference */
+  reference: string;
 }
 
 /** Pairing */
@@ -4487,6 +5014,40 @@ export interface PriceView {
   lines: PriceLineView[];
   /** Total */
   total: string;
+}
+
+/**
+ * Proposal
+ * What it was worth by the papers, or why it is not paid. The amounts follow from that and
+ * from what was agreed at booking.
+ */
+export interface Proposal {
+  /** Carrier Terms */
+  carrier_terms?: string | null;
+  /**
+   * Evidence
+   * Where it is kept. Needed for `no_limit`, `refused_goods` and `false_contents`. The seller does not read this.
+   */
+  evidence?: string | null;
+  no_limit?: NoLimit | null;
+  not_paid?: NotPaid | null;
+  /** Proven */
+  proven: number | string;
+  /**
+   * Reason
+   * The seller reads this.
+   * @minLength 3
+   * @maxLength 2000
+   */
+  reason: string;
+  /** Whose terms decide: the carrier's come first. */
+  terms_of: TermsOf;
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
 }
 
 /**
@@ -6414,6 +6975,22 @@ export interface StandingView {
   starts_at: string | null;
 }
 
+/** Step */
+export interface Step {
+  /**
+   * Note
+   * @minLength 3
+   * @maxLength 2000
+   */
+  note: string;
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+}
+
 /** SuspendDevice */
 export interface SuspendDevice {
   /**
@@ -6648,6 +7225,43 @@ export interface TillView {
   version: number;
 }
 
+/** ToldClaim */
+export interface ToldClaim {
+  kind: ClaimKind;
+  /**
+   * Note
+   * What happened. No codes and no phone numbers.
+   * @minLength 3
+   * @maxLength 2000
+   */
+  note: string;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  /** Side */
+  side: "seller" | "buyer";
+}
+
+/** ToldObjection */
+export interface ToldObjection {
+  /**
+   * Note
+   * @minLength 3
+   * @maxLength 2000
+   */
+  note: string;
+  /** Side */
+  side: "seller" | "buyer";
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+}
+
 /** WaiverRequest */
 export interface WaiverRequest {
   /**
@@ -6729,6 +7343,23 @@ export interface AppFeaturesCapacityRouterHoldPage {
   next_cursor: string | null;
 }
 
+/** NoteView */
+export interface AppFeaturesClaimsRouterNoteView {
+  /**
+   * At
+   * @format date-time
+   */
+  at: string;
+  /** By */
+  by: string | null;
+  /** By Name */
+  by_name: string | null;
+  side: Side | null;
+  step: ClaimStep;
+  /** Text */
+  text: string | null;
+}
+
 /** HoldItem */
 export interface AppFeaturesHoldsRouterHoldItem {
   /** Agreed By */
@@ -6799,6 +7430,25 @@ export interface AppFeaturesHoldsRouterHoldPage {
   items: AppFeaturesHoldsRouterHoldItem[];
   /** Next Cursor */
   next_cursor: string | null;
+}
+
+/** NoteView */
+export interface AppFeaturesHoldsRouterNoteView {
+  /**
+   * At
+   * @format date-time
+   */
+  at: string;
+  /**
+   * By
+   * @format uuid
+   */
+  by: string;
+  /** By Name */
+  by_name: string | null;
+  step: HoldStep;
+  /** Text */
+  text: string;
 }
 
 /** LocationView */
@@ -7436,6 +8086,422 @@ export namespace Areas {
       "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = AreaList;
+  }
+}
+
+export namespace Claims {
+  /**
+   * No description
+   * @tags claims
+   * @name ListClaimsClaimsGet
+   * @summary List Claims
+   * @request GET:/claims
+   * @secure
+   */
+  export namespace ListClaimsClaimsGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+      /** Status */
+      status?: ClaimStatus | null;
+      /** Parcel Id */
+      parcel_id?: string | null;
+      /** Incident Id */
+      incident_id?: string | null;
+      /**
+       * Overdue
+       * @default false
+       */
+      overdue?: boolean;
+      /**
+       * Wants A Look
+       * @default false
+       */
+      wants_a_look?: boolean;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = ClaimPage;
+  }
+
+  /**
+   * @description What a seller or a buyer told us. One parcel has one claim, whoever tells of it.
+   * @tags claims
+   * @name TellClaimClaimsPost
+   * @summary Tell Claim
+   * @request POST:/claims
+   * @secure
+   */
+  export namespace TellClaimClaimsPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = ToldClaim;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = ClaimView;
+  }
+
+  /**
+   * @description One robbery or accident with several parcels. Each has a claim of its own, found again at `GET /claims?incident_id=`.
+   * @tags claims
+   * @name TellIncidentClaimsIncidentPost
+   * @summary Tell Incident
+   * @request POST:/claims/incident
+   * @secure
+   */
+  export namespace TellIncidentClaimsIncidentPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = Incident;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = IncidentView;
+  }
+
+  /**
+   * No description
+   * @tags claims
+   * @name ReadClaimClaimsClaimIdGet
+   * @summary Read Claim
+   * @request GET:/claims/{claim_id}
+   * @secure
+   */
+  export namespace ReadClaimClaimsClaimIdGet {
+    export type RequestParams = {
+      /**
+       * Claim Id
+       * @format uuid
+       */
+      claimId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = ClaimView;
+  }
+
+  /**
+   * @description It was found, or whoever told us takes it back. Telling again opens it again.
+   * @tags claims
+   * @name CloseClaimClaimsClaimIdClosePost
+   * @summary Close Claim
+   * @request POST:/claims/{claim_id}/close
+   * @secure
+   */
+  export namespace CloseClaimClaimsClaimIdClosePost {
+    export type RequestParams = {
+      /**
+       * Claim Id
+       * @format uuid
+       */
+      claimId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = Step;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = ClaimView;
+  }
+
+  /**
+   * @description Agrees to exactly what was prepared, signed in just now. Finance, or for `is_owners_matter` two of finance or operations. `parcel_on_hold` while the parcel may not move.
+   * @tags claims
+   * @name DecideClaimClaimsClaimIdDecidePost
+   * @summary Decide Claim
+   * @request POST:/claims/{claim_id}/decide
+   * @secure
+   */
+  export namespace DecideClaimClaimsClaimIdDecidePost {
+    export type RequestParams = {
+      /**
+       * Claim Id
+       * @format uuid
+       */
+      claimId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = Step;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = ClaimView;
+  }
+
+  /**
+   * @description Ends `look_because`, by somebody who neither decided nor paid it.
+   * @tags claims
+   * @name LookedAtClaimClaimsClaimIdLookedPost
+   * @summary Looked At Claim
+   * @request POST:/claims/{claim_id}/looked
+   * @secure
+   */
+  export namespace LookedAtClaimClaimsClaimIdLookedPost {
+    export type RequestParams = {
+      /**
+       * Claim Id
+       * @format uuid
+       */
+      claimId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = Step;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = ClaimView;
+  }
+
+  /**
+   * @description What a seller or a buyer told us about our answer.
+   * @tags claims
+   * @name WriteObjectionDownClaimsClaimIdObjectionPost
+   * @summary Write Objection Down
+   * @request POST:/claims/{claim_id}/objection
+   * @secure
+   */
+  export namespace WriteObjectionDownClaimsClaimIdObjectionPost {
+    export type RequestParams = {
+      /**
+       * Claim Id
+       * @format uuid
+       */
+      claimId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = ToldObjection;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = ClaimView;
+  }
+
+  /**
+   * @description Paid by hand elsewhere, with the provider's reference. Never by who prepared or decided it (`other_person_pays`). `reference_used` when it paid something else, `claim_in_doubt` while the parcel is on hold or somebody objects.
+   * @tags claims
+   * @name WritePaymentDownClaimsClaimIdPaidPost
+   * @summary Write Payment Down
+   * @request POST:/claims/{claim_id}/paid
+   * @secure
+   */
+  export namespace WritePaymentDownClaimsClaimIdPaidPost {
+    export type RequestParams = {
+      /**
+       * Claim Id
+       * @format uuid
+       */
+      claimId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = HandPayment;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = ClaimView;
+  }
+
+  /**
+   * @description The days to decide start now.
+   * @tags claims
+   * @name PapersAreCompleteClaimsClaimIdPapersPost
+   * @summary Papers Are Complete
+   * @request POST:/claims/{claim_id}/papers
+   * @secure
+   */
+  export namespace PapersAreCompleteClaimsClaimIdPapersPost {
+    export type RequestParams = {
+      /**
+       * Claim Id
+       * @format uuid
+       */
+      claimId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = Step;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = ClaimView;
+  }
+
+  /**
+   * @description `evidence_needed` where people will fight about it. After an objection only by somebody who had no part before (`third_person_needed`).
+   * @tags claims
+   * @name PrepareAnswerClaimsClaimIdPreparePost
+   * @summary Prepare Answer
+   * @request POST:/claims/{claim_id}/prepare
+   * @secure
+   */
+  export namespace PrepareAnswerClaimsClaimIdPreparePost {
+    export type RequestParams = {
+      /**
+       * Claim Id
+       * @format uuid
+       */
+      claimId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = Proposal;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = ClaimView;
+  }
+
+  /**
+   * No description
+   * @tags claims
+   * @name SendAnswerBackClaimsClaimIdSendBackPost
+   * @summary Send Answer Back
+   * @request POST:/claims/{claim_id}/send-back
+   * @secure
+   */
+  export namespace SendAnswerBackClaimsClaimIdSendBackPost {
+    export type RequestParams = {
+      /**
+       * Claim Id
+       * @format uuid
+       */
+      claimId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = Step;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = ClaimView;
   }
 }
 
@@ -9913,6 +10979,106 @@ export namespace Organisations {
       "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = MemberView;
+  }
+}
+
+export namespace OwnClaims {
+  /**
+   * No description
+   * @tags claims
+   * @name ListOwnClaimsOwnClaimsGet
+   * @summary List Own Claims
+   * @request GET:/own-claims
+   * @secure
+   */
+  export namespace ListOwnClaimsOwnClaimsGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /** Parcel Id */
+      parcel_id?: string | null;
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = OwnClaimPage;
+  }
+
+  /**
+   * @description For the seller. Telling twice about one parcel makes no second claim. `call_about_it` when the parcel ended long ago.
+   * @tags claims
+   * @name TellOwnClaimOwnClaimsPost
+   * @summary Tell Own Claim
+   * @request POST:/own-claims
+   * @secure
+   */
+  export namespace TellOwnClaimOwnClaimsPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = OwnClaim;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = OwnClaimView;
+  }
+
+  /**
+   * @description Against a refusal, or an amount that was not paid yet. Other people decide then.
+   * @tags claims
+   * @name ObjectToAnswerOwnClaimsClaimIdObjectionPost
+   * @summary Object To Answer
+   * @request POST:/own-claims/{claim_id}/objection
+   * @secure
+   */
+  export namespace ObjectToAnswerOwnClaimsClaimIdObjectionPost {
+    export type RequestParams = {
+      /**
+       * Claim Id
+       * @format uuid
+       */
+      claimId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = Objection;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = OwnClaimView;
   }
 }
 
