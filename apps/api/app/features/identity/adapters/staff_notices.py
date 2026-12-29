@@ -5,7 +5,7 @@ from sqlalchemy import and_, select
 from sqlalchemy.orm import Session as Database
 
 from app.features.identity.domain.staff_notice import StaffNotice, StaffNoticeKind
-from app.features.identity.tables import StaffNoticeRow
+from app.features.identity.tables import StaffNoticeRow, took_part
 from app.shared.tenancy import within
 from app.shared.versioning import update_versioned
 
@@ -47,6 +47,7 @@ class SqlStaffNotices:
             version=row.version,
             created_at=row.created_at,
             updated_at=row.updated_at,
+            took_part=took_part(self._database, [row.request_id])[row.request_id],
         )
 
     def was_told(self, kind: StaffNoticeKind, person_id: UUID, since: datetime) -> bool:

@@ -181,6 +181,7 @@ def test_detail_shows_the_price_and_the_destination(seller) -> None:
         "name": "Achieng Otieno",
         "phone": "+254712345678",
         "email": "achieng@example.org",
+        "contact_withheld": False,
     }
     location = shown["destination"]["location"]
     assert (location["id"], location["name"]) == (POINT, "Mama Njeri Shop")

@@ -476,6 +476,17 @@
             ],
             "title": "Decided By"
           },
+          "decided_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By Name"
+          },
           "expires_at": {
             "format": "date-time",
             "title": "Expires At",
@@ -497,6 +508,17 @@
             "format": "uuid",
             "title": "Requested By",
             "type": "string"
+          },
+          "requested_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested By Name"
           },
           "status": {
             "$ref": "#/components/schemas/ApprovalStatus"
@@ -531,9 +553,11 @@
           "reason",
           "status",
           "requested_by",
+          "requested_by_name",
           "created_at",
           "expires_at",
           "decided_by",
+          "decided_by_name",
           "decided_at",
           "used_at"
         ],
@@ -648,6 +672,17 @@
             ],
             "title": "Decided By"
           },
+          "decided_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By Name"
+          },
           "expires_at": {
             "format": "date-time",
             "title": "Expires At",
@@ -669,6 +704,17 @@
             "format": "uuid",
             "title": "Requested By",
             "type": "string"
+          },
+          "requested_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested By Name"
           },
           "status": {
             "$ref": "#/components/schemas/ApprovalStatus"
@@ -704,9 +750,11 @@
           "reason",
           "status",
           "requested_by",
+          "requested_by_name",
           "created_at",
           "expires_at",
           "decided_by",
+          "decided_by_name",
           "decided_at",
           "used_at"
         ],
@@ -4655,6 +4703,7 @@
           "place_out",
           "place_back",
           "phone_check",
+          "more_time",
           "not_sent",
           "other_collector",
           "code_for_pick_up",
@@ -4675,6 +4724,7 @@
           "terms_will_change",
           "emergency_admin",
           "many_parcels",
+          "new_approver",
           "way_in_searched",
           "many_phone_checks"
         ],
@@ -5164,6 +5214,19 @@
             "title": "Id",
             "type": "string"
           },
+          "invitation_ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Until when an invited person can accept. In the past it has ended: ask again.",
+            "title": "Invitation Ends At"
+          },
           "phone": {
             "anyOf": [
               {
@@ -5199,7 +5262,8 @@
           "role",
           "status",
           "version",
-          "created_at"
+          "created_at",
+          "invitation_ends_at"
         ],
         "title": "MemberItem",
         "type": "object"
@@ -5269,6 +5333,19 @@
             "title": "Id",
             "type": "string"
           },
+          "invitation_ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Until when an invited person can accept. In the past it has ended: ask again.",
+            "title": "Invitation Ends At"
+          },
           "phone": {
             "anyOf": [
               {
@@ -5305,7 +5382,8 @@
           "role",
           "status",
           "version",
-          "created_at"
+          "created_at",
+          "invitation_ends_at"
         ],
         "title": "MemberView",
         "type": "object"
@@ -10206,6 +10284,43 @@
         "title": "RecipientChanges",
         "type": "object"
       },
+      "RecipientContact": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          },
+          "phone": {
+            "title": "Phone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "parcel_id",
+          "phone",
+          "email"
+        ],
+        "title": "RecipientContact",
+        "type": "object"
+      },
       "RecipientItem": {
         "properties": {
           "address": {
@@ -10265,7 +10380,12 @@
         "type": "object"
       },
       "RecipientOnParcel": {
+        "description": "Our own staff get neither the number nor the email here. With `contact_withheld`, a read of\n/parcels/{parcel_id}/recipient-contact gives them, and leaves a record.",
         "properties": {
+          "contact_withheld": {
+            "title": "Contact Withheld",
+            "type": "boolean"
+          },
           "email": {
             "anyOf": [
               {
@@ -10275,6 +10395,7 @@
                 "type": "null"
               }
             ],
+            "description": "Null when the parcel has none, or when `contact_withheld` is set.",
             "title": "Email"
           },
           "name": {
@@ -10282,14 +10403,23 @@
             "type": "string"
           },
           "phone": {
-            "title": "Phone",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null only when `contact_withheld` is set.",
+            "title": "Phone"
           }
         },
         "required": [
           "name",
           "phone",
-          "email"
+          "email",
+          "contact_withheld"
         ],
         "title": "RecipientOnParcel",
         "type": "object"
@@ -12137,6 +12267,17 @@
             ],
             "title": "Decided By"
           },
+          "decided_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By Name"
+          },
           "effective_from": {
             "anyOf": [
               {
@@ -12197,6 +12338,17 @@
             "title": "Requested By",
             "type": "string"
           },
+          "requested_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested By Name"
+          },
           "setting_version": {
             "title": "Setting Version",
             "type": "integer"
@@ -12235,9 +12387,11 @@
           "reason",
           "status",
           "requested_by",
+          "requested_by_name",
           "created_at",
           "expires_at",
           "decided_by",
+          "decided_by_name",
           "decided_at"
         ],
         "title": "SettingRequestItem",
@@ -12313,6 +12467,17 @@
             ],
             "title": "Decided By"
           },
+          "decided_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By Name"
+          },
           "effective_from": {
             "anyOf": [
               {
@@ -12373,6 +12538,17 @@
             "title": "Requested By",
             "type": "string"
           },
+          "requested_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested By Name"
+          },
           "setting_version": {
             "title": "Setting Version",
             "type": "integer"
@@ -12412,9 +12588,11 @@
           "reason",
           "status",
           "requested_by",
+          "requested_by_name",
           "created_at",
           "expires_at",
           "decided_by",
+          "decided_by_name",
           "decided_at"
         ],
         "title": "SettingRequestView",
@@ -12936,6 +13114,11 @@
       },
       "StaffNoticeItem": {
         "properties": {
+          "can_put_away": {
+            "description": "False for whoever took part in it: somebody else has to see it. Then it stays until there is a third person.",
+            "title": "Can Put Away",
+            "type": "boolean"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -12948,7 +13131,7 @@
           },
           "kind": {
             "$ref": "#/components/schemas/StaffNoticeKind",
-            "description": "`emergency_admin`: somebody on the server made this person an administrator. `first_colleague`: this person brought in the first colleague alone. `many_parcels`: this person opened far more parcels in an hour than the work needs."
+            "description": "`emergency_admin`: somebody on the server made this person an administrator. `first_colleague`: this person brought in the first colleague alone. `many_parcels` and `many_parcels_in_a_day`: this person saw far more buyers in an hour, or in 24 hours, than the work needs. `new_approver`: two people gave this person the role of administrator or operations."
           },
           "person_id": {
             "format": "uuid",
@@ -13022,7 +13205,8 @@
           "created_at",
           "seen_by",
           "seen_by_name",
-          "seen_at"
+          "seen_at",
+          "can_put_away"
         ],
         "title": "StaffNoticeItem",
         "type": "object"
@@ -13032,7 +13216,9 @@
         "enum": [
           "emergency_admin",
           "first_colleague",
-          "many_parcels"
+          "many_parcels",
+          "many_parcels_in_a_day",
+          "new_approver"
         ],
         "title": "StaffNoticeKind",
         "type": "string"
@@ -13084,6 +13270,11 @@
             "title": "As Of",
             "type": "string"
           },
+          "can_put_away": {
+            "description": "False for whoever took part in it: somebody else has to see it. Then it stays until there is a third person.",
+            "title": "Can Put Away",
+            "type": "boolean"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -13096,7 +13287,7 @@
           },
           "kind": {
             "$ref": "#/components/schemas/StaffNoticeKind",
-            "description": "`emergency_admin`: somebody on the server made this person an administrator. `first_colleague`: this person brought in the first colleague alone. `many_parcels`: this person opened far more parcels in an hour than the work needs."
+            "description": "`emergency_admin`: somebody on the server made this person an administrator. `first_colleague`: this person brought in the first colleague alone. `many_parcels` and `many_parcels_in_a_day`: this person saw far more buyers in an hour, or in 24 hours, than the work needs. `new_approver`: two people gave this person the role of administrator or operations."
           },
           "person_id": {
             "format": "uuid",
@@ -13171,7 +13362,8 @@
           "created_at",
           "seen_by",
           "seen_by_name",
-          "seen_at"
+          "seen_at",
+          "can_put_away"
         ],
         "title": "StaffNoticeView",
         "type": "object"
@@ -13683,6 +13875,19 @@
       },
       "StaffRoleItem": {
         "properties": {
+          "invitation_ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Until when an invited person can accept. In the past it has ended: ask again.",
+            "title": "Invitation Ends At"
+          },
           "member_id": {
             "format": "uuid",
             "title": "Member Id",
@@ -13710,7 +13915,8 @@
           "version",
           "role",
           "status",
-          "since"
+          "since",
+          "invitation_ends_at"
         ],
         "title": "StaffRoleItem",
         "type": "object"
@@ -23667,7 +23873,7 @@
     },
     "/parcels": {
       "get": {
-        "description": "Newest first. `search` takes a tracking number, a phone number, its last four digits, or\nwords of the recipient's name.",
+        "description": "Newest first. `search` takes a tracking number, a phone number, its last four digits, or\nwords of the recipient's name. Our own staff get at most 25 to a page, and each name counts:\n`too_many_parcels` says when they may go on.",
         "operationId": "list_parcels_parcels_get",
         "parameters": [
           {
@@ -24838,6 +25044,94 @@
           }
         ],
         "summary": "Keep Place",
+        "tags": [
+          "parcels"
+        ]
+      }
+    },
+    "/parcels/{parcel_id}/recipient-contact": {
+      "get": {
+        "description": "Ask for it only when somebody wants to call or write. For our own staff each one is written\ndown with who saw it and when, and counts: `too_many_parcels` says when they may go on.",
+        "operationId": "read_recipient_contact_parcels__parcel_id__recipient_contact_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "parcel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Parcel Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipientContact"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Read Recipient Contact",
         "tags": [
           "parcels"
         ]
@@ -27790,7 +28084,7 @@
         ]
       },
       "put": {
-        "description": "may_be_raised advises. It does not stop you, and the audit trail keeps what it said.",
+        "description": "may_be_raised advises. It does not stop you, and the audit trail keeps what it said.\n\nOne person changes `parcels_per_day`, and sends `max_declared_value` as it is. Another value for\nthat takes two people (`second_person_needed`): ask for the setting `sellers.max_declared_value`\nof this seller at `/setting-requests`.",
         "operationId": "change_seller_limits_seller_limits__seller_id__put",
         "parameters": [
           {
@@ -30768,7 +31062,7 @@
     },
     "/staff-notices/{notice_id}/seen": {
       "post": {
-        "description": "Puts it away for everybody, and keeps who did. `already_seen` when a colleague was first,\n`about_yourself` for the person it is about.",
+        "description": "Puts it away for everybody, and keeps who did. `already_seen` when a colleague was first,\n`about_yourself` for whoever took part in it.",
         "operationId": "see_staff_notice_staff_notices__notice_id__seen_post",
         "parameters": [
           {

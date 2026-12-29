@@ -19,7 +19,7 @@ Rows are only ever added. `revision` counts the changes of one name in one scope
 
 ## Settings that take two people
 
-`grants.*`, `approvals.*`, `staff.*` and `locations.interim_activation` say when a second person is needed, or how hard a code is to guess. `PUT /settings/{name}` refuses them with `second_person_needed`, whichever way the value moves and also for a later day. One person asks at `/setting-requests`, with a reason, and the value is set or planned the moment a colleague approves. The list of settings shows `needs_two_people`.
+Two people change what decides when a second person is needed, how hard a code is to guess, who comes in and how much they see (`approvals.*`, `grants.*`, `invitations.*`, `staff.*`, `locations.interim_activation`), how long a parcel may stay on a shelf beyond its last day (`pickup.more_time*`), what is paid and to whom (`liability.*`, `pay_on_delivery.*`, `payment.*`, `points.*`, `pricing.currency`, `sellers.max_declared_value`), and when somebody looks for a parcel, a rider or a missing record (`custody.*`, `riders.*`, `watch.*`, `sellers.staffed_first_parcels`). For messages that is the number people call, because whoever changes it alone sends every worried buyer to a phone of their own (`messages.support_phone`); what tells us that nothing gets out or that nobody was reached (`messages.alarm_after_minutes`, `messages.take_over_minutes`); and what decides whether a parcel counts as late at all, which could keep buyers and sellers from ever hearing of it (`messages.expected_after_days`, `messages.closed_days`). The names our messages come from are not settings: they are in the environment of the servers. One person changes the other settings of messages: the language and the hours of support, which anybody sees at once; quiet hours and the hour of a late notice, which move a message by hours and never stop it; how often a late notice is repeated, which is at least once; and retries and time limits, where a wrong value costs money or seconds and what fails still becomes a task. One person also changes how much fits, how fast people may book, how often a door is visited and how long a quote or a place is kept: a wrong value there is seen the same day and costs little. `PUT /settings/{name}` refuses the first kind with `second_person_needed`, whichever way the value moves and also for a later day. One person asks at `/setting-requests`, with a reason, and the value is set or planned the moment a colleague approves. The list of settings shows `needs_two_people`.
 
 | Rule | Held by |
 |---|---|
@@ -43,6 +43,9 @@ Add a `SettingKey` to the registry. Leave `in_use` False until code reads it. Cl
 | `locations.interim_activation` | on | platform |
 | `approvals.valid_hours` | 72 | platform |
 | `staff.fresh_minutes`, `staff.idle_minutes` | 15, 60 | platform |
+| `staff.looks_told_after`, `staff.looks_at_most` | 200, 400 in an hour | platform |
+| `staff.day_looks_told_after`, `staff.day_looks_at_most` | 600, 1200 in 24 hours | platform |
+| `invitations.valid_days` | 7 | platform |
 | `pay_on_delivery.remind_seller_minutes` | 5 | platform |
 | `pay_on_delivery.wait_or_leave_minutes` | 15 | platform |
 | `pay_on_delivery.support_after_hours` | 24 | platform |

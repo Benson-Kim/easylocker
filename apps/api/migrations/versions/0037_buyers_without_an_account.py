@@ -1,7 +1,7 @@
 """Browsers of people without an account, and the links that lead them to a parcel
 
-Revision ID: 0035
-Revises: 0034
+Revision ID: 0037
+Revises: 0036
 """
 
 import sqlalchemy as sa
@@ -9,8 +9,8 @@ from alembic import op
 
 from app.shared.table_access import allow_delete, allow_insert_update
 
-revision = "0035"
-down_revision = "0034"
+revision = "0037"
+down_revision = "0036"
 branch_labels = None
 depends_on = None
 
@@ -20,25 +20,27 @@ KINDS = (
     "'last_day', 'late', 'going_back', 'fee_returned', 'code_locked', "
     "'payment_waits', 'payment_wait_ended', 'payment_came', 'payment_not_found', "
     "'payment_waived', 'money_to_come_back', 'money_said_repaid', 'sealed', "
-    "'refused', 'put_back', 'place_out', 'place_back', 'phone_check', "
+    "'refused', 'put_back', 'place_out', 'place_back', 'phone_check', 'more_time', "
     "'code_for_pick_up', "
     "'code_for_return', 'code_for_hand_on', 'late_to_buyers', 'payment_asked', "
     "'payment_reminder', 'money_to_pay_back', 'place_lost', 'refused_by_buyer', "
     "'sign_in_code', 'password_changed', 'email_not_accepted', 'till_changed', "
     "'phone_on_hold', 'terms_will_change', 'emergency_admin', "
-    "'many_parcels'"
+    "'many_parcels', 'new_approver'"
 )
 KINDS_NOW = (
     "'coming', 'code_at_shop', 'code_for_door', 'code_replaced', 'pay_seller', "
     "'last_day', 'late', 'going_back', 'fee_returned', 'code_locked', 'payment_waits', "
     "'payment_wait_ended', 'payment_came', 'payment_not_found', 'payment_waived', "
     "'money_to_come_back', 'money_said_repaid', 'sealed', 'refused', 'put_back', "
-    "'place_out', 'place_back', 'phone_check', 'not_sent', 'other_collector', "
+    "'place_out', 'place_back', 'phone_check', 'more_time', 'not_sent', "
+    "'other_collector', "
     "'code_for_pick_up', 'code_for_return', 'code_for_hand_on', 'late_to_buyers', "
     "'payment_asked', 'payment_reminder', 'money_to_pay_back', 'place_lost', "
     "'refused_by_buyer', 'do_not_send', 'sign_in_code', 'password_changed', "
     "'email_not_accepted', 'till_changed', 'phone_on_hold', 'terms_will_change', "
-    "'emergency_admin', 'many_parcels', 'way_in_searched', 'many_phone_checks'"
+    "'emergency_admin', 'many_parcels', 'new_approver', "
+    "'way_in_searched', 'many_phone_checks'"
 )
 
 

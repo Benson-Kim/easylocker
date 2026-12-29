@@ -34,6 +34,7 @@ from app.features.parcels.router.views import (
     ParcelStanding,
     ParcelView,
     PlaceView,
+    RecipientContact,
     booking_receipt,
     parcel_answer,
 )
@@ -47,13 +48,14 @@ from app.features.parcels.wiring import (
     parcel_queries,
     request_return,
     secure_place,
+    show_contact,
     show_parcel,
     show_parcels,
 )
 from app.shared.access import Permission
 from app.shared.http.access import requires
 from app.shared.http.dependencies import CurrentKernel, Paging, RequestModel
-from app.shared.http.looks import COUNTED_LIST, COUNTED_PARCEL
+from app.shared.http.looks import COUNTED_NUMBER, COUNTED_PARCEL, CountedNames
 from app.shared.http.reads import SignedInReads
 from app.shared.http.writes import Latest, SignedInWrites, Writes
 from app.shared.ports import Subject
@@ -224,26 +226,30 @@ def _takes_pay_on_delivery(uow: UnitOfWork, partners: ParcelPartners) -> bool:
 @router.get(
     "",
     response_model=ParcelPage,
-    dependencies=[requires(Permission.PARCELS_READ), COUNTED_LIST],
+    dependencies=[requires(Permission.PARCELS_READ)],
 )
 def list_parcels(
     reads: SignedInReads,
     partners: Partners,
     paging: Paging,
     wanted: Annotated[ParcelFilter, Depends(parcel_filter)],
+    names: CountedNames,
 ) -> Any:
     """Newest first. `search` takes a tracking number, a phone number, its last four digits, or
-    words of the recipient's name."""
+    words of the recipient's name. Our own staff get at most 25 to a page, and each name counts:
+    `too_many_parcels` says when they may go on."""
 
     def found(uow: UnitOfWork) -> dict[str, Any]:
-        page = show_parcels(uow, partners, wanted, paging)
+        page = show_parcels(uow, partners, wanted, names.page(paging))
+        names.count([item.id for item in page.items], wanted.search)
         return {
             "items": page.items,
             "next_cursor": page.next_cursor,
             "pay_on_delivery_available": _takes_pay_on_delivery(uow, partners),
         }
 
-    return reads.run_recorded(found, view=ParcelPage)
+    with names:
+        return reads.run_recorded(found, view=ParcelPage)
 
 
 @router.get(
@@ -254,6 +260,19 @@ def list_parcels(
 def read_parcel(parcel_id: UUID, reads: SignedInReads, partners: Partners) -> Any:
     return reads.run_recorded(
         lambda uow: parcel_answer(show_parcel(uow, partners, parcel_id)), view=ParcelView
+    )
+
+
+@router.get(
+    "/{parcel_id}/recipient-contact",
+    response_model=RecipientContact,
+    dependencies=[requires(Permission.PARCELS_READ), COUNTED_NUMBER],
+)
+def read_recipient_contact(parcel_id: UUID, reads: SignedInReads, partners: Partners) -> Any:
+    """Ask for it only when somebody wants to call or write. For our own staff each one is written
+    down with who saw it and when, and counts: `too_many_parcels` says when they may go on."""
+    return reads.run_recorded(
+        lambda uow: show_contact(uow, partners, parcel_id), view=RecipientContact
     )
 
 

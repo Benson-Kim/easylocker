@@ -52,7 +52,7 @@ erDiagram
 
 **staff_request** **v** — how a staff role came about: `organisation_id →`, `full_name text?` and `phone text?` for a new person, or `member_version int?` for a change, `member_id →?` (the membership that came of it), `role →`, `reason text`, `requested_by →?` (none in an emergency), `status open|approved|declined|lapsed|alone|emergency`, `expires_at ts`, `decided_by →?`, `decided_at ts?`. One open for a person.
 
-**staff_notice** **v** — what somebody else of the platform has to see: `kind text` (emergency_admin, first_colleague, many_parcels), `person_id →` (whom it is about), `request_id →?`, `seen_by →?` (never that person), `seen_at ts?`.
+**staff_notice** **v** — what somebody else of the platform has to see: `kind text` (emergency_admin, first_colleague, many_parcels, many_parcels_in_a_day, new_approver), `person_id →` (whom it is about), `request_id →?`, `seen_by →?` (nobody who took part in it), `seen_at ts?`.
 
 **session** — `user_id →`, `token_hash bytes U`, `organisation_id →?` (the one the person acts for), `method text` (password, code, password_and_code; staff roles count only in the last), `created_ip inet?`, `expires_at ts I` (12 hours for staff, 7 days for sellers and dispatchers, 30 days for riders and point staff; the shortest of a person's roles), `first_used_at ts?`, `last_used_at ts?` (written once a minute, for sessions with a staff role, which end after `staff.idle_minutes` without use), `revoked_at ts?`. A `device_id →?` is added with the device table.
 
