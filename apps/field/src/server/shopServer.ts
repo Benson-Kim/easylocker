@@ -19,6 +19,7 @@ interface CounterParcelItem {
   readonly is_sealed: boolean;
   readonly pay_on_delivery: { readonly amount: string; readonly currency: string } | null;
   readonly goes_to: GoesTo | null;
+  readonly collector?: { readonly name: string; readonly since: string } | null;
   readonly leaves_with: {
     readonly rider: { readonly id: string; readonly first_name: string } | null;
     readonly carrier: string | null;
@@ -63,6 +64,9 @@ const moneyText = (amount: string, currency: string) => {
   return `${currency} ${grouped}${/^0*$/.test(cents) ? "" : `.${cents}`}`;
 };
 
+const collectorOf = (collector: CounterParcelItem["collector"]) =>
+  collector ? { name: collector.name, sinceMs: Date.parse(collector.since) } : null;
+
 function detailOf(item: CounterParcelItem): ParcelDetail {
   const { pay_on_delivery: owed, last_day: lastDay } = item;
   return {
@@ -79,7 +83,7 @@ function detailOf(item: CounterParcelItem): ParcelDetail {
     isKeptAsEvidence: item.is_evidence,
     isSealed: item.is_sealed,
     goesTo: item.goes_to,
-    named: null,
+    ...(item.collector === undefined ? {} : { named: collectorOf(item.collector) }),
   };
 }
 

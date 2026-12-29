@@ -437,3 +437,38 @@ test("a buyer who gives no reason is not said to have changed their mind", async
   const [event] = await made(world);
   expect(event?.payload).toEqual({ parcel_id: "p-peter", reason: "NOT_SAID", visit: null });
 });
+
+test("whom the buyer named is said with the parcel, and never keeps the buyer or the code out", async () => {
+  const named = { name: "Mary Wanjiku", sinceMs: at(9) };
+  const list = DETAILS.map((one) => (one.parcelId === PETERS.parcelId ? { ...one, named } : one));
+  const server = sampleShopServer(() => NOW);
+  if (server.shop === null) throw new Error("no shop");
+  const shop = { ...server.shop, parcels: async () => answered(list, NOW) };
+  const world = await shopWorld({ server: { ...server, shop } });
+  const app = onScreen(world);
+  await app.settle();
+  await find(app, "31074");
+  await app.press("Hand it to the customer");
+  await app.see("The buyer lets Mary Wanjiku collect it");
+  await app.press("Someone else collects it");
+  await app.see("Mary Wanjiku collects this");
+  expect(app.text()).toContain("Write nothing down");
+  expect(app.text()).not.toContain("may have changed this");
+  await app.press("They have the digits and the code");
+  await app.show(PETER);
+  await app.press("Peter types the digits");
+  await typeProof(app);
+  await app.see("Peter has it");
+});
+
+test("without network the shop is told how old a name is, and an older server is not said to know", async () => {
+  const world = await shopWorld();
+  const app = onScreen(world);
+  await app.settle();
+  world.phone.setOnline(false);
+  await find(app, "31074");
+  await app.press("Hand it to the customer");
+  await app.press("Someone else collects it");
+  await app.see("The buyer named nobody");
+  await app.see("may have changed this since 14:12");
+});

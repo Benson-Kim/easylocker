@@ -14,10 +14,28 @@ export const handOut = {
     "Someone the buyer sent may collect. They need the last 4 digits and the code, as the buyer does.",
     "Aliyetumwa na mnunuzi anaweza kuchukua. Anahitaji tarakimu 4 za mwisho na msimbo, kama mnunuzi.",
   ),
-  "out.named": m("The buyer named {name}", "Mnunuzi alimtaja {name}"),
+  "out.named": m("{name} collects this", "{name} anachukua hiki"),
   "out.named.line": m(
-    "Look at the name on their ID, and give it back. Write nothing down.",
-    "Angalia jina kwenye kitambulisho chake, kisha mrudishie. Usiandike chochote.",
+    "Look at the name on their ID, and give it back. Write nothing down, also not its number.",
+    "Angalia jina kwenye kitambulisho chake, kisha mrudishie. Usiandike chochote, hata nambari yake.",
+  ),
+  "out.named.other": m(
+    "The names can be in another order, or one can be a married name. No ID, or somebody else? The digits and the code decide.",
+    "Majina yanaweza kuwa kwa mpangilio mwingine, au moja ni la ndoa. Hana kitambulisho, au ni mtu mwingine? Tarakimu na msimbo ndivyo vinaamua.",
+  ),
+  "out.named.fetch": m("The buyer lets {name} collect it", "Mnunuzi amemruhusu {name} akichukue"),
+  "out.named.fetch.line": m(
+    "The buyer can still come themselves.",
+    "Mnunuzi bado anaweza kuja mwenyewe.",
+  ),
+  "out.named.old": m(
+    "There is no network, so the buyer may have changed this since {time}.",
+    "Hakuna mtandao, kwa hivyo huenda mnunuzi amebadilisha hili tangu {time}.",
+  ),
+  "out.nobodyNamed": m("The buyer named nobody", "Mnunuzi hakumtaja mtu"),
+  "out.nobodyNamed.line": m(
+    "That is fine. The digits and the code decide.",
+    "Ni sawa. Tarakimu na msimbo ndivyo vinaamua.",
   ),
   "out.namedUnknown": m(
     "This phone cannot see if the buyer named someone",

@@ -226,6 +226,7 @@ export function HandOut(props: { readonly parcelId: string; readonly scannedAt?:
           delivery={delivery}
           shelf={shelf}
           pays={isPayingStill}
+          named={detail?.named}
           isScanned={isInHand()}
           onScan={() => setStep({ at: isInHand() ? "RIGHT" : "SCAN" })}
           onNotFound={() => go.swap({ name: "lost", parcelId })}
@@ -304,7 +305,8 @@ export function HandOut(props: { readonly parcelId: string; readonly scannedAt?:
     case "ELSE":
       return (
         <SomeoneCollects
-          named={detail === null ? undefined : detail.named}
+          named={detail?.named}
+          saidAtMs={!isOnline && view.details?.state === "OK" ? view.details.asOfMs : null}
           onHasCode={() => setStep(isInHand() ? { at: "RIGHT" } : { at: "SCAN" })}
           onNoCode={() => setStep({ at: "NO_CODE", state: "READY" })}
           onBack={() => setStep({ at: "FETCH" })}
