@@ -11,6 +11,7 @@ from easylocker_rules.custody import CustodyEvent, EventKind, Holder, HolderKind
 Text = Annotated[str, Field(min_length=1, max_length=200)]
 Count = Annotated[int, Field(ge=0)]
 Sequence = Annotated[int, Field(ge=1)]
+Sha256 = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 
 
 class Payload(BaseModel):
@@ -36,7 +37,7 @@ class Position(Payload):
 
 class Evidence(Payload):
     kind: Literal["PHOTO", "SIGNATURE"]
-    sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    sha256: Sha256
 
 
 class Movement(Payload):
@@ -49,8 +50,16 @@ class Movement(Payload):
     handover_id: Text
     grant_id: Text | None = None
     position: Position | None = None
+    position_hash: Sha256 | None = None
     distance_to_place_m: Count | None = None
     evidence_refs: tuple[Evidence, ...] = ()
+
+    def to_wire(self) -> dict[str, Any]:
+        """With a hash the position travels beside the event. Without one this is the form of the
+        last release, which signs the position itself."""
+        fields = super().to_wire()
+        del fields["position" if self.position_hash else "position_hash"]
+        return fields
 
     def to_rule(self, kind: EventKind, occurred_at_ms: int) -> CustodyEvent:
         return CustodyEvent(

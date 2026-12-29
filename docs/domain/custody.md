@@ -53,7 +53,7 @@ handover_id                    fixed by the server per manifest line or planned 
                                for a hand-off the server did not plan
 grant_id                       the access grant used, if any
 occurred_at                    device clock; recorded, never trusted for ordering
-position, distance_to_place    evidence only
+position_hash, distance        evidence only; the position lies beside the event for 90 days (ADR 0021)
 evidence_refs                  photo, signature
 idempotency_key
 prev_hash                      hash of this device's previous event

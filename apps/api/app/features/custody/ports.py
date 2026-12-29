@@ -9,6 +9,7 @@ from app.features.custody.domain.correction import Correction
 from app.features.custody.domain.exception import CustodyException, ExceptionKind
 from app.features.custody.domain.log import ClosedGap, Entry, Held, StoredEvent, StrayEntry
 from app.features.custody.domain.outcome import EventOutcome
+from app.features.custody.domain.positions import KeptPosition
 from easylocker_rules import AppliedHandover, CustodyEvent, CustodySettings, Decision, Grant, Holder
 from easylocker_rules import Parcel as RuleParcel
 from easylocker_rules.custody import LegKind
@@ -72,6 +73,7 @@ class ToldVisit:
     reason: str
     ended_at: datetime
     told: Mapping[str, Any] | None = field(repr=False)
+    position: KeptPosition | None = field(default=None, repr=False)
     after_hand_on: bool = False
     """The rider had handed the parcel on by then, as far as two clocks can say."""
 

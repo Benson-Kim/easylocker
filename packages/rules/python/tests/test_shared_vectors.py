@@ -197,6 +197,7 @@ RUNNERS: dict[str, Callable[[dict[str, Any]], Any]] = {
     "canonical_json": _canonical,
     "read_event": _read_event,
     "judge_visit": _visit,
+    "position_hash": lambda data: rules.position_hash(rules.SaltedPosition(**data)),
 }
 
 

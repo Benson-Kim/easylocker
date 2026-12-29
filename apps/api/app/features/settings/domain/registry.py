@@ -117,6 +117,13 @@ CUSTODY_PAPER_MAX_AGE_DAYS = SettingKey(
     7,
     in_use=True,
 )
+CUSTODY_POSITION_DAYS = SettingKey(
+    "custody.position_days",
+    "How long the exact position of a hand-off or a visit is kept. Its time and its area stay.",
+    WholeNumber(1, 365),
+    90,
+    in_use=True,
+)
 CUSTODY_PENDING_WINDOW_HOURS = SettingKey(
     "custody.pending_window_hours",
     "How long an event waits for an earlier hand-off from another device.",
@@ -577,6 +584,7 @@ _KEYS: tuple[SettingKey[Any], ...] = (
     CUSTODY_DECIDE_WITHIN_HOURS,
     CUSTODY_GAP_ALERT_HOURS,
     CUSTODY_PAPER_MAX_AGE_DAYS,
+    CUSTODY_POSITION_DAYS,
     CUSTODY_PENDING_WINDOW_HOURS,
     CUSTODY_UNCONFIRMED_ALERT_HOURS,
     PICKUP_LOCKER_WINDOW_HOURS,

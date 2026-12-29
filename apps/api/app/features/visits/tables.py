@@ -23,7 +23,7 @@ REASONS = (
 
 
 class DoorVisitRow(Identified, Versioned, Guarded, Updated, Base):
-    """The exact position stays in the device's own signed event. Here is only how far it was."""
+    """The exact position is in event_position. Here is only how far it was."""
 
     __tablename__ = "door_visit"
     __table_args__ = (

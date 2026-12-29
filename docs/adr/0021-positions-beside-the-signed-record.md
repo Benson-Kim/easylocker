@@ -25,7 +25,9 @@ The chain is proven by the events alone, before and after.
 
 **A phone of the last release** signs the exact position itself. It is still read. The server takes the position out of what it stores, puts it into the same table and deletes it with the others. The hash that links the chain was made before that and stays. Until the deletion the server can put the event together again and check its signature. Afterwards the chain still links, but the signature of that one event can no longer be checked by anybody. Its outcome says that it was checked when it arrived. The server tells phones in `accepts` that it reads the new form.
 
-**What is set aside for a person** (quarantine) loses its positions at once, wherever they stand in it.
+An event of the last release that still waits to be judged keeps its position until it is, because its signature could not be checked without.
+
+**What is no event of a known form, or cannot take its number** loses its positions at once, wherever they stand in it.
 
 ## Consequences
 

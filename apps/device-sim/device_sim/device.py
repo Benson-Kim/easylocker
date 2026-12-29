@@ -1,6 +1,6 @@
 from collections.abc import Mapping, Sequence
 from contextlib import AbstractContextManager
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from types import MappingProxyType
 from typing import Literal
 
@@ -17,12 +17,12 @@ from device_sim.event_log import EventLog
 from device_sim.grants import GrantVault
 from device_sim.journal import DurableState, Flash, Journal
 from device_sim.messages import GrantBatch, GrantRecord
-from device_sim.payloads import PAYLOADS, CodeRejected, Movement, Payload
+from device_sim.payloads import PAYLOADS, CodeRejected, Movement, Payload, Position
 from device_sim.requests import Purpose, SyncRequest, request_body, request_message
 from device_sim.signing import PublicKey, SigningKey
 from device_sim.transport import SyncLink
 from device_sim.wire import BatchAck, DeviceEvent, DeviceStanding, EventBatch
-from easylocker_rules import CodeEntry, Device, KeypadLimit
+from easylocker_rules import CodeEntry, Device, KeypadLimit, SaltedPosition, position_hash
 from easylocker_rules.custody import GrantPurpose
 from easylocker_rules.handover_code import VerifyOutcome
 
@@ -32,6 +32,7 @@ StopReason = Literal["REVOKED", "SERVER_KNOWS_MORE", "SERVER_HOLDS_ANOTHER_EVENT
 
 DEFAULT_KEYPAD_LIMIT = KeypadLimit(max_misses=5, lockout_ms=MINUTE_MS)
 DEFAULT_BATCH_SIZE = 50
+_BESIDE = "positions"
 
 MOVEMENT_OF_PURPOSE: Mapping[GrantPurpose, str] = MappingProxyType(
     {
@@ -186,6 +187,22 @@ class SimulatedDevice:
             idempotency_key or self.new_id(),
         )
 
+    def keep_beside(self, position: Position) -> str:
+        """Returns the hash that an event signs. The position waits here for the batch."""
+        salted = SaltedPosition(**position.to_wire(), salt=self._entropy.bytes(16).hex())
+        proof = position_hash(salted)
+        self._state.save(_BESIDE, {**(self._state.load(_BESIDE) or {}), proof: asdict(salted)})
+        return proof
+
+    def beside(self, events: Sequence[DeviceEvent]) -> tuple[JsonObject, ...]:
+        kept = self._state.load(_BESIDE) or {}
+        signed = [
+            holder.get("position_hash")
+            for event in events
+            for holder in (event.payload, event.payload.get("visit") or {})
+        ]
+        return tuple(kept[proof] for proof in signed if proof in kept)
+
     def world_now_ms(self) -> int:
         """True time, for physics such as a draining battery. Never written into an event."""
         return self._world.now_ms()
@@ -239,6 +256,7 @@ class SimulatedDevice:
                 device_id=self.device_id,
                 sent_at_ms=self.clock.now_ms(),
                 events=tuple(waiting[start : start + size]),
+                positions=self.beside(waiting[start : start + size]),
             )
             for start in range(0, len(waiting), size)
         )

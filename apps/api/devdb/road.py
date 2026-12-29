@@ -153,7 +153,8 @@ class Phone:
     def sync_all_again(self) -> list[Result]:
         """Its whole log from the start, as when every answer was lost."""
         events = tuple(self.device.log.events)
-        batch = EventBatch(uuid4().hex, self.id, self.road.now_ms(), events)
+        beside = self.device.beside(events)
+        batch = EventBatch(uuid4().hex, self.id, self.road.now_ms(), events, beside)
         self.results = []
         self.exchange(self.device.sign_batch(batch))
         return self.results

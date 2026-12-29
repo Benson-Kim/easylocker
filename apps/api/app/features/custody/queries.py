@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.features.custody.domain.exception import ExceptionKind, ExceptionStatus
 from app.features.custody.domain.outcome import UNKNOWN_PARCEL
+from app.features.custody.domain.positions import KeptPosition, was_signed, without_position
 from app.features.custody.policy import CustodyPolicy
 from app.features.custody.ports import HolderNames, NamedHolder
 from app.features.custody.tables import (
@@ -19,7 +20,9 @@ from app.features.custody.tables import (
     CustodyExceptionRow,
     DeviceEventOutcomeRow,
     DeviceEventRow,
+    EventPositionRow,
     StrayEventRow,
+    to_position,
 )
 from app.shared.errors import NotFound
 from app.shared.pagination import Page, PageRequest, fetch_page
@@ -62,6 +65,7 @@ class ReportedEvent:
     occurred_at: datetime | None
     received_at: datetime
     facts: Mapping[str, Any] | None
+    position_is_gone: bool = False
 
 
 @dataclass(frozen=True)
@@ -168,6 +172,8 @@ class ExceptionQueries:
             .order_by(event.receipt_order)
         )
         scoped = within(within(statement, event, EVERYWHERE), outcome, EVERYWHERE)
+        rows = self._session.execute(scoped).all()
+        kept = _positions_of(self._session, [sent.id for sent, _ in rows])
         return [
             ReportedEvent(
                 sent.id,
@@ -179,9 +185,10 @@ class ExceptionQueries:
                 became.flags,
                 sent.occurred_at,
                 sent.received_at,
-                _without_codes(sent.payload),
+                _facts(sent.payload, kept.get(sent.id)),
+                sent.payload is not None and was_signed(sent.payload) and sent.id not in kept,
             )
-            for sent, became in self._session.execute(scoped)
+            for sent, became in rows
         ]
 
     def _strays(self, exception: CustodyExceptionRow) -> list[ReportedEvent]:
@@ -203,10 +210,21 @@ class ExceptionQueries:
         ]
 
 
-def _without_codes(payload: Mapping[str, Any] | None) -> Mapping[str, Any] | None:
+def _positions_of(session: Session, events: Collection[UUID]) -> dict[UUID, KeptPosition]:
+    """What is still kept of where the devices were."""
+    row = EventPositionRow
+    statement = within(select(row).where(row.device_event_id.in_(events)), row, EVERYWHERE)
+    return {item.device_event_id: to_position(item) for item in session.scalars(statement)}
+
+
+def _facts(
+    payload: Mapping[str, Any] | None, position: KeptPosition | None
+) -> Mapping[str, Any] | None:
     if payload is None:
         return None
-    return {name: value for name, value in payload.items() if name not in KEPT_BACK}
+    said = without_position(payload)
+    shown = {name: value for name, value in said.items() if name not in KEPT_BACK}
+    return {**shown, "position": position.signed} if position else shown
 
 
 @dataclass(frozen=True)

@@ -1,13 +1,12 @@
 """Keeps what a rider's phone tells of a stop, beside what the parcel makes of it."""
 
-from collections.abc import Mapping
 from datetime import datetime, timedelta
-from typing import Any
 from uuid import UUID
 
 from sqlalchemy.orm import Session
 
 from app.features.custody.domain.log import from_ms
+from app.features.custody.domain.positions import KeptPosition
 from app.features.custody.ports import ToldVisit
 from app.features.locations.queries import map_place_of
 from app.features.parcels.domain.errors import RefusedError
@@ -48,7 +47,7 @@ class KeptVisits:
                 _stop(visit),
                 _tries(before, after),
                 said_paid,
-                seen_at=_seen_at(visit.told),
+                seen_at=_seen_at(visit.position),
                 meant_for=self._meant_for(before),
                 after_hand_on=visit.after_hand_on,
             )
@@ -111,7 +110,7 @@ def _stop(visit: ToldVisit) -> Stop:
     told = visit.told
     if told is None:
         return Stop(visit.reason, visit.ended_at)
-    position = told["position"]
+    position = visit.position
     return Stop(
         reason=visit.reason,
         ended_at=visit.ended_at,
@@ -123,7 +122,7 @@ def _stop(visit: ToldVisit) -> Stop:
             calls=len(told["calls"]),
             has_number=told["has_number"],
             distance_m=told["distance_to_place_m"],
-            accuracy_m=position["accuracy_m"] if position else None,
+            accuracy_m=position.accuracy_m if position else None,
         ),
         calls=tuple(told["calls"]),
         evidence=tuple(told["evidence_refs"]),
@@ -137,8 +136,7 @@ def _moment(at_ms: int) -> datetime | None:
         return None
 
 
-def _seen_at(told: Mapping[str, Any] | None) -> Place | None:
-    position = told["position"] if told else None
+def _seen_at(position: KeptPosition | None) -> Place | None:
     if position is None:
         return None
-    return Place(position["lat_e7"] / DEGREE, position["lon_e7"] / DEGREE)
+    return Place(position.lat_e7 / DEGREE, position.lon_e7 / DEGREE)

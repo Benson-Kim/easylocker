@@ -33,7 +33,8 @@
         "canonical_json",
         "sign_event",
         "read_event",
-        "judge_visit"
+        "judge_visit",
+        "position_hash"
       ]
     },
     "runtimes": {
@@ -1342,6 +1343,36 @@
                         "near_m": {}
                       }
                     }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "rule": {
+            "const": "position_hash"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "cases": {
+            "items": {
+              "properties": {
+                "input": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["lat_e7", "lon_e7", "accuracy_m", "salt"],
+                  "properties": {
+                    "lat_e7": {},
+                    "lon_e7": {},
+                    "accuracy_m": {},
+                    "salt": {}
                   }
                 }
               }

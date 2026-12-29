@@ -233,7 +233,7 @@ def test_only_tables_that_expire_grant_delete(fresh_database: Database) -> None:
             ).fetchone()
             == (True,)
         }
-    assert deletable == {"idempotency_record"}
+    assert deletable == {"event_position", "idempotency_record"}
 
 
 def test_two_deployments_cannot_migrate_at_once(empty_database: Database) -> None:

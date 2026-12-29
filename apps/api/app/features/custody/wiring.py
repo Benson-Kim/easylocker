@@ -15,6 +15,7 @@ from app.features.custody.adapters import (
     SqlEventLog,
     SqlExceptions,
     SqlOutcomes,
+    forget_positions,
 )
 from app.features.custody.commands.alerts import Alerts
 from app.features.custody.commands.applier import Applier, Tools
@@ -53,7 +54,7 @@ from app.features.custody.queries import (
 from app.features.devices.commands import Device
 from app.features.devices.queries import KnownDevices
 from app.features.devices.wiring import device_logs
-from app.features.settings.queries import SqlSettingValues
+from app.features.settings.queries import CUSTODY_POSITION_DAYS, SqlSettingValues
 from app.shared.clock import Clock
 from app.shared.errors import NotFound
 from app.shared.jobs import Job, job_context
@@ -65,6 +66,7 @@ logger = logging.getLogger(__name__)
 
 JUDGED_AT_ONCE = 500
 DUE_AT_ONCE = 100
+FORGOTTEN_AT_ONCE = 1_000
 
 InOneTransaction = Callable[[Callable[[UnitOfWork], Any]], Any]
 
@@ -366,13 +368,25 @@ def custody_jobs(partners: CustodyPartners) -> list[Job]:
             settled += in_one(partial(_raise, partners, parcel_id, status))
         return settled
 
+    def forget(transactions: Transactions, clock: Clock) -> int:
+        in_one, forgotten = _as_job(transactions, clock), 0
+        while gone := in_one(partial(_forget_some, clock.now())):
+            forgotten += gone
+        return forgotten
+
     return [
         Job("custody.judge_waiting", judge),
         Job("custody.recheck_pending", recheck),
         Job("custody.alert_gaps", alert_gaps),
         Job("custody.alert_unconfirmed", alert_unconfirmed),
         Job("custody.watch_parcels", watch),
+        Job("custody.forget_positions", forget),
     ]
+
+
+def _forget_some(now: datetime, uow: UnitOfWork) -> int:
+    days = SqlSettingValues(uow.session).value(CUSTODY_POSITION_DAYS, now)
+    return forget_positions(uow.session, now - timedelta(days=days), FORGOTTEN_AT_ONCE)
 
 
 def _settle(partners: CustodyPartners, exception_id: UUID, uow: UnitOfWork) -> int:

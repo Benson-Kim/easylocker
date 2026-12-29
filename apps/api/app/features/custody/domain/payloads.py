@@ -59,6 +59,18 @@ def _two_people(value: Any) -> bool:
 
 
 _HOLDER = _record({"kind": _among(*get_args(HolderKind)), "id": _id})
+_POSITION = _maybe(
+    _record(
+        {
+            "lat_e7": _whole(-900_000_000, 900_000_000),
+            "lon_e7": _whole(-1_800_000_000, 1_800_000_000),
+            "accuracy_m": _whole(0),
+        }
+    )
+)
+_POSITION_HASH = _maybe(
+    lambda value: isinstance(value, str) and _SHA256.fullmatch(value) is not None
+)
 _MOVEMENT: Fields = MappingProxyType(
     {
         "parcel_id": _id,
@@ -67,15 +79,7 @@ _MOVEMENT: Fields = MappingProxyType(
         "to_holder": _HOLDER,
         "handover_id": _id,
         "grant_id": _maybe(_id),
-        "position": _maybe(
-            _record(
-                {
-                    "lat_e7": _whole(-900_000_000, 900_000_000),
-                    "lon_e7": _whole(-1_800_000_000, 1_800_000_000),
-                    "accuracy_m": _whole(0),
-                }
-            )
-        ),
+        "position_hash": _POSITION_HASH,
         "distance_to_place_m": _maybe(_whole(0)),
         "evidence_refs": _list_of(
             _record(
@@ -119,18 +123,30 @@ CUSTODY_FIELDS: Mapping[str, Fields] = MappingProxyType(
     }
 )
 
-EARLIER_FIELDS: Mapping[str, Fields] = MappingProxyType(
+
+def _with_position_inside(fields: Fields) -> Fields:
+    """As an earlier release signs it: the position itself."""
+    kept = {name: check for name, check in fields.items() if name != "position_hash"}
+    return {**kept, "position": _POSITION}
+
+
+_EARLIER: Mapping[str, Fields] = {
+    "TAKE_CUSTODY": {**_MOVEMENT, "approver_ids": _two_people, "reason": _text},
+    "PUT_BACK": _PUT_BACK,
+}
+EARLIER_FIELDS: Mapping[str, tuple[Fields, ...]] = MappingProxyType(
     {
-        "TAKE_CUSTODY": {**_MOVEMENT, "approver_ids": _two_people, "reason": _text},
-        "PUT_BACK": _PUT_BACK,
+        kind: tuple(_with_position_inside(form) for form in (fields, _EARLIER.get(kind)) if form)
+        for kind, fields in CUSTODY_FIELDS.items()
     }
 )
-"""The form an earlier release of the device app sends. For TAKE_CUSTODY it names two people. They
-must have approved in their own sessions all the same. For PUT_BACK it says no reason, which is
-enough from a counter or a locker, where the parcel stays in one place."""
+"""The forms that earlier releases of the device app send. They sign the exact position. For
+TAKE_CUSTODY one names two people. They must have approved in their own sessions all the same. For
+PUT_BACK one says no reason, which is enough from a counter or a locker, where the parcel stays in
+one place."""
 
 WHY_LEFT_EARLY = ("RAIN", "LATE", "OTHER")
-_VISIT = _record(
+_VISIT: Fields = MappingProxyType(
     {
         "id": _id,
         "arrived_at_ms": _whole(0),
@@ -145,7 +161,10 @@ _VISIT = _record(
             )
         ),
         "left_because": _maybe(_among(*WHY_LEFT_EARLY)),
-        **{name: _MOVEMENT[name] for name in ("position", "distance_to_place_m", "evidence_refs")},
+        **{
+            name: _MOVEMENT[name]
+            for name in ("position_hash", "distance_to_place_m", "evidence_refs")
+        },
     }
 )
 """One stop of a rider. It is complete in itself, so nothing that arrives before or after it, or
@@ -180,7 +199,7 @@ OBSERVATION_FIELDS: Mapping[str, Fields] = MappingProxyType(
                 "PAYMENT_NOT_ANSWERED",
                 "LEFT_EARLY",
             ),
-            "visit": _VISIT,
+            "visit": _record(_VISIT),
         },
         RECIPIENT_REFUSED: {
             "parcel_id": _id,
@@ -228,18 +247,19 @@ OBSERVATION_FIELDS: Mapping[str, Fields] = MappingProxyType(
 )
 
 
-EARLIER_OBSERVATION_FIELDS: Mapping[str, Fields] = MappingProxyType(
+_FAILED = OBSERVATION_FIELDS[ATTEMPT_FAILED]
+EARLIER_OBSERVATION_FIELDS: Mapping[str, tuple[Fields, ...]] = MappingProxyType(
     {
-        ATTEMPT_FAILED: {
-            name: check
-            for name, check in OBSERVATION_FIELDS[ATTEMPT_FAILED].items()
-            if name != "visit"
-        }
+        ATTEMPT_FAILED: (
+            {**_FAILED, "visit": _record(_with_position_inside(_VISIT))},
+            {name: check for name, check in _FAILED.items() if name != "visit"},
+        )
     }
 )
-"""An earlier app says only why, so nobody can tell from it whether the rider waited."""
+"""One earlier app signs the exact position in its visit. The one before says only why, so nobody
+can tell from it whether the rider waited."""
 
-ACCEPTS = ("ATTEMPT_FAILED.visit", "RECIPIENT_REFUSED")
+ACCEPTS = ("ATTEMPT_FAILED.visit", "RECIPIENT_REFUSED", "position_hash")
 """What a device may send although an earlier release of this server would set it aside. A device
 that was never told so keeps to the older form."""
 
@@ -303,7 +323,7 @@ def read_payload(
 ) -> CustodyReport | Observation | None:
     """None for an unknown kind, and for a payload that does not match its kind exactly."""
     if kind in CUSTODY_FIELDS:
-        forms = (CUSTODY_FIELDS[kind], *filter(None, [EARLIER_FIELDS.get(kind)]))
+        forms = (CUSTODY_FIELDS[kind], *EARLIER_FIELDS[kind])
         if not any(_record(form)(payload) for form in forms):
             return None
         if (
@@ -323,8 +343,10 @@ def read_payload(
             occurred_at_ms=occurred_at_ms,
         )
         return CustodyReport(event, payload)
-    known = (OBSERVATION_FIELDS.get(kind), EARLIER_OBSERVATION_FIELDS.get(kind))
-    if not any(_record(form)(payload) for form in known if form is not None):
+    if kind not in OBSERVATION_FIELDS:
+        return None
+    known = (OBSERVATION_FIELDS[kind], *EARLIER_OBSERVATION_FIELDS.get(kind, ()))
+    if not any(_record(form)(payload) for form in known):
         return None
     if kind == ATTEMPT_FAILED and not _says_why_left(payload):
         return None

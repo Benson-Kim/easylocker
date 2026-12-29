@@ -4385,7 +4385,10 @@ export interface ReportedEventView {
    * @format uuid
    */
   device_id: string;
-  /** Facts */
+  /**
+   * Facts
+   * What the device said. `position` is there for as long as it is kept.
+   */
   facts: Record<string, any> | null;
   /** Flags */
   flags: string[];
@@ -4401,6 +4404,11 @@ export interface ReportedEventView {
    * The device's clock, which may be wrong.
    */
   occurred_at: string | null;
+  /**
+   * Position Is Gone
+   * The device said where it was, and the exact position is deleted by now or never came.
+   */
+  position_is_gone: boolean;
   /** Reason */
   reason: string | null;
   /**
@@ -7186,6 +7194,12 @@ export namespace DeviceEvents {
        * @maxItems 100
        */
       events: any[];
+      /**
+       * Positions
+       * Where the device was at events that hold a `position_hash`: `lat_e7`, `lon_e7`, `accuracy_m` and `salt`, as packages/rules/vectors/position fixes them. Kept apart from the events, and deleted after `custody.position_days`. Only for a server that names `position_hash` in `accepts`.
+       * @maxItems 100
+       */
+      positions?: any[];
       /**
        * Sent At Ms
        * @min 0

@@ -456,6 +456,7 @@ class Applier:
             heard.fields["reason"],
             at,
             heard.fields.get("visit"),
+            stored.entry.position,
             after_hand_on=handed_on_at is not None and at > handed_on_at + skew,
         )
 

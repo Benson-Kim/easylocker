@@ -74,10 +74,9 @@ Support reads `GET /visits?pay=LOOK` and sends `POST /visits/{id}/decide` with a
 | A seller | Those to its buyers | Who the rider is, whether they are paid, what was missing |
 | Support, operations, finance | All | |
 
-The exact position is in the device's own event and nowhere else.
+The exact position is in `event_position` and nowhere else. It is deleted after `custody.position_days` (ADR 0021). The distance stays.
 
 ## Left for later
 
-- Exact positions are to be kept for 90 days. They are part of signed events that are never changed, here and for every hand-off, so that needs a decision of its own.
 - A seller or a buyer who says that nobody came cannot say so here. They call support, who decide.
 - Photos: only their hashes are kept until there is a place to send them.

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -135,6 +136,9 @@ const RUNNERS: Record<string, (input: unknown) => Promise<unknown>> = {
     nowMs: number;
   }>((input) =>
     rules.rejudgePendingEvent(input.event, input.receipt, toContext(input.context), input.nowMs),
+  ),
+  position_hash: runner<rules.SaltedPosition>((position) =>
+    createHash("sha256").update(rules.positionText(position)).digest("hex"),
   ),
   judge_visit: runner<{
     reason: rules.VisitReason;

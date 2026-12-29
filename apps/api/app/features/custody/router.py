@@ -10,8 +10,9 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationErro
 from app.features.custody.commands.correcting import ApplyCorrection, WriteCorrection
 from app.features.custody.commands.support import CloseGap, ResolveException, SupportCommands
 from app.features.custody.domain.exception import ExceptionKind, ExceptionStatus, Ruling
-from app.features.custody.domain.log import Ambiguous, Entry, to_ms
+from app.features.custody.domain.log import Entry, to_ms
 from app.features.custody.domain.payloads import ACCEPTS
+from app.features.custody.domain.positions import Ambiguous, read_beside
 from app.features.custody.queries import ExceptionFilter, ExceptionOrder
 from app.features.custody.wiring import (
     CustodyPartners,
@@ -73,6 +74,16 @@ class Envelope(BaseModel):
             description="Signed device events, as packages/rules/vectors/signed_event fixes them.",
         ),
     ]
+    positions: Annotated[
+        list[Any],
+        Field(
+            max_length=MOST_EVENTS,
+            description="Where the device was at events that hold a `position_hash`: `lat_e7`,"
+            " `lon_e7`, `accuracy_m` and `salt`, as packages/rules/vectors/position fixes them."
+            " Kept apart from the events, and deleted after `custody.position_days`. Only for a"
+            " server that names `position_hash` in `accepts`.",
+        ),
+    ] = Field(default_factory=list, repr=False)
 
 
 @dataclass(frozen=True)
@@ -135,7 +146,8 @@ def received_batch(body: RawBody, sender: Annotated[Actor, Depends(sending_devic
             f"A batch has an id, a device, a time and at most {MOST_EVENTS} events.",
             code="bad_batch",
         ) from None
-    return Batch(envelope, [Entry.of(entry) for entry in envelope.events])
+    beside = read_beside(envelope.positions)
+    return Batch(envelope, [Entry.of(entry, beside) for entry in envelope.events])
 
 
 class SentEventResult(BaseModel):
@@ -278,7 +290,13 @@ class ReportedEventView(BaseModel):
     flags: list[str]
     occurred_at: datetime | None = Field(description="The device's clock, which may be wrong.")
     received_at: datetime
-    facts: dict[str, Any] | None
+    facts: dict[str, Any] | None = Field(
+        description="What the device said. `position` is there for as long as it is kept."
+    )
+    position_is_gone: bool = Field(
+        description="The device said where it was, and the exact position is deleted by now or"
+        " never came."
+    )
 
 
 class NamedHolderView(BaseModel):
