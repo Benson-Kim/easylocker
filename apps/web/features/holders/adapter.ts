@@ -119,6 +119,7 @@ export function holdersAdapter(api: ApiClient, reader: HoldersReader): HoldersPo
   return {
     forCorrection: (parcelId, signal) => facts(parcelId, signal, { isCorrection: true }),
     forRider: (parcelId, signal) => facts(parcelId, signal, { isCorrection: false }),
+    contact: (parcelId, signal) => staff.contact(parcelId, signal),
     write: async ({ parcelId, to, happenedAt, evidence, hasAskedBuyer }, key) => {
       const written = await staff.writeCorrection(
         {

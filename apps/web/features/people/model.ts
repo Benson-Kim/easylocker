@@ -8,7 +8,9 @@ const ADMINISTRATOR = "system_admin";
 /** Whoever hands out roles does not also approve sellers, places and devices. */
 const KEPT_APART: readonly Role[] = ["system_admin", "operations"];
 /** The first colleague has to be able to agree to the next ones. */
-const CAN_AGREE: readonly Role[] = ["system_admin", "operations"];
+const CAN_AGREE: readonly string[] = ["system_admin", "operations"];
+/** Whether this role lets somebody agree to what others ask for. */
+export const canAgree = (role: string | null) => role !== null && CAN_AGREE.includes(role);
 
 export const isAdministrator = ({ role, isActive }: HeldRole): boolean =>
   role === ADMINISTRATOR && isActive;
@@ -53,10 +55,14 @@ export function difference(
 export const activeRoles = ({ roles }: Person): readonly Role[] =>
   roles.filter(({ isActive }) => isActive).map(({ role }) => role);
 
-export type PersonMark = "emergency" | "bothRoles" | "business" | "left" | "invited" | "active";
+export type PersonMark =
+  "emergency" | "bothRoles" | "business" | "left" | "ended" | "invited" | "active";
+
+/** An invitation that nobody can accept any more. */
+export const hasEnded = ({ endsAt }: HeldRole, now: number) => endsAt !== null && endsAt <= now;
 
 /** What stands out about somebody, the most pressing first. Never empty. */
-export function marksOf(person: Person, around: Around | null): readonly PersonMark[] {
+export function marksOf(person: Person, around: Around | null, now: number): readonly PersonMark[] {
   const held = activeRoles(person);
   const isEmergency = around?.unagreed?.some(
     ({ how, roleId }) => how === "emergency" && person.roles.some(({ id }) => id === roleId),
@@ -67,7 +73,9 @@ export function marksOf(person: Person, around: Around | null): readonly PersonM
     ...((around?.businesses?.[person.id]?.length ?? 0) > 0 ? ["business" as const] : []),
   ];
   if (marks.length > 0) return marks;
-  return [held.length > 0 ? "active" : person.roles.length > 0 ? "invited" : "left"];
+  if (held.length > 0) return ["active"];
+  if (person.roles.length === 0) return ["left"];
+  return [person.roles.every((role) => hasEnded(role, now)) ? "ended" : "invited"];
 }
 
 /** As much of the end of a phone number as it takes to tell this one from the others. */

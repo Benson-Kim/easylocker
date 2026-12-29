@@ -124,3 +124,6 @@ export const disagreeing: ParcelStory = {
     },
   ],
 };
+
+/** What the server tells about a buyer only when somebody asks. */
+export const readContact = () => Promise.resolve({ phone: "+254700000412", email: null });

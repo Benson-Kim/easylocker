@@ -16,6 +16,12 @@ NEW = {
     VALUE: "9000.00",
     "locations.interim_activation": False,
     "staff.fresh_minutes": 5,
+    "liability.cap_amount": "9000.00",
+    "sellers.max_declared_value": "20000.00",
+    "watch.late_hours": 700,
+    "custody.unconfirmed_alert_hours": 300,
+    "riders.emergency_number": 112,
+    "invitations.valid_days": 30,
 }
 
 
@@ -45,11 +51,24 @@ def two(places: Places):
 
 def test_these_and_only_these_take_two() -> None:
     guarded = {name for name, key in REGISTRY.items() if key.needs_two}
-    begins = ("grants.", "approvals.", "staff.")
-    assert guarded == {
-        name
-        for name in REGISTRY
-        if name.startswith(begins) or name == "locations.interim_activation"
+    alone = {name for name in REGISTRY if name not in guarded}
+    assert alone == {
+        "bookings.per_person_per_minute",
+        "bookings.per_seller_per_minute",
+        "bookings.prepay_refusals_per_day",
+        "capacity.reservation_hours",
+        "delivery.attempt_limit",
+        "delivery.hours_between_attempts",
+        "delivery.left_early_counts",
+        "delivery.refused_goes_back_minutes",
+        "devices.hear_within_hours",
+        "locations.offline_after_minutes",
+        "pickup.expiry_grace_minutes",
+        "pickup.locker_window_hours",
+        "pickup.minimum_notice_hours",
+        "pickup.staffed_window_hours",
+        "pricing.quote_valid_minutes",
+        "sellers.parcels_per_day",
     }
     assert set(NEW) <= guarded
 
@@ -74,6 +93,9 @@ def test_nobody_changes_one_alone_and_two_do(two, name) -> None:
         first.user_id,
         second.user_id,
     )
+    assert (asked["requested_by_name"], asked["decided_by_name"]) == ("Test Person", None)
+    listed = ok(second.get("/setting-requests"))["items"]
+    assert [one["decided_by_name"] for one in listed] == ["Test Person"]
     assert ok(first.get(f"/settings/{name}"))["value"] == NEW[name]
     [kept] = ok(first.get(f"/settings/{name}/history"))["items"]
     assert (kept["changed_by"], kept["approved_by"]) == (first.user_id, second.user_id)

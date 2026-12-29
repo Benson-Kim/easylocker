@@ -35,7 +35,7 @@ vi.mock("next/navigation", () => ({
 
 const DAY = 86_400_000;
 const role = (id: string, name: Role, change: Partial<HeldRole> = {}): HeldRole => ({
-  ...{ id, version: 1, role: name, isActive: true, since: Date.now() - DAY },
+  ...{ id, version: 1, role: name, isActive: true, endsAt: null, since: Date.now() - DAY },
   ...change,
 });
 const person = (
@@ -453,10 +453,10 @@ describe("the rules", () => {
   test("marks come before the plain state", () => {
     const both = person("b", "R", [role("1", "system_admin"), role("2", "operations")]);
     const around = { ...team, businesses: { b: [business] } };
-    expect(marksOf(both, around)).toEqual(["bothRoles", "business"]);
-    expect(marksOf({ ...both, roles: [] }, null)).toEqual(["left"]);
+    expect(marksOf(both, around, Date.now())).toEqual(["bothRoles", "business"]);
+    expect(marksOf({ ...both, roles: [] }, null, Date.now())).toEqual(["left"]);
     const invited = person("i", "I", [role("1", "support", { isActive: false })]);
-    expect(marksOf(invited, null)).toEqual(["invited"]);
+    expect(marksOf(invited, null, Date.now())).toEqual(["invited"]);
   });
 
   test("a number is shown only as far as it tells two people apart", () => {
@@ -577,4 +577,22 @@ describe("what is asked of the server", () => {
       ["POST", "/organisations/o/members", { ...named, ...wanted }],
     ]);
   });
+});
+
+test("an invitation says until when it can be accepted, and when that is over", async () => {
+  const invited = (endsAt: number) =>
+    person("i", "Peter Kiprono", [role("m-i", "maintenance", { isActive: false, endsAt })]);
+  const show = async (shown: Person) => {
+    port.person.mockResolvedValue(detailsOf(shown));
+    render(
+      staffElement(createElement(PersonPage, { port, personId: "i" }), { role: "system_admin" }),
+    );
+    await screen.findByText(/As of/);
+  };
+  await show(invited(Date.now() + DAY));
+  expect(screen.getByText(/They can accept until/)).toBeTruthy();
+  cleanup();
+  await show(invited(Date.now() - DAY));
+  expect(screen.getByText("The invitation has ended")).toBeTruthy();
+  expect(screen.getByText(/^Nobody accepted in time/)).toBeTruthy();
 });

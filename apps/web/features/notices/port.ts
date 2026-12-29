@@ -9,6 +9,8 @@ export interface StaffNotice {
   personId: string;
   personName: string;
   /** Leads to who was given which role, and why. */
+  /** False for whoever took part in it. */
+  canPutAway: boolean;
   requestId: string | null;
   at: number;
   seen: { by: string | null; byName: string | null; at: number } | null;

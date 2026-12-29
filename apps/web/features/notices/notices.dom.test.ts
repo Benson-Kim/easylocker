@@ -18,7 +18,7 @@ vi.mock("next/navigation", () => ({
 
 const notice = (kind: string, change: Partial<StaffNotice> = {}): StaffNotice => ({
   ...{ id: kind, version: 1, kind: kind as NoticeKind, personId: COLLEAGUE, at: Date.now() },
-  ...{ personName: "Paul Gitonga", requestId: null, seen: null },
+  ...{ personName: "Paul Gitonga", requestId: null, seen: null, canPutAway: true },
   ...change,
 });
 const port = { list: vi.fn<NoticesPort["list"]>(), see: vi.fn<NoticesPort["see"]>() };
@@ -46,7 +46,9 @@ afterEach(cleanup);
 test.each([
   ["emergency_admin", /was made administrator in an emergency$/, /call whoever runs the server/],
   ["first_colleague", /brought in the first colleague alone$/, /^If the colleague is you/],
-  ["many_parcels", /opened very many parcels in one hour$/, /^Ask Paul Gitonga what it was for/],
+  ["many_parcels", /saw very many recipients in one hour$/, /^Ask Paul Gitonga what it was for/],
+  ["many_parcels_in_a_day", /in one day$/, /look at what they worked on that day/],
+  ["new_approver", /can agree to things from now on$/, /^Read who asked and who agreed/],
   ["made_later", /^Something about Paul Gitonga$/, /^Open the person/],
 ])("%s says what happened and what to do", async (kind, title, todo) => {
   await open(notice(kind, { requestId: "r" }));
@@ -73,6 +75,12 @@ test("one is put away only after a question, with the version that was read", as
   expect(await screen.findByText("Nothing waits for somebody to look into it.")).toBeTruthy();
 });
 
+test("whoever took part cannot put it away, and is told that somebody else has to", async () => {
+  await open(notice("new_approver", { canPutAway: false }));
+  expect(screen.queryByRole("button", { name: "I have looked into it" })).toBeNull();
+  expect(screen.getByText(/^You had a part in this, so somebody else/)).toBeTruthy();
+});
+
 test("a colleague who was first is shown, and nothing is sent again", async () => {
   await open(notice("many_parcels"));
   port.see.mockRejectedValue(refused(409, "already_seen"));
@@ -86,7 +94,7 @@ test("what is about yourself is refused in words", async () => {
   await open(notice("many_parcels"));
   port.see.mockRejectedValue(refused(403, "about_yourself"));
   const dialog = await see();
-  expect(dialog.getByText("This is about you")).toBeTruthy();
+  expect(dialog.getByText("You had a part in this")).toBeTruthy();
 });
 
 test.each([

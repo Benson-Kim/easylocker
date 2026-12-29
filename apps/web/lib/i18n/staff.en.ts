@@ -1402,7 +1402,7 @@ export const staffEn = {
   "approval.off.manyParcels":
     "You cannot judge this without the parcel. Wait, or let a colleague answer.",
   "problem.parcel.wait":
-    "You have opened as many parcels as one person may in an hour, so this one is not shown.",
+    "You have seen as many recipients as one person may for now, so this one is not shown.",
   "story.mark.corrected": "Corrected later",
   "story.corrected": "No device reported this. Two people of support wrote it down later.",
   "problems.newestFirst": "Newest first.",
@@ -1423,9 +1423,18 @@ export const staffEn = {
   "problem.kind.rider_silent.help":
     "Call the rider first, then the person they named for an emergency. The parcels come after that.",
   "setting.name.staff.looks_told_after":
-    "Parcels one person opens in an hour before colleagues are told",
-  "setting.name.staff.looks_at_most": "The most parcels one person may open in an hour",
+    "Recipients one person sees in an hour before colleagues are told",
+  "setting.name.staff.looks_at_most": "The most recipients one person may see in an hour",
   "dashboard.notices": "Things to know about colleagues",
   "dashboard.people": "Roles wait for you to agree",
   "dashboard.settings": "Changes of settings wait for you",
+  "contact.willBeRecorded": "Showing it is put on record with your name.",
+  "contact.recorded": "On record: you looked at this number.",
+  "contact.failed": "We could not get the number. Press again to try.",
+  "contact.tooMany":
+    "You have seen as many recipients as one person may for now. Ask a colleague to call.",
+  "setting.name.staff.day_looks_told_after":
+    "Recipients one person sees in a day before colleagues are told",
+  "setting.name.staff.day_looks_at_most": "The most recipients one person may see in a day",
+  "setting.name.invitations.valid_days": "Days that an invitation can be accepted",
 } as const;

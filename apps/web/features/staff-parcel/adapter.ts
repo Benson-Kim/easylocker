@@ -82,6 +82,7 @@ export function staffParcelAdapter(api: ApiClient, reader: StoryReader): StaffPa
   const staff = staffApi(api);
   return {
     load: (parcelId, signal) => parcelStory(api, reader, parcelId, signal),
+    contact: (parcelId, signal) => staff.contact(parcelId, signal),
     sendAgain: ({ codeId, reason }, key) => staff.resendCode(codeId, { reason }, key),
     replace: ({ codeId, version, reason, isPersonChecked, approvalId }, key) =>
       staff

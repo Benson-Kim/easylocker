@@ -30,6 +30,7 @@ const port = {
   replace: vi.fn<StaffParcelPort["replace"]>(),
   sendBack: vi.fn<StaffParcelPort["sendBack"]>(),
   askSecond: vi.fn<StaffParcelPort["askSecond"]>(),
+  contact: vi.fn<StaffParcelPort["contact"]>(),
 };
 
 async function open(
@@ -59,7 +60,7 @@ describe("after opening too many parcels", () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(load.mock.calls.length).toBe(before);
   };
-  const TITLE = /^You have opened as many parcels as one person may/;
+  const TITLE = /^You have seen as many recipients as one person may/;
 
   test("a new parcel says when to go on, and asks again only when somebody does", async () => {
     port.load.mockRejectedValue(tooMany(1_800_000));
@@ -104,8 +105,11 @@ describe("reading a parcel", () => {
     await open();
     expect(document.body.textContent).toContain("Hidden");
     expect(document.body.textContent).not.toContain("412");
+    expect(port.contact).not.toHaveBeenCalled();
+    port.contact.mockResolvedValue({ phone: "+254700000412", email: null });
     await press(button("Show the number"));
     expect(document.body.textContent).toMatch(/0700\s000\s412/);
+    expect(port.contact).toHaveBeenCalledTimes(1);
   });
 
   test("a record that waits for a decision is said first and keeps its place in the story", async () => {

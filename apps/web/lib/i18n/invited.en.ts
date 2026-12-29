@@ -30,4 +30,7 @@ export const invitedEn = {
   "invited.refused.staff_stay_outside.title": "You work for us already",
   "invited.refused.staff_stay_outside.body":
     "Nobody works for us and for a business. An administrator has to end your role with us first.",
+  "invited.refused.invitation_ended.title": "This invitation has ended",
+  "invited.refused.invitation_ended.body":
+    "Too much time passed, or one of those who agreed has left. Ask whoever invited you for a new one.",
 } as const;

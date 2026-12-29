@@ -22,6 +22,7 @@ const port = {
   replace: vi.fn<StaffParcelPort["replace"]>(),
   sendBack: vi.fn<StaffParcelPort["sendBack"]>(),
   askSecond: vi.fn<StaffParcelPort["askSecond"]>(),
+  contact: vi.fn<StaffParcelPort["contact"]>(),
 };
 const expired: ParcelStory = {
   ...story,

@@ -20,7 +20,7 @@ import { answerFor, noAnswer, refusal } from "../outcomes";
 import { DEMO_NOW } from "../sampleData";
 import { demoScreen, type DemoScreenProps } from "../screens/types";
 import { COLLEAGUE, decisionIn, type DemoAct, ME, StaffDemo, useActs } from "./StaffDemo";
-import { CODE_ID, DAY, demoId, HOUR, MINUTE, parcel, PARCEL_ID, story } from "./story";
+import { CODE_ID, DAY, demoId, HOUR, MINUTE, parcel, PARCEL_ID, readContact, story } from "./story";
 
 const base: Request = {
   id: demoId("a9900001"),
@@ -500,6 +500,7 @@ function onePort(state: OneState): ApprovalsPort {
     approve: answer("approved"),
     decline: answer("declined"),
     correct: () => Promise.resolve(null),
+    contact: readContact,
   };
 }
 

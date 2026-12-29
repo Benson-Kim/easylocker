@@ -60,11 +60,12 @@ class RulesFromSettings:
 
 
 class LimitsAsSettings:
-    """Both limits change together. Their version is how often either was changed, so a change
-    made through the settings counts as well."""
+    """Only a limit that differs is changed, and the setting says whether one person may. Their
+    version is how often either was changed, so a change made through the settings counts too."""
 
-    def __init__(self, values: SqlSettingValues, commands: SettingCommands) -> None:
+    def __init__(self, values: SqlSettingValues, commands: SettingCommands, now: datetime) -> None:
         self._values = values
+        self._now = now
         self._commands = commands
 
     def change(self, seller_id: UUID, version: int, limits: NewLimits, reason: str) -> int:
@@ -72,13 +73,20 @@ class LimitsAsSettings:
         revisions = self._values.revisions(LIMITS, scope)
         if sum(revisions.values()) != version:
             raise StaleVersion
-        wanted = {
-            SELLERS_PARCELS_PER_DAY.name: limits.parcels_per_day,
-            SELLERS_MAX_DECLARED_VALUE.name: f"{limits.max_declared_value:.2f}",
-        }
-        for name, value in wanted.items():
-            self._commands.change(ChangeSetting(name, scope, value, revisions[name], reason=reason))
-        return version + len(wanted)
+        now_allowed = self._values.values(LIMITS, self._now, Placement(seller_id))
+        if limits.parcels_per_day != now_allowed[SELLERS_PARCELS_PER_DAY.name]:
+            self._change(SELLERS_PARCELS_PER_DAY.name, scope, limits.parcels_per_day, reason)
+            version += 1
+        if limits.max_declared_value != now_allowed[SELLERS_MAX_DECLARED_VALUE.name]:
+            self._change(
+                SELLERS_MAX_DECLARED_VALUE.name, scope, f"{limits.max_declared_value:.2f}", reason
+            )
+            version += 1
+        return version
+
+    def _change(self, name: str, scope: SettingScope, value: int | str, reason: str) -> None:
+        revision = self._values.revisions(LIMITS, scope)[name]
+        self._commands.change(ChangeSetting(name, scope, value, revision, reason=reason))
 
 
 class VisitsFromSettings:

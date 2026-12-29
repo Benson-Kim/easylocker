@@ -9,6 +9,7 @@ import { DetailList } from "../../components/DetailList";
 import { Notice } from "../../components/Notice";
 import { ManyParcels } from "../../components/RefreshFailed";
 import { Section } from "../../components/Section";
+import type { ReadContact } from "../../components/staff/AskedPhone";
 import { DecisionDialog } from "../../components/staff/DecisionDialog";
 import { DecisionNews } from "../../components/staff/DecisionNews";
 import { OffWhy } from "../../components/staff/OffWhy";
@@ -29,6 +30,7 @@ import { placeLine } from "../../lib/format/place";
 import { formatTrackingNumber } from "../../lib/format/values";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { parcelHref, placeHref, settingHref } from "../../lib/navigation/staffPaths";
+import { canAgree } from "../people/model";
 import { sideWords } from "../holders/model";
 import { missingWords } from "../places/words";
 import { comparedSides, problemHref, problemTitle, recordFacts } from "../problems/model";
@@ -60,7 +62,12 @@ export interface ApprovalPageProps {
   requestId: string;
 }
 
-function ParcelEvidence({ story }: { story: ParcelStory }) {
+interface ParcelEvidenceProps {
+  story: ParcelStory;
+  readContact: ReadContact;
+}
+
+function ParcelEvidence({ story, readContact }: ParcelEvidenceProps) {
   const messages = useLanguage();
   const format = useTimeFormat();
   const { t } = messages;
@@ -69,7 +76,7 @@ function ParcelEvidence({ story }: { story: ParcelStory }) {
     <>
       <p className={styles.strong}>{formatTrackingNumber(story.parcel.trackingNumber)}</p>
       <HolderNow story={story} />
-      <ParcelFacts story={story} />
+      <ParcelFacts story={story} readContact={readContact} />
       <Section title={t("story.title")}>
         <Story events={events} />
         <StoryLimits story={story} />
@@ -122,7 +129,11 @@ function PlaceEvidence({ place, missing }: { place: PlaceFacts; missing: readonl
 type AboutProblem = Extract<Evidence, { kind: "problem" }>;
 
 /** What the refused record says beside what counts now, and the parcel it is about. */
-function ProblemEvidence({ problem, story }: AboutProblem) {
+function ProblemEvidence({
+  problem,
+  story,
+  readContact,
+}: AboutProblem & { readContact: ReadContact }) {
   const messages = useLanguage();
   const format = useTimeFormat();
   const { t } = messages;
@@ -136,7 +147,7 @@ function ProblemEvidence({ problem, story }: AboutProblem) {
         <DetailList items={recordFacts(record, messages, format, problem.placeNames)} />
       ) : null}
       <ButtonLink href={problemHref(problem.id)}>{t("approval.evidence.problem")}</ButtonLink>
-      {story ? <ParcelEvidence story={story} /> : null}
+      {story ? <ParcelEvidence story={story} readContact={readContact} /> : null}
     </>
   );
 }
@@ -279,8 +290,12 @@ export function ApprovalPage({ port, group, requestId }: ApprovalPageProps) {
               />
             ) : null}
             <Section title={t("approval.evidence")}>
-              {evidence.kind === "parcel" ? <ParcelEvidence story={evidence.story} /> : null}
-              {evidence.kind === "problem" ? <ProblemEvidence {...evidence} /> : null}
+              {evidence.kind === "parcel" ? (
+                <ParcelEvidence story={evidence.story} readContact={port.contact} />
+              ) : null}
+              {evidence.kind === "problem" ? (
+                <ProblemEvidence {...evidence} readContact={port.contact} />
+              ) : null}
               {evidence.kind === "correction" ? (
                 <>
                   <CorrectionEvidence
@@ -288,7 +303,9 @@ export function ApprovalPage({ port, group, requestId }: ApprovalPageProps) {
                     reason={request.reason}
                     isOpen={isOpen}
                   />
-                  {evidence.story ? <ParcelEvidence story={evidence.story} /> : null}
+                  {evidence.story ? (
+                    <ParcelEvidence story={evidence.story} readContact={port.contact} />
+                  ) : null}
                   {evidence.wait ? (
                     <ManyParcels wait={evidence.wait} onRetry={record.reload} />
                   ) : null}
@@ -442,7 +459,15 @@ export function ApprovalPage({ port, group, requestId }: ApprovalPageProps) {
                     : [t("approval.approve.once", { when: when(endsAt) })]),
                 ],
                 stays: [t(`approval.approve.stay.${about}`)],
-                told: [t(correction ? "approval.correct.told" : "approval.told")],
+                told: [
+                  t(
+                    correction
+                      ? "approval.correct.told"
+                      : evidence.kind === "role" && canAgree(request.role)
+                        ? "approval.role.told"
+                        : "approval.told",
+                  ),
+                ],
               }}
               safe={t("approval.back")}
               confirm={t("approval.approve")}

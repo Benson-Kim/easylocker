@@ -6,6 +6,8 @@ import type {
   ResendReason,
 } from "@easylocker/contracts";
 
+import type { ReadContact } from "../../components/staff/AskedPhone";
+
 import type { ParcelDetails } from "../parcel-detail/port";
 import type { Problem } from "../problems/port";
 
@@ -61,6 +63,7 @@ export interface ParcelStory {
 /** Every call rejects with ApiFailure. */
 export interface StaffParcelPort {
   load: (parcelId: string, signal: AbortSignal) => Promise<ParcelStory>;
+  contact: ReadContact;
   sendAgain: (request: { codeId: string; reason: ResendReason }, key: string) => Promise<unknown>;
   replace: (
     request: {

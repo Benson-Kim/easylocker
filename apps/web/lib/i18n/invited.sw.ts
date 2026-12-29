@@ -31,4 +31,7 @@ export const invitedSw: Record<keyof typeof invitedEn, string> = {
   "invited.refused.staff_stay_outside.title": "Tayari unafanya kazi kwetu",
   "invited.refused.staff_stay_outside.body":
     "Hakuna anayefanya kazi kwetu na kwenye biashara. Msimamizi mkuu lazima amalize jukumu lako kwetu kwanza.",
+  "invited.refused.invitation_ended.title": "Mwaliko huu umeisha",
+  "invited.refused.invitation_ended.body":
+    "Muda mwingi umepita, au mmoja wa waliokubali ameondoka. Mwombe aliyekualika mwaliko mpya.",
 };

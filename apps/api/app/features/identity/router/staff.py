@@ -49,6 +49,9 @@ class StaffRoleItem(BaseModel):
     role: Role
     status: MemberStatus
     since: datetime = Field(description="When it got this status.")
+    invitation_ends_at: datetime | None = Field(
+        description="Until when an invited person can accept. In the past it has ended: ask again."
+    )
 
 
 class StaffPersonItem(BaseModel):
@@ -139,7 +142,8 @@ def list_staff(
     staff role any more."""
     actor, wanted = reads.context.actor, StaffSearch(search, role, state)
     return reads.run(
-        lambda db: identity.staff_queries(db).page(actor, wanted, paging), view=StaffPageView
+        lambda db: identity.staff_queries(db, reads.context.now()).page(actor, wanted, paging),
+        view=StaffPageView,
     )
 
 
@@ -147,7 +151,8 @@ def list_staff(
 def read_staff(person_id: UUID, reads: SignedInReads, identity: CurrentIdentity) -> Any:
     actor = reads.context.actor
     return reads.run(
-        lambda db: identity.staff_queries(db).one(actor, person_id), view=StaffPersonView
+        lambda db: identity.staff_queries(db, reads.context.now()).one(actor, person_id),
+        view=StaffPersonView,
     )
 
 
@@ -159,7 +164,9 @@ def read_staff_history(
     `GET /staff-requests`."""
     actor = reads.context.actor
     return reads.run(
-        lambda db: identity.staff_queries(db).history(actor, person_id, paging),
+        lambda db: identity.staff_queries(db, reads.context.now()).history(
+            actor, person_id, paging
+        ),
         view=StaffHistoryView,
     )
 
@@ -172,7 +179,7 @@ def list_staff_conflicts(reads: SignedInReads, paging: Paging, identity: Current
     administrator remove them."""
     actor = reads.context.actor
     return reads.run(
-        lambda db: identity.staff_queries(db).conflicts(actor, paging),
+        lambda db: identity.staff_queries(db, reads.context.now()).conflicts(actor, paging),
         view=StaffConflictPageView,
     )
 
@@ -272,7 +279,9 @@ def list_staff_requests(
     """How every staff role came about, newest first."""
     actor, now = reads.context.actor, reads.context.now()
     return reads.run(
-        lambda db: identity.staff_queries(db).requests(actor, status, paging, now),
+        lambda db: identity.staff_queries(db, reads.context.now()).requests(
+            actor, status, paging, now
+        ),
         view=StaffRequestPageView,
     )
 
@@ -281,7 +290,7 @@ def list_staff_requests(
 def read_staff_request(request_id: UUID, reads: SignedInReads, identity: CurrentIdentity) -> Any:
     actor, now = reads.context.actor, reads.context.now()
     return reads.run(
-        lambda db: identity.staff_queries(db).request(actor, request_id, now),
+        lambda db: identity.staff_queries(db, reads.context.now()).request(actor, request_id, now),
         view=StaffRequestView,
     )
 
@@ -336,13 +345,15 @@ def _written(
     actor, now = writes.context.actor, writes.context.now()
 
     def shown(uow: UnitOfWork, changed: UUID) -> Any:
-        return identity.staff_queries(uow.session).request(actor, changed, now)
+        return identity.staff_queries(uow.session, uow.context.now()).request(actor, changed, now)
 
     latest = None
     if request_id is not None:
         latest = Latest(
             Subject("staff_request", request_id),
-            lambda db: identity.staff_queries(db).request(actor, request_id, now),
+            lambda db: identity.staff_queries(db, writes.context.now()).request(
+                actor, request_id, now
+            ),
         )
     return writes.run(
         lambda uow: shown(uow, change(uow)),
@@ -361,8 +372,10 @@ class StaffNoticeItem(BaseModel):
     version: int
     kind: StaffNoticeKind = Field(
         description="`emergency_admin`: somebody on the server made this person an administrator."
-        " `first_colleague`: this person brought in the first colleague alone. `many_parcels`: this"
-        " person opened far more parcels in an hour than the work needs."
+        " `first_colleague`: this person brought in the first colleague alone. `many_parcels` and"
+        " `many_parcels_in_a_day`: this person saw far more buyers in an hour, or in 24 hours,"
+        " than the work needs. `new_approver`: two people gave this person the role of"
+        " administrator or operations."
     )
     person_id: UUID
     person_name: str
@@ -371,6 +384,10 @@ class StaffNoticeItem(BaseModel):
     seen_by: UUID | None
     seen_by_name: str | None
     seen_at: datetime | None
+    can_put_away: bool = Field(
+        description="False for whoever took part in it: somebody else has to see it. Then it stays"
+        " until there is a third person."
+    )
 
 
 class StaffNoticeView(StaffNoticeItem, ReadView):
@@ -392,7 +409,7 @@ def list_staff_notices(
     """What somebody else has to know, newest first. Nobody is shown what is about themselves."""
     actor = reads.context.actor
     return reads.run(
-        lambda db: identity.staff_queries(db).notices(actor, seen, paging),
+        lambda db: identity.staff_queries(db, reads.context.now()).notices(actor, seen, paging),
         view=StaffNoticePageView,
     )
 
@@ -403,11 +420,11 @@ def see_staff_notice(
     notice_id: UUID, sent: StaffDecisionBody, writes: SignedInWrites, identity: CurrentIdentity
 ) -> Any:
     """Puts it away for everybody, and keeps who did. `already_seen` when a colleague was first,
-    `about_yourself` for the person it is about."""
+    `about_yourself` for whoever took part in it."""
     actor = writes.context.actor
 
     def shown(uow: UnitOfWork, changed: UUID) -> Any:
-        return identity.staff_queries(uow.session).notice(actor, changed)
+        return identity.staff_queries(uow.session, uow.context.now()).notice(actor, changed)
 
     return writes.run(
         lambda uow: shown(uow, identity.staff_notices(uow).see(notice_id, sent.version).id),
@@ -415,7 +432,7 @@ def see_staff_notice(
         view=StaffNoticeView,
         latest=Latest(
             Subject("staff_notice", notice_id),
-            lambda db: identity.staff_queries(db).notice(actor, notice_id),
+            lambda db: identity.staff_queries(db, writes.context.now()).notice(actor, notice_id),
         ),
         reload=lambda uow, kept: shown(uow, UUID(kept["id"])),
     )

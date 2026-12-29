@@ -12,7 +12,7 @@ import { demoScreen, type DemoScreenProps } from "../screens/types";
 import { COLLEAGUE, decisionIn, type DemoAct, StaffDemo, useActs } from "./StaffDemo";
 import { DAY, demoId, HOUR } from "./story";
 
-const base = { version: 1, requestId: null, seen: null } as const;
+const base = { version: 1, requestId: null, seen: null, canPutAway: true } as const;
 const all: readonly StaffNotice[] = [
   {
     ...base,
@@ -34,11 +34,31 @@ const all: readonly StaffNotice[] = [
   {
     ...base,
     id: demoId("c5000003"),
+    canPutAway: false,
     kind: "first_colleague",
     personId: demoId("b1000005"),
     personName: "Ruth Wambui",
     requestId: demoId("a9900024"),
     at: DEMO_NOW - 80 * DAY,
+  },
+];
+const others: readonly StaffNotice[] = [
+  {
+    ...base,
+    id: demoId("c5000004"),
+    kind: "new_approver",
+    personId: demoId("b1000007"),
+    personName: "Peter Kiprono",
+    requestId: demoId("a9900025"),
+    at: DEMO_NOW - 3 * HOUR,
+  },
+  {
+    ...base,
+    id: demoId("c5000005"),
+    kind: "many_parcels_in_a_day",
+    personId: demoId("b1000002"),
+    personName: "Amina Juma",
+    at: DEMO_NOW - 9 * HOUR,
   },
 ];
 const looked = all.map((one) => ({
@@ -51,6 +71,7 @@ const states = {
   noticeAsk: { label: "demo.staff.noticeAsk" },
   noticeDone: { label: "demo.staff.noticeDone" },
   noticeFirst: { label: "demo.staff.answeredFirst" },
+  noticeNew: { label: "demo.staff.noticeNew" },
   noticesSeen: { label: "demo.staff.noticesSeen" },
   empty: { label: "demo.state.empty" },
   loading: { label: "demo.state.loading" },
@@ -71,7 +92,7 @@ function Screen(props: DemoScreenProps<State>) {
   const { state } = props;
   const [isSeen, setIsSeen] = useState(state === "noticesSeen");
   const port = useMemo<NoticesPort>(() => {
-    let left = state === "empty" ? [] : all;
+    let left = state === "empty" ? [] : state === "noticeNew" ? others : all;
     return {
       list: (wantsSeen) =>
         answerFor(state, null).then(() => ({

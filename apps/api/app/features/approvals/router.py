@@ -15,7 +15,7 @@ from app.shared.http.reads import SignedInReads
 from app.shared.http.views import ReadView
 from app.shared.http.writes import Latest, SignedInWrites
 from app.shared.ports import Subject
-from app.shared.request_context import RequestContext
+from app.shared.standing import NamesOf
 from app.shared.uow import UnitOfWork
 
 router = APIRouter(prefix="/approvals", tags=["approvals"])
@@ -46,9 +46,11 @@ class ApprovalItem(BaseModel):
     reason: str
     status: ApprovalStatus
     requested_by: UUID
+    requested_by_name: str | None
     created_at: datetime
     expires_at: datetime
     decided_by: UUID | None
+    decided_by_name: str | None
     decided_at: datetime | None
     used_at: datetime | None
 
@@ -64,16 +66,16 @@ class ApprovalPage(ReadView):
     next_cursor: str | None
 
 
-def _stored(uow: UnitOfWork, approval_id: UUID) -> Any:
+def _stored(uow: UnitOfWork, approval_id: UUID, names_of: NamesOf) -> Any:
     context = uow.context
-    return approval_queries(uow.session).one(context.actor, approval_id, context.now())
+    return approval_queries(uow.session, names_of).one(context.actor, approval_id, context.now())
 
 
-def _latest(context: RequestContext, approval_id: UUID) -> Latest:
-    actor, now = context.actor, context.now()
+def _latest(writes: SignedInWrites, approval_id: UUID) -> Latest:
+    actor, now = writes.context.actor, writes.context.now()
     return Latest(
         Subject("approval", approval_id),
-        lambda session: approval_queries(session).one(actor, approval_id, now),
+        lambda session: approval_queries(session, writes.names_of).one(actor, approval_id, now),
     )
 
 
@@ -87,7 +89,7 @@ def ask(sent: NewApproval, writes: SignedInWrites) -> Any:
     """The person who asks is the first of the two. Someone else has to approve it."""
     command = AskApproval(sent.kind, sent.subject_id, sent.reason)
     return writes.run(
-        lambda uow: _stored(uow, approval_commands(uow).ask(command).id),
+        lambda uow: _stored(uow, approval_commands(uow).ask(command).id, writes.names_of),
         permit=lambda uow: approval_commands(uow).permit_ask(sent.kind),
         view=ApprovalView,
         status_code=201,
@@ -103,7 +105,9 @@ def list_approvals(
 ) -> Any:
     actor, now = reads.context.actor, reads.context.now()
     return reads.run(
-        lambda session: approval_queries(session).page(actor, status, kind, paging, now),
+        lambda session: approval_queries(session, reads.names_of).page(
+            actor, status, kind, paging, now
+        ),
         view=ApprovalPage,
     )
 
@@ -116,7 +120,8 @@ def list_approvals(
 def read_approval(approval_id: UUID, reads: SignedInReads) -> Any:
     actor, now = reads.context.actor, reads.context.now()
     return reads.run(
-        lambda session: approval_queries(session).one(actor, approval_id, now), view=ApprovalView
+        lambda session: approval_queries(session, reads.names_of).one(actor, approval_id, now),
+        view=ApprovalView,
     )
 
 
@@ -129,10 +134,10 @@ def approve(approval_id: UUID, sent: ApprovalVersion, writes: SignedInWrites) ->
     """Refused for the person who asked."""
     command = ApprovalDecision(approval_id, sent.version)
     return writes.run(
-        lambda uow: _stored(uow, approval_commands(uow).approve(command).id),
+        lambda uow: _stored(uow, approval_commands(uow).approve(command).id, writes.names_of),
         permit=lambda uow: approval_commands(uow).permit_decide(approval_id),
         view=ApprovalView,
-        latest=_latest(writes.context, approval_id),
+        latest=_latest(writes, approval_id),
     )
 
 
@@ -144,8 +149,8 @@ def approve(approval_id: UUID, sent: ApprovalVersion, writes: SignedInWrites) ->
 def decline(approval_id: UUID, sent: ApprovalVersion, writes: SignedInWrites) -> Any:
     command = ApprovalDecision(approval_id, sent.version)
     return writes.run(
-        lambda uow: _stored(uow, approval_commands(uow).decline(command).id),
+        lambda uow: _stored(uow, approval_commands(uow).decline(command).id, writes.names_of),
         permit=lambda uow: approval_commands(uow).permit_decide(approval_id),
         view=ApprovalView,
-        latest=_latest(writes.context, approval_id),
+        latest=_latest(writes, approval_id),
     )

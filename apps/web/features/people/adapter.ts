@@ -16,9 +16,10 @@ const strength = ({ role }: HeldRole) => ROLE_KEYS.findIndex((one) => one === ro
 export function personOf(item: StaffPersonItem): Person {
   const roles = item.roles
     .filter(({ status }) => status !== "removed")
-    .map(({ member_id, version, role, status, since }) => ({
+    .map(({ member_id, version, role, status, since, invitation_ends_at: ends }) => ({
       ...{ id: member_id, version, role, isActive: status === "active" },
       since: Date.parse(since),
+      endsAt: instant(ends),
     }))
     .sort((a, b) => strength(a) - strength(b));
   return {

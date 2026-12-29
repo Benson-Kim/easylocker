@@ -21,6 +21,7 @@ class Reads:
     def __init__(self, kernel: Kernel, context: RequestContext) -> None:
         self._kernel = kernel
         self.context = context
+        self.names_of = kernel.names_of
 
     def run(self, load: Callable[[Session], Any], *, view: type[ReadView]) -> JSONResponse:
         as_of = self.context.now()

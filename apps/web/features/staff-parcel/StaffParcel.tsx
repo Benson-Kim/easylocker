@@ -7,9 +7,9 @@ import { ButtonLink } from "../../components/ButtonLink";
 import { DetailList } from "../../components/DetailList";
 import { Notice } from "../../components/Notice";
 import { Section } from "../../components/Section";
+import { AskedPhone, type ReadContact } from "../../components/staff/AskedPhone";
 import { DecisionDialog } from "../../components/staff/DecisionDialog";
 import { DecisionNews } from "../../components/staff/DecisionNews";
-import { HiddenPhone } from "../../components/HiddenPhone";
 import { NoteField } from "../../components/staff/NoteField";
 import { OffWhy } from "../../components/staff/OffWhy";
 import { RecordPage } from "../../components/staff/RecordPage";
@@ -52,7 +52,13 @@ function destinationWords({ parcel }: ParcelStory, { t }: Words): string {
 }
 
 /** What this parcel is. Also shown to whoever has to approve something about it. */
-export function ParcelFacts({ story }: { story: ParcelStory }) {
+export function ParcelFacts({
+  story,
+  readContact,
+}: {
+  story: ParcelStory;
+  readContact: ReadContact;
+}) {
   const messages = useLanguage();
   const { t } = messages;
   const { parcel } = story;
@@ -64,7 +70,7 @@ export function ParcelFacts({ story }: { story: ParcelStory }) {
             { label: t("story.recipient.name"), value: parcel.recipient.name },
             {
               label: t("story.recipient.phone"),
-              value: <HiddenPhone phone={parcel.recipient.phone} />,
+              value: <AskedPhone parcelId={parcel.id} read={readContact} />,
             },
             { label: t("story.where"), value: destinationWords(story, messages) },
           ]}
@@ -297,7 +303,7 @@ export function StaffParcel({ port, parcelId, approvalId }: StaffParcelProps) {
               </div>
               <div className={styles.aside}>
                 <WhatYouCan story={current} sendBack={sendBack} onTakeIn={takeIn.open} />
-                <ParcelFacts story={current} />
+                <ParcelFacts story={current} readContact={port.contact} />
               </div>
             </div>
             <CodeDialogs

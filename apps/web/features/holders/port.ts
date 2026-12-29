@@ -1,3 +1,4 @@
+import type { ReadContact } from "../../components/staff/AskedPhone";
 import type { ParcelStory } from "../staff-parcel/port";
 
 /** Who can be written down as having a parcel. The buyer goes by the parcel's own id. */
@@ -59,6 +60,7 @@ export interface RiderGiven {
 export interface HoldersPort {
   forCorrection: (parcelId: string, signal: AbortSignal) => Promise<HolderFacts>;
   forRider: (parcelId: string, signal: AbortSignal) => Promise<HolderFacts>;
+  contact: ReadContact;
   /** Writes it down and asks a colleague to agree. Repeating with the same key does neither twice. */
   write: (correction: WrittenCorrection, key: string) => Promise<{ approvalId: string }>;
   giveToRider: (given: RiderGiven, key: string) => Promise<unknown>;

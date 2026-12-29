@@ -156,7 +156,11 @@ def read_seller_limits(seller_id: UUID, reads: SignedInReads, partners: Partners
 def change_seller_limits(
     seller_id: UUID, sent: SellerLimitsChange, writes: SignedInWrites, partners: Partners
 ) -> Any:
-    """may_be_raised advises. It does not stop you, and the audit trail keeps what it said."""
+    """may_be_raised advises. It does not stop you, and the audit trail keeps what it said.
+
+    One person changes `parcels_per_day`, and sends `max_declared_value` as it is. Another value for
+    that takes two people (`second_person_needed`): ask for the setting `sellers.max_declared_value`
+    of this seller at `/setting-requests`."""
     actor, now = writes.context.actor, writes.context.now()
     limits = NewLimits(sent.parcels_per_day, sent.max_declared_value)
     command = ChangeSellerLimits(seller_id, sent.version, limits, sent.reason)

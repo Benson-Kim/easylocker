@@ -24,7 +24,23 @@ T = TypeVar("T")
 PLATFORM_ONLY = frozenset({ScopeKind.PLATFORM})
 PER_ORGANISATION = frozenset({ScopeKind.PLATFORM, ScopeKind.ORGANISATION})
 DOWN_TO_LOCATION = frozenset(ScopeKind)
-TWO_PEOPLE_DECIDE = ("approvals.", "grants.", "staff.", "locations.interim_activation")
+TWO_PEOPLE_DECIDE = (
+    "approvals.",
+    "custody.",
+    "grants.",
+    "invitations.",
+    "liability.",
+    "locations.interim_activation",
+    "pay_on_delivery.",
+    "payment.",
+    "points.",
+    "pricing.currency",
+    "riders.",
+    "sellers.max_declared_value",
+    "sellers.staffed_first_parcels",
+    "staff.",
+    "watch.",
+)
 
 
 @dataclass(frozen=True)
@@ -41,8 +57,10 @@ class SettingKey(Generic[T]):
 
     @property
     def needs_two(self) -> bool:
-        """These say when a second person is needed, or how hard a code is to guess. Whoever could
-        change them alone could switch the others off."""
+        """These say when a second person is needed, how hard a code is to guess, who may come in
+        and how much they see. Others move money or say how much is paid for a lost parcel, and
+        when somebody looks for a parcel or a rider that is not heard of. Whoever could change one
+        alone could take something and see to it that nobody asks."""
         return self.name.startswith(TWO_PEOPLE_DECIDE)
 
     def parse(self, raw: Any) -> T:
@@ -159,6 +177,13 @@ DELIVERY_REFUSED_GOES_BACK_MINUTES = SettingKey(
     " never refused it. Then its way back is planned.",
     WholeNumber(0, 1440),
     60,
+    in_use=True,
+)
+INVITATIONS_VALID_DAYS = SettingKey(
+    "invitations.valid_days",
+    "How many days an invited person has to accept. After that somebody has to ask again.",
+    WholeNumber(1, 60),
+    7,
     in_use=True,
 )
 LIABILITY_CAP_AMOUNT = SettingKey(
@@ -354,18 +379,32 @@ STAFF_IDLE_MINUTES = SettingKey(
 )
 STAFF_LOOKS_TOLD_AFTER = SettingKey(
     "staff.looks_told_after",
-    "How many parcels and searches one person of the staff opens in an hour before their"
-    " colleagues are told.",
+    "How many buyers one person of the staff sees in an hour before their colleagues are told: each"
+    " name on a list, each parcel opened and each phone number shown.",
     WholeNumber(20, 5000),
     200,
     in_use=True,
 )
 STAFF_LOOKS_AT_MOST = SettingKey(
     "staff.looks_at_most",
-    "The most parcels and searches one person of the staff may open in an hour. A parcel they"
-    " have open already goes on.",
+    "The most buyers one person of the staff may see in an hour. A parcel they have open already"
+    " goes on.",
     WholeNumber(50, 10_000),
     400,
+    in_use=True,
+)
+STAFF_DAY_LOOKS_TOLD_AFTER = SettingKey(
+    "staff.day_looks_told_after",
+    "How many buyers one person of the staff sees in 24 hours before their colleagues are told.",
+    WholeNumber(20, 20_000),
+    600,
+    in_use=True,
+)
+STAFF_DAY_LOOKS_AT_MOST = SettingKey(
+    "staff.day_looks_at_most",
+    "The most buyers one person of the staff may see in 24 hours.",
+    WholeNumber(50, 40_000),
+    1200,
     in_use=True,
 )
 SELLERS_MAX_DECLARED_VALUE = SettingKey(
@@ -520,6 +559,8 @@ _KEYS: tuple[SettingKey[Any], ...] = (
     SELLERS_STAFFED_FIRST_PARCELS,
     STAFF_FRESH_MINUTES,
     STAFF_IDLE_MINUTES,
+    STAFF_DAY_LOOKS_AT_MOST,
+    STAFF_DAY_LOOKS_TOLD_AFTER,
     STAFF_LOOKS_AT_MOST,
     STAFF_LOOKS_TOLD_AFTER,
     PAY_ON_DELIVERY_COLLECT_AFTER_ANSWER_HOURS,
@@ -570,6 +611,7 @@ _KEYS: tuple[SettingKey[Any], ...] = (
     GRANTS_SECOND_PERSON_ABOVE_VALUE,
     GRANTS_SOURCE_WRONG_TRIES,
     GRANTS_WRONG_TRIES_WINDOW_MINUTES,
+    INVITATIONS_VALID_DAYS,
     LIABILITY_CAP_AMOUNT,
     SettingKey(
         "locations.offline_after_minutes",

@@ -27,6 +27,7 @@ import type {
   OccupancyView,
   PointTermsView,
   ParcelStanding,
+  RecipientContact,
   ReplaceRequest,
   ResendRequest,
   ReturnRequest,
@@ -126,6 +127,9 @@ export function staffApi({ read, write }: Pick<ApiClient, "read" | "write">) {
       write<ApprovalView>("POST", "/approvals", key, body),
     approve: step<ApprovalView>("approvals", "approve"),
     decline: step<ApprovalView>("approvals", "decline"),
+    /** Written down with who asked, and counted. Only for somebody who wants to call or write. */
+    contact: (parcelId: string, signal: AbortSignal) =>
+      read<RecipientContact>(`/parcels/${id(parcelId)}/recipient-contact`, signal),
     correction: (correctionId: string, signal: AbortSignal) =>
       read<CorrectionView>(`/custody-corrections/${id(correctionId)}`, signal),
     writeCorrection: (body: NewCorrection, key: string) =>

@@ -19,7 +19,11 @@ export function parcelDetails(answer: ParcelDto): ParcelDetails {
     status: answer.status,
     service: answer.service,
     bookedAt: Date.parse(answer.created_at),
-    recipient: answer.recipient,
+    recipient: {
+      name: answer.recipient.name,
+      phone: answer.recipient.phone ?? "",
+      email: answer.recipient.email,
+    },
     destination: {
       kind: destination.kind,
       name: destination.name,

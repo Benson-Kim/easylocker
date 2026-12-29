@@ -21,6 +21,7 @@ import {
   MINUTE,
   parcel,
   PARCEL_ID,
+  readContact,
   SAMPLE_NUMBER,
   story,
 } from "./story";
@@ -108,6 +109,7 @@ export const findScreen = demoScreen({
 const parcelStates = {
   ready: { label: "demo.state.ready" },
   numberShown: { label: "demo.staff.numberShown" },
+  numberTooMany: { label: "demo.staff.numberTooMany" },
   disagree: { label: "demo.staff.disagree" },
   unconfirmed: { label: "demo.state.unconfirmed" },
   noHandoffs: { label: "demo.staff.noHandoffs" },
@@ -167,6 +169,7 @@ const sentBack: readonly DemoAct[] = [...sendBack, { press: "sendBack.confirm" }
 
 const acts: Partial<Record<ParcelState, readonly DemoAct[]>> = {
   numberShown: [{ press: "phone.show" }],
+  numberTooMany: [{ press: "phone.show" }],
   againAsk: again,
   againDone: [...again, { press: "story.again.confirm" }],
   againLost: [...again, { press: "story.again.confirm" }],
@@ -274,6 +277,10 @@ function parcelPort(state: ParcelState): StaffParcelPort {
       state === "notThere"
         ? Promise.reject(refusal(404, "not_found"))
         : answerFor(state, null).then(() => now),
+    contact: () =>
+      state === "numberTooMany"
+        ? Promise.reject(refusal(429, "too_many_parcels", { retryAt: DEMO_NOW + 25 * MINUTE }))
+        : readContact(),
     sendAgain: () => (state === "againLost" ? Promise.reject(noAnswer()) : Promise.resolve(null)),
     replace: async () => {
       await decisionIn(state, {

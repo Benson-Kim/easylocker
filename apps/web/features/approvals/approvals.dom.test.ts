@@ -50,6 +50,7 @@ const port = {
   approve: vi.fn<ApprovalsPort["approve"]>(),
   decline: vi.fn<ApprovalsPort["decline"]>(),
   correct: vi.fn<ApprovalsPort["correct"]>(),
+  contact: vi.fn<ApprovalsPort["contact"]>(),
 };
 
 async function open(
@@ -328,7 +329,7 @@ describe("when the one who looks has opened too many parcels", () => {
 
   test("the evidence says so and until when, and offers no other try before then", async () => {
     await open({ ...request, evidence: { kind: "manyParcels", until } });
-    expect(screen.getByText(/^You have opened as many parcels as one person may/)).toBeTruthy();
+    expect(screen.getByText(/^You have seen as many recipients as one person may/)).toBeTruthy();
     expect(screen.getByText(/You can go on at \d\d:\d\d\./)).toBeTruthy();
     expect(screen.getByText(/^You cannot judge this without the parcel/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();

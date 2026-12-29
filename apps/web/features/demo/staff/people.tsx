@@ -30,6 +30,7 @@ const role = (id: string, name: Role, change: Partial<HeldRole> = {}): HeldRole 
   role: name,
   isActive: true,
   since: DEMO_NOW - 80 * DAY,
+  endsAt: null,
   ...change,
 });
 const person = (
@@ -60,7 +61,7 @@ const daniel = person("b1000003", "Daniel Kiplagat", [
 const peter = person(
   "b1000004",
   "Peter Kiprono",
-  [role("b2000005", "maintenance", { isActive: false, since: DEMO_NOW - HOUR })],
+  [role("b2000005", "maintenance", { isActive: false, endsAt: null, since: DEMO_NOW - HOUR })],
   { lastSignInAt: null },
 );
 const ruth = person("b1000005", "Ruth Wambui", [role("b2000006", "operations")]);

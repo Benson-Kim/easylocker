@@ -21,12 +21,14 @@ import { useKept } from "../../components/staff/useKept";
 import { useNote } from "../../components/staff/useNote";
 import { useRecord } from "../../components/staff/useRecord";
 import { momentWords } from "../../components/staff/words";
+import { useNow } from "../../lib/clock/ClockProvider";
 import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { pages } from "../../lib/navigation/entries";
 import { roleLabel, roleList } from "../../lib/navigation/roles";
 import { personRoleHref, staffRequestHref } from "../../lib/navigation/staffPaths";
 import {
+  hasEnded,
   administratorsIn,
   type EndingKind,
   endingOf,
@@ -77,8 +79,9 @@ function Businesses({ businesses }: { businesses: readonly Business[] }) {
 
 function Marks({ details }: { details: PersonDetails }) {
   const { t } = useLanguage();
+  const now = useNow();
   const { person, around, waiting } = details;
-  const marks = marksOf(person, around);
+  const marks = marksOf(person, around, now);
   const businesses = around.businesses?.[person.id] ?? [];
   const unagreed = (around.unagreed ?? []).filter(({ roleId }) =>
     person.roles.some(({ id }) => id === roleId),
@@ -133,7 +136,10 @@ interface RoleProps {
 }
 
 function RoleCard({ details, role, onEnd }: RoleProps) {
-  const { t } = useLanguage();
+  const messages = useLanguage();
+  const { t } = messages;
+  const format = useTimeFormat();
+  const now = useNow();
   const { online, isMe, may } = useStaff();
   const { person, around, waiting } = details;
   const viewer = { isMe: isMe(person.id), mayManage: may("staff.manage") };
@@ -154,7 +160,18 @@ function RoleCard({ details, role, onEnd }: RoleProps) {
       ) : (
         <p>{t("person.role.unknown")}</p>
       )}
-      {role.isActive ? null : <OffWhy>{t("person.role.waits")}</OffWhy>}
+      {role.isActive ? null : hasEnded(role, now) ? (
+        <OffWhy>{t("person.role.ended")}</OffWhy>
+      ) : (
+        <OffWhy>
+          {[
+            t("person.role.waits"),
+            ...(role.endsAt === null
+              ? []
+              : [t("person.role.until", { when: momentWords(role.endsAt, format, messages) })]),
+          ].join(" ")}
+        </OffWhy>
+      )}
       {off ? <OffWhy>{t(`person.${off}`)}</OffWhy> : null}
       {off === null || canChange ? (
         <div className={styles.line}>

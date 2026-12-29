@@ -4,3 +4,16 @@
   gap: var(--el-space-xs);
   align-items: center;
 }
+
+.asked {
+  display: flex;
+  flex-direction: column;
+  gap: var(--el-space-xxs);
+}
+
+.note {
+  color: var(--el-color-text-secondary);
+  font-size: var(--el-font-small-size);
+  font-weight: var(--el-font-regular);
+  line-height: var(--el-font-small-line);
+}

@@ -252,4 +252,6 @@ export const demoStaffSw: Record<keyof typeof demoStaffEn, string> = {
   "demo.staff.correctionLeft": "Yamekubaliwa, bado kufanywa",
   "demo.staff.correctionMoved": "Kilihama wakati huo",
   "demo.staff.holderRight": "Rekodi tayari inasema hivyo",
+  "demo.staff.numberTooMany": "Nambari, na nyingi zimeonekana",
+  "demo.staff.noticeNew": "Mtu mpya anayeweza kukubali",
 };

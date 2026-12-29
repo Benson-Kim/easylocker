@@ -84,9 +84,9 @@ def test_the_narrowest_scope_wins(places: Places) -> None:
 
 
 def test_a_platform_setting_cannot_differ_by_organisation(places: Places) -> None:
-    body = change("UGX", organisation_id=str(uuid4()))
+    body = change(20, organisation_id=str(uuid4()))
 
-    answer = places.operations().send("PUT", "/settings/pricing.currency", body)
+    answer = places.operations().send("PUT", "/settings/pricing.quote_valid_minutes", body)
 
     assert (answer.status_code, answer.json()["error"]["code"]) == (422, "scope_not_allowed")
 
@@ -131,6 +131,9 @@ def test_every_setting_is_listed_and_says_whether_it_is_used(places: Places) -> 
         "bookings.per_seller_per_minute",
         "bookings.prepay_refusals_per_day",
         "approvals.valid_hours",
+        "staff.day_looks_at_most",
+        "staff.day_looks_told_after",
+        "invitations.valid_days",
         "staff.fresh_minutes",
         "staff.idle_minutes",
         "staff.looks_at_most",

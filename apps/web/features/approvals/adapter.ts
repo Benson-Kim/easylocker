@@ -39,11 +39,11 @@ function fromApproval(item: ApprovalDto): Request {
     status: item.status,
     role: null,
     askedBy: item.requested_by,
-    askedByName: null,
+    askedByName: item.requested_by_name,
     askedAt: Date.parse(item.created_at),
     endsAt: Date.parse(item.expires_at),
     answeredBy: item.decided_by,
-    answeredByName: null,
+    answeredByName: item.decided_by_name,
     answeredAt: instant(item.decided_at),
     usedAt: instant(item.used_at),
     stillApplies: true,
@@ -87,11 +87,11 @@ function fromSetting(item: SettingAskedDto): Request {
     status: item.status,
     role: null,
     askedBy: item.requested_by,
-    askedByName: null,
+    askedByName: item.requested_by_name,
     askedAt: Date.parse(item.created_at),
     endsAt: Date.parse(item.expires_at),
     answeredBy: item.decided_by,
-    answeredByName: null,
+    answeredByName: item.decided_by_name,
     answeredAt: instant(item.decided_at),
     usedAt: null,
     stillApplies: true,
@@ -177,7 +177,7 @@ export function approvalsAdapter(
     names.set(id, found);
     return found;
   };
-  /** The second person has to know who asks, and most requests name only an id. */
+  /** The second person has to know who asks, and a request to open a place names only an id. */
   const named = async <Asked extends Request>(request: Asked): Promise<Asked> => {
     const [askedByName, answeredByName] = await Promise.all([
       request.askedByName ?? nameOf(request.askedBy),
@@ -410,6 +410,7 @@ export function approvalsAdapter(
         evidence: await shownEvidence(request, signal),
       });
     },
+    contact: (parcelId, signal) => staff.contact(parcelId, signal),
     approve: async (group, { id, version, correction }, key) => {
       const agreed = await calls[group].approve(id, { version }, key);
       return correction ? correct(id, correction, `${key}-correct`) : agreed;

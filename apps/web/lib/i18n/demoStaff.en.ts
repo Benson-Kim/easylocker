@@ -251,4 +251,6 @@ export const demoStaffEn = {
   "demo.staff.correctionLeft": "Agreed, and still to be done",
   "demo.staff.correctionMoved": "It moved meanwhile",
   "demo.staff.holderRight": "The record says it already",
+  "demo.staff.numberTooMany": "A number, and too many were seen",
+  "demo.staff.noticeNew": "Somebody new who can agree",
 } as const;

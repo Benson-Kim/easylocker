@@ -334,12 +334,13 @@ export const en = {
   "phone.show": "Show the number",
   "phone.hide": "Hide the number",
   "phone.hidden": "Hidden",
-  "error.manyParcels.title": "You have opened as many parcels as one person may in an hour",
+  "error.manyParcels.title": "You have seen as many recipients as one person may for now",
   "error.manyParcels.body":
-    "Your colleagues can see this. If somebody is waiting, ask a colleague to look for you. What you already have open still works.",
+    "Each name in a list, each parcel you open and each number you look at counts. Your colleagues know. If somebody is waiting, ask a colleague to look for you. What you already have open still works.",
   "error.tooMany.title": "Too many requests in a short time",
   "error.tooMany.body": "Nothing is lost.",
   "error.wait.until": "You can go on at {time}.",
+  "error.wait.untilDay": "You can go on on {date} at {time}.",
   "error.wait.over": "You can go on now.",
   "error.noPermission.title": "You cannot see this",
   "error.noPermission.body":

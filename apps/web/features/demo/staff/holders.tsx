@@ -11,7 +11,7 @@ import { answerFor, noAnswer, refusal } from "../outcomes";
 import { DEMO_NOW } from "../sampleData";
 import { demoScreen, type DemoScreenProps } from "../screens/types";
 import { decisionIn, type DemoAct, ME, StaffDemo, useActs } from "./StaffDemo";
-import { demoId, disagreeing, HOUR, parcel, PARCEL_ID, story } from "./story";
+import { demoId, disagreeing, HOUR, parcel, PARCEL_ID, readContact, story } from "./story";
 
 const place = (id: string, name: string, detail = name): Choice => ({
   id: demoId(id),
@@ -185,6 +185,7 @@ function CorrectScreen(props: DemoScreenProps<CorrectState>) {
           ? Promise.reject(refusal(404, "not_found"))
           : answerFor(state, null).then(() => correctFacts(state)),
       forRider: rejects,
+      contact: readContact,
       write: async () => {
         await decisionIn(state, { holderRight: "holder_is_right" });
         return { approvalId: demoId("a9900031") };
@@ -249,6 +250,7 @@ function GiveScreen(props: DemoScreenProps<GiveState>) {
       forCorrection: rejects,
       forRider: () => answerFor(state, null).then(() => facts),
       write: rejects,
+      contact: readContact,
       giveToRider: () => decisionIn(state, { riderNoLeg: "no_leg_to_give" }),
     };
   }, [state]);

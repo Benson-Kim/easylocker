@@ -1425,7 +1425,7 @@ export const staffSw: Record<keyof typeof staffEn, string> = {
   "approval.off.manyParcels":
     "Huwezi kuamua hili bila kifurushi. Subiri, au mwache mwenzako ajibu.",
   "problem.parcel.wait":
-    "Umefungua vifurushi vingi kadiri mtu mmoja anavyoruhusiwa kwa saa moja, kwa hiyo hiki hakionyeshwi.",
+    "Umeona wapokeaji wengi kadiri mtu mmoja anavyoruhusiwa kwa sasa, kwa hiyo hiki hakionyeshwi.",
   "story.mark.corrected": "Ilisahihishwa baadaye",
   "story.corrected": "Hakuna kifaa kilichoripoti hili. Watu wawili wa huduma waliliandika baadaye.",
   "problems.newestFirst": "Mipya kwanza.",
@@ -1446,9 +1446,19 @@ export const staffSw: Record<keyof typeof staffEn, string> = {
   "problem.kind.rider_silent.help":
     "Mpigie mwendeshaji kwanza, kisha mtu aliyemtaja kwa dharura. Vifurushi vinakuja baadaye.",
   "setting.name.staff.looks_told_after":
-    "Vifurushi mtu mmoja anafungua kwa saa kabla ya wenzake kuambiwa",
-  "setting.name.staff.looks_at_most": "Vifurushi vingi zaidi mtu mmoja anaweza kufungua kwa saa",
+    "Wapokeaji mtu mmoja anaowaona kwa saa kabla ya wenzake kuambiwa",
+  "setting.name.staff.looks_at_most": "Wapokeaji wengi zaidi mtu mmoja anaoweza kuwaona kwa saa",
   "dashboard.notices": "Mambo ya kujua kuhusu wenzako",
   "dashboard.people": "Majukumu yanasubiri ukubali",
   "dashboard.settings": "Mabadiliko ya mipangilio yanakusubiri",
+  "contact.willBeRecorded": "Kuionyesha kunarekodiwa kwa jina lako.",
+  "contact.recorded": "Imerekodiwa: umeangalia nambari hii.",
+  "contact.failed": "Hatukuweza kupata nambari. Bonyeza tena kujaribu.",
+  "contact.tooMany":
+    "Umeona wapokeaji wengi kadiri mtu mmoja anavyoruhusiwa kwa sasa. Mwombe mwenzako apige simu.",
+  "setting.name.staff.day_looks_told_after":
+    "Wapokeaji mtu mmoja anaowaona kwa siku kabla ya wenzake kuambiwa",
+  "setting.name.staff.day_looks_at_most":
+    "Wapokeaji wengi zaidi mtu mmoja anaoweza kuwaona kwa siku",
+  "setting.name.invitations.valid_days": "Siku ambazo mwaliko unaweza kukubaliwa",
 };

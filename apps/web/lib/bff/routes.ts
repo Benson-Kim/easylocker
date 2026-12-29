@@ -50,6 +50,7 @@ export const upstreamRoutes: readonly UpstreamRoute[] = [
   ]),
   write("POST", "/parcels"),
   read("/parcels/:id"),
+  read("/parcels/:id/recipient-contact"),
   write("POST", "/parcels/:id/cancel"),
   write("POST", "/parcels/:id/return"),
   write("POST", "/parcels/:id/place"),

@@ -1,3 +1,4 @@
+import type { ReadContact } from "../../components/staff/AskedPhone";
 import type { Wait } from "../../lib/api/failure";
 import type { Choice, Holder } from "../holders/port";
 import type { ProblemDetails } from "../problems/port";
@@ -165,6 +166,7 @@ export interface Answer {
 export interface ApprovalsPort {
   list: (filter: RequestFilter, cursor: string | null, signal: AbortSignal) => Promise<RequestPage>;
   load: (group: RequestGroup, id: string, signal: AbortSignal) => Promise<RequestDetails>;
+  contact: ReadContact;
   approve: (group: RequestGroup, answer: Answer, key: string) => Promise<unknown>;
   decline: (group: RequestGroup, answer: Answer, key: string) => Promise<unknown>;
   /** Puts a correction on the record that two people agreed to earlier. */

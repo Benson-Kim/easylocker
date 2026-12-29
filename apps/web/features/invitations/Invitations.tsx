@@ -31,7 +31,12 @@ export interface InvitationsProps {
   onPasswordSet: () => void;
 }
 
-const known = ["password_needed", "leave_other_organisations_first", "staff_stay_outside"] as const;
+const known = [
+  "password_needed",
+  "leave_other_organisations_first",
+  "staff_stay_outside",
+  "invitation_ended",
+] as const;
 
 /** Why it was not done, in words for the invited person where the server gives a reason. */
 function Trouble({ state }: { state: MutationState }) {

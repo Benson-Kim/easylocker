@@ -244,7 +244,7 @@ export const peopleSw: Record<keyof typeof peopleEn, string> = {
   "person.mayNot.maintenance": "Haoni vifurushi",
   "notices.title": "Mambo ya kujua kuhusu wenzako",
   "notices.intro":
-    "Kila moja linahitaji mtu mmoja wa kulichunguza. Hakuna anayeonyeshwa linalomhusu yeye.",
+    "Kila moja linahitaji mtu mmoja wa kulichunguza, ambaye hakushiriki. Hakuna anayeonyeshwa linalomhusu yeye mwenyewe.",
   "notices.view": "Yapi",
   "notices.view.waiting": "Hakuna aliyeangalia bado",
   "notices.view.seen": "Yaliyochunguzwa",
@@ -271,17 +271,35 @@ export const peopleSw: Record<keyof typeof peopleEn, string> = {
     "Inawezekana mara moja, kwa sababu hakukuwa na mwingine wa kukubali. Kuanzia sasa watu wawili wanakubali kila mtu.",
   "notice.first_colleague.do":
     "Kama mwenzake ni wewe, hakikisha jina na nambari ni zako. La sivyo hakikisha unamjua mtu huyo.",
-  "notice.many_parcels.title": "{name} alifungua vifurushi vingi sana kwa saa moja",
+  "notice.many_parcels.title": "{name} aliona wapokeaji wengi sana kwa saa moja",
   "notice.many_parcels.what":
-    "Kila kimoja kinaonyesha jina, nambari na bidhaa ziliko. Hiyo ni zaidi ya kazi inavyohitaji kawaida.",
+    "Kila jina kwenye orodha, kila kifurushi kilichofunguliwa na kila nambari iliyoangaliwa inahesabiwa. Hiyo ni zaidi ya kazi inavyohitaji kawaida.",
   "notice.many_parcels.do":
     "Muulize {name} ilikuwa ya nini. Siku yenye simu nyingi ni sababu nzuri. Kama hakuna, au {name} hakuwa kazini wakati huo, ondoa jukumu: hilo linamtoa kila mahali.",
   "notice.unknown.title": "Jambo kuhusu {name}",
   "notice.unknown.what": "Ukurasa huu haujui aina hii bado.",
   "notice.unknown.do": "Mfungue mtu huyo na uangalie kilichotokea kwa majukumu yake.",
-  "staff.refused.about_yourself.title": "Hili linakuhusu wewe",
-  "staff.refused.about_yourself.body": "Mwenzako mwingine lazima alichunguze.",
+  "staff.refused.about_yourself.title": "Ulishiriki katika hili",
+  "staff.refused.about_yourself.body": "Mtu ambaye hakushiriki lazima alichunguze.",
   "staff.refused.already_seen.title": "Mwenzako ameshalichunguza",
   "staff.refused.already_seen.body": "Liko chini ya Yaliyochunguzwa, na jina lake.",
   "person.step.member.joined": "Alipewa jukumu kwenye seva: {role}",
+  "notice.many_parcels_in_a_day.title": "{name} aliona wapokeaji wengi sana kwa siku moja",
+  "notice.many_parcels_in_a_day.what":
+    "Huenda hawakuwa wengi kwa saa yoyote moja. Kwa saa 24 ni zaidi ya kazi inavyohitaji kawaida.",
+  "notice.many_parcels_in_a_day.do":
+    "Muulize {name} ilikuwa ya nini, na uangalie alifanyia kazi nini siku hiyo. Kama hakuna sababu nzuri, ondoa jukumu: hilo linamtoa kila mahali.",
+  "notice.new_approver.title": "{name} anaweza kukubali mambo kuanzia sasa",
+  "notice.new_approver.what":
+    "Wenzako wawili walimpa jukumu la msimamizi mkuu au uendeshaji. Sasa anaweza kuwa mtu wa pili kwa majukumu na mipangilio.",
+  "notice.new_approver.do":
+    "Soma nani aliomba na nani alikubali. Kama hukutarajia hili, wapigie wote wawili, na umpigie {name} kwa nambari uliyokuwa nayo awali.",
+  "notice.tookPart":
+    "Ulishiriki katika hili, kwa hiyo mtu mwingine lazima alichunguze. Linabaki hapa hadi afanye hivyo.",
+  "people.tag.ended": "Mwaliko umeisha",
+  "person.role.until": "Anaweza kukubali hadi {when}.",
+  "person.role.ended":
+    "Hakuna aliyekubali kwa wakati, kwa hiyo haiwezi kukubaliwa tena. Omba jukumu tena kama bado linahitajika.",
+  "approval.role.told":
+    "Wengine wanaoweza kukubali wanapata ujumbe. Mtu mwenyewe hapati, kwa hiyo mwambie.",
 };

@@ -17,6 +17,10 @@ export function useWaitWords(wait: Wait | null | undefined) {
   const isOver = until === null || until <= now;
   return {
     isOver,
-    when: isOver ? t("error.wait.over") : t("error.wait.until", { time: format.time(until) }),
+    when: isOver
+      ? t("error.wait.over")
+      : format.date(until) === format.date(now)
+        ? t("error.wait.until", { time: format.time(until) })
+        : t("error.wait.untilDay", { date: format.date(until), time: format.time(until) }),
   };
 }

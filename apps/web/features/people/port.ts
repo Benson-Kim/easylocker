@@ -10,6 +10,8 @@ export interface HeldRole {
   /** False while the person has not accepted. */
   isActive: boolean;
   since: number;
+  /** Until when an invitation can be accepted. Null for a role in force. */
+  endsAt: number | null;
 }
 
 export interface Person {

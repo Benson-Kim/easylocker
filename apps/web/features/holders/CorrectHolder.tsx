@@ -9,6 +9,7 @@ import { Field } from "../../components/Field";
 import { Notice } from "../../components/Notice";
 import { ProblemText } from "../../components/ProblemText";
 import { Section } from "../../components/Section";
+import { AskedPhone } from "../../components/staff/AskedPhone";
 import { DecisionDialog } from "../../components/staff/DecisionDialog";
 import { DecisionNews } from "../../components/staff/DecisionNews";
 import { NoteField } from "../../components/staff/NoteField";
@@ -42,7 +43,7 @@ const SETTLED_PAYMENT = new Set(["CONFIRMED", "WAIVED"]);
 
 interface FormProps {
   facts: HolderFacts;
-  port: Pick<HoldersPort, "write">;
+  port: Pick<HoldersPort, "write" | "contact">;
   kinds: readonly HolderKind[];
   onAsked: (approvalId: string) => void;
 }
@@ -177,7 +178,8 @@ function CorrectionForm({ facts, port, kinds, onAsked }: FormProps) {
           <OffWhy>{t("holder.rider.own")}</OffWhy>
         ) : null}
         {kind === "RECIPIENT" ? (
-          <div>
+          <div className={styles.stack}>
+            <AskedPhone parcelId={parcel.id} read={port.contact} />
             <Checkbox
               className={styles.option ?? ""}
               checked={hasAskedBuyer}

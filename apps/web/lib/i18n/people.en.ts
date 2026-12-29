@@ -242,7 +242,7 @@ export const peopleEn = {
   "person.mayNot.maintenance": "Does not see parcels",
   "notices.title": "Things to know about colleagues",
   "notices.intro":
-    "Each of these needs one person who looks into it. Nobody is shown what is about themselves.",
+    "Each of these needs one person who looks into it, and who had no part in it. Nobody is shown what is about themselves.",
   "notices.view": "Which ones",
   "notices.view.waiting": "Nobody has looked yet",
   "notices.view.seen": "Looked into",
@@ -269,17 +269,35 @@ export const peopleEn = {
     "That works once, because nobody else was here to agree. From now on two people agree to everyone.",
   "notice.first_colleague.do":
     "If the colleague is you, make sure that the name and the number are yours. Otherwise check that you know the person.",
-  "notice.many_parcels.title": "{name} opened very many parcels in one hour",
+  "notice.many_parcels.title": "{name} saw very many recipients in one hour",
   "notice.many_parcels.what":
-    "Each one shows a name, a number and where the goods are. That is more than the work usually needs.",
+    "Each name in a list, each parcel opened and each number looked at counts. That is more than the work usually needs.",
   "notice.many_parcels.do":
     "Ask {name} what it was for. A busy day with many calls is a good reason. If there is none, or {name} was not at work then, take the role away: that signs them out everywhere.",
   "notice.unknown.title": "Something about {name}",
   "notice.unknown.what": "This page does not know this kind yet.",
   "notice.unknown.do": "Open the person and look at what happened to their roles.",
-  "staff.refused.about_yourself.title": "This is about you",
-  "staff.refused.about_yourself.body": "Another colleague has to look into it.",
+  "staff.refused.about_yourself.title": "You had a part in this",
+  "staff.refused.about_yourself.body": "Somebody who had none has to look into it.",
   "staff.refused.already_seen.title": "A colleague looked into it already",
   "staff.refused.already_seen.body": "It is under Looked into, with their name.",
   "person.step.member.joined": "Was given a role on the server: {role}",
+  "notice.many_parcels_in_a_day.title": "{name} saw very many recipients in one day",
+  "notice.many_parcels_in_a_day.what":
+    "It may never have been many in one hour. Over 24 hours it is more than the work usually needs.",
+  "notice.many_parcels_in_a_day.do":
+    "Ask {name} what it was for, and look at what they worked on that day. If there is no good reason, take the role away: that signs them out everywhere.",
+  "notice.new_approver.title": "{name} can agree to things from now on",
+  "notice.new_approver.what":
+    "Two colleagues gave them the role of administrator or operations. They can now be the second person for roles and settings.",
+  "notice.new_approver.do":
+    "Read who asked and who agreed. If you did not expect this, call both, and call {name} on a number you had before.",
+  "notice.tookPart":
+    "You had a part in this, so somebody else has to look into it. It stays here until they do.",
+  "people.tag.ended": "The invitation has ended",
+  "person.role.until": "They can accept until {when}.",
+  "person.role.ended":
+    "Nobody accepted in time, so this can no longer be accepted. Ask for the role again if it is still wanted.",
+  "approval.role.told":
+    "The others who can agree get a message. The person gets none, so tell them.",
 } as const;

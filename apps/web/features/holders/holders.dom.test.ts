@@ -39,6 +39,7 @@ const port = {
   forRider: vi.fn<HoldersPort["forRider"]>(),
   write: vi.fn<HoldersPort["write"]>(),
   giveToRider: vi.fn<HoldersPort["giveToRider"]>(),
+  contact: vi.fn<HoldersPort["contact"]>(),
 };
 const onAsked = vi.fn();
 

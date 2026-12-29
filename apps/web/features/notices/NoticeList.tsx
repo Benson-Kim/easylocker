@@ -4,6 +4,7 @@ import {
   AlertOutlined,
   CheckCircleOutlined,
   EyeOutlined,
+  SafetyOutlined,
   UserAddOutlined,
 } from "@ant-design/icons";
 import { Button } from "antd";
@@ -31,6 +32,8 @@ const looks = {
   emergency_admin: { tone: "failed", Icon: AlertOutlined },
   first_colleague: { tone: "attention", Icon: UserAddOutlined },
   many_parcels: { tone: "attention", Icon: EyeOutlined },
+  many_parcels_in_a_day: { tone: "attention", Icon: EyeOutlined },
+  new_approver: { tone: "attention", Icon: SafetyOutlined },
 } as const satisfies Record<NoticeKind, unknown>;
 const known = (kind: string): kind is NoticeKind => Object.hasOwn(looks, kind);
 const views = ["waiting", "seen"] as const;
@@ -51,7 +54,7 @@ function NoticeCard({ notice, onSee }: CardProps) {
   const { t } = messages;
   const format = useTimeFormat();
   const { online, isMe } = useStaff();
-  const { personId, personName: name, requestId, seen } = notice;
+  const { personId, personName: name, requestId, seen, canPutAway } = notice;
   const kind = known(notice.kind) ? notice.kind : "unknown";
   const look = known(notice.kind) ? looks[notice.kind] : looks.many_parcels;
   return (
@@ -69,12 +72,13 @@ function NoticeCard({ notice, onSee }: CardProps) {
         {requestId ? (
           <ButtonLink href={staffRequestHref(requestId)}>{t("person.unagreed.look")}</ButtonLink>
         ) : null}
-        {seen ? null : (
+        {seen || !canPutAway ? null : (
           <Button type="primary" disabled={!online} onClick={onSee}>
             {t("notice.see")}
           </Button>
         )}
       </div>
+      {!seen && !canPutAway ? <OffWhy>{t("notice.tookPart")}</OffWhy> : null}
       {seen ? (
         <OffWhy>
           {t("notice.seenBy", {

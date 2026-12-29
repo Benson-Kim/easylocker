@@ -42,6 +42,7 @@ const port = {
   approve: vi.fn<ApprovalsPort["approve"]>(),
   decline: vi.fn<ApprovalsPort["decline"]>(),
   correct: vi.fn<ApprovalsPort["correct"]>(),
+  contact: vi.fn<ApprovalsPort["contact"]>(),
 };
 
 async function open(

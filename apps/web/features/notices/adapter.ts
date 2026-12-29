@@ -17,6 +17,7 @@ export function noticesAdapter(api: ApiClient): NoticesPort {
           kind: item.kind,
           personId: item.person_id,
           personName: item.person_name,
+          canPutAway: item.can_put_away,
           requestId: item.request_id,
           at: Date.parse(item.created_at),
           seen:
