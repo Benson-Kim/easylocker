@@ -14,6 +14,7 @@ import {
   type Preferences,
   RecipientFailure,
   type Refusal,
+  type SellerPayment,
   type SentKind,
   type SentMessages,
   type ShopDay,
@@ -25,6 +26,7 @@ export type ParcelAnswer = MyParcel.SeeMyParcelMyParcelParcelGet.ResponseBody;
 export type CodeAnswer = MyParcel.WhatBecameOfMyCodeMyParcelCodeGet.ResponseBody;
 export type CollectorAnswer = MyParcel.WhoElseMayCollectMyParcelCollectorGet.ResponseBody;
 export type MoreTimeAnswer = MyParcel.WhetherThereIsMoreTimeMyParcelMoreTimeGet.ResponseBody;
+export type PaymentAnswer = MyParcel.WhatIPayTheSellerMyParcelPaymentGet.ResponseBody;
 export type SentAnswer = MyParcel.WhatWeSentMyParcelMessagesGet.ResponseBody;
 export type ChosenAnswer = MyParcel.WhichMessagesIWantMyParcelPreferencesGet.ResponseBody;
 type Place = NonNullable<ParcelAnswer["place"]>;
@@ -269,6 +271,44 @@ export function moreTimeFrom(answer: ParcelAnswer, more: MoreTimeAnswer): MoreTi
       if (lastDay !== null) return { kind: "mostGiven", shop, seller, lastDay, wasGiven };
   }
   throw new RecipientFailure("changed");
+}
+
+const WHEN = { not_yet: "notYet", now: "now", over: "over" } as const;
+
+export function paymentFrom(answer: ParcelAnswer, paid: PaymentAnswer): SellerPayment {
+  const { claim, pay_to, money_back, status, when } = paid;
+  const amount = moneyFromApi(paid.amount, paid.currency);
+  if (!amount || (when === "over" && status === "EXPECTED")) throw new RecipientFailure("changed");
+  return {
+    asOf: Date.parse(paid.as_of),
+    seller: answer.seller,
+    at: answer.place ? "shop" : "door",
+    amount,
+    when: WHEN[when],
+    payTo: pay_to && {
+      kind: pay_to.kind === "TILL" ? "till" : "pochi",
+      number: pay_to.number,
+      endsIn: pay_to.ends_in,
+      name: pay_to.name,
+    },
+    status,
+    claim: claim && {
+      at: Date.parse(claim.at),
+      askedAt: moment(claim.seller_asked_at),
+      remindedAt: moment(claim.seller_reminded_at),
+      remindAt: Date.parse(claim.remind_at),
+      waitUntil: Date.parse(claim.wait_until),
+      supportAsksAt: Date.parse(claim.support_asks_at),
+      isWaitOver: claim.wait_ended_at !== null,
+    },
+    answeredAt: moment(paid.answered_at),
+    maySayPaid: paid.may_say_paid,
+    lastDay: moment(answer.wait?.until),
+    moneyBack: money_back && {
+      saidRepaidAt: moment(money_back.said_repaid_at),
+      isSettled: money_back.settled_at !== null,
+    },
+  };
 }
 
 const SENT: Readonly<Record<string, SentKind>> = {

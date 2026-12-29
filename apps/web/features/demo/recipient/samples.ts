@@ -24,6 +24,7 @@ import {
   onWay,
   parcel,
   payment,
+  TILL,
   REFERENCE,
   REPORT,
   report,
@@ -825,31 +826,61 @@ const someone: Record<StatesOf<"someone">, Sample> = {
 
 const paid = (now: string, more: Parameters<typeof payment>[0]): Sample => ({
   now: at(now),
-  reads: { sellerPayment: payment({ asOf: at(now), ...more }) },
-});
-const payments: Record<StatesOf<"payment">, Sample> = {
-  ready: { reads: { sellerPayment: payment() } },
-  noName: { reads: { sellerPayment: payment({ tillName: null }) } },
-  atDoor: {
-    reads: {
-      sellerPayment: payment({ at: "door", seller: KAMAU, tillName: "KAMAU PHONES" }),
-    },
+  reads: {
+    sellerPayment: payment({ asOf: at(now), payTo: null, maySayPaid: false, ...more }),
   },
+});
+const paying = (more: Parameters<typeof payment>[0] = {}): Sample => ({
+  reads: { sellerPayment: payment(more) },
+  writes: { sayPaid: () => "asking" },
+});
+const kamau = { at: "door", seller: KAMAU, lastDay: null } as const;
+const payments: Record<StatesOf<"payment">, Sample> = {
+  ready: paying(),
+  noName: paying({ payTo: { ...TILL, name: null } }),
+  pochi: paying({ payTo: { kind: "pochi", number: null, endsIn: "00", name: "NJERI FABRICS" } }),
+  nowhere: paying({ payTo: null }),
+  atDoor: paying({ ...kamau, payTo: { ...TILL, name: "KAMAU PHONES" } }),
+  later: paying({ when: "notYet", payTo: null, maySayPaid: false, lastDay: null }),
+  asking: paid("12-31 14:20", { status: "CLAIMED_PAID", claim: { ...CLAIM, askedAt: null } }),
   waiting: paid("12-31 14:22", { status: "CLAIMED_PAID", claim: CLAIM }),
   silent: paid("12-31 14:36", { status: "CLAIMED_PAID", claim: CLAIM }),
-  confirmed: paid("12-31 14:27", {
-    status: "CONFIRMED",
-    claim: CLAIM,
-    answeredAt: at("12-31 14:27"),
+  waitOver: paid("01-08 15:00", {
+    status: "CLAIMED_PAID",
+    claim: { ...CLAIM, isWaitOver: true },
+    lastDay: at("01-10 18:00"),
   }),
-  notArrived: paid("12-31 14:31", {
-    status: "DISPUTED",
-    claim: CLAIM,
-    answeredAt: at("12-31 14:31"),
-  }),
-  waived: {
-    reads: { sellerPayment: payment({ status: "WAIVED", answeredAt: at("12-31 13:10") }) },
+  confirmed: paid("12-31 14:27", { status: "CONFIRMED", answeredAt: at("12-31 14:27") }),
+  notArrived: {
+    ...paid("12-31 14:31", {
+      status: "DISPUTED",
+      answeredAt: at("12-31 14:31"),
+      payTo: TILL,
+      maySayPaid: true,
+    }),
+    writes: { sayPaid: () => "asking" },
   },
+  saidEnough: paid("12-31 14:31", {
+    status: "DISPUTED",
+    answeredAt: at("12-31 14:31"),
+    payTo: TILL,
+  }),
+  waived: paid("12-31 14:05", { status: "WAIVED", answeredAt: at("12-31 13:10") }),
+  moneyBack: paid("01-08 15:00", {
+    status: "CONFIRMED",
+    when: "over",
+    moneyBack: { saidRepaidAt: null, isSettled: false },
+  }),
+  saidRepaid: paid("01-08 15:00", {
+    status: "CONFIRMED",
+    when: "over",
+    moneyBack: { saidRepaidAt: at("01-08 14:10"), isSettled: false },
+  }),
+  settled: paid("01-08 15:00", {
+    status: "CONFIRMED",
+    when: "over",
+    moneyBack: { saidRepaidAt: at("01-06 14:10"), isSettled: true },
+  }),
   loading,
   error: { reads: { sellerPayment: failed() } },
   offline: away({ reads: { sellerPayment: payment() } }),

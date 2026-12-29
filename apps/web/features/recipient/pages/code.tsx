@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 
-import { contact } from "../contact";
 import { definePage, type Shown } from "../page";
 import {
   Actions,
@@ -18,8 +17,7 @@ import {
 } from "../parts";
 import type { CodeState } from "../port";
 import type { View } from "../view";
-
-const [one, two] = contact.senders;
+import { senderNames } from "../words";
 
 function Dial({ view, children }: { view: View; children?: ReactNode }) {
   const { t, runs } = view.words;
@@ -36,6 +34,7 @@ function sentPage(
 ): Shown {
   const { words, href, step } = view;
   const { t, runs } = words;
+  const names = senderNames(words, "or");
   const time = words.recent(at, view.now);
   if (step.step === "not-come") {
     return {
@@ -87,9 +86,7 @@ function sentPage(
             <p>{t("code.old.body")}</p>
           </Note>
         ) : null}
-        <p>
-          <Rich runs={runs("code.look", { one, two })} />
-        </p>
+        <p>{names ? <Rich runs={runs("code.look", { names })} /> : t("code.look.anyName")}</p>
         <Box title={t("code.who")}>
           <p>{t("code.who.body")}</p>
           <p>{t("code.meaning")}</p>

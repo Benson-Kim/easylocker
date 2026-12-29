@@ -123,7 +123,7 @@ export async function respond(request: Request, page: PageId, site: Site): Promi
   const elsewhere = changedLanguage(request);
   if (elsewhere) return elsewhere;
   const step = stepIn(new URL(request.url).searchParams);
-  const words = wordsIn(visitLanguage(request));
+  const words = wordsIn(visitLanguage(request), site.contact);
   const visit = (posted: Visit["posted"]): Visit => ({ page, step, words, posted });
   if (request.method !== "POST") return finish(await answer(site, visit(null)));
 

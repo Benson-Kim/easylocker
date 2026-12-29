@@ -375,17 +375,44 @@ export type SomeoneElse =
   /** `until` is null before it is there, and while the time stands still. */
   | { kind: "allowed"; number: string; name: string; shop: string; until: number | null };
 
+/** Where a seller is paid. The name is what the seller typed: nobody checked it. */
+export interface PayTo {
+  kind: "till" | "pochi";
+  /** Null for a phone number. Whoever has the parcel shows it. */
+  number: string | null;
+  endsIn: string;
+  name: string | null;
+}
+
+export interface PaymentClaim {
+  at: number;
+  /** Null while nobody at the seller was reached. */
+  askedAt: number | null;
+  remindedAt: number | null;
+  remindAt: number;
+  waitUntil: number;
+  supportAsksAt: number;
+  /** We stopped waiting for the seller, so the days count again. */
+  isWaitOver: boolean;
+}
+
 export interface SellerPayment {
   asOf: number;
   seller: string;
   at: "shop" | "door";
   amount: Money;
-  till: string;
-  /** The name M-Pesa shows. Null while nobody has checked it. */
-  tillName: string | null;
+  /** `now` while the parcel can be given to them. */
+  when: "notYet" | "now" | "over";
+  /** Only `now`, and never once they said that they paid. */
+  payTo: PayTo | null;
   status: "EXPECTED" | "CLAIMED_PAID" | "CONFIRMED" | "DISPUTED" | "WAIVED";
-  claim: { at: number; remindAt: number; waitUntil: number; supportAsksAt: number } | null;
+  claim: PaymentClaim | null;
   answeredAt: number | null;
+  maySayPaid: boolean;
+  /** Null while the time stands still, and when it is not at a shop. */
+  lastDay: number | null;
+  /** The parcel never came to them, and the seller may have the money. */
+  moneyBack: { saidRepaidAt: number | null; isSettled: boolean } | null;
 }
 
 export const REPORT_KINDS = [
@@ -496,6 +523,8 @@ export interface RecipientPort {
   removeSomeone: (key: string) => Promise<void>;
 
   sellerPayment: () => Promise<SellerPayment>;
+  /** Their word only. The seller is asked, and nothing is handed over for it. */
+  sayPaid: (key: string) => Promise<void>;
 
   reporting: () => Promise<Reporting>;
   /**

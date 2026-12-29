@@ -1,5 +1,6 @@
 import { excess } from "../../lib/format/limits";
 import type { Language } from "../../lib/i18n/translate";
+import type { Contact } from "./contact";
 import { CHECK, CHECKED, failurePage, notSent } from "./failures";
 import { type AnyPage, type Form, type Outcome, type Shown, wrong } from "./page";
 import { pages } from "./pages";
@@ -24,6 +25,7 @@ export interface Site {
   now: number;
   href: View["href"];
   privacyHref?: string | null;
+  contact?: Contact;
   newKey: () => string;
   /** Where a press leads, when that is not simply where the page is. */
   onward?: View["href"];

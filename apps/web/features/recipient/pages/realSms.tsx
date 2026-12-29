@@ -1,11 +1,8 @@
-import { contact } from "../contact";
 import { definePage, type Shown } from "../page";
 import { Actions, Box, CallUs, Go, Note, Reference, Rich, Steps } from "../parts";
 import type { SentMessages } from "../port";
 import type { View } from "../view";
-import { parcelDigits, type Words } from "../words";
-
-const [one, two] = contact.senders;
+import { parcelDigits, senderNames, type Words } from "../words";
 
 function HowToKnowUs({ words: { t } }: { words: Words }) {
   const rules = [
@@ -123,6 +120,7 @@ export const realSmsPage = definePage<SentMessages | null>({
   show: (messages, view) => {
     const { words, href } = view;
     const { t, runs } = words;
+    const senders = senderNames(words, "and");
     if (view.step.step === "not-listed") return doNotTrust(messages, view);
     if (messages === null) {
       return {
@@ -135,11 +133,13 @@ export const realSmsPage = definePage<SentMessages | null>({
               {t("find.go")}
             </Go>
             <HowToKnowUs words={words} />
-            <Box title={t("messages.names")}>
-              <p>
-                <Rich runs={runs("real.names.body", { one, two })} />
-              </p>
-            </Box>
+            {senders ? (
+              <Box title={t("messages.names")}>
+                <p>
+                  <Rich runs={runs("real.names.body", { names: senders })} />
+                </p>
+              </Box>
+            ) : null}
           </>
         ),
       };

@@ -25,7 +25,6 @@ import {
 import { reportLooks } from "../statusTag";
 import { typed, type View } from "../view";
 import { unbroken } from "../words";
-import { contact } from "../contact";
 
 const AFTER: readonly ReportKind[] = ["NOT_RECEIVED", "WRONG_OR_EMPTY", "DAMAGED"];
 const BEFORE: readonly ReportKind[] = ["CANNOT_COLLECT", "PAYMENT", "OTHER"];
@@ -88,6 +87,7 @@ function sent(reporting: Reporting, view: View): Shown | null {
   const { words, href } = view;
   const { t } = words;
   const { open, seller, daysSinceCollected } = reporting;
+  const { call } = words.contact;
   if (!open) return null;
   const isLate = daysSinceCollected !== null;
   return {
@@ -106,7 +106,9 @@ function sent(reporting: Reporting, view: View): Shown | null {
             <Box title={t("report.next")}>
               <Steps
                 steps={[
-                  [t("report.next.1"), t("report.next.1.note", { phone: unbroken(contact.phone) })],
+                  call
+                    ? [t("report.next.1"), t("report.next.1.note", { phone: unbroken(call.phone) })]
+                    : [t("report.next.1")],
                   [t("report.next.2")],
                   [t("report.next.3")],
                 ]}

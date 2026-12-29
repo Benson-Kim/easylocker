@@ -245,6 +245,54 @@ class CounterCard:
     sealed_goods: str | None
 
 
+@dataclass(frozen=True)
+class RecipientsPayment:
+    """answered_at is of the answer that stands now. The three about money that has to come back
+    are of a parcel that ended without a delivery."""
+
+    status: CodStatus
+    amount: Decimal
+    currency: str
+    payee: Payee | None = field(repr=False)
+    claims: int
+    claimed_at: datetime | None
+    seller_asked_at: datetime | None
+    seller_reminded_at: datetime | None
+    wait_ended_at: datetime | None
+    answered_at: datetime | None
+    to_settle_since: datetime | None
+    repaid_at: datetime | None
+    settled_at: datetime | None
+
+
+def payment_of_recipient(session: Session, parcel_id: UUID) -> RecipientsPayment | None:
+    """The caller has let this recipient in, and decides when they may see where to pay."""
+    wanted = select(CodRecordRow).where(CodRecordRow.parcel_id == parcel_id)
+    row = session.scalars(within(wanted, CodRecordRow, EVERY_RECORD)).one_or_none()
+    if row is None:
+        return None
+    answered = {
+        CodStatus.CONFIRMED.value: row.confirmed_at,
+        CodStatus.DISPUTED.value: row.disputed_at,
+        CodStatus.WAIVED.value: row.waived_at,
+    }
+    return RecipientsPayment(
+        status=CodStatus(row.status),
+        amount=row.expected,
+        currency=row.currency,
+        payee=payee_from(row.payee_till, row.payee_pochi, row.payee_name),
+        claims=row.claims,
+        claimed_at=row.claimed_at,
+        seller_asked_at=row.seller_asked_at,
+        seller_reminded_at=row.seller_reminded_at,
+        wait_ended_at=row.wait_ended_at,
+        answered_at=answered.get(row.status),
+        to_settle_since=row.to_settle_since,
+        repaid_at=row.repaid_at,
+        settled_at=row.settled_at,
+    )
+
+
 TO_BE_PAID = frozenset({CodStatus.EXPECTED.value, CodStatus.DISPUTED.value})
 
 

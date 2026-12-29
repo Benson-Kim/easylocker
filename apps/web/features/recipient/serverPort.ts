@@ -13,6 +13,8 @@ import {
   moreTimeFrom,
   parcelFrom,
   preferencesFrom,
+  type PaymentAnswer,
+  paymentFrom,
   refusalFrom,
   type SentAnswer,
   sentFrom,
@@ -163,7 +165,9 @@ export function serverPort(tools: ServerTools) {
   /** What is not open here any more is looked for again. */
   const read = <Body>(path: string) =>
     unlessRefused<Body>(call<Body>("GET", path), ({ code }) => {
-      if (code === "open_your_parcel_first") throw new RecipientFailure("changed");
+      if (code === "open_your_parcel_first" || code === "nothing_to_pay") {
+        throw new RecipientFailure("changed");
+      }
       return null;
     });
 
@@ -246,6 +250,9 @@ export function serverPort(tools: ServerTools) {
           return status === 409 || status === 422 ? "changed" : null;
         },
       ),
+    sellerPayment: async () =>
+      paymentFrom(await read<ParcelAnswer>("/parcel"), await read<PaymentAnswer>("/payment")),
+    sayPaid: (key) => press("/payment/said-paid", key),
     preferences: async () => preferencesFrom(await read<ChosenAnswer>("/preferences")),
     savePreferences: ({ language, wanted }, key) =>
       press("/preferences", key, { language, stopped: stoppedBy(wanted) }),

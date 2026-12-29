@@ -42,6 +42,7 @@ export const notBuiltPort: RecipientPort = {
   allowSomeone: refuse,
   removeSomeone: refuse,
   sellerPayment: refuse,
+  sayPaid: refuse,
   reporting: refuse,
   whatBecameOf: refuse,
   sendReport: refuse,

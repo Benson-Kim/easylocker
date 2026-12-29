@@ -713,3 +713,99 @@ describe("more time", () => {
     expect(answer.headers.get("location")).toBe("/my-parcel/parcel");
   });
 });
+
+describe("paying the seller", () => {
+  const till = { kind: "TILL", number: "55501", ends_in: "01", name: "Njeri Fabrics" };
+  const paid = {
+    as_of: waiting.as_of,
+    amount: "1500.00",
+    currency: "KES",
+    status: "EXPECTED",
+    when: "now",
+    pay_to: till,
+    claim: null,
+    answered_at: null,
+    may_say_paid: true,
+    money_back: null,
+  };
+  const claim = {
+    at: "2025-12-31T11:00:00Z",
+    seller_asked_at: null,
+    seller_reminded_at: null,
+    remind_at: "2025-12-31T11:07:00Z",
+    wait_until: "2025-12-31T11:15:00Z",
+    support_asks_at: "2026-01-01T11:00:00Z",
+    wait_ended_at: null,
+  };
+  const says = (more: object, parcel: object = {}) => ({
+    "GET /my-parcel": () => Response.json({ standing: "owner" }),
+    "GET /my-parcel/parcel": () => Response.json({ ...waiting, ...parcel }),
+    "GET /my-parcel/payment": () => Response.json({ ...paid, ...more }),
+  });
+  const page = async (more: object, parcel: object = {}) =>
+    (await visit("payment", says(more, parcel), { cookie: open })).html;
+
+  test("names the till, and that nobody checked the name", async () => {
+    const html = await page({});
+    expect(heading(html)).toBe("Paying Njeri Fabrics");
+    expect(html).toContain("55501");
+    expect(html).toContain("We have not checked it");
+    expect(html).toContain('value="sayPaid"');
+  });
+
+  test("a phone number that takes payments is not written out", async () => {
+    const html = await page({ pay_to: { ...till, kind: "POCHI", number: null, ends_in: "99" } });
+    expect(html).toContain("ends in 99");
+    expect(html).toContain("The staff show you the whole number");
+  });
+
+  test("before it is there nobody is told where to pay", async () => {
+    const more = { when: "not_yet", pay_to: null, may_say_paid: false };
+    const html = await page(more, { status: "IN_TRANSIT", wait: null });
+    expect(heading(html)).toMatch(/^You pay KES\s1,500 to/);
+    expect(html).toContain("Do not pay anyone who asks for the money before");
+    expect(html).not.toContain('value="sayPaid"');
+  });
+
+  test("one press asks the seller, once for each key", async () => {
+    const { answer, send } = await visit(
+      "payment",
+      { ...says({}), "POST /my-parcel/payment/said-paid": () => Response.json({ done: true }) },
+      { cookie: open, fields: { do: "sayPaid", key: "key-1" } },
+    );
+    expect(answer.headers.get("location")).toBe("/my-parcel/pay-the-seller");
+    const write = send.mock.calls.find(([, init]) => init?.method === "POST");
+    expect(new Headers(write?.[1]?.headers).get("idempotency-key")).toBe("key-1");
+  });
+
+  test("it says that the seller was asked only once somebody was", async () => {
+    const claimed = { status: "CLAIMED_PAID", pay_to: null, may_say_paid: false };
+    expect(await page({ ...claimed, claim })).toContain("We are asking the seller now");
+    const told = { ...claim, seller_asked_at: "2025-12-31T11:01:00Z" };
+    expect(await page({ ...claimed, claim: told })).toContain("We asked the seller at 14:01");
+  });
+
+  test("the days are said to stand still only while they do", async () => {
+    const claimed = { status: "CLAIMED_PAID", pay_to: null, may_say_paid: false };
+    const late = { ...claim, at: "2025-12-31T10:30:00Z", wait_until: "2025-12-31T10:45:00Z" };
+    expect(await page({ ...claimed, claim: late })).toContain("The days are not counted");
+    const over = await page({
+      ...claimed,
+      claim: { ...late, wait_ended_at: "2025-12-31T11:00:00Z" },
+    });
+    expect(over).toContain("The days are counted again");
+    expect(over).not.toContain("The days are not counted");
+    const disputed = await page({ status: "DISPUTED", answered_at: "2025-12-31T11:00:00Z" });
+    expect(disputed).toContain("The days are counted again");
+    expect(disputed).toContain("I looked, and I have paid");
+  });
+
+  test("a parcel with nothing to pay leads back to its page", async () => {
+    const { answer } = await visit(
+      "payment",
+      { ...says({}), "GET /my-parcel/payment": () => refused(409, "nothing_to_pay") },
+      { cookie: open },
+    );
+    expect(answer.headers.get("location")).toBe("/my-parcel/parcel");
+  });
+});

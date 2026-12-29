@@ -3,7 +3,6 @@ import { Fragment, type ReactNode } from "react";
 import { formatReference } from "../../lib/format/reference";
 import type { Money } from "../../lib/format/values";
 import type { Tone } from "../../theme/tokens";
-import { contact } from "./contact";
 import { drawnToTheEdge, type IconName, icons } from "./icons";
 import type { RecipientKey } from "./messages.en";
 import { type Attempt, problemWith, typed, type View } from "./view";
@@ -204,11 +203,12 @@ export function CallUs({
   look?: "main" | "plain";
   label?: RecipientKey;
 }) {
-  return (
-    <Go to={`tel:${contact.dial}`} look={look} icon="phone">
+  const { call } = words.contact;
+  return call ? (
+    <Go to={`tel:${call.dial}`} look={look} icon="phone">
       {words.t(label)}
     </Go>
-  );
+  ) : null;
 }
 
 /** The shop can hand nothing over before the seller says yes, and nobody pays twice. */

@@ -6,11 +6,17 @@ import {
   RECIPIENT_PATH,
 } from "../../../features/recipient/address";
 import { respond } from "../../../features/recipient/respond";
+import { contacts } from "../../../features/recipient/serverContact";
 import { serverPort } from "../../../features/recipient/serverPort";
 import { proxySettings } from "../../../lib/bff/settings";
 import { systemClock } from "../../../lib/clock/system";
 import { notThere } from "../../../lib/notThere";
 import { areRecipientPagesOpen } from "../../../lib/recipientAccess";
+
+const contactAt = contacts({
+  settings: () => proxySettings(process.env),
+  fetch: (...asked) => fetch(...asked),
+});
 
 async function answer(
   request: Request,
@@ -32,6 +38,7 @@ async function answer(
   const response = await respond(request, page, {
     port,
     now,
+    contact: await contactAt(now),
     privacyHref: privacyHref(process.env),
     href: (to, step) => addressOf(RECIPIENT_PATH, to, step),
     newKey,

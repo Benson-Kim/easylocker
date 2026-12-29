@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 
 import { otherLanguage } from "../../lib/i18n/translate";
 import { color } from "../../theme/tokens";
-import { contact } from "./contact";
 import { enhance } from "./enhance";
 import type { Shown } from "./page";
 import { Icon, Rich, TextLink, Title } from "./parts";
@@ -83,16 +82,18 @@ function Links({ page, view }: Pick<DocumentProps, "page" | "view">) {
 
 function CallLine({ view: { words } }: Pick<DocumentProps, "view">) {
   const { t, hour } = words;
+  const { call } = words.contact;
+  if (!call) return null;
   return (
     <footer className="foot">
       <div className="wide">
-        <a href={`tel:${contact.dial}`}>
+        <a href={`tel:${call.dial}`}>
           <Icon name="phone" />
           <span>
-            <b>{t("shell.callWith", { phone: unbroken(contact.phone) })}</b>
+            <b>{t("shell.callWith", { phone: unbroken(call.phone) })}</b>
             <br />
             <span className="quiet">
-              {t("shell.hours", { opens: hour(contact.opens), closes: hour(contact.closes) })}
+              {t("shell.hours", { opens: hour(call.opens), closes: hour(call.closes) })}
             </span>
           </span>
         </a>

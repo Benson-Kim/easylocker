@@ -7,6 +7,7 @@ import { GET, POST } from "../../app/my-parcel/[[...page]]/route";
 import { areRecipientPagesOpen } from "../../lib/recipientAccess";
 import { statusEntry } from "../../lib/status/registry";
 import { addressOf, pageAt, RECIPIENT_PATH, stepIn } from "./address";
+import { sampleContact } from "./contact";
 import { shopAt } from "./hours";
 import { messagesEn, type RecipientKey } from "./messages.en";
 import { messagesSw } from "./messages.sw";
@@ -63,11 +64,14 @@ const payment: SellerPayment = {
   seller: "Njeri Fabrics",
   at: "shop",
   amount: { minor: 150_000, currency: "KES" },
-  till: "999999",
-  tillName: null,
+  when: "now",
+  payTo: { kind: "till", number: "999999", endsIn: "99", name: null },
   status: "EXPECTED",
   claim: null,
   answeredAt: null,
+  maySayPaid: true,
+  lastDay: null,
+  moneyBack: null,
 };
 
 const offer = {
@@ -236,7 +240,7 @@ describe("before someone has shown whose parcel it is", () => {
     const port = as("reader", { askForTime, sellerPayment, moreTime: async () => offer });
     const till = await open("payment", { port });
     expect(words(till.html)).toContain("First, show us it is you");
-    expect(till.html).not.toContain(payment.till);
+    expect(till.html).not.toContain("999999");
     const time = await open("time", { port, fields: { do: "ask", key: "k" } });
     expect(words(time.html)).toContain("First, show us it is you");
     expect(askForTime).not.toHaveBeenCalled();
@@ -624,11 +628,14 @@ describe("the words", () => {
       for (const key of Object.keys(messagesEn) as RecipientKey[]) {
         if (!key.endsWith(".noMenu")) continue;
         const usual = key.replace(/\.noMenu$/, "") as RecipientKey;
-        const said = (menu: string | null) => createWords(language, menu).t(usual);
+        const said = (menu: string | null) =>
+          createWords(language, { ...sampleContact, menu }).t(usual);
         expect(said(null)).not.toMatch(/\*\d*#|\{menu\}/);
         expect(said("*384#")).not.toBe(said(null));
       }
-      expect(createWords(language, "*384#").t("locked.dial")).toContain("*384#");
+      expect(createWords(language, { ...sampleContact, menu: "*384#" }).t("locked.dial")).toContain(
+        "*384#",
+      );
     }
   });
 

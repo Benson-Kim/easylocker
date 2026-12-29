@@ -1,6 +1,6 @@
 from collections.abc import Callable, Collection
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -20,7 +20,7 @@ from app.features.pay_on_delivery.commands.claiming import Claiming
 from app.features.pay_on_delivery.commands.expecting import Expecting
 from app.features.pay_on_delivery.commands.payee import PayeeCommands
 from app.features.pay_on_delivery.commands.settling import Settling
-from app.features.pay_on_delivery.domain.record import CodStatus
+from app.features.pay_on_delivery.domain.record import AnswerTimes, CodStatus
 from app.features.pay_on_delivery.policy import PayOnDeliveryPolicy
 from app.features.pay_on_delivery.ports import (
     MoneyToSettle,
@@ -83,6 +83,12 @@ def asking(uow: UnitOfWork) -> Asking:
 
 def _rules(uow: UnitOfWork) -> TimesFromSettings:
     return TimesFromSettings(SqlSettingValues(uow.session))
+
+
+def times_of_claims(session: Session, now: datetime) -> tuple[AnswerTimes, int]:
+    """When what happens to a claim without an answer, and how often one can be made."""
+    rules = TimesFromSettings(SqlSettingValues(session))
+    return rules.at(now), rules.rules_at(now).max_claims
 
 
 def answering(uow: UnitOfWork) -> Answering:

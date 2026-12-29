@@ -3,7 +3,7 @@ import { startOfDay } from "../../lib/format/days";
 import { isAllDay, type Span } from "../../lib/format/openingHours";
 import { createTimeFormat, formatMoney, type Money } from "../../lib/format/values";
 import { fill, type Language, type MessageParams, translatorFor } from "../../lib/i18n/translate";
-import { contact } from "./contact";
+import { type Contact, sampleContact } from "./contact";
 import { messagesEn, type RecipientKey } from "./messages.en";
 import { messagesSw } from "./messages.sw";
 
@@ -27,6 +27,7 @@ export interface Run {
 export interface Words {
   language: Language;
   appName: string;
+  contact: Contact;
   t: (key: RecipientKey, params?: MessageParams) => string;
   count: (key: CountKey, count: number, params?: MessageParams) => string;
   /** A message cut where `**` stands, before anything from the server is put in. */
@@ -57,7 +58,8 @@ const spoken = (hour: number) =>
         ? "dayPart.afternoon"
         : "dayPart.evening";
 
-export function createWords(language: Language, menu = contact.menu): Words {
+export function createWords(language: Language, contact: Contact = sampleContact): Words {
+  const { menu } = contact;
   const messages = catalogues[language];
   /** Said on every page that would send people to the menu, while there is none. */
   const saying = (key: RecipientKey): string => {
@@ -80,6 +82,7 @@ export function createWords(language: Language, menu = contact.menu): Words {
   const moment = (at: number) => t("moment", { day: day(at), time: time(at) });
   return {
     language,
+    contact,
     appName: translatorFor(language).t("app.name"),
     t,
     count: (key, count, params) =>
@@ -111,9 +114,14 @@ export function createWords(language: Language, menu = contact.menu): Words {
   };
 }
 
-const words: Record<Language, Words> = { en: createWords("en"), sw: createWords("sw") };
+const made = new WeakMap<Contact, Partial<Record<Language, Words>>>();
 
-export const wordsIn = (language: Language): Words => words[language];
+export function wordsIn(language: Language, contact: Contact = sampleContact): Words {
+  const before = made.get(contact) ?? {};
+  const words = before[language] ?? createWords(language, contact);
+  made.set(contact, { ...before, [language]: words });
+  return words;
+}
 
 /** Noon of a day such as `2026-01-01`, which is that day in every way of writing it. */
 export function noonOf(date: string): number {
@@ -139,3 +147,10 @@ export function parcelDigits(number: string): { start: string; end: string; whol
 }
 
 export const unbroken = (text: string) => text.replaceAll(" ", NO_BREAK_SPACE);
+
+/** The names our messages come from, in one sentence. Null while they are not known. */
+export function senderNames({ t, contact }: Words, joint: "and" | "or"): string | null {
+  return contact.senders.length === 0
+    ? null
+    : contact.senders.reduce((one, two) => t(joint, { one, two }));
+}

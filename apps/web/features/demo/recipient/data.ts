@@ -1,5 +1,6 @@
 import type { Money } from "../../../lib/format/values";
 import type {
+  PaymentClaim,
   Collection,
   DoorAddress,
   HistoryKind,
@@ -258,24 +259,36 @@ export const askingPlace = (more: Partial<AskingPlace> = {}): OtherPlace => ({
   ...more,
 });
 
+export const TILL = {
+  kind: "till",
+  number: "000000",
+  endsIn: "00",
+  name: "NJERI FABRICS",
+} as const;
 export const payment = (more: Partial<SellerPayment> = {}): SellerPayment => ({
   asOf: at("12-31 14:05"),
   seller: NJERI,
   at: "shop",
   amount: kes(1_500),
-  till: "000000",
-  tillName: "NJERI FABRICS",
+  when: "now",
+  payTo: TILL,
   status: "EXPECTED",
   claim: null,
   answeredAt: null,
+  maySayPaid: true,
+  lastDay: LAST_DAY,
+  moneyBack: null,
   ...more,
 });
 export const CLAIM = {
   at: at("12-31 14:20"),
+  askedAt: at("12-31 14:20"),
+  remindedAt: null,
   remindAt: at("12-31 14:25"),
   waitUntil: at("12-31 14:35"),
   supportAsksAt: at("01-01 14:20"),
-};
+  isWaitOver: false,
+} satisfies PaymentClaim;
 
 const entry = (by: ReportEntry["by"], when: string, words: string, photos = 0): ReportEntry => ({
   by,

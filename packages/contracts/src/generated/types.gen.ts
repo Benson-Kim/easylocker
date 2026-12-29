@@ -1112,6 +1112,43 @@ export interface ChosenMessages {
   stopped: ("coming" | "last_day" | "late")[];
 }
 
+/** ClaimView */
+export interface ClaimView {
+  /**
+   * At
+   * @format date-time
+   */
+  at: string;
+  /**
+   * Remind At
+   * @format date-time
+   */
+  remind_at: string;
+  /**
+   * Seller Asked At
+   * Empty while nobody was reached.
+   */
+  seller_asked_at: string | null;
+  /** Seller Reminded At */
+  seller_reminded_at: string | null;
+  /**
+   * Support Asks At
+   * @format date-time
+   */
+  support_asks_at: string;
+  /**
+   * Wait Ended At
+   * The days count again since then.
+   */
+  wait_ended_at: string | null;
+  /**
+   * Wait Until
+   * Then they wait or go, and the days stand still.
+   * @format date-time
+   */
+  wait_until: string;
+}
+
 /**
  * Clash
  * The record as it is now, for someone whose copy was out of date.
@@ -2698,6 +2735,22 @@ export interface MissingOptionItem {
   service: Service | null;
 }
 
+/** MoneyBackView */
+export interface MoneyBackView {
+  /**
+   * Said Repaid At
+   * The seller's word only.
+   */
+  said_repaid_at: string | null;
+  /** Settled At */
+  settled_at: string | null;
+  /**
+   * Since
+   * @format date-time
+   */
+  since: string;
+}
+
 /** MoneyItem */
 export interface MoneyItem {
   /** Amount */
@@ -3799,6 +3852,24 @@ export interface PartyView {
   place: string | null;
 }
 
+/** PayToView */
+export interface PayToView {
+  /** Ends In */
+  ends_in: string;
+  /** Kind */
+  kind: "TILL" | "POCHI";
+  /**
+   * Name
+   * As the seller typed it. Nobody checked it.
+   */
+  name: string | null;
+  /**
+   * Number
+   * Empty for Pochi la Biashara, which is a phone number: whoever has the parcel shows it.
+   */
+  number: string | null;
+}
+
 /** PayeeInFull */
 export interface PayeeInFull {
   /**
@@ -4033,127 +4104,6 @@ export interface PaymentPage {
   items: PaymentItem[];
   /** Next Cursor */
   next_cursor: string | null;
-}
-
-/** PaymentView */
-export interface PaymentView {
-  /** Amount */
-  amount: string;
-  /**
-   * As Of
-   * @format date-time
-   */
-  as_of: string;
-  /**
-   * Claim Made At
-   * When the recipient said it, by the clock of the phone that wrote it down. It is earlier than `claimed_at` when that phone was offline. No time is counted from it.
-   */
-  claim_made_at: string | null;
-  /**
-   * Claimed At
-   * When we heard that the recipient says they paid. It proves nothing.
-   */
-  claimed_at: string | null;
-  /**
-   * Claims
-   * How often the recipient said that they paid.
-   */
-  claims: number;
-  /** Confirmed At */
-  confirmed_at: string | null;
-  /** Confirmed By */
-  confirmed_by: string | null;
-  confirmed_by_kind: ConfirmedBy | null;
-  /**
-   * Created At
-   * @format date-time
-   */
-  created_at: string;
-  /** Currency */
-  currency: string;
-  /** Disputed At */
-  disputed_at: string | null;
-  /** Disputed By */
-  disputed_by: string | null;
-  /**
-   * Parcel Id
-   * @format uuid
-   */
-  parcel_id: string;
-  /** Parcel Status */
-  parcel_status: string;
-  /** Null on a parcel that was booked before payees were kept. */
-  payee: PayeeShown | null;
-  /**
-   * Payee Till
-   * The older form of `payee`: null for a Pochi number too.
-   */
-  payee_till: string | null;
-  /** Pickup Deadline */
-  pickup_deadline: string | null;
-  /** Recipient Name */
-  recipient_name: string;
-  /**
-   * Recipient Told At
-   * When the recipient was told to wait or leave. Their time to collect stands still from then until the answer.
-   */
-  recipient_told_at: string | null;
-  /**
-   * Repaid At
-   * When the seller said that they paid it back. The recipient may not agree.
-   */
-  repaid_at: string | null;
-  /** Repaid By */
-  repaid_by: string | null;
-  /**
-   * Seller Ask Failed At
-   * Nobody at the seller could be told so far. Null again once somebody was.
-   */
-  seller_ask_failed_at: string | null;
-  /**
-   * Seller Asked At
-   * When a message about this claim was handed to a provider for somebody who can answer. Null until then: do not say that the seller was asked.
-   */
-  seller_asked_at: string | null;
-  seller_asked_by: Channel | null;
-  /**
-   * Seller Id
-   * @format uuid
-   */
-  seller_id: string;
-  /** Settled At */
-  settled_at: string | null;
-  /** Settled By */
-  settled_by: string | null;
-  settlement: Settlement | null;
-  /** Settlement Note */
-  settlement_note: string | null;
-  /** Settlement With Support Since */
-  settlement_with_support_since: string | null;
-  status: CodStatus;
-  /**
-   * To Settle Since
-   * The parcel ended without a delivery, and somebody said that it was paid. It stays in the list until `settled_at`.
-   */
-  to_settle_since: string | null;
-  /** Tracking Number */
-  tracking_number: string;
-  /** Version */
-  version: number;
-  /**
-   * Wait Ended At
-   * When we gave up waiting for the seller. The time to collect goes on since.
-   */
-  wait_ended_at: string | null;
-  /** Waive Note */
-  waive_note: string | null;
-  waive_reason: WaiveReason | null;
-  /** Waived At */
-  waived_at: string | null;
-  /** Waived By */
-  waived_by: string | null;
-  /** With Support Since */
-  with_support_since: string | null;
 }
 
 /** PersonView */
@@ -6514,6 +6464,36 @@ export interface WeekdayHoursModel {
   weekday: number;
 }
 
+/** PaymentView */
+export interface AppFeaturesBuyersRouterPaymentView {
+  /** Amount */
+  amount: string;
+  /** Answered At */
+  answered_at: string | null;
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** While the seller has not answered. */
+  claim: ClaimView | null;
+  /** Currency */
+  currency: string;
+  /** May Say Paid */
+  may_say_paid: boolean;
+  /** The parcel never came to them, and the seller may have the money. */
+  money_back: MoneyBackView | null;
+  /** Only `now`, and not once they said they paid. */
+  pay_to: PayToView | null;
+  /** Status */
+  status: "EXPECTED" | "CLAIMED_PAID" | "CONFIRMED" | "DISPUTED" | "WAIVED";
+  /**
+   * When
+   * `now` while the parcel can be given to them.
+   */
+  when: "not_yet" | "now" | "over";
+}
+
 /** LocationView */
 export interface AppFeaturesLocationsRouterLocationView {
   /** Address */
@@ -6600,6 +6580,127 @@ export interface AppFeaturesParcelsRouterViewsLocationView {
   opening_hours: OpeningHoursView[];
   /** Status */
   status: string;
+}
+
+/** PaymentView */
+export interface AppFeaturesPayOnDeliveryRouterPaymentView {
+  /** Amount */
+  amount: string;
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Claim Made At
+   * When the recipient said it, by the clock of the phone that wrote it down. It is earlier than `claimed_at` when that phone was offline. No time is counted from it.
+   */
+  claim_made_at: string | null;
+  /**
+   * Claimed At
+   * When we heard that the recipient says they paid. It proves nothing.
+   */
+  claimed_at: string | null;
+  /**
+   * Claims
+   * How often the recipient said that they paid.
+   */
+  claims: number;
+  /** Confirmed At */
+  confirmed_at: string | null;
+  /** Confirmed By */
+  confirmed_by: string | null;
+  confirmed_by_kind: ConfirmedBy | null;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Currency */
+  currency: string;
+  /** Disputed At */
+  disputed_at: string | null;
+  /** Disputed By */
+  disputed_by: string | null;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  /** Parcel Status */
+  parcel_status: string;
+  /** Null on a parcel that was booked before payees were kept. */
+  payee: PayeeShown | null;
+  /**
+   * Payee Till
+   * The older form of `payee`: null for a Pochi number too.
+   */
+  payee_till: string | null;
+  /** Pickup Deadline */
+  pickup_deadline: string | null;
+  /** Recipient Name */
+  recipient_name: string;
+  /**
+   * Recipient Told At
+   * When the recipient was told to wait or leave. Their time to collect stands still from then until the answer.
+   */
+  recipient_told_at: string | null;
+  /**
+   * Repaid At
+   * When the seller said that they paid it back. The recipient may not agree.
+   */
+  repaid_at: string | null;
+  /** Repaid By */
+  repaid_by: string | null;
+  /**
+   * Seller Ask Failed At
+   * Nobody at the seller could be told so far. Null again once somebody was.
+   */
+  seller_ask_failed_at: string | null;
+  /**
+   * Seller Asked At
+   * When a message about this claim was handed to a provider for somebody who can answer. Null until then: do not say that the seller was asked.
+   */
+  seller_asked_at: string | null;
+  seller_asked_by: Channel | null;
+  /**
+   * Seller Id
+   * @format uuid
+   */
+  seller_id: string;
+  /** Settled At */
+  settled_at: string | null;
+  /** Settled By */
+  settled_by: string | null;
+  settlement: Settlement | null;
+  /** Settlement Note */
+  settlement_note: string | null;
+  /** Settlement With Support Since */
+  settlement_with_support_since: string | null;
+  status: CodStatus;
+  /**
+   * To Settle Since
+   * The parcel ended without a delivery, and somebody said that it was paid. It stays in the list until `settled_at`.
+   */
+  to_settle_since: string | null;
+  /** Tracking Number */
+  tracking_number: string;
+  /** Version */
+  version: number;
+  /**
+   * Wait Ended At
+   * When we gave up waiting for the seller. The time to collect goes on since.
+   */
+  wait_ended_at: string | null;
+  /** Waive Note */
+  waive_note: string | null;
+  waive_reason: WaiveReason | null;
+  /** Waived At */
+  waived_at: string | null;
+  /** Waived By */
+  waived_by: string | null;
+  /** With Support Since */
+  with_support_since: string | null;
 }
 
 /** LiabilityCap */
@@ -9027,6 +9128,46 @@ export namespace MyParcel {
   }
 
   /**
+   * @description 409 `nothing_to_pay` when nothing was agreed.
+   * @tags my-parcel
+   * @name WhatIPayTheSellerMyParcelPaymentGet
+   * @summary What I Pay The Seller
+   * @request GET:/my-parcel/payment
+   * @secure
+   */
+  export namespace WhatIPayTheSellerMyParcelPaymentGet {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = AppFeaturesBuyersRouterPaymentView;
+  }
+
+  /**
+   * @description It releases nothing. 409 `not_to_be_paid_now` or `said_often_enough`.
+   * @tags my-parcel
+   * @name SayThatIPaidMyParcelPaymentSaidPaidPost
+   * @summary Say That I Paid
+   * @request POST:/my-parcel/payment/said-paid
+   * @secure
+   */
+  export namespace SayThatIPaidMyParcelPaymentSaidPaidPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = DoneView;
+  }
+
+  /**
    * @description To the phone on the parcel. The answer is the same when none is sent, after 3 in a day. A new one stops the one before it.
    * @tags my-parcel
    * @name SendACodeThatProvesThePhoneMyParcelPhoneChecksPost
@@ -10076,7 +10217,7 @@ export namespace PayOnDelivery {
        */
       "x-expected-organisation"?: string | null;
     };
-    export type ResponseBody = PaymentView;
+    export type ResponseBody = AppFeaturesPayOnDeliveryRouterPaymentView;
   }
 
   /**

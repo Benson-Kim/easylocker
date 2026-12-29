@@ -1,4 +1,3 @@
-import { contact } from "../contact";
 import { definePage } from "../page";
 import { Ask, Box, Choices, Note, Press, TextLink } from "../parts";
 import type { OptionalMessage, Preferences } from "../port";
@@ -74,7 +73,7 @@ export const messagesPage = definePage<Preferences>({
           </Ask>
           <Box title={t("messages.names")}>
             <ul className="col near">
-              {contact.senders.map((name) => (
+              {words.contact.senders.map((name) => (
                 <li key={name} className="item">
                   <b>{name}</b>
                 </li>
