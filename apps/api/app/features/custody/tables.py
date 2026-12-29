@@ -200,9 +200,11 @@ class CustodyEventRow(Identified, Created, Guarded, Base):
         ),
         CheckConstraint("num_nonnulls(lat_e7, lon_e7, accuracy_m) IN (0, 3)", name="position"),
         CheckConstraint(
-            "taken_by IS NULL OR (kind = 'HANDOVER' AND taken_by IN ('NAMED', 'OTHER'))",
+            "taken_by IS NULL"
+            " OR (kind = 'HANDOVER' AND taken_by IN ('RECIPIENT', 'NAMED', 'OTHER'))",
             name="taken_by",
         ),
+        CheckConstraint("id_seen IS NULL OR taken_by IS NOT NULL", name="id_seen"),
         Index(None, "parcel_id", "chain_order"),
         Index(None, "handover_id"),
         {"info": {APPEND_ONLY: True}},
@@ -230,6 +232,7 @@ class CustodyEventRow(Identified, Created, Guarded, Base):
     resolver_user_id: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
     correction_id: Mapped[UUID | None] = mapped_column(ForeignKey("custody_correction.id"))
     taken_by: Mapped[str | None] = mapped_column(Text)
+    id_seen: Mapped[bool | None]
 
 
 class CustodyCorrectionRow(Identified, Versioned, Guarded, Updated, Base):

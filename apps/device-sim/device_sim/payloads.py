@@ -75,11 +75,12 @@ class Movement(Payload):
 
 
 class TakenBy(Payload):
-    """Somebody else than the recipient collected it. `named_since_ms` says which of their wishes
-    the phone had read. The name itself is never in a record."""
+    """Who collected it, as the staff said. `named_since_ms` says which wish of the recipient the
+    phone had read. A name is never in a record, and of an ID only whether one was seen."""
 
-    who: Literal["NAMED", "OTHER"]
-    named_since_ms: Count | None
+    who: Literal["RECIPIENT", "NAMED", "OTHER"]
+    named_since_ms: Count | None = None
+    id_seen: bool | None = None
 
 
 class HandOver(Movement):
