@@ -9,7 +9,7 @@ from httpx2 import Response
 
 from app.features.payments.adapters.daraja import SANDBOX, Daraja, DarajaAccount
 from app.features.payments.consumers import payment_consumers
-from app.features.payments.wiring import WATCH_PAYMENTS, PaymentDesk
+from app.features.payments.wiring import PLACE_RECEIVED, WATCH_PAYMENTS, PaymentDesk, start_sweep
 from app.partners import CARRIAGE_TERMS
 from app.partners.payments import confirm_fee
 from app.shared.consumers import Consumers, Lane
@@ -55,13 +55,21 @@ class Till:
         transactions, clock = self.service.kernel.transactions, self.service.clock
         lanes = [
             LaneWorker(transactions, self.consumers, clock, lane=lane)
-            for lane in (Lane.PAYMENT, Lane.DEFAULT)
+            for lane in (Lane.PAYMENT, Lane.BULK, Lane.DEFAULT)
         ]
         while any([lane.deliver_next() for lane in lanes]):
             pass
 
     def watch(self) -> int:
         return WATCH_PAYMENTS.run(self.service.kernel.transactions, self.service.clock)
+
+    def sweep(self) -> None:
+        """Reads M-Pesa's list, when it is time to, and finds out whose the money is."""
+        transactions, clock = self.service.kernel.transactions, self.service.clock
+        start_sweep(lambda: self.provider).run(transactions, clock)
+        self.work()
+        PLACE_RECEIVED.run(transactions, clock)
+        self.work()
 
     def pass_time(self, minutes: int, step: int = 1) -> None:
         """With the worker running all the while."""

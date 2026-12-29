@@ -58,6 +58,8 @@ What is in `domain` came first and covers more than is used: refunds are not con
 - **Receipts.** The first one of each source is kept and a confirmed one wins. A different one raises `RECEIPT_CONFLICT`. A refund needs a receipt.
 - **Paid after closing.** The status does not move. The money is held, blocks new charges for the subject, and waits for finance to accept or return it.
 - **PayBill.** Each transfer that comes is a payment of its own (`note_transfer`), under its receipt. A transfer that fits a prompt whose receipt we never heard is that prompt's money, because M-Pesa reports a paid prompt in both ways.
+- **The list settles.** `apply_listed` is an answer to one question about everything that came in since a moment. It goes the same way as any other answer.
+- **A receipt named for the wrong bill.** A callback can claim a real receipt for another bill. The list says what the payer typed, and the money moves there. The first payment finds nothing under its account and expires.
 - **A no against a receipt** keeps the payment unknown (`CONTRADICTED`), unless the provider was asked for that very receipt and does not know it (`denies_report`).
 - **Storage extensions** are each their own subject, so each is paid once.
 - **Unsettled refunds** keep their amount held. A failed refund that later proves paid is counted again and may raise `OVER_REFUNDED`.
@@ -84,4 +86,4 @@ Claims decide and never move money. Payments move it and never decide. What has 
 
 ## Left for later
 
-The list for finance, refunds, the daily match, statements, entitlements. Fixtures recorded from the real sandbox.
+Refunds, the daily match, statements, entitlements. Fixtures recorded from the real sandbox.

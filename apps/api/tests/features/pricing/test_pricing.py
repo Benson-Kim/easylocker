@@ -46,12 +46,12 @@ def total(places: Places, query: str = DOOR) -> list[str]:
 def test_a_door_quote_shows_every_payee_and_rule(places: Places) -> None:
     with_fee(places)
     carrier = places.host()
-    card = places.publish(carrier, [rule("door", "150.50")])
+    card = places.publish(carrier, [rule("door", "150.00")])
 
     quote = places.seller().get(DOOR).json()
 
     [option] = quote["options"]
-    assert (option["service"], option["total"]["amount"]) == ("next_day", "160.50")
+    assert (option["service"], option["total"]["amount"]) == ("next_day", "160.00")
     door, fee = option["lines"]
     assert door["payee_organisation_id"] == carrier.organisation_id
     assert (door["rule_id"], door["rule_version"]) == (card["rules"][0]["id"], 1)

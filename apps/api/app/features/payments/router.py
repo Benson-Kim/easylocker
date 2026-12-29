@@ -9,8 +9,11 @@ from fastapi import APIRouter, Depends, Path, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.features.payments.domain.bill import MOST_LINES
+from app.features.payments.domain.events import FinanceCaseReason
 from app.features.payments.domain.progress import BillState
 from app.features.payments.domain.provider import Because
+from app.features.payments.domain.terms import PaymentMethod
+from app.features.payments.queries import NextStep
 from app.features.payments.wiring import (
     AskForFees,
     PaymentDesk,
@@ -18,9 +21,12 @@ from app.features.payments.wiring import (
     UnreadableReport,
     asking_for_fees,
     fee_queries,
+    finance_desk,
+    finance_queries,
     hear_prompt,
     hear_transfer,
     prompt_throttle,
+    show_nobodys_money,
 )
 from app.shared.access import Permission
 from app.shared.errors import NotFound, TooLarge, Unavailable, ValidationFailed
@@ -313,3 +319,176 @@ def take_report(
     except UnreadableReport:
         raise ValidationFailed("This is not a report we can read.") from None
     return intake.answer({}, view=ReportTaken)
+
+
+finance_router = APIRouter(prefix="/finance", tags=["finance"])
+
+
+class CaseItem(BaseModel):
+    """`asked` is what the bill came to and `came` what M-Pesa says that arrived."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    reason: FinanceCaseReason
+    due_at: datetime
+    is_late: bool
+    created_at: datetime
+    closed_at: datetime | None
+    payment_id: UUID
+    bill_id: UUID
+    seller_id: UUID
+    asked: Decimal
+    came: Decimal | None
+    currency: str
+    method: PaymentMethod
+    receipt: str | None
+    steps: list[NextStep]
+
+
+class CasePage(ReadView):
+    model_config = ConfigDict(from_attributes=True)
+
+    items: list[CaseItem]
+    next_cursor: str | None
+
+
+class MeantParcel(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    parcel_id: UUID
+    tracking_number: str
+    bill_id: UUID | None
+
+
+class ReceivedItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    receipt: str
+    amount: Decimal
+    currency: str
+    typed_account: str = Field(description="As the payer typed it. It can be a phone or a name.")
+    happened_at: datetime | None
+    is_listed: bool = Field(
+        description="False while only a callback says so, which anybody could have made up."
+    )
+    created_at: datetime
+    meant: MeantParcel | None = Field(description="The payer typed the number of this parcel.")
+
+
+class ReceivedPage(ReadView):
+    model_config = ConfigDict(from_attributes=True)
+
+    items: list[ReceivedItem]
+    next_cursor: str | None
+
+
+class FinanceSummaryView(ReadView):
+    model_config = ConfigDict(from_attributes=True)
+
+    open_cases: int
+    late_cases: int
+    nobodys_count: int
+    nobodys_total: Decimal
+    list_known_until: datetime | None = Field(
+        description="How far we read M-Pesa's own list. When it stands still, money can have come"
+        " that nobody knows of."
+    )
+    list_has_a_gap: bool = Field(
+        description="Some of the list was never read. Compare with the statement in the portal."
+    )
+
+
+@finance_router.get(
+    "/summary",
+    response_model=FinanceSummaryView,
+    dependencies=[requires(Permission.PAYMENTS_READ)],
+)
+def show_summary(reads: SignedInReads) -> Any:
+    now, actor = reads.context.now(), reads.context.actor
+    return reads.run(
+        lambda session: finance_queries(session, now).summary(actor), view=FinanceSummaryView
+    )
+
+
+@finance_router.get(
+    "/cases", response_model=CasePage, dependencies=[requires(Permission.PAYMENTS_READ)]
+)
+def list_cases(reads: SignedInReads, paging: Paging, is_open: bool = True) -> Any:
+    """Payments that a person has to settle, the oldest first."""
+    now, actor = reads.context.now(), reads.context.actor
+    return reads.run(
+        lambda session: finance_queries(session, now).cases(actor, paging, is_open=is_open),
+        view=CasePage,
+    )
+
+
+@finance_router.get(
+    "/received", response_model=ReceivedPage, dependencies=[requires(Permission.PAYMENTS_READ)]
+)
+def list_nobodys_money(reads: SignedInReads, paging: Paging) -> Any:
+    """Money that came in and names no bill. Reading it leaves a record."""
+    return reads.run_recorded(lambda uow: show_nobodys_money(uow, paging), view=ReceivedPage)
+
+
+class AssignMoney(RequestModel):
+    bill_id: UUID
+
+
+class Settled(BaseModel):
+    """Load the list again for how things stand."""
+
+    id: UUID
+
+
+@finance_router.post(
+    "/received/{received_id}/assign",
+    response_model=Settled,
+    dependencies=[requires(Permission.PAYMENTS_SETTLE)],
+)
+def assign_money(received_id: UUID, body: AssignMoney, writes: SignedInWrites) -> Any:
+    """The payer meant that bill and typed something else. Only money that M-Pesa's own list has,
+    and only exactly what the bill comes to."""
+
+    def assign(uow: UnitOfWork) -> Any:
+        finance_desk(uow, writes.is_own).assign(received_id, body.bill_id)
+        return {"id": received_id}
+
+    return writes.run(
+        assign, permit=lambda uow: finance_desk(uow, writes.is_own).permit(), view=Settled
+    )
+
+
+@finance_router.post(
+    "/cases/{case_id}/ask-again",
+    response_model=Settled,
+    dependencies=[requires(Permission.PAYMENTS_SETTLE)],
+)
+def ask_provider_again(case_id: UUID, writes: SignedInWrites) -> Any:
+    """Another round of questions to M-Pesa about a payment that stayed unknown."""
+
+    def ask(uow: UnitOfWork) -> Any:
+        finance_desk(uow, writes.is_own).ask_again(case_id)
+        return {"id": case_id}
+
+    return writes.run(
+        ask, permit=lambda uow: finance_desk(uow, writes.is_own).permit(), view=Settled
+    )
+
+
+@finance_router.post(
+    "/cases/{case_id}/accept",
+    response_model=Settled,
+    dependencies=[requires(Permission.PAYMENTS_SETTLE)],
+)
+def accept_late_money(case_id: UUID, writes: SignedInWrites) -> Any:
+    """Money that came after we had given up pays the bill, when it is exactly right."""
+
+    def accept(uow: UnitOfWork) -> Any:
+        finance_desk(uow, writes.is_own).accept(case_id)
+        return {"id": case_id}
+
+    return writes.run(
+        accept, permit=lambda uow: finance_desk(uow, writes.is_own).permit(), view=Settled
+    )

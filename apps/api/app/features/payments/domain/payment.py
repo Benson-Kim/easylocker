@@ -277,6 +277,23 @@ class Payment:
         self.failed_because = answer.because
         return self._settle(_STATUS_FOR[answer.verdict], answer.answered_at)
 
+    def apply_listed(self, query_id: UUID, money: Money, receipt: str, now: datetime) -> Outcome:
+        """We asked the provider for everything that came in, and this payment is in its answer."""
+        self.open_query_ids |= {query_id}
+        reference = self.prompt_reference or f"listed:{self.id}"
+        return self.apply_status_answer(
+            StatusAnswer(
+                query_id,
+                self.id,
+                self.terms.provider,
+                Verdict.PAID,
+                now,
+                reference,
+                money,
+                receipt,
+            )
+        )
+
     def stop_waiting(self, now: datetime, callback_wait: timedelta) -> Outcome:
         """Waiting starts with our prompt, or with the first word of a payer's own transfer."""
         since = self.prompt_sent_at or self.first_heard_at

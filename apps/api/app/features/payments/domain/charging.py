@@ -1,12 +1,20 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from uuid import UUID
+from uuid import UUID, uuid4
 
+from app.features.payments.domain.bill import FeeBill
 from app.features.payments.domain.errors import IdempotencyKeyReusedError, InvalidPaymentError
 from app.features.payments.domain.events import PaymentDomainEvent, PaymentRequested
 from app.features.payments.domain.payment import Payment
-from app.features.payments.domain.terms import Direction, PaymentTerms
+from app.features.payments.domain.terms import (
+    Direction,
+    PaymentKind,
+    PaymentMethod,
+    PaymentSubject,
+    PaymentTerms,
+    SubjectKind,
+)
 
 
 @dataclass(frozen=True)
@@ -46,6 +54,21 @@ def note_transfer(payment_id: UUID, terms: PaymentTerms, now: datetime) -> Payme
     if not terms.payer_starts:
         raise InvalidPaymentError("only a payer's own transfer comes without being asked for")
     return Payment(payment_id, terms, now)
+
+
+def transfer_for(bill: FeeBill, provider: str, receipt: str, now: datetime) -> Payment:
+    """The same receipt can first be named for one bill and turn out to be for another."""
+    terms = PaymentTerms(
+        subject=PaymentSubject(SubjectKind.FEE_BILL, bill.id),
+        kind=PaymentKind.CARRIAGE,
+        direction=Direction.IN,
+        money=bill.total,
+        method=PaymentMethod.MPESA_PAYBILL,
+        provider=provider,
+        idempotency_key=f"transfer:{provider}:{receipt}:{bill.reference}",
+        account_reference=bill.reference,
+    )
+    return note_transfer(uuid4(), terms, now)
 
 
 def flag_double_payments(payments: Sequence[Payment]) -> tuple[PaymentDomainEvent, ...]:

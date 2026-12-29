@@ -201,6 +201,10 @@ Payment, grant and unlock columns added by the domain work, to be folded into th
 
 **fee_bill** — `seller_organisation_id →`, `reference text U` (10 digits, the last one a check digit; what a payer types at our PayBill), `amount num`, `currency`, `status text` (open, paid, closed), `asked_by_id →?`, `paid_by_payment_id → U?`, `ended_at ts?`. **fee_bill_line** — `fee_bill_id →`, `parcel_id →` (**U** together), `amount num`, `is_held bool`; partial **U** `(parcel_id) where is_held`. **fee_bill_part** **A** — `fee_bill_line_id →`, `place int` (**U** together), `label text`, `amount num`, `payee_organisation_id → I`, `taken_as text` (ours, for_the_carrier, not_said; ADR 0024).
 
+**received_money** — every payment that came in, by its receipt: `provider text`, `receipt text` (**U** together), `amount num`, `currency`, `typed_account text`, `happened_at ts?`, `listed_at ts?` (when M-Pesa's own list had it; empty means only a callback said so), `looked_at ts?`, `payment_id → I?`, `ended_at ts?`, `ended_by_id →?` (the person of finance who placed it).
+
+**provider_sweep** — one reading of the list: `provider text`, `since ts`, `lines int?`, `new_lines int?`, `finished_at ts?`, `failed_at ts?`. **I** `(provider, created_at)`.
+
 **finance_case** — `payment_id →`, `reason text` (**U** together), `due_at ts`, `closed_at ts?`. Until the support cases can hold one.
 
 **release_entitlement** — `parcel_id →`, `payment_id → U`, `valid_until ts`, `used_at ts?`, `pushed_to_device_at ts?`.

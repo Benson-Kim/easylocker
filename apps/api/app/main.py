@@ -21,6 +21,7 @@ from app.features.parcels.router import ROUTERS as PARCEL_ROUTERS
 from app.features.parcels.wiring import ParcelPartners
 from app.features.pay_on_delivery.router import router as pay_on_delivery_router
 from app.features.pay_on_delivery.wiring import PayeePartners
+from app.features.payments.router import finance_router
 from app.features.payments.router import router as payments_router
 from app.features.payments.wiring import desk_from
 from app.features.pricing.router import router as pricing_router
@@ -60,6 +61,7 @@ FEATURE_ROUTERS: Sequence[APIRouter] = (
     *PARCEL_ROUTERS,
     pay_on_delivery_router,
     payments_router,
+    finance_router,
     devices_router,
     custody_router,
     access_grants_router,

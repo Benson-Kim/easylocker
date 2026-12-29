@@ -1,10 +1,16 @@
 from collections.abc import Callable
-from datetime import timedelta
+from datetime import datetime, timedelta
 from uuid import UUID
 
-from app.features.payments.events import FEE_SETTLED, PROMPT_DUE, QUERY_DUE
+from app.features.payments.events import FEE_SETTLED, PROMPT_DUE, QUERY_DUE, SWEEP_DUE
 from app.features.payments.ports import PaymentProvider
-from app.features.payments.wiring import ConfirmFee, ask_provider, fee_settled, send_prompt
+from app.features.payments.wiring import (
+    ConfirmFee,
+    ask_provider,
+    fee_settled,
+    send_prompt,
+    sweep_list,
+)
 from app.shared.consumers import Consumer, Lane, Message, PermanentFailure, Work
 from app.shared.retry import RetryPolicy
 
@@ -26,6 +32,10 @@ def payment_consumers(
         with work.unit_of_work() as uow:
             fee_settled(uow, _subject(message), payment_id, confirm)
 
+    def sweep(message: Message, work: Work) -> None:
+        since = datetime.fromisoformat(message.payload["since"])
+        sweep_list(work, provider(), _subject(message), since)
+
     return [
         Consumer(
             "payments.prompt",
@@ -41,6 +51,14 @@ def payment_consumers(
             (QUERY_DUE,),
             ask,
             lane=Lane.PAYMENT,
+            timeout=FOR_ONE_PAYMENT,
+            prepare=provider,
+        ),
+        Consumer(
+            "payments.sweep",
+            (SWEEP_DUE,),
+            sweep,
+            lane=Lane.BULK,
             timeout=FOR_ONE_PAYMENT,
             prepare=provider,
         ),

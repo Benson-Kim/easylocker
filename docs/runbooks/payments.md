@@ -23,9 +23,15 @@ In development the pretend till takes no money. The last two digits of the phone
 
 - **"I paid and it says not paid."** Find the bill, then its rows in `payment` and `payment_event`. `checking` means that we ask M-Pesa again by ourselves, up to a day. Never mark anything paid: no route and no command can, and a message on a phone proves nothing.
 - **"I paid twice."** `finance_case` has `paid_twice`, `paid_after_closing` or `paid_for_nothing` for the second payment. Refunds are not built yet: finance returns it in M-Pesa's own portal and writes the receipt down.
-- **"I typed the wrong account."** `payment_event` without a payment, with what was typed. Compare receipt, amount and time with what the person shows, then return it.
+- **"I typed the wrong account."** `GET /finance/received` has it, with what was typed, and with the parcel if they typed its number. Compare receipt, amount and time with what the person shows. Finance gives it to the bill with `POST /finance/received/{id}/assign`. That works only when M-Pesa's list has it and the amount is the same.
 - **Everything stays `checking`.** Look for `payment.asked_about` with `undecided`. M-Pesa is down, or the list cannot be read.
+
+## Every day
+
+`GET /finance/summary` says how many cases are open and late, how much money belongs to nobody, and until when M-Pesa's list was read. `list_known_until` older than half an hour means that the list cannot be read: look for `payments.list_unavailable`. `list_has_a_gap` means that it stood still for more than 47 hours, longer than the list reaches back. Then compare those days with M-Pesa's portal by hand.
+
+A case `unresolved` can be asked about again (`…/ask-again`). A case `paid_after_closing` for the right amount can pay its bill after all (`…/accept`).
 
 ## In the log
 
-`payment.prompted` (reply and why), `payment.asked_about` (verdict), `payments.nobody_can_pay`. None has a phone, a receipt or a key.
+`payment.prompted` (reply and why), `payment.asked_about` (verdict), `payments.swept` (how many lines, how many new), `payments.list_unavailable`, `payments.nobody_can_pay`. None has a phone, a receipt or a key.

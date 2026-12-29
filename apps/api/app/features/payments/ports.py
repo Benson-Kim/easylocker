@@ -90,6 +90,22 @@ class Transfer:
     received_at: datetime
 
 
+@dataclass(frozen=True)
+class Listed:
+    """One line of the provider's own list of money that came in. We fetched it ourselves, so it is
+    true. `happened_at` is the provider's time, when it can be read."""
+
+    provider: str
+    receipt: str = field(repr=False)
+    money: Money
+    typed: str = field(repr=False)
+    happened_at: datetime | None = None
+
+
+class ListUnavailable(Exception):
+    """The list could not be read to its end, which says nothing about what is in it."""
+
+
 class UnreadableReport(Exception):
     """A callback that is not in the form the provider documents."""
 
@@ -99,6 +115,10 @@ class PaymentProvider(PaymentGateway, Protocol):
 
     @property
     def name(self) -> str: ...
+
+    def received_since(self, moment: datetime) -> Sequence[Listed]:
+        """Everything that came in since then, as far back as the provider's list reaches. Raises
+        ListUnavailable."""
 
     def read_prompt_report(self, body: bytes) -> ProviderEvent:
         """Raises UnreadableReport."""
@@ -134,6 +154,64 @@ class Payments(Protocol):
 
     def recent_queries(self, provider: str, since: datetime) -> Sequence[datetime]:
         """Locked for the provider until the transaction ends, so that the budget holds."""
+
+
+@dataclass
+class Received:
+    """Money that came in, by its receipt. It belongs to a payment, or a person of finance finds
+    out whose it is. `listed_at` is empty as long as only a callback told us, which anybody could
+    have made up."""
+
+    id: UUID
+    provider: str
+    receipt: str = field(repr=False)
+    money: Money
+    typed: str = field(repr=False)
+    payment_id: UUID | None
+    listed_at: datetime | None
+    ended_at: datetime | None
+
+
+class ReceivedMoney(Protocol):
+    def reported(self, transfer: Transfer) -> None:
+        """A repeat changes nothing."""
+
+    def placed(self, provider: str, receipt: str, payment_id: UUID) -> None:
+        """What a callback told belongs to this payment, unless the list says otherwise."""
+
+    def listed(self, lines: Sequence[Listed]) -> int:
+        """Returns how many we had not heard of."""
+
+    def to_place(self, limit: int) -> Sequence[UUID]:
+        """Listed, and nobody has looked yet whether it belongs to a payment."""
+
+    def lock(self, received_id: UUID) -> Received | None: ...
+
+    def looked_at(self, received_id: UUID, payment_id: UUID | None) -> None: ...
+
+    def end(self, received_id: UUID, payment_id: UUID | None, person_id: UUID | None) -> None:
+        """A person found out whose it is."""
+
+    def belongs_to(self, provider: str, receipt: str, typed: str) -> UUID | None:
+        """The payment that this receipt was confirmed for, or that a callback named it for and
+        whose account the payer typed."""
+
+
+@dataclass(frozen=True)
+class Sweep:
+    id: UUID
+    since: datetime
+
+
+class Sweeps(Protocol):
+    """How far we know the provider's list. A gap in it can hide money."""
+
+    def begin(self, provider: str, now: datetime) -> Sweep | None:
+        """None when the last one is recent or still at work."""
+
+    def finish(self, sweep_id: UUID, lines: int, new: int, now: datetime) -> None: ...
+
+    def fail(self, sweep_id: UUID, now: datetime) -> None: ...
 
 
 class Bills(Protocol):
@@ -179,6 +257,9 @@ class FeesDue(Protocol):
 class Cases(Protocol):
     def open(self, payment_id: UUID, reason: FinanceCaseReason, now: datetime) -> None:
         """For finance, with a last day. A repeat changes nothing."""
+
+    def payment_of(self, case_id: UUID) -> UUID | None:
+        """Of a case that is still open."""
 
     def close(
         self, payment_id: UUID, reasons: Collection[FinanceCaseReason], now: datetime

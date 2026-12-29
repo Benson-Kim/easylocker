@@ -2,30 +2,45 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from decimal import Decimal
+from enum import Enum
+from itertools import pairwise
 from uuid import UUID
 
-from sqlalchemy import and_, exists, or_, select
+from sqlalchemy import ColumnElement, and_, exists, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.features.parcels.queries import (
     UnpaidParcel,
     parcel_labels,
+    parcels_numbered,
     unpaid_parcels,
     unpaid_total,
 )
 from app.features.payments.domain.bill import BillStatus
+from app.features.payments.domain.events import FinanceCaseReason
 from app.features.payments.domain.progress import BillState, Progress, progress_of
 from app.features.payments.domain.provider import Because
-from app.features.payments.domain.terms import SubjectKind
+from app.features.payments.domain.terms import PaymentMethod, SubjectKind
 from app.features.payments.policy import PaymentPolicy
-from app.features.payments.tables import FeeBillLineRow, FeeBillRow, PaymentRow, payment_of
+from app.features.payments.tables import (
+    FeeBillLineRow,
+    FeeBillRow,
+    FinanceCaseRow,
+    PaymentRow,
+    ProviderSweepRow,
+    ReceivedMoneyRow,
+    payment_of,
+)
 from app.shared.errors import NotFound
 from app.shared.pagination import Page, PageRequest, fetch_page
 from app.shared.request_context import Actor
 from app.shared.scope import Scope
 from app.shared.tenancy import within
+from easylocker_rules import parse_tracking_number
 
 EVERYONE = Scope.all_organisations()
+LIST_REACHES_BACK = timedelta(hours=47)
+GAPS_LOOKED_FOR = 1000
 OVERDUE = timedelta(minutes=2)
 """A question that nobody has asked by then was lost on its way to the worker."""
 
@@ -249,15 +264,215 @@ def waiting_payments(
     return session.scalars(within(statement.limit(limit), row, EVERYONE)).all()
 
 
-def unasked_payments(session: Session, now: datetime, limit: int) -> Sequence[UUID]:
+def unasked_payments(
+    session: Session, now: datetime, most_questions: int, limit: int
+) -> Sequence[UUID]:
     row = PaymentRow
     due = select(row.id).where(
         row.query_due,
+        row.queries_asked < most_questions,
         or_(
             row.next_query_at <= now - OVERDUE,
             and_(row.next_query_at.is_(None), row.updated_at <= now - OVERDUE),
         ),
-        ~row.cases_raised.contains(["unresolved"]),
     )
     ordered = within(due, row, EVERYONE).order_by(row.next_query_at.nulls_first(), row.id)
     return session.scalars(ordered.limit(limit)).all()
+
+
+def first_parcel_of_bill(session: Session, bill_id: UUID) -> UUID | None:
+    """All of them are of one seller."""
+    row = FeeBillLineRow
+    statement = select(row.parcel_id).where(row.fee_bill_id == bill_id).limit(1)
+    return session.scalars(within(statement, row, EVERYONE)).one_or_none()
+
+
+class NextStep(str, Enum):
+    """What finance can do about a case, besides giving money back."""
+
+    ASK_AGAIN = "ask_again"
+    ACCEPT = "accept"
+
+
+@dataclass(frozen=True)
+class CaseCard:
+    id: UUID
+    reason: FinanceCaseReason
+    due_at: datetime
+    is_late: bool
+    created_at: datetime
+    closed_at: datetime | None
+    payment_id: UUID
+    bill_id: UUID
+    seller_id: UUID
+    asked: Decimal
+    came: Decimal | None
+    currency: str
+    method: PaymentMethod
+    receipt: str | None = field(repr=False)
+    steps: list[NextStep]
+
+
+@dataclass(frozen=True)
+class Meant:
+    """The payer typed a parcel's number instead of the account. That is exact, and still for a
+    person to decide."""
+
+    parcel_id: UUID
+    tracking_number: str
+    bill_id: UUID | None
+
+
+@dataclass(frozen=True)
+class ReceivedCard:
+    id: UUID
+    receipt: str = field(repr=False)
+    amount: Decimal
+    currency: str
+    typed_account: str = field(repr=False)
+    happened_at: datetime | None
+    is_listed: bool
+    created_at: datetime
+    meant: Meant | None
+
+
+@dataclass(frozen=True)
+class FinanceSummary:
+    """`list_known_until` is how far we have read the provider's own list. When it stands still,
+    money can have come that nobody knows of."""
+
+    open_cases: int
+    late_cases: int
+    nobodys_count: int
+    nobodys_total: Decimal
+    list_known_until: datetime | None
+    list_has_a_gap: bool
+
+
+class FinanceQueries:
+    """For our finance only. The policy is asked by each method."""
+
+    def __init__(self, session: Session, policy: PaymentPolicy, now: datetime) -> None:
+        self._session = session
+        self._policy = policy
+        self._now = now
+
+    def cases(self, actor: Actor, paging: PageRequest, *, is_open: bool) -> Page[CaseCard]:
+        self._policy.read_all(actor)
+        row = FinanceCaseRow
+        wanted = row.closed_at.is_(None) if is_open else row.closed_at.is_not(None)
+        page = fetch_page(
+            self._session,
+            select(row).where(wanted),
+            paging,
+            created_at=row.created_at.expression,
+            row_id=row.id.expression,
+            oldest_first=is_open,
+        )
+        payments = self._payments([case.payment_id for case in page.items])
+        return Page([self._case(case, payments) for case in page.items], page.next_cursor)
+
+    def nobodys(self, actor: Actor, paging: PageRequest) -> Page[ReceivedCard]:
+        """Money that came in and that nobody has given to a bill, the oldest first."""
+        self._policy.read_all(actor)
+        row = ReceivedMoneyRow
+        page = fetch_page(
+            self._session,
+            select(row).where(_is_nobodys()),
+            paging,
+            created_at=row.created_at.expression,
+            row_id=row.id.expression,
+            oldest_first=True,
+        )
+        meant = self._meant([money.typed_account for money in page.items])
+        cards = [
+            ReceivedCard(
+                money.id,
+                money.receipt,
+                money.amount,
+                money.currency,
+                money.typed_account,
+                money.happened_at,
+                money.listed_at is not None,
+                money.created_at,
+                meant.get(money.typed_account),
+            )
+            for money in page.items
+        ]
+        return Page(cards, page.next_cursor)
+
+    def summary(self, actor: Actor) -> FinanceSummary:
+        self._policy.read_all(actor)
+        case, money = FinanceCaseRow, ReceivedMoneyRow
+        late = func.count().filter(case.due_at < self._now)
+        cases = select(func.count(), late).where(case.closed_at.is_(None))
+        open_cases, late_cases = self._session.execute(cases).one()
+        nobodys = select(func.count(), func.coalesce(func.sum(money.amount), 0))
+        count, total = self._session.execute(nobodys.where(_is_nobodys())).one()
+        known_until, has_a_gap = self._known_list()
+        return FinanceSummary(open_cases, late_cases, count, Decimal(total), known_until, has_a_gap)
+
+    def _known_list(self) -> tuple[datetime | None, bool]:
+        """The list reaches back two days. When nobody read it for longer, some of it is gone."""
+        row = ProviderSweepRow
+        newest = select(row).where(row.finished_at.is_not(None)).order_by(row.created_at.desc())
+        last = self._session.scalars(newest.limit(GAPS_LOOKED_FOR)).all()
+        if not last:
+            return None, False
+        read = [self._now, *(sweep.created_at for sweep in last)]
+        has_a_gap = any(after - before > LIST_REACHES_BACK for after, before in pairwise(read))
+        return last[0].created_at, has_a_gap
+
+    def _payments(self, ids: Collection[UUID]) -> Mapping[UUID, PaymentRow]:
+        statement = within(select(PaymentRow).where(PaymentRow.id.in_(ids)), PaymentRow, EVERYONE)
+        return {row.id: row for row in self._session.scalars(statement)}
+
+    def _case(self, case: FinanceCaseRow, payments: Mapping[UUID, PaymentRow]) -> CaseCard:
+        row = payments[case.payment_id]
+        payment = payment_of(row)
+        came = row.held_amount or row.confirmed_amount
+        steps = []
+        if payment.is_open:
+            steps.append(NextStep.ASK_AGAIN)
+        if payment.held_money == payment.terms.money and not payment.is_open:
+            steps.append(NextStep.ACCEPT)
+        return CaseCard(
+            id=case.id,
+            reason=FinanceCaseReason(case.reason),
+            due_at=case.due_at,
+            is_late=case.closed_at is None and case.due_at < self._now,
+            created_at=case.created_at,
+            closed_at=case.closed_at,
+            payment_id=row.id,
+            bill_id=row.subject_id,
+            seller_id=row.organisation_id,
+            asked=row.amount,
+            came=came,
+            currency=row.currency,
+            method=payment.terms.method,
+            receipt=payment.evidence.receipt,
+            steps=steps,
+        )
+
+    def _meant(self, typed: Collection[str]) -> Mapping[str, Meant]:
+        numbers = {text: number for text in typed if (number := parse_tracking_number(text))}
+        parcels = parcels_numbered(self._session, set(numbers.values()))
+        line = FeeBillLineRow
+        held = within(
+            select(line.parcel_id, line.fee_bill_id).where(
+                line.parcel_id.in_(parcels.values()), line.is_held
+            ),
+            line,
+            EVERYONE,
+        )
+        bills = {parcel_id: bill_id for parcel_id, bill_id in self._session.execute(held)}
+        return {
+            text: Meant(parcels[number], number, bills.get(parcels[number]))
+            for text, number in numbers.items()
+            if number in parcels
+        }
+
+
+def _is_nobodys() -> ColumnElement[bool]:
+    row = ReceivedMoneyRow
+    return and_(row.payment_id.is_(None), row.ended_at.is_(None))

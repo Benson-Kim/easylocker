@@ -1,7 +1,8 @@
 """Takes no money. For development, where no account exists: the last two digits of the phone say
 how the payment ends."""
 
-from datetime import timedelta
+from collections.abc import Sequence
+from datetime import datetime, timedelta
 from uuid import uuid4
 
 from app.features.payments.domain.money import Money
@@ -18,6 +19,7 @@ from app.features.payments.domain.provider import (
 )
 from app.features.payments.domain.terms import PaymentMethod
 from app.features.payments.ports import (
+    Listed,
     PromptRequest,
     RefundRequest,
     StatusQuery,
@@ -75,6 +77,9 @@ class PretendTill:
             receipt,
             because,
         )
+
+    def received_since(self, moment: datetime) -> Sequence[Listed]:
+        return ()
 
     def read_prompt_report(self, body: bytes) -> ProviderEvent:
         raise UnreadableReport

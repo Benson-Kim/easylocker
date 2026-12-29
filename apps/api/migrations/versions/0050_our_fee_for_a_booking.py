@@ -204,13 +204,53 @@ def upgrade() -> None:
     op.create_index(
         op.f("ix_fee_bill_part_payee_organisation_id"), "fee_bill_part", ["payee_organisation_id"]
     )
-    for table in ("fee_bill", "fee_bill_line", "payment", "payment_query", "finance_case"):
+    op.create_table('provider_sweep',
+    sa.Column('provider', sa.Text(), nullable=False),
+    sa.Column('since', MOMENT, nullable=False),
+    sa.Column('finished_at', MOMENT, nullable=True),
+    sa.Column('failed_at', MOMENT, nullable=True),
+    sa.Column('lines', sa.Integer(), nullable=True),
+    sa.Column('new_lines', sa.Integer(), nullable=True),
+    sa.Column('id', sa.Uuid(), nullable=False),
+    sa.Column('updated_at', MOMENT, nullable=False),
+    sa.Column('created_at', MOMENT, nullable=False),
+    sa.PrimaryKeyConstraint('id', name=op.f('pk_provider_sweep'))
+    )
+    op.create_index(op.f('ix_provider_sweep_provider_created_at'), 'provider_sweep', ['provider', 'created_at'], unique=False)
+    op.create_table('received_money',
+    sa.Column('provider', sa.Text(), nullable=False),
+    sa.Column('receipt', sa.Text(), nullable=False),
+    sa.Column('amount', AMOUNT, nullable=False),
+    sa.Column('currency', sa.CHAR(length=3), nullable=False),
+    sa.Column('typed_account', sa.Text(), nullable=False),
+    sa.Column('happened_at', MOMENT, nullable=True),
+    sa.Column('listed_at', MOMENT, nullable=True),
+    sa.Column('looked_at', MOMENT, nullable=True),
+    sa.Column('payment_id', sa.Uuid(), nullable=True),
+    sa.Column('ended_at', MOMENT, nullable=True),
+    sa.Column('ended_by_id', sa.Uuid(), nullable=True),
+    sa.Column('id', sa.Uuid(), nullable=False),
+    sa.Column('updated_at', MOMENT, nullable=False),
+    sa.Column('created_at', MOMENT, nullable=False),
+    sa.CheckConstraint('amount > 0', name=op.f('ck_received_money_amount')),
+    sa.CheckConstraint('ended_at IS NULL OR ended_by_id IS NOT NULL', name=op.f('ck_received_money_ended_by_a_person')),
+    sa.ForeignKeyConstraint(['ended_by_id'], ['user.id'], name=op.f('fk_received_money_ended_by_id_user')),
+    sa.ForeignKeyConstraint(['payment_id'], ['payment.id'], name=op.f('fk_received_money_payment_id_payment')),
+    sa.PrimaryKeyConstraint('id', name=op.f('pk_received_money')),
+    sa.UniqueConstraint('provider', 'receipt', name=op.f('uq_received_money_provider_receipt'))
+    )
+    op.create_index('ix_received_money_nobodys', 'received_money', ['created_at', 'id'], unique=False, postgresql_where=sa.text('payment_id IS NULL AND ended_at IS NULL'))
+    op.create_index(op.f('ix_received_money_payment_id'), 'received_money', ['payment_id'], unique=False)
+    op.create_index('ix_received_money_to_place', 'received_money', ['created_at', 'id'], unique=False, postgresql_where=sa.text('listed_at IS NOT NULL AND looked_at IS NULL'))
+    for table in ("fee_bill", "fee_bill_line", "payment", "payment_query", "finance_case", "received_money", "provider_sweep"):
         allow_insert_update(table)
     make_append_only("payment_event")
     make_append_only("fee_bill_part")
 
 
 def downgrade() -> None:
+    op.drop_table("received_money")
+    op.drop_table("provider_sweep")
     op.drop_table("fee_bill_part")
     op.drop_table("fee_bill_line")
     op.drop_table("payment_query")

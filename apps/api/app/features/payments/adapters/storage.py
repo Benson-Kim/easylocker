@@ -5,7 +5,7 @@ from functools import partial
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import exists, func, select, update
+from sqlalchemy import and_, case, exists, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -24,11 +24,20 @@ from app.features.payments.domain.payment import (
 )
 from app.features.payments.domain.provider import ProviderEvent, Verdict
 from app.features.payments.domain.query_budget import QueryBudget
+from app.features.payments.domain.reference import read_reference
 from app.features.payments.domain.terms import (
     PaymentSubject,
     SubjectKind,
 )
-from app.features.payments.ports import CarriageTerms, DueFee, PaymentTimes
+from app.features.payments.ports import (
+    CarriageTerms,
+    DueFee,
+    Listed,
+    PaymentTimes,
+    Received,
+    Sweep,
+    Transfer,
+)
 from app.features.payments.tables import (
     FeeBillLineRow,
     FeeBillPartRow,
@@ -37,6 +46,8 @@ from app.features.payments.tables import (
     PaymentEventRow,
     PaymentQueryRow,
     PaymentRow,
+    ProviderSweepRow,
+    ReceivedMoneyRow,
     money_of,
     payment_of,
     state_values,
@@ -53,6 +64,12 @@ from app.shared.versioning import update_versioned
 
 EVERYONE = Scope.all_organisations()
 WHOLE_ROW = {"populate_existing": True}
+WRITTEN_AT_ONCE = 500
+SWEPT_EVERY = timedelta(minutes=10)
+SWEPT_AT_FIRST = timedelta(hours=47)
+"""As far back as M-Pesa's list reaches."""
+SEEN_TWICE = timedelta(hours=3)
+"""What was swept before is read again, because a payment can enter the list late."""
 SETTLED_WITHIN = timedelta(days=1)
 """How long finance has for a case before it is late."""
 
@@ -401,6 +418,11 @@ class SqlCases:
             .on_conflict_do_nothing()
         )
 
+    def payment_of(self, case_id: UUID) -> UUID | None:
+        row = FinanceCaseRow
+        wanted = select(row.payment_id).where(row.id == case_id, row.closed_at.is_(None))
+        return self._session.scalars(wanted).one_or_none()
+
     def close(
         self, payment_id: UUID, reasons: Collection[FinanceCaseReason], now: datetime
     ) -> None:
@@ -413,6 +435,180 @@ class SqlCases:
                 row.closed_at.is_(None),
             )
             .values(closed_at=now, updated_at=now)
+            .execution_options(synchronize_session=False)
+        )
+
+
+class SqlReceivedMoney:
+    def __init__(self, session: Session, now: datetime) -> None:
+        self._session = session
+        self._now = now
+
+    def reported(self, transfer: Transfer) -> None:
+        self._session.execute(
+            insert(ReceivedMoneyRow)
+            .values(
+                self._values(transfer.provider, transfer.receipt, transfer.money, transfer.typed)
+            )
+            .on_conflict_do_nothing()
+        )
+
+    def placed(self, provider: str, receipt: str, payment_id: UUID) -> None:
+        row = ReceivedMoneyRow
+        self._session.execute(
+            update(row)
+            .where(row.provider == provider, row.receipt == receipt, row.payment_id.is_(None))
+            .values(payment_id=payment_id, updated_at=self._now)
+            .execution_options(synchronize_session=False)
+        )
+
+    def listed(self, lines: Sequence[Listed]) -> int:
+        """The list is right where a callback said something else about the same receipt."""
+        new, row = 0, ReceivedMoneyRow
+        by_receipt = {line.receipt: line for line in lines if not line.money.is_zero()}
+        ordered = [by_receipt[receipt] for receipt in sorted(by_receipt)]
+        for start in range(0, len(ordered), WRITTEN_AT_ONCE):
+            values = [
+                {
+                    **self._values(line.provider, line.receipt, line.money, line.typed),
+                    "happened_at": line.happened_at,
+                    "listed_at": self._now,
+                }
+                for line in ordered[start : start + WRITTEN_AT_ONCE]
+            ]
+            written = insert(row).values(values)
+            told = written.excluded
+            found = self._session.execute(
+                written.on_conflict_do_update(
+                    index_elements=["provider", "receipt"],
+                    set_={
+                        "amount": told.amount,
+                        "currency": told.currency,
+                        "typed_account": told.typed_account,
+                        "payment_id": case(
+                            (row.typed_account == told.typed_account, row.payment_id)
+                        ),
+                        "happened_at": told.happened_at,
+                        "listed_at": self._now,
+                        "looked_at": None,
+                        "updated_at": self._now,
+                    },
+                    where=row.listed_at.is_(None),
+                ).returning(row.created_at)
+            )
+            new += sum(created_at == self._now for (created_at,) in found)
+        return new
+
+    def _values(self, provider: str, receipt: str, money: Money, typed: str) -> dict[str, Any]:
+        return {
+            "id": uuid4(),
+            "provider": provider,
+            "receipt": receipt,
+            "amount": money.amount,
+            "currency": money.currency,
+            "typed_account": typed,
+            "created_at": self._now,
+            "updated_at": self._now,
+        }
+
+    def to_place(self, limit: int) -> Sequence[UUID]:
+        row = ReceivedMoneyRow
+        statement = select(row.id).where(row.listed_at.is_not(None), row.looked_at.is_(None))
+        return self._session.scalars(statement.order_by(row.created_at, row.id).limit(limit)).all()
+
+    def lock(self, received_id: UUID) -> Received | None:
+        row = self._session.scalars(
+            select(ReceivedMoneyRow)
+            .where(ReceivedMoneyRow.id == received_id)
+            .with_for_update()
+            .execution_options(**WHOLE_ROW)
+        ).one_or_none()
+        if row is None:
+            return None
+        return Received(
+            row.id,
+            row.provider,
+            row.receipt,
+            Money(row.amount, row.currency),
+            row.typed_account,
+            row.payment_id,
+            row.listed_at,
+            row.ended_at,
+        )
+
+    def looked_at(self, received_id: UUID, payment_id: UUID | None) -> None:
+        self._session.execute(
+            update(ReceivedMoneyRow)
+            .where(ReceivedMoneyRow.id == received_id)
+            .values(payment_id=payment_id, looked_at=self._now, updated_at=self._now)
+            .execution_options(synchronize_session=False)
+        )
+
+    def end(self, received_id: UUID, payment_id: UUID | None, person_id: UUID | None) -> None:
+        self._session.execute(
+            update(ReceivedMoneyRow)
+            .where(ReceivedMoneyRow.id == received_id)
+            .values(
+                payment_id=payment_id,
+                ended_at=self._now,
+                ended_by_id=person_id,
+                updated_at=self._now,
+            )
+            .execution_options(synchronize_session=False)
+        )
+
+    def belongs_to(self, provider: str, receipt: str, typed: str) -> UUID | None:
+        row = PaymentRow
+        named = and_(
+            row.reported_receipt == receipt, row.account_reference == read_reference(typed)
+        )
+        statement = select(row.id).where(
+            row.provider == provider,
+            row.direction == "in",
+            or_(row.confirmed_receipt == receipt, named),
+        )
+        best_first = statement.order_by(row.confirmed_receipt.is_(None), row.created_at).limit(1)
+        return self._session.scalars(within(best_first, row, EVERYONE)).one_or_none()
+
+
+class SqlSweeps:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def begin(self, provider: str, now: datetime) -> Sweep | None:
+        self._session.execute(
+            select(func.pg_advisory_xact_lock(func.hashtext(f"provider_sweep:{provider}")))
+        )
+        row = ProviderSweepRow
+        last = self._session.scalars(
+            select(row).where(row.provider == provider).order_by(row.created_at.desc()).limit(1)
+        ).one_or_none()
+        if last is not None and now < last.created_at + SWEPT_EVERY:
+            return None
+        known_until = self._session.scalar(
+            select(func.max(row.created_at)).where(
+                row.provider == provider, row.finished_at.is_not(None)
+            )
+        )
+        since = known_until - SEEN_TWICE if known_until else now - SWEPT_AT_FIRST
+        sweep = Sweep(uuid4(), since)
+        self._session.add(
+            row(id=sweep.id, provider=provider, since=since, created_at=now, updated_at=now)
+        )
+        self._session.flush()
+        return sweep
+
+    def finish(self, sweep_id: UUID, lines: int, new: int, now: datetime) -> None:
+        self._ended(sweep_id, finished_at=now, lines=lines, new_lines=new, updated_at=now)
+
+    def fail(self, sweep_id: UUID, now: datetime) -> None:
+        self._ended(sweep_id, failed_at=now, updated_at=now)
+
+    def _ended(self, sweep_id: UUID, **values: Any) -> None:
+        self._session.execute(
+            update(ProviderSweepRow)
+            .where(ProviderSweepRow.id == sweep_id)
+            .values(**values)
             .execution_options(synchronize_session=False)
         )
 

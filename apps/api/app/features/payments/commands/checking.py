@@ -5,6 +5,7 @@ from datetime import datetime
 from uuid import UUID, uuid4
 
 from app.features.payments.commands.settling import HeldBill, Settling
+from app.features.payments.domain.money import Money
 from app.features.payments.domain.payment import Payment
 from app.features.payments.domain.provider import StatusAnswer, Verdict
 from app.features.payments.ports import PaymentRules, Payments, StatusQuery
@@ -57,6 +58,16 @@ class Checking:
                 answer, verdict=Verdict.UNDECIDED, amount=None, receipt=None, denies_report=False
             )
         held.saved(payment, payment.apply_status_answer(answer).events)
+
+    def listed(self, payment_id: UUID, money: Money, receipt: str) -> None:
+        """The sweep asked for everything at once and found the money of this payment."""
+        found = self._hold(payment_id)
+        if found is None:
+            return
+        held, payment = found
+        if payment.evidence.confirmed_receipt is None:
+            outcome = payment.apply_listed(uuid4(), money, receipt, self._context.now())
+            held.saved(payment, outcome.events)
 
     def watch(self, payment_id: UUID) -> bool:
         """What time alone changes. False when that is nothing."""

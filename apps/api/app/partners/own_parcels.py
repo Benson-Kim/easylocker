@@ -11,6 +11,7 @@ from app.features.access_grants.queries import parcel_of_code
 from app.features.custody.queries import parcel_of_correction, parcel_of_exception
 from app.features.identity.queries import sellers_and_numbers_of
 from app.features.parcels.queries import is_from_or_for
+from app.features.payments.queries import first_parcel_of_bill
 from app.shared.ports import Subject
 
 ParcelOf = Callable[[Session, UUID], UUID | None]
@@ -26,6 +27,7 @@ PARCEL_OF: Mapping[str, ParcelOf] = MappingProxyType(
         "access_grant": parcel_of_code,
         "custody_exception": parcel_of_exception,
         "custody_correction": parcel_of_correction,
+        "fee_bill": first_parcel_of_bill,
     }
 )
 

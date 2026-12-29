@@ -1,19 +1,12 @@
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from app.features.payments.commands.settling import HeldBill, Settling
-from app.features.payments.domain.charging import note_transfer
+from app.features.payments.domain.charging import transfer_for
 from app.features.payments.domain.payment import Payment, PaymentStatus
 from app.features.payments.domain.provider import ProviderEvent, Verdict
 from app.features.payments.domain.reference import read_reference
-from app.features.payments.domain.terms import (
-    Direction,
-    PaymentKind,
-    PaymentMethod,
-    PaymentSubject,
-    PaymentTerms,
-    SubjectKind,
-)
-from app.features.payments.ports import Bills, Payments, Transfer
+from app.features.payments.domain.terms import PaymentSubject, SubjectKind
+from app.features.payments.ports import Bills, Payments, ReceivedMoney, Transfer
 from app.shared.request_context import RequestContext
 
 
@@ -26,8 +19,10 @@ class Hearing:
         settling: Settling,
         bills: Bills,
         payments: Payments,
+        received: ReceivedMoney,
     ) -> None:
         self._context = context
+        self._received = received
         self._settling = settling
         self._bills = bills
         self._payments = payments
@@ -41,7 +36,7 @@ class Hearing:
         if held is None or payment is None:
             self._payments.store_event(None, event, None)
             return False
-        if _is_known(held, event.receipt, besides=payment.id):
+        if _known(held, event.receipt, besides=payment.id) is not None:
             self._payments.store_event(payment.id, event, None)
             return True
         outcome = payment.apply_event(event)
@@ -52,6 +47,7 @@ class Hearing:
     def transfer_came(self, transfer: Transfer) -> bool:
         """False when it names no bill of ours. A prompt that is paid is told a second time in this
         way, under the same receipt, and that is the same money."""
+        self._received.reported(transfer)
         reference = read_reference(transfer.typed)
         bill_id = self._bills.with_reference(reference) if reference else None
         subject = PaymentSubject(SubjectKind.FEE_BILL, bill_id) if bill_id else None
@@ -59,44 +55,39 @@ class Hearing:
         if held is None:
             self._payments.store_event(None, _event(transfer, transfer.receipt), transfer.typed)
             return False
-        if _is_known(held, transfer.receipt):
+        known = _known(held, transfer.receipt)
+        if known is not None:
+            self._received.placed(transfer.provider, transfer.receipt, known.id)
             return True
         payment = next((one for one in held.payments if _may_be_its(one, transfer)), None)
         if payment is None:
-            payment = self._new(held, transfer)
+            payment = transfer_for(
+                held.bill, transfer.provider, transfer.receipt, self._context.now()
+            )
+            held.add(payment)
         event = _event(transfer, payment.prompt_reference or transfer.receipt)
         outcome = payment.apply_event(event)
         self._payments.store_event(payment.id, event, transfer.typed)
         held.saved(payment, outcome.events)
+        self._received.placed(transfer.provider, transfer.receipt, payment.id)
         return True
-
-    def _new(self, held: HeldBill, transfer: Transfer) -> Payment:
-        bill = held.bill
-        terms = PaymentTerms(
-            subject=PaymentSubject(SubjectKind.FEE_BILL, bill.id),
-            kind=PaymentKind.CARRIAGE,
-            direction=Direction.IN,
-            money=bill.total,
-            method=PaymentMethod.MPESA_PAYBILL,
-            provider=transfer.provider,
-            idempotency_key=f"transfer:{transfer.provider}:{transfer.receipt}",
-            account_reference=bill.reference,
-        )
-        payment = note_transfer(uuid4(), terms, self._context.now())
-        payment.prompt_reference = transfer.receipt
-        held.add(payment)
-        return payment
 
 
 def _find(held: HeldBill | None, payment_id: UUID | None) -> Payment | None:
     return next((one for one in held.payments if one.id == payment_id), None) if held else None
 
 
-def _is_known(held: HeldBill, receipt: str | None, besides: UUID | None = None) -> bool:
-    return receipt is not None and any(
-        receipt in (one.evidence.reported_receipt, one.evidence.confirmed_receipt)
-        for one in held.payments
-        if one.id != besides
+def _known(held: HeldBill, receipt: str | None, besides: UUID | None = None) -> Payment | None:
+    if receipt is None:
+        return None
+    return next(
+        (
+            one
+            for one in held.payments
+            if one.id != besides
+            and receipt in (one.evidence.reported_receipt, one.evidence.confirmed_receipt)
+        ),
+        None,
     )
 
 

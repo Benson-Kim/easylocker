@@ -297,19 +297,19 @@ def test_half_a_size_is_refused(places: Places) -> None:
     assert places.host().get("/locations?length_mm=99999999999").status_code == 422
 
 
-def test_terms_are_versioned_money_with_two_decimals(places: Places) -> None:
+def test_terms_are_versioned_and_in_whole_shillings(places: Places) -> None:
     host, staff = places.host(), places.operations()
     path = f"/locations/{places.register(host)['id']}/terms"
 
     assert host.get(path).status_code == 404
-    first = staff.send("PUT", path, terms_of(commission="20.50"))
+    first = staff.send("PUT", path, terms_of(commission="20.00"))
     stale = staff.send("PUT", path, terms_of(commission="1.00"))
     second = staff.send("PUT", path, terms_of(1, commission="25.00"))
 
-    assert first.json()["agreed"]["commission"] == {"amount": "20.50", "currency": "KES"}
+    assert first.json()["agreed"]["commission"] == {"amount": "20.00", "currency": "KES"}
     assert (stale.status_code, second.json()["version"]) == (409, 2)
     assert host.get(path).json()["agreed"]["commission"]["amount"] == "25.00"
-    for bad in ("-1", "1.005", "NaN"):
+    for bad in ("-1", "1.005", "20.50", "NaN"):
         assert staff.send("PUT", path, terms_of(2, commission=bad)).status_code == 422
 
 

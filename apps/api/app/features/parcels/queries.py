@@ -801,6 +801,13 @@ def unpaid_total(session: Session, scope: Scope) -> tuple[int, Decimal]:
     return count, Decimal(total)
 
 
+def parcels_numbered(session: Session, numbers: Collection[str]) -> Mapping[str, UUID]:
+    row = ParcelRow
+    statement = select(row.tracking_number, row.id).where(row.tracking_number.in_(numbers))
+    found = session.execute(within(statement, row, EVERY_PARCEL))
+    return {number: parcel_id for number, parcel_id in found}
+
+
 def recipient_contact(session: Session, parcel_id: UUID) -> tuple[str, Secret] | None:
     """The tracking number and the recipient's phone, for a message about this parcel."""
     wanted = select(ParcelRow.tracking_number, ParcelRow.recipient_phone)

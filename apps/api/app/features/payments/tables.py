@@ -238,6 +238,57 @@ class PaymentEventRow(Identified, Created, Base):
     typed_account: Mapped[str | None] = mapped_column(Text)
 
 
+class ReceivedMoneyRow(Identified, Updated, Base):
+    """Every receipt we heard of, once. Without a payment it is money whose owner somebody has to
+    find. `typed_account` is what the payer typed, and can be a phone number or a name."""
+
+    __tablename__ = "received_money"
+    __table_args__ = (
+        UniqueConstraint("provider", "receipt"),
+        CheckConstraint("amount > 0", name="amount"),
+        CheckConstraint("ended_at IS NULL OR ended_by_id IS NOT NULL", name="ended_by_a_person"),
+        Index(None, "payment_id"),
+        Index(
+            "ix_received_money_to_place",
+            "created_at",
+            "id",
+            postgresql_where=text("listed_at IS NOT NULL AND looked_at IS NULL"),
+        ),
+        Index(
+            "ix_received_money_nobodys",
+            "created_at",
+            "id",
+            postgresql_where=text("payment_id IS NULL AND ended_at IS NULL"),
+        ),
+    )
+
+    provider: Mapped[str] = mapped_column(Text)
+    receipt: Mapped[str] = mapped_column(Text)
+    amount: Mapped[Decimal] = mapped_column(AMOUNT)
+    currency: Mapped[str] = mapped_column(CHAR(3))
+    typed_account: Mapped[str] = mapped_column(Text)
+    happened_at: Mapped[datetime | None]
+    listed_at: Mapped[datetime | None]
+    looked_at: Mapped[datetime | None]
+    payment_id: Mapped[UUID | None] = mapped_column(ForeignKey("payment.id"))
+    ended_at: Mapped[datetime | None]
+    ended_by_id: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
+
+
+class ProviderSweepRow(Identified, Updated, Base):
+    """One reading of the provider's list of money, from `since` to `created_at`."""
+
+    __tablename__ = "provider_sweep"
+    __table_args__ = (Index(None, "provider", "created_at"),)
+
+    provider: Mapped[str] = mapped_column(Text)
+    since: Mapped[datetime]
+    finished_at: Mapped[datetime | None]
+    failed_at: Mapped[datetime | None]
+    lines: Mapped[int | None]
+    new_lines: Mapped[int | None]
+
+
 class FinanceCaseRow(Identified, Updated, Base):
     """Something about a payment that a person of finance has to settle by `due_at`."""
 

@@ -3,8 +3,8 @@ the sandbox has shown it is listed in docs/adr/0023."""
 
 import base64
 import time
-from collections.abc import Iterator, Mapping
-from dataclasses import dataclass, field
+from collections.abc import Iterator, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from threading import Lock
@@ -28,8 +28,11 @@ from app.features.payments.domain.provider import (
     StatusAnswer,
     Verdict,
 )
+from app.features.payments.domain.reference import read_reference
 from app.features.payments.domain.terms import Direction, PaymentMethod
 from app.features.payments.ports import (
+    Listed,
+    ListUnavailable,
     PromptRequest,
     RefundRequest,
     StatusQuery,
@@ -51,8 +54,13 @@ FOR_ONE_CALL = timedelta(seconds=8)
 TOKEN_SPARE = timedelta(minutes=2)
 STILL_ON_THE_PHONE = timedelta(minutes=3)
 """A payer can answer that long after a query has said that there was no answer."""
-IN_THE_LIST_BY_THEN = timedelta(hours=1)
-"""A payment that is not in the provider's own list after that was never made."""
+IN_THE_LIST_BY_THEN = {
+    PaymentMethod.MPESA_STK: timedelta(hours=1),
+    PaymentMethod.MPESA_PAYBILL: timedelta(hours=6),
+}
+"""A payment that is not in the provider's own list after that was never made. For one by hand we
+have a receipt that somebody named, so it gets longer. Should it be listed later after all, the
+sweep finds it."""
 LIST_REACHES_BACK = timedelta(hours=47)
 MOST_PAGES = 20
 FOR_THE_LIST = timedelta(seconds=10)
@@ -87,15 +95,6 @@ class DarajaAccount:
     consumer_secret: Secret
     passkey: Secret
     report_url: Secret
-
-
-@dataclass(frozen=True)
-class _Received:
-    """One line of the provider's own list of money that came in."""
-
-    receipt: str = field(repr=False)
-    typed: str = field(repr=False)
-    money: Money
 
 
 class Daraja:
@@ -146,15 +145,15 @@ class Daraja:
         if prompted is not None and prompted.verdict is not Verdict.PAID and not query.receipt:
             return prompted
         listed = self._received(query)
-        if isinstance(listed, _Received):
+        if isinstance(listed, Listed):
             reference = query.prompt_reference or f"listed:{query.payment_id}"
             return self._answer(
                 query, Verdict.PAID, reference, amount=listed.money, receipt=listed.receipt
             )
         if prompted is not None and prompted.verdict is Verdict.PAID:
             return prompted
-        surely_not = listed is None and IN_THE_LIST_BY_THEN <= age <= LIST_REACHES_BACK
-        if surely_not and query.method is PaymentMethod.MPESA_STK:
+        by_then = IN_THE_LIST_BY_THEN[query.method]
+        if listed is None and by_then <= age <= LIST_REACHES_BACK:
             verdict, because = (
                 (prompted.verdict, prompted.because)
                 if prompted is not None
@@ -163,6 +162,9 @@ class Daraja:
             reference = query.prompt_reference or f"listed:{query.payment_id}"
             return self._answer(query, verdict, reference, because=because, denies_report=True)
         return self._undecided(query)
+
+    def received_since(self, moment: datetime) -> Sequence[Listed]:
+        return list(self._list_since(moment))
 
     def read_prompt_report(self, body: bytes) -> ProviderEvent:
         found = _object(_object(read_object(body).get("Body")).get("stkCallback"))
@@ -209,27 +211,27 @@ class Daraja:
             return None
         return self._answer(query, verdict, reference, because=because)
 
-    def _received(self, query: StatusQuery) -> "_Received | _Unknown | None":
+    def _received(self, query: StatusQuery) -> "Listed | _Unknown | None":
         """Looks in the provider's list, by the receipt when a callback named one. The account has
         to be ours either way, so that a receipt of somebody else pays nothing."""
         since = query.begun_at or self._clock.now()
         try:
             for line in self._list_since(since - timedelta(minutes=5)):
-                is_ours = line.typed == query.account_reference
+                is_ours = query.account_reference in (line.typed, read_reference(line.typed))
                 is_meant = query.receipt in (None, line.receipt)
                 if is_ours and is_meant and line.receipt not in query.not_receipts:
                     return line
-        except _ListUnavailable:
+        except ListUnavailable:
             return UNKNOWN
         return None
 
-    def _list_since(self, since: datetime) -> Iterator[_Received]:
+    def _list_since(self, since: datetime) -> Iterator[Listed]:
         now = self._clock.now()
         begins = max(since, now - LIST_REACHES_BACK)
         offset, ends_at = 0, time.monotonic() + FOR_THE_LIST.total_seconds()
         for _ in range(MOST_PAGES):
             if time.monotonic() > ends_at:
-                raise _ListUnavailable
+                raise ListUnavailable
             content = {
                 "ShortCode": self._account.shortcode,
                 "StartDate": f"{begins.astimezone(ZONE):%Y-%m-%d %H:%M:%S}",
@@ -238,13 +240,13 @@ class Daraja:
             }
             reply = self._post("/pulltransactions/v1/query", content)
             if not isinstance(reply, Replied) or reply.status_code != 200:
-                raise _ListUnavailable
+                raise ListUnavailable
             code = _text(reply.body, "ResponseCode")
             if code == "1001":
                 return
             pages = reply.body.get("Response")
             if code != "1000" or not isinstance(pages, list):
-                raise _ListUnavailable
+                raise ListUnavailable
             lines = [
                 line
                 for page in pages
@@ -256,10 +258,15 @@ class Daraja:
             for line in lines:
                 amount = _money(_text(line, "amount"))
                 if amount is not None:
-                    typed = _text(line, "billreference").replace(" ", "")
-                    yield _Received(_text(line, "transactionId"), typed, amount)
+                    yield Listed(
+                        NAME,
+                        _text(line, "transactionId"),
+                        amount,
+                        _text(line, "billreference"),
+                        _moment(_text(line, "trxDate")),
+                    )
             offset += len(lines)
-        raise _ListUnavailable
+        raise ListUnavailable
 
     def _signed(self) -> Mapping[str, str]:
         moment = f"{self._clock.now().astimezone(ZONE):%Y%m%d%H%M%S}"
@@ -338,10 +345,6 @@ class Daraja:
         )
 
 
-class _ListUnavailable(Exception):
-    pass
-
-
 class _Unknown:
     """The list could not be read, which says nothing about what is in it."""
 
@@ -364,3 +367,12 @@ def _money(text: str) -> Money | None:
         return Money(Decimal(text), KES)
     except (InvalidOperation, PaymentError):
         return None
+
+
+def _moment(text: str) -> datetime | None:
+    """For people to compare. Nothing is decided by it, because its form is not certain."""
+    try:
+        found = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return found if found.tzinfo else found.replace(tzinfo=ZONE)

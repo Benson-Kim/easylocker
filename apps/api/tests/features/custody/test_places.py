@@ -458,7 +458,7 @@ def test_nobody_is_said_to_have_paid(crew, status, fee, settled):
             SqlParcels(uow.session, crew.world.clock.now).get_for_custody(UUID(parcel)).record
         )
     )
-    price = replace(record.price, platform_fee=Money(Decimal(fee), "KES"))
+    price = replace(record.price, asked=Money(Decimal(fee), "KES"))
     asked = replace(record, status=status, price=price)
     facts = crew.world.run(lambda uow: KnownPayments(uow.session).facts_for(asked))
     assert facts.fee_settled is settled

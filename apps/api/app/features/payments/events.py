@@ -6,6 +6,9 @@ PROMPT_DUE = Topic("payments.prompt_due")
 QUERY_DUE = Topic("payments.query_due")
 """Something was said about a payment, and the provider has to be asked whether it is so."""
 
+SWEEP_DUE = Topic("payments.sweep_due")
+"""It is time to read the provider's list of money again. The subject is the sweep."""
+
 FEE_SETTLED = Topic("payments.fee_settled")
 """The provider confirmed the money for a bill. One message for each parcel on it, which is the
 subject."""

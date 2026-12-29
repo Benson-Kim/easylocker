@@ -65,5 +65,36 @@ def bill_not_found() -> NotFound:
     return NotFound("This bill was not found.", code="bill_not_found")
 
 
+def not_found() -> NotFound:
+    return NotFound("This was not found.")
+
+
+def not_listed_yet() -> Conflict:
+    return Conflict(
+        "M-Pesa's own list does not have this money yet. Until it does, it may not exist.",
+        code="not_listed_yet",
+    )
+
+
+def has_an_owner() -> Conflict:
+    return Conflict("Somebody settled this already.", code="already_settled")
+
+
+def another_amount(due: Money) -> Conflict:
+    return Conflict(
+        "This is not the amount of that bill.",
+        code="another_amount",
+        details={"due": str(due.amount), "currency": due.currency},
+    )
+
+
+def bill_was_paid() -> Conflict:
+    return Conflict("That bill is paid. Give this money back instead.", code="bill_already_paid")
+
+
+def nothing_to_ask() -> Conflict:
+    return Conflict("The provider has answered. Load it again.", code="nothing_to_ask")
+
+
 def not_a_phone() -> ValidationFailed:
     return ValidationFailed("Give the mobile number that pays.", code="invalid_phone")

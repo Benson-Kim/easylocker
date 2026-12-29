@@ -155,6 +155,7 @@ export type Permission =
   | "pay_on_delivery.answer"
   | "pay_on_delivery.settle"
   | "payments.read"
+  | "payments.settle"
   | "recipients.manage"
   | "platform_rates.manage"
   | "point_terms.manage"
@@ -173,6 +174,13 @@ export type Permission =
   | "users.manage"
   | "users.read"
   | "vehicles.read";
+
+/** PaymentMethod */
+export type PaymentMethod =
+  | "mpesa_stk"
+  | "mpesa_paybill"
+  | "bank_transfer"
+  | "card";
 
 /**
  * PayeeKind
@@ -199,6 +207,12 @@ export type NotOffered =
   | "location_unavailable"
   | "parcel_too_big"
   | "no_way_back";
+
+/**
+ * NextStep
+ * What finance can do about a case, besides giving money back.
+ */
+export type NextStep = "ask_again" | "accept";
 
 /** MemberStatus */
 export type MemberStatus = "invited" | "active" | "removed";
@@ -276,6 +290,17 @@ export type GrantPurpose =
   | "handover"
   | "return"
   | "service";
+
+/** FinanceCaseReason */
+export type FinanceCaseReason =
+  | "unresolved"
+  | "amount_not_confirmed"
+  | "paid_after_closing"
+  | "paid_twice"
+  | "receipt_conflict"
+  | "over_refunded"
+  | "contradicted"
+  | "paid_for_nothing";
 
 /** ExceptionStatus */
 export type ExceptionStatus = "open" | "in_review" | "escalated" | "resolved";
@@ -762,6 +787,15 @@ export interface ArmedParcel {
   tracking_number: string;
 }
 
+/** AssignMoney */
+export interface AssignMoney {
+  /**
+   * Bill Id
+   * @format uuid
+   */
+  bill_id: string;
+}
+
 /** BatchAnswer */
 export interface BatchAnswer {
   /**
@@ -1050,6 +1084,72 @@ export interface CapabilitiesModel {
    * @default false
    */
   takes_counter_payment?: boolean;
+}
+
+/**
+ * CaseItem
+ * `asked` is what the bill came to and `came` what M-Pesa says that arrived.
+ */
+export interface CaseItem {
+  /** Asked */
+  asked: string;
+  /**
+   * Bill Id
+   * @format uuid
+   */
+  bill_id: string;
+  /** Came */
+  came: string | null;
+  /** Closed At */
+  closed_at: string | null;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Currency */
+  currency: string;
+  /**
+   * Due At
+   * @format date-time
+   */
+  due_at: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Is Late */
+  is_late: boolean;
+  method: PaymentMethod;
+  /**
+   * Payment Id
+   * @format uuid
+   */
+  payment_id: string;
+  reason: FinanceCaseReason;
+  /** Receipt */
+  receipt: string | null;
+  /**
+   * Seller Id
+   * @format uuid
+   */
+  seller_id: string;
+  /** Steps */
+  steps: NextStep[];
+}
+
+/** CasePage */
+export interface CasePage {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: CaseItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
 }
 
 /**
@@ -1945,6 +2045,33 @@ export interface FieldProblem {
   message: string;
 }
 
+/** FinanceSummaryView */
+export interface FinanceSummaryView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Late Cases */
+  late_cases: number;
+  /**
+   * List Has A Gap
+   * Some of the list was never read. Compare with the statement in the portal.
+   */
+  list_has_a_gap: boolean;
+  /**
+   * List Known Until
+   * How far we read M-Pesa's own list. When it stands still, money can have come that nobody knows of.
+   */
+  list_known_until: string | null;
+  /** Nobodys Count */
+  nobodys_count: number;
+  /** Nobodys Total */
+  nobodys_total: string;
+  /** Open Cases */
+  open_cases: number;
+}
+
 /** GapClosed */
 export interface GapClosed {
   /**
@@ -2285,6 +2412,19 @@ export interface LocationVersion {
    * @max 2147483646
    */
   version: number;
+}
+
+/** MeantParcel */
+export interface MeantParcel {
+  /** Bill Id */
+  bill_id: string | null;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  /** Tracking Number */
+  tracking_number: string;
 }
 
 /** MemberItem */
@@ -4301,6 +4441,53 @@ export interface RateCardView {
   version: number;
 }
 
+/** ReceivedItem */
+export interface ReceivedItem {
+  /** Amount */
+  amount: string;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Currency */
+  currency: string;
+  /** Happened At */
+  happened_at: string | null;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /**
+   * Is Listed
+   * False while only a callback says so, which anybody could have made up.
+   */
+  is_listed: boolean;
+  /** The payer typed the number of this parcel. */
+  meant: MeantParcel | null;
+  /** Receipt */
+  receipt: string;
+  /**
+   * Typed Account
+   * As the payer typed it. It can be a phone or a name.
+   */
+  typed_account: string;
+}
+
+/** ReceivedPage */
+export interface ReceivedPage {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: ReceivedItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
 /**
  * RecipientChanges
  * A field left out keeps its value. Null clears email and address_id.
@@ -5296,6 +5483,18 @@ export interface SettingView {
   value: boolean | number | string;
   /** Version */
   version: number;
+}
+
+/**
+ * Settled
+ * Load the list again for how things stand.
+ */
+export interface Settled {
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
 }
 
 /** SettlementRequest */
@@ -7617,6 +7816,204 @@ export namespace Fees {
       "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = DuePage;
+  }
+}
+
+export namespace Finance {
+  /**
+   * @description Payments that a person has to settle, the oldest first.
+   * @tags finance
+   * @name ListCasesFinanceCasesGet
+   * @summary List Cases
+   * @request GET:/finance/cases
+   * @secure
+   */
+  export namespace ListCasesFinanceCasesGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * Is Open
+       * @default true
+       */
+      is_open?: boolean;
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = CasePage;
+  }
+
+  /**
+   * @description Money that came after we had given up pays the bill, when it is exactly right.
+   * @tags finance
+   * @name AcceptLateMoneyFinanceCasesCaseIdAcceptPost
+   * @summary Accept Late Money
+   * @request POST:/finance/cases/{case_id}/accept
+   * @secure
+   */
+  export namespace AcceptLateMoneyFinanceCasesCaseIdAcceptPost {
+    export type RequestParams = {
+      /**
+       * Case Id
+       * @format uuid
+       */
+      caseId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = Settled;
+  }
+
+  /**
+   * @description Another round of questions to M-Pesa about a payment that stayed unknown.
+   * @tags finance
+   * @name AskProviderAgainFinanceCasesCaseIdAskAgainPost
+   * @summary Ask Provider Again
+   * @request POST:/finance/cases/{case_id}/ask-again
+   * @secure
+   */
+  export namespace AskProviderAgainFinanceCasesCaseIdAskAgainPost {
+    export type RequestParams = {
+      /**
+       * Case Id
+       * @format uuid
+       */
+      caseId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = Settled;
+  }
+
+  /**
+   * @description Money that came in and names no bill. Reading it leaves a record.
+   * @tags finance
+   * @name ListNobodysMoneyFinanceReceivedGet
+   * @summary List Nobodys Money
+   * @request GET:/finance/received
+   * @secure
+   */
+  export namespace ListNobodysMoneyFinanceReceivedGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = ReceivedPage;
+  }
+
+  /**
+   * @description The payer meant that bill and typed something else. Only money that M-Pesa's own list has, and only exactly what the bill comes to.
+   * @tags finance
+   * @name AssignMoneyFinanceReceivedReceivedIdAssignPost
+   * @summary Assign Money
+   * @request POST:/finance/received/{received_id}/assign
+   * @secure
+   */
+  export namespace AssignMoneyFinanceReceivedReceivedIdAssignPost {
+    export type RequestParams = {
+      /**
+       * Received Id
+       * @format uuid
+       */
+      receivedId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = AssignMoney;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = Settled;
+  }
+
+  /**
+   * No description
+   * @tags finance
+   * @name ShowSummaryFinanceSummaryGet
+   * @summary Show Summary
+   * @request GET:/finance/summary
+   * @secure
+   */
+  export namespace ShowSummaryFinanceSummaryGet {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = FinanceSummaryView;
   }
 }
 
