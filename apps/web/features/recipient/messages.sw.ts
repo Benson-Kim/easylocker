@@ -376,7 +376,7 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "code.notCome.failed": "Tulituma {time}, na haukufika.",
   "code.failed": "SMS haikufika kwenye simu",
   "code.failed.body":
-    "Tulijaribu {time}. Huenda simu imezimwa, imejaa au haina mtandao. Iwashe, subiri dakika moja, kisha utume tena mara moja.",
+    "Tulijaribu {time}. Huenda simu imezimwa, imejaa au haina mtandao. Iwashe, subiri dakika 2, kisha utume tena mara moja.",
   "code.now": "Upate sasa bila kusubiri",
   "code.now.noMenu": "Unauhitaji sasa?",
   "code.now.noData":

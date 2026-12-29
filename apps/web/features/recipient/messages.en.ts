@@ -369,7 +369,7 @@ export const messagesEn = {
   "code.notCome.failed": "We sent it at {time}, and it did not arrive.",
   "code.failed": "The SMS did not reach the phone",
   "code.failed.body":
-    "We tried at {time}. The phone may be off, full or without network. Turn it on and wait a minute, then send it once more.",
+    "We tried at {time}. The phone may be off, full or without network. Turn it on and wait 2 minutes, then send it once more.",
   "code.now": "Get it now without waiting",
   "code.now.noMenu": "Do you need it now?",
   "code.now.noData":
