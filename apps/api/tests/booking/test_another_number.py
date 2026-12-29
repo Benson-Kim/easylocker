@@ -105,7 +105,7 @@ def test_the_right_person_gets_a_new_code_after_the_wait(trip, numbers, waiting)
     change = numbers.started(waiting)
     assert change["status"] == "waiting"
     [told] = numbers.post.to(OLD)
-    assert "to another phone" in told
+    assert "another phone will get the code" in told
     assert before not in told
     assert numbers.post.to(NEW) == []
 
