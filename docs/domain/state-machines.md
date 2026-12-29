@@ -286,7 +286,7 @@ Rider: `APPLIED → VETTED → ACTIVE ⇄ SUSPENDED → LEFT`. Freelance and emp
 
 ## 16. Case and claim
 
-What a buyer reports is a case.
+Case: `OPEN → IN_PROGRESS → WAITING_ON_CUSTOMER ⇄ IN_PROGRESS → RESOLVED → CLOSED`. What a buyer reports is one:
 
 | From | What happens | To |
 |---|---|---|
