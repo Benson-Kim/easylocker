@@ -17,7 +17,9 @@ from app.features.parcels.ports import (
     ReturnLegs,
     ReturnNotPricedError,
 )
+from app.shared.ports import Subject
 from app.shared.request_context import RequestContext
+from app.shared.uninvolved import Uninvolved
 
 
 @dataclass(frozen=True)
@@ -49,12 +51,14 @@ class CancelParcelHandler:
         parcels: ParcelRepository,
         payments: PaymentStandings,
         journal: ParcelJournal,
+        uninvolved: Uninvolved,
     ) -> None:
         self._context = context
         self._policy = policy
         self._parcels = parcels
         self._payments = payments
         self._journal = journal
+        self._uninvolved = uninvolved
 
     def permit(self, parcel_id: UUID) -> None:
         if not self._parcels.is_owned(self._policy.cancel(self._context.actor), parcel_id):
@@ -65,6 +69,8 @@ class CancelParcelHandler:
         parcel = load_at_version(self._parcels, scope, command.parcel_id, command.version)
         if scope.organisation_id is not None:
             _require_honest_seller(self._payments, parcel, will_pay_back=command.will_pay_back)
+        else:
+            self._uninvolved.require(Subject("parcel", command.parcel_id), self._context.actor.id)
         with telling_the_person():
             parcel.cancel(command.reason, self._context.now(), command.note)
         self._parcels.save(parcel)
@@ -82,6 +88,7 @@ class RequestReturnHandler:
         return_legs: ReturnLegs,
         payments: PaymentStandings,
         journal: ParcelJournal,
+        uninvolved: Uninvolved,
         *,
         visits: VisitRules,
     ) -> None:
@@ -92,6 +99,7 @@ class RequestReturnHandler:
         self._return_legs = return_legs
         self._payments = payments
         self._journal = journal
+        self._uninvolved = uninvolved
         self._attempt_limit = visits.attempt_limit
 
     def permit(self, parcel_id: UUID) -> None:
@@ -104,6 +112,8 @@ class RequestReturnHandler:
         if parcel.is_on_hold:
             raise refusals.parcel_on_hold()
         by_staff = scope.organisation_id is None
+        if by_staff:
+            self._uninvolved.require(Subject("parcel", command.parcel_id), self._context.actor.id)
         if by_staff and command.staff_reason is None:
             raise refusals.staff_reason_needed()
         grounds = self._grounds(parcel.record, by_staff=by_staff)
@@ -121,7 +131,13 @@ class RequestReturnHandler:
         except ReturnNotPricedError:
             raise refusals.return_not_priced() from None
         with telling_the_person():
-            parcel.plan_return(leg, reason, self._attempt_limit, self._context.now())
+            parcel.plan_return(
+                leg,
+                reason,
+                self._attempt_limit,
+                self._context.now(),
+                command.staff_reason if by_staff else None,
+            )
         self._parcels.save(parcel)
         why = {"staff_reason": command.staff_reason} if by_staff else {}
         self._journal.record("parcel.return_requested", parcel, facts=why)

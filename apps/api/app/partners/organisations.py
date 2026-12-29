@@ -12,6 +12,7 @@ from app.features.compliance.queries import (
     today_in_kenya,
 )
 from app.features.custody.ports import Evidence, NamedHolder
+from app.features.devices.queries import has_a_phone_in_use
 from app.features.holds.queries import seller_is_on_hold
 from app.features.identity.queries import (
     organisation_names,
@@ -82,6 +83,9 @@ class RegisteredRiders:
     def papers_lacking(self, rider_id: UUID) -> Sequence[str]:
         return papers_a_rider_lacks(self._session, rider_id, self._now)
 
+    def can_fetch_codes(self, rider_id: UUID) -> bool:
+        return has_a_phone_in_use(self._session, rider_id)
+
 
 class NoFlaggedRecipients:
     """Nothing records a refused or unpaid delivery yet, so nobody has to pay first."""
@@ -134,6 +138,9 @@ class RidersAndPlaces:
         if holder.kind == "RIDER":
             return bool(rides_for(self._session, UUID(holder.id)))
         return bool(directory(self._session, [UUID(holder.id)], self._now))
+
+    def has_a_phone(self, holder: Holder) -> bool:
+        return holder.kind != "RIDER" or has_a_phone_in_use(self._session, UUID(holder.id))
 
 
 class NamesOfHolders:

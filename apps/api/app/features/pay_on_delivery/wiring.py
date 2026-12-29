@@ -1,6 +1,7 @@
 from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from datetime import timedelta
+from functools import partial
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -43,6 +44,8 @@ from app.shared.jobs import Job, job_context
 from app.shared.pagination import Page, PageRequest
 from app.shared.request_context import Actor
 from app.shared.scope import Scope
+from app.shared.standing import IsOwn
+from app.shared.uninvolved import Uninvolved
 from app.shared.uow import Transactions, UnitOfWork
 from easylocker_rules import Holder
 
@@ -97,13 +100,14 @@ def answering(uow: UnitOfWork) -> Answering:
     )
 
 
-def settling(uow: UnitOfWork) -> Settling:
+def settling(uow: UnitOfWork, is_own: IsOwn) -> Settling:
     return Settling(
         uow.context,
         PayOnDeliveryPolicy(),
         LockedParcels(uow),
         SqlCodRecords(uow.session),
         uow.audit,
+        Uninvolved(partial(is_own, uow.session)),
     )
 
 

@@ -469,6 +469,12 @@ def host_of(session: Session, location_id: UUID) -> UUID | None:
     return host
 
 
+def places_of(session: Session, organisations: Collection[UUID]) -> list[UUID]:
+    """Every place that these organisations keep."""
+    theirs = LocationRow.organisation_id.in_(organisations)
+    return list(session.scalars(within(select(LocationRow.id), LocationRow, theirs)))
+
+
 def is_in_fault(session: Session, location_id: UUID) -> bool:
     row = LocationRow
     found = select(row.id).where(row.id == location_id, row.status == LocationStatus.FAULT.value)

@@ -21,12 +21,14 @@ from app.features.custody.commands.applier import Applier, Tools
 from app.features.custody.commands.correcting import Correcting
 from app.features.custody.commands.intake import Placed, ReceiveBatch
 from app.features.custody.commands.movements import Movements
+from app.features.custody.commands.objecting import Objecting
 from app.features.custody.commands.reviewers import ReviewersWhoLeft
 from app.features.custody.commands.support import SupportCommands
 from app.features.custody.domain.exception import ExceptionKind
 from app.features.custody.domain.log import Entry
 from app.features.custody.policy import CustodyPolicy
 from app.features.custody.ports import (
+    Answering,
     ApplyFaultError,
     Compartments,
     CustodyRules,
@@ -45,10 +47,12 @@ from app.features.custody.ports import (
 )
 from app.features.custody.queries import (
     ExceptionQueries,
+    PutDowns,
     SyncQueries,
     open_tasks_about_parcels,
     open_tasks_about_people,
     parcels_to_recheck,
+    put_down_to,
     unconfirmed_since,
 )
 from app.features.devices.commands import Device
@@ -59,8 +63,12 @@ from app.shared.clock import Clock
 from app.shared.errors import NotFound
 from app.shared.jobs import Job, job_context
 from app.shared.logs import log_event
+from app.shared.pagination import PageRequest
 from app.shared.ports import AuditRecord, Subject
+from app.shared.standing import IsOwn
+from app.shared.uninvolved import Uninvolved
 from app.shared.uow import Transactions, UnitOfWork
+from easylocker_rules import Holder
 
 logger = logging.getLogger(__name__)
 
@@ -86,6 +94,9 @@ class CustodyPartners:
     names: Callable[[Session, datetime], HolderNames]
     watched: Callable[[Session, datetime], Watched]
     people: Callable[[UnitOfWork], WatchedPeople]
+    is_own: IsOwn
+    answering: Callable[[UnitOfWork], Answering]
+    spoken_for: Callable[[Session, UUID], Sequence[Holder]]
 
 
 @dataclass(frozen=True)
@@ -161,6 +172,7 @@ def applier(
             faults=partners.faults(session),
             holds=partners.holds(session),
             movements=_movements(uow, partners),
+            corrections=SqlCorrections(session),
             rules=rules or _rules(uow),
             savepoint=session.begin_nested,
             report_fault=_report_fault,
@@ -185,6 +197,9 @@ def support_commands(uow: UnitOfWork, partners: CustodyPartners) -> SupportComma
         partners.two_people(uow),
         uow.audit,
         CustodyPolicy(),
+        Uninvolved(partial(partners.is_own, session)),
+        partners.answering(uow),
+        SqlCorrections(session),
     )
 
 
@@ -202,7 +217,27 @@ def correcting(uow: UnitOfWork, partners: CustodyPartners) -> Correcting:
         session.begin_nested,
         uow.audit,
         CustodyPolicy(),
+        Uninvolved(partial(partners.is_own, session)),
+        partners.answering(uow),
     )
+
+
+def objecting(uow: UnitOfWork, partners: CustodyPartners) -> Objecting:
+    session = uow.session
+    return Objecting(
+        uow.context,
+        SqlCorrections(session),
+        SqlExceptions(session),
+        partners.answering(uow),
+        _rules(uow),
+        uow.audit,
+    )
+
+
+def put_down_to_me(
+    session: Session, partners: CustodyPartners, person_id: UUID, request: PageRequest
+) -> PutDowns:
+    return put_down_to(session, partners.spoken_for(session, person_id), request)
 
 
 def reviewers_who_left(uow: UnitOfWork) -> ReviewersWhoLeft:
@@ -243,7 +278,9 @@ def whom_to_call(
 def exception_queries(
     session: Session, partners: CustodyPartners, now: datetime
 ) -> ExceptionQueries:
-    return ExceptionQueries(session, CustodyPolicy(), partners.names(session, now))
+    return ExceptionQueries(
+        session, CustodyPolicy(), partners.names(session, now), partners.holders(session, now)
+    )
 
 
 def sync(

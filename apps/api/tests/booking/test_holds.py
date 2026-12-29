@@ -451,6 +451,18 @@ def test_a_hold_asked_for_by_somebody_who_left_is_not_agreed_to(trip, holds) -> 
     assert refusal(holds.step(holds.second, asked, "agree")) == (409, "asker_left")
 
 
+def test_nobody_lets_their_own_parcel_go(trip, holds) -> None:
+    number = {"number": holds.first.phone, "confirmation": holds.first.phone}
+    parcel = trip.at_hub(trip.book(recipient={"name": "Me Myself", "phone": number}))
+    own = (403, "own_parcel")
+    hold = holds.on("parcel", parcel)
+    assert refusal(holds.step(holds.first, hold, "ask-to-lift")) == own
+    assert refusal(holds.step(holds.first, hold, "ask-to-hand-over", **TAKER)) == own
+    done(holds.step(holds.support, hold, "ask-to-lift"))
+    assert refusal(holds.step(holds.first, hold, "agree-way-out")) == own
+    done(holds.step(holds.second, hold, "agree-way-out"))
+
+
 def test_what_cannot_be_held(trip, holds) -> None:
     assert refusal(holds.ask("parcel", str(uuid4()))) == (404, "subject_not_found")
     assert refusal(holds.ask("seller", trip.point)) == (404, "subject_not_found")

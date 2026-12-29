@@ -152,6 +152,7 @@ class _KeyedWrites:
         self._kernel = kernel
         self.names_of = kernel.names_of
         self.still_hold = kernel.still_hold
+        self.is_own = kernel.is_own
         self.context = context
         self._request = request
         self._replay = replay

@@ -9,12 +9,18 @@ from sqlalchemy.orm import Session
 from app.features.capacity.wiring import capacity_commands
 from app.features.holds.queries import Held
 from app.features.holds.wiring import HoldPartners, HoldScope, SubjectCard
-from app.features.identity.queries import organisation_names, seller_standing
+from app.features.identity.queries import (
+    organisation_names,
+    seller_standing,
+    sellers_and_numbers_of,
+)
 from app.features.locations.queries import directory
 from app.features.parcels.commands.refusals import telling_the_person
 from app.features.parcels.queries import held_since, parcel_as_held, parcel_labels
 from app.features.parcels.wiring import journal, parcels
+from app.partners.own_parcels import is_own_parcel
 from app.shared.errors import NotFound
+from app.shared.ports import Subject
 from app.shared.scope import Scope
 from app.shared.uow import UnitOfWork
 from easylocker_rules import Holder
@@ -41,6 +47,14 @@ class SubjectsOfHolds:
         labels = LabelsOfSubjects(self._uow.session, self._uow.context.now())
         name = labels.of([(scope, subject_id)]).get(subject_id)
         return SubjectCard(subject_id, name) if name else None
+
+    def is_own(self, scope: HoldScope, subject_id: UUID, person_id: UUID) -> bool:
+        if scope is HoldScope.SELLER:
+            sellers, _ = sellers_and_numbers_of(self._uow.session, [person_id])
+            return subject_id in sellers
+        about = Subject("parcel", subject_id)
+        is_parcel = scope is HoldScope.PARCEL
+        return is_parcel and is_own_parcel(self._uow.session, about, [person_id])
 
     def _parcel(self, parcel_id: UUID) -> SubjectCard | None:
         parcel = parcels(self._uow).get_for_custody(parcel_id)

@@ -15,10 +15,11 @@ from app.features.holds.domain.hold import (
 from app.features.holds.events import HOLD_CHANGED
 from app.features.holds.policy import HoldPolicy
 from app.features.holds.ports import HoldRules, Holds, SubjectCard, Subjects
-from app.shared.errors import AskerLeft, Conflict, Forbidden, NotFound, Unauthenticated
+from app.shared.errors import AskerLeft, Conflict, NotFound, Unauthenticated
 from app.shared.fresh import require_fresh_sign_in
 from app.shared.ports import AuditRecord, AuditTrail, Outbox, Subject
 from app.shared.request_context import RequestContext
+from app.shared.uninvolved import own_parcel
 
 
 @dataclass(frozen=True)
@@ -196,8 +197,9 @@ class HoldCommands:
         if hold.subject_id is None:
             return
         card = self._subjects.hold(hold.scope, hold.subject_id)
-        if card is not None and card.with_person == self._person():
-            raise Forbidden("Somebody else decides about a parcel you carry.", code="own_parcel")
+        carries_it = card is not None and card.with_person == self._person()
+        if carries_it or self._subjects.is_own(hold.scope, hold.subject_id, self._person()):
+            raise own_parcel()
 
     def _require_still_here(self, person_id: UUID) -> None:
         if not self._rules.still_manages(person_id):

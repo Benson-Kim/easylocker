@@ -14,6 +14,7 @@ class Notice(str, Enum):
     MANY_PARCELS = "many_parcels"
     NEW_APPROVER = "new_approver"
     HOLD_OVERDUE = "hold_overdue"
+    MADE_ANSWERABLE = "made_answerable"
 
     @property
     def text(self) -> str:
@@ -52,6 +53,11 @@ _TEXTS = {
     Notice.HOLD_OVERDUE: (
         "A hold on parcels in EasyLocker waits for somebody. Nothing under it moves until people"
         " decide. Look at the holds on the staff page."
+    ),
+    Notice.MADE_ANSWERABLE: (
+        "EasyLocker wrote down that you or your shop have a parcel, after a record was lost. Open"
+        " the app to see which one. If you never had it, say so there or call us. You pay nothing"
+        " for it until somebody else has looked at it."
     ),
     Notice.TILL_CHANGED: (
         "The till or Pochi number your buyers pay on delivery was set or changed in EasyLocker."

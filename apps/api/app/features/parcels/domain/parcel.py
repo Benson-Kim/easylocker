@@ -52,6 +52,7 @@ from app.features.parcels.domain.facts import (
     ReportedProblem,
     Resumption,
     ReturnReason,
+    StaffReason,
     VisitRules,
 )
 from app.features.parcels.domain.leg_history import leg_events, moved_leg_id
@@ -711,7 +712,12 @@ class Parcel:
         return self._record.pickup_deadline
 
     def plan_return(
-        self, return_leg: LegPlan, reason: ReturnReason, attempt_limit: int, now: datetime
+        self,
+        return_leg: LegPlan,
+        reason: ReturnReason,
+        attempt_limit: int,
+        now: datetime,
+        staff_reason: StaffReason | None = None,
     ) -> None:
         """Plans the way back. The state changes when a RETURN is applied on that leg."""
         self._require("plan_return", now)
@@ -729,7 +735,12 @@ class Parcel:
         self._commit(
             now,
             replace(self._record, route=self._sent_back(return_leg)),
-            partial(events.ReturnPlanned, leg_id=return_leg.id, reason=reason),
+            partial(
+                events.ReturnPlanned,
+                leg_id=return_leg.id,
+                reason=reason,
+                staff_reason=staff_reason,
+            ),
         )
 
     def _sent_back(self, return_leg: LegPlan) -> Route:

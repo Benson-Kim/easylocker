@@ -26,6 +26,8 @@ Several can cover one parcel. It moves again when the last one ends.
 | `agreed` | `agree-way-out` | Somebody of operations who did not ask, signed in just now | `lifted`, or `closed`, or `handed_over` when nobody may be told yet |
 | `handed_over` | `tell` | Operations | `closed` |
 
+Nobody lets a parcel go that is for them, that they carry, or whose seller they work or worked for (`own_parcel`).
+
 A request that nobody agrees to ends after `approvals.valid_hours`. A hold that nobody agreed to or looked at in time stays, and operations get a message. Who carries a parcel decides nothing about it.
 
 Every step keeps what was typed in `hold_note`, which is append-only. The audit trail has the step and neither text nor names of officers.

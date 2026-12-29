@@ -19,6 +19,9 @@ class SubjectCard:
 
 
 class Subjects(Protocol):
+    def is_own(self, scope: HoldScope, subject_id: UUID, person_id: UUID) -> bool:
+        """Whether this person has a part in it: a parcel for them, or a seller they work for."""
+
     def hold(self, scope: HoldScope, subject_id: UUID) -> SubjectCard | None:
         """A parcel stays locked until the transaction ends, so that no hand-over comes between."""
 
