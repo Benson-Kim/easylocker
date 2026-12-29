@@ -6,6 +6,7 @@ from decimal import Decimal
 from uuid import uuid4
 
 import pytest
+from devdb.written import without_random
 
 from app.features.pay_on_delivery.domain.payee import (
     Payee,
@@ -246,7 +247,7 @@ def test_what_is_written_down_or_printed_shows_no_till_and_no_note() -> None:
     made = record()
     made.waive(WaiveReason.OTHER, "She paid in cash", PERSON, NOW)
     for text in (repr(made), str(made.snapshot())):
-        assert "55501" not in text
+        assert "55501" not in without_random(text)
         assert "cash" not in text
 
 

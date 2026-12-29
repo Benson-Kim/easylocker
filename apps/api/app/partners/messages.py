@@ -23,6 +23,8 @@ from app.features.messages.ports import (
     NOT_NEEDED,
     MovingParcel,
     ParcelNews,
+    PhoneCheck,
+    PhoneChecks,
     SmsProvider,
     Standing,
     WaitingParcel,
@@ -87,17 +89,31 @@ def _money(amount: Decimal, currency: str) -> str:
     return f"{currency} {amount:,.0f}" if whole else f"{currency} {amount:,.2f}"
 
 
+class NoPhoneChecks:
+    """Until a feature asks for them."""
+
+    def __init__(self, uow: UnitOfWork) -> None: ...
+
+    def live(self, check_id: UUID) -> PhoneCheck | None:
+        return None
+
+
 class WhatIsTrue:
     """Read again before each attempt. A message that is not true any more is not sent."""
 
     def __init__(
-        self, uow: UnitOfWork, grant_tools: AccessGrantTools, sign_in_codes: Codes
+        self,
+        uow: UnitOfWork,
+        grant_tools: AccessGrantTools,
+        sign_in_codes: Codes,
+        phone_checks: PhoneChecks,
     ) -> None:
         self._uow = uow
         self._session = uow.session
         self._now = uow.context.now()
         self._grant_tools = grant_tools
         self._sign_in_codes = sign_in_codes
+        self._phone_checks = phone_checks
 
     def of(self, message: Any) -> Standing:
         if message.kind is Kind.SIGN_IN_CODE:
@@ -162,6 +178,8 @@ class WhatIsTrue:
             return self._code(message, parcel)
         if parcel is None:
             return {}
+        if message.kind is Kind.PHONE_CHECK:
+            return self._phone_check(UUID(message.fields["check"]))
         paid = payments_of(self._session, [parcel.id]).get(parcel.id)
         kind = message.kind
         if kind is Kind.COMING:
@@ -189,6 +207,12 @@ class WhatIsTrue:
         if kind in {Kind.PLACE_OUT, Kind.PLACE_BACK}:
             return self._place(parcel) if parcel.is_there else None
         return {}
+
+    def _phone_check(self, check_id: UUID) -> dict[str, Any] | None:
+        """The minutes that are left, because the message may have waited."""
+        check = self._phone_checks.live(check_id)
+        left = int((check.works_until - self._now).total_seconds() // 60) if check else 0
+        return {"code": check.code, "minutes": left} if check and left > 0 else None
 
     def _code(self, message: Any, parcel: ParcelToTellAbout) -> dict[str, Any] | None:
         for_a_shop = parcel.destination_location_id is not None

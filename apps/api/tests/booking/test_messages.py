@@ -7,6 +7,7 @@ from datetime import timedelta
 import pytest
 from devdb.identity import done, refusal
 from devdb.post import REPORT_SECRET, Post
+from devdb.written import without_random
 
 from app.features.messages.domain.failure import Failure
 from app.features.messages.domain.kinds import Kind, Language
@@ -394,9 +395,6 @@ def test_staff_see_what_was_sent_and_each_look_is_recorded(trip, post, waiting, 
     assert page["next_cursor"]
 
 
-UUID_OR_TIME = re.compile(r"[0-9a-f]{8}-|\d{4}-\d\d-\d\dT")
-
-
 def everything_in(value) -> list[str]:
     if isinstance(value, dict):
         return [text for item in value.values() for text in everything_in(item)]
@@ -424,8 +422,8 @@ def test_staff_read_whose_number_it_was_and_no_digit_of_it(trip, post, query) ->
     [(number,)] = query("SELECT tracking_number FROM parcel")
     grouped = f"{number[:4]} {number[4:8]} {number[8:]}"
     for page in (listed, post.rows(support), tasks):
-        words = " ".join(text for text in everything_in(page) if not UUID_OR_TIME.match(text))
-        words = words.replace(grouped, "").replace(number, "")
+        words = without_random(" ".join(everything_in(page)))
+        words = words.replace(grouped, "")
         assert not re.search(r"712345678|799040111|\b(?:5678|78|0111|11)\b", words)
         assert "ends_in" not in str(page)
 

@@ -31,6 +31,7 @@ class Kind(str, Enum):
     PUT_BACK = "put_back"
     PLACE_OUT = "place_out"
     PLACE_BACK = "place_back"
+    PHONE_CHECK = "phone_check"
 
     CODE_FOR_PICK_UP = "code_for_pick_up"
     CODE_FOR_RETURN = "code_for_return"
@@ -52,11 +53,19 @@ class Kind(str, Enum):
     MANY_PARCELS = "many_parcels"
 
 
-CODES = frozenset(
+class Wish(str, Enum):
+    """What somebody asked for on the page of a parcel that only its recipient may decide."""
+
+    OTHER_COLLECTOR = "other_collector"
+    OTHER_PLACE = "other_place"
+    REFUSE = "refuse"
+
+
+COLLECTION_CODES = frozenset({Kind.CODE_AT_SHOP, Kind.CODE_FOR_DOOR, Kind.CODE_REPLACED})
+"""The recipient gets the parcel with these. The code of a PHONE_CHECK opens nothing."""
+CODES = COLLECTION_CODES | frozenset(
     {
-        Kind.CODE_AT_SHOP,
-        Kind.CODE_FOR_DOOR,
-        Kind.CODE_REPLACED,
+        Kind.PHONE_CHECK,
         Kind.CODE_FOR_PICK_UP,
         Kind.CODE_FOR_RETURN,
         Kind.CODE_FOR_HAND_ON,

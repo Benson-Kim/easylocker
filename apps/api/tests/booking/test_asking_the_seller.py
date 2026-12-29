@@ -6,6 +6,7 @@ from decimal import Decimal
 
 import pytest
 from devdb.identity import done, moment
+from devdb.written import without_random
 
 APPLIED = ("APPLIED", None)
 
@@ -140,4 +141,4 @@ def test_a_question_does_not_print_what_is_in_it(counter, query, secret) -> None
     kept = str(query("SELECT payload FROM outbox WHERE topic LIKE 'pay_on_delivery.%'"))
     counter.messages()
 
-    assert secret not in kept + repr(counter.asked)
+    assert secret not in without_random(kept + repr(counter.asked))
