@@ -58,6 +58,7 @@ test("a changed response model fails the check until contracts are regenerated",
   const written = run("write");
   expect(written.status, written.stderr).toBe(0);
   expect(readFileSync(typesFile, "utf8")).toContain("door_count: number");
+  expect(readFileSync(typesFile, "utf8")).toContain('"GET /lockers/one": Locker;');
   expect(run("check").status).toBe(0);
 
   serve("door_count: str");

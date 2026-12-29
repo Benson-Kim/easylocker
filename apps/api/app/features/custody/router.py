@@ -1,6 +1,6 @@
 import json
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
@@ -10,8 +10,9 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationErro
 from app.features.custody.commands.correcting import ApplyCorrection, WriteCorrection
 from app.features.custody.commands.support import CloseGap, ResolveException, SupportCommands
 from app.features.custody.domain.exception import ExceptionKind, ExceptionStatus, Ruling
-from app.features.custody.domain.log import Entry, to_ms
-from app.features.custody.domain.payloads import ACCEPTS
+from app.features.custody.domain.log import Entry, from_ms, to_ms
+from app.features.custody.domain.outcome import Became, WhyNotDone
+from app.features.custody.domain.payloads import ACCEPTS, NewerForm
 from app.features.custody.domain.positions import Ambiguous, read_beside
 from app.features.custody.queries import ExceptionFilter, ExceptionOrder
 from app.features.custody.wiring import (
@@ -20,6 +21,7 @@ from app.features.custody.wiring import (
     exception_queries,
     support_commands,
     sync,
+    what_became,
     whom_to_call,
 )
 from app.features.devices.commands import Purpose
@@ -28,6 +30,7 @@ from app.shared.access import Permission
 from app.shared.errors import Unauthenticated, ValidationFailed
 from app.shared.http.access import requires, signed_by_a_device
 from app.shared.http.dependencies import CurrentKernel, Paging, RawBody, RequestModel
+from app.shared.http.kernel import Kernel
 from app.shared.http.reads import SignedInReads
 from app.shared.http.views import ReadView
 from app.shared.http.writes import (
@@ -37,14 +40,17 @@ from app.shared.http.writes import (
     Writes,
     event_intake_from,
 )
+from app.shared.limits import RateLimiter
 from app.shared.ports import Subject
 from app.shared.request_context import Actor
 from app.shared.uow import UnitOfWork
 from easylocker_rules import Holder
+from easylocker_rules.custody import DeviceStatus
 
 router = APIRouter(tags=["custody"])
 
 MOST_EVENTS = 100
+LAST_MOMENT_MS = to_ms(datetime(9000, 1, 1, tzinfo=timezone.utc))
 Version = Annotated[int, Field(ge=1, le=2_147_483_646, strict=True)]
 Number = Annotated[int, Field(ge=1, le=2**53 - 1, strict=True)]
 Reason = Annotated[str, Field(min_length=3, max_length=1000, pattern=r"\S")]
@@ -56,6 +62,14 @@ def get_partners(request: Request) -> CustodyPartners:
 
 
 Partners = Annotated[CustodyPartners, Depends(get_partners)]
+
+
+def get_limiter(request: Request) -> RateLimiter:
+    limiter: RateLimiter = request.app.state.rate_limiter
+    return limiter
+
+
+Limiter = Annotated[RateLimiter, Depends(get_limiter)]
 
 
 class Envelope(BaseModel):
@@ -127,15 +141,19 @@ def sending_device(
         device_id = UUID(sent["device_id"]) if isinstance(sent, dict) else None
     except (KeyError, ValueError, AttributeError, TypeError):
         device_id = None
-    if device_id is None or device_signature is None:
-        raise Unauthenticated("This request is not signed by a known device.")
-    signature = device_signature
-    actor = kernel.read(
-        lambda db: DeviceSignatures(db).sender(device_id, Purpose.SYNC, body, signature)
-    )
-    if actor is None:
-        raise Unauthenticated("This request is not signed by a known device.")
-    return actor
+    return _proved(kernel, device_id, Purpose.SYNC, body, device_signature)
+
+
+def _proved(
+    kernel: Kernel, device_id: UUID | None, purpose: Purpose, body: bytes, signature: str | None
+) -> Actor:
+    if device_id is not None and signature is not None:
+        sender = kernel.read(
+            lambda db: DeviceSignatures(db).sender(device_id, purpose, body, signature)
+        )
+        if sender is not None:
+            return sender
+    raise Unauthenticated("This request is not signed by a known device.")
 
 
 def received_batch(body: RawBody, sender: Annotated[Actor, Depends(sending_device)]) -> Batch:
@@ -154,8 +172,11 @@ class SentEventResult(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     sequence: int | None = Field(validation_alias="number")
-    outcome: str
-    reason: str | None = Field(validation_alias="refused")
+    outcome: Became = Field(
+        description="DUPLICATE for an event the server had already: `POST /device-outcomes` says"
+        " what became of it."
+    )
+    reason: WhyNotDone | None = Field(validation_alias="refused")
 
 
 class BatchAnswer(ReadView):
@@ -168,10 +189,10 @@ class BatchAnswer(ReadView):
         description="The lowest number at which the server holds a different event. The device "
         "stops and keeps its log. Null when there is none."
     )
-    device_status: str
+    device_status: DeviceStatus
     server_time_ms: int
     results: list[SentEventResult]
-    accepts: list[str] = Field(
+    accepts: list[NewerForm] = Field(
         description="Newer forms this server can read. A device sends one only after it was told"
         " so here, and until then the older form."
     )
@@ -210,6 +231,112 @@ def receive_device_events(
             "accepts": ACCEPTS,
         },
         view=BatchAnswer,
+    )
+
+
+class OutcomesAsked(BaseModel):
+    """`changed_since_ms` is the `through_ms` of the last answer that was read to its end, and
+    null before the first. `after` is the number below the oldest record the device still keeps,
+    and for the next page the `next_after` of the one before."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    device_id: UUID
+    log_of: UUID = Field(
+        description="Whose records: its own, or those of a phone whose place it took."
+    )
+    changed_since_ms: Annotated[int, Field(ge=0, le=LAST_MOMENT_MS, strict=True)] | None
+    after: Annotated[int, Field(ge=0, le=2**53 - 1, strict=True)]
+
+
+class LaterEventResult(BaseModel):
+    sequence: int
+    outcome: Became
+    reason: WhyNotDone | None = Field(
+        description="With RESOLVED it still says what the problem was."
+    )
+    awaits_other_side: bool = Field(
+        description="It counts, and the one who gave stays liable until the other side says so too."
+    )
+    corrected_at_ms: int | None = Field(
+        description="When a person at the platform last wrote down that the parcel is with someone"
+        " else than the devices had said."
+    )
+    with_you: bool | None = Field(
+        description="Whether the parcel is on record with the holder this device speaks for, now."
+        " Null for an event about no parcel, and while nothing has moved it."
+    )
+
+
+class LaterResults(ReadView):
+    log_of: UUID
+    through_ms: int = Field(description="Send it as `changed_since_ms` next time.")
+    next_after: int | None = Field(description="Null when there is no more.")
+    results: list[LaterEventResult]
+
+
+def outcomes_device(
+    kernel: CurrentKernel,
+    body: RawBody,
+    device_signature: Annotated[
+        str | None,
+        Header(
+            description="Over 'easylocker/device-request/v1', a new line, 'outcomes', a new line "
+            "and the body as it is sent, with the device's key, in lower-case hexadecimal."
+        ),
+    ] = None,
+) -> Actor:
+    """An unknown device, a wrong signature and an unreadable request get the same answer."""
+    try:
+        device_id = OutcomesAsked.model_validate_json(body).device_id
+    except ValidationError:
+        device_id = None
+    return _proved(kernel, device_id, Purpose.OUTCOMES, body, device_signature)
+
+
+@router.post(
+    "/device-outcomes",
+    response_model=LaterResults,
+    dependencies=[signed_by_a_device()],
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {"application/json": {"schema": OutcomesAsked.model_json_schema()}},
+        }
+    },
+)
+def tell_what_became(
+    intake: Annotated[EventIntake, Depends(event_intake_from(outcomes_device))],
+    body: RawBody,
+    limiter: Limiter,
+) -> Any:
+    """What became of records the server has already, for those where something changed: one that
+    waited was settled, the other side confirmed it, a person decided, or the parcel moved on. In
+    the order of the device's log. The same record may be told twice. A phone on hold and one that
+    was replaced or revoked are answered too: the records still say what they answer for."""
+    asked = OutcomesAsked.model_validate_json(body)
+    since = None if asked.changed_since_ms is None else from_ms(asked.changed_since_ms)
+    told = intake.apply(
+        lambda uow: what_became(uow, limiter, asked.device_id, asked.log_of, since, asked.after)
+    )
+    return intake.answer(
+        {
+            "log_of": asked.log_of,
+            "through_ms": to_ms(told.through),
+            "next_after": told.next_after,
+            "results": [
+                {
+                    "sequence": one.sequence,
+                    "outcome": one.outcome,
+                    "reason": one.reason,
+                    "awaits_other_side": one.awaits_other_side,
+                    "corrected_at_ms": to_ms(one.corrected_at) if one.corrected_at else None,
+                    "with_you": one.with_device,
+                }
+                for one in told.results
+            ],
+        },
+        view=LaterResults,
     )
 
 

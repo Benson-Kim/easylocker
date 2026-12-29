@@ -27,6 +27,15 @@ import type { Health } from "@easylocker/contracts";
 type Liveness = Health.LiveHealthLiveGet.ResponseBody;
 ```
 
+`Answers` and `Questions` have the same types by method and path, so a client can take the address and get the body with it. A wrong path does not compile:
+
+```ts
+import type { Answers, Questions } from "@easylocker/contracts";
+
+type Grants = Answers["POST /device-grants"];
+type Shelf = Questions["PUT /locations/{locationId}/parcels/{parcelId}/shelf"];
+```
+
 Import generated names with `import type`; there is no runtime code behind them.
 
 ## Reading errors

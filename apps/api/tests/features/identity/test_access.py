@@ -135,6 +135,7 @@ ROUTES = {
     "POST /device-events": DEVICE,
     "POST /device-grants": DEVICE,
     "POST /device-hand-ons": DEVICE,
+    "POST /device-outcomes": DEVICE,
     "POST /pay-on-delivery/pay-to": DEVICE,
     "POST /locations/{location_id}/terms/approve": "point_terms.manage",
     "POST /locations/{location_id}/terms/withdraw": "point_terms.manage",

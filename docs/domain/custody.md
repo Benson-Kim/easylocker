@@ -148,6 +148,15 @@ Resolution writes a new `CORRECTIVE` event signed by the resolver's session, nam
 
 A used revoked code inside its offline cap is **not** a conflict. It applies normally and is also logged as a known-risk event (H46, C32).
 
+### What the device hears afterwards
+
+The answer to a batch is only the first word about it. An event can wait and be settled later, the other side can confirm it, a person can decide about it, and a parcel can move on by someone else's record. So a device asks again with `POST /device-outcomes`: what changed since the `through_ms` of its last answer, in pages of 100, in the order of its log.
+
+- An event the server had already is answered with `DUPLICATE` in a batch, whatever became of it the first time. Until the device has asked, that settles nothing.
+- `with_you` says whether the parcel is on record with the holder this device speaks for. It names no parcel and nobody, and goes only to the device that signed the event, or to the phone that took its place once a second person agreed to that.
+- A phone on hold, revoked or replaced is answered as well. The records say what its holder answers for.
+- Changes are told again for two minutes, because one request can write while another one reads. A phone may ask 120 times in an hour.
+
 ## 8. Worked examples
 
 **A. Shop offline all day.** A rider hands a parcel in at 09:00. The rider's phone is online and its `TRANSFER` applies at once as `unconfirmed`: holder is the shop, and the rider stays liable. The shop's phone is offline; its matching `TRANSFER` arrives at 17:00 with the same `handover_id`, is recorded as `DUPLICATE`, and confirms the hand-in. At 11:00 the shop hands the parcel to the recipient with a code; that `HANDOVER` also arrives at 17:00, passes every check, and the parcel becomes delivered with an `occurred_at` of 11:00.

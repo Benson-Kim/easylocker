@@ -397,7 +397,7 @@ def to_outcome(row: DeviceEventOutcomeRow) -> EventOutcome:
         event_id=row.device_event_id,
         received_at=row.received_at,
         state=AppliedState(row.applied_state),
-        reason=row.reason,
+        reason=row.reason,  # type: ignore[arg-type]
         flags=tuple(row.flags),
         own_flags=tuple(row.own_flags),  # type: ignore[arg-type]
         movement=row.movement,  # type: ignore[arg-type]

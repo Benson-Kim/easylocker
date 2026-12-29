@@ -125,6 +125,25 @@ class KnownDevices:
         )
         return {row.id: to_device(row) for row in rows}
 
+    def took_the_place_of(self, device_id: UUID, earlier_id: UUID) -> bool:
+        """Also over several phones, each of which replaced the one before. It counts from the
+        moment that a second person agreed to it."""
+        at, seen = device_id, {device_id}
+        while (before := self._replaced_by(at)) is not None and before not in seen:
+            if before == earlier_id:
+                return True
+            seen.add(before)
+            at = before
+        return False
+
+    def _replaced_by(self, device_id: UUID) -> UUID | None:
+        row = DeviceRow
+        statement = select(row.replaces_device_id).where(
+            row.id == device_id, row.approved_by.is_not(None)
+        )
+        found: UUID | None = self._session.scalar(within(statement, row, EVERYWHERE))
+        return found
+
     def with_unjudged_events(self, after: UUID | None, limit: int) -> list[UUID]:
         return self._ids(DeviceRow.judged_through < DeviceRow.acknowledged_through, after, limit)
 

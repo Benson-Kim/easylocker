@@ -10,7 +10,7 @@ from sqlalchemy.dialects.postgresql import array
 from sqlalchemy.orm import Session
 
 from app.features.custody.domain.exception import ExceptionKind, ExceptionStatus
-from app.features.custody.domain.outcome import UNKNOWN_PARCEL
+from app.features.custody.domain.outcome import UNKNOWN_PARCEL, AppliedState, Became, WhyNotDone
 from app.features.custody.domain.positions import KeptPosition, was_signed, without_position
 from app.features.custody.policy import CustodyPolicy
 from app.features.custody.ports import HolderNames, NamedHolder
@@ -229,8 +229,29 @@ def _facts(
 
 @dataclass(frozen=True)
 class EventResult:
-    outcome: str
-    reason: str | None
+    outcome: Became
+    reason: WhyNotDone | None
+
+
+@dataclass(frozen=True)
+class AskedAgain:
+    """What changed from `since` on, among the events numbered above `after`."""
+
+    since: datetime
+    after: int
+    limit: int
+
+
+@dataclass(frozen=True)
+class LaterResult:
+    """with_device is None as long as nothing moved the parcel, or when it is about no parcel."""
+
+    sequence: int
+    outcome: Became
+    reason: WhyNotDone | None
+    awaits_other_side: bool
+    corrected_at: datetime | None
+    with_device: bool | None
 
 
 class SyncQueries:
@@ -238,6 +259,80 @@ class SyncQueries:
 
     def __init__(self, session: Session) -> None:
         self._session = session
+
+    def changed(self, device_id: UUID, holder: Holder, asked: AskedAgain) -> Sequence[LaterResult]:
+        """In the order of the log. A parcel that moved since is told as well, because its holder
+        may not have recorded that it left them."""
+        event, outcome, link = DeviceEventRow, DeviceEventOutcomeRow, CustodyEventRow
+        decision = CustodyExceptionRow
+        corrected_at = within(
+            select(func.max(link.created_at)).where(
+                link.parcel_id == outcome.parcel_id,
+                link.kind == "CORRECTIVE",
+                or_(link.from_kind != link.to_kind, link.from_id != link.to_id),
+                link.created_at > func.coalesce(outcome.judged_at, outcome.received_at),
+                outcome.applied_state != AppliedState.RESOLVED.value,
+            ),
+            link,
+            EVERYWHERE,
+        ).scalar_subquery()
+        with_device = within(
+            select(and_(link.to_kind == holder.kind, link.to_id == UUID(holder.id)))
+            .where(link.parcel_id == outcome.parcel_id)
+            .order_by(link.chain_order.desc())
+            .limit(1),
+            link,
+            EVERYWHERE,
+        ).scalar_subquery()
+        has_moved = within(
+            select(link.id).where(
+                link.parcel_id == outcome.parcel_id, link.created_at >= asked.since
+            ),
+            link,
+            EVERYWHERE,
+        ).exists()
+        decided = within(
+            select(func.unnest(decision.device_event_ids)).where(
+                decision.device_id == device_id, decision.resolved_at >= asked.since
+            ),
+            decision,
+            EVERYWHERE,
+        )
+        statement = (
+            select(
+                event.sequence,
+                outcome.applied_state,
+                outcome.reason,
+                outcome.awaiting_confirmation,
+                corrected_at.label("corrected_at"),
+                with_device.label("with_device"),
+            )
+            .join(outcome, outcome.device_event_id == event.id)
+            .where(
+                event.device_id == device_id,
+                event.sequence > asked.after,
+                or_(
+                    func.coalesce(outcome.judged_at, outcome.received_at) >= asked.since,
+                    outcome.confirmed_at >= asked.since,
+                    has_moved,
+                    event.id.in_(decided),
+                ),
+            )
+            .order_by(event.sequence)
+            .limit(asked.limit)
+        )
+        scoped = within(within(statement, event, EVERYWHERE), outcome, EVERYWHERE)
+        return [
+            LaterResult(
+                row.sequence,
+                AppliedState(row.applied_state).told,
+                row.reason,
+                row.awaiting_confirmation,
+                row.corrected_at,
+                row.with_device,
+            )
+            for row in self._session.execute(scoped)
+        ]
 
     def results(self, device_id: UUID, sequences: Collection[int]) -> Mapping[int, EventResult]:
         event, outcome = DeviceEventRow, DeviceEventOutcomeRow
@@ -248,7 +343,7 @@ class SyncQueries:
         )
         scoped = within(within(statement, event, EVERYWHERE), outcome, EVERYWHERE)
         return {
-            row.sequence: EventResult(row.applied_state.upper(), row.reason)
+            row.sequence: EventResult(AppliedState(row.applied_state).told, row.reason)
             for row in self._session.execute(scoped)
         }
 

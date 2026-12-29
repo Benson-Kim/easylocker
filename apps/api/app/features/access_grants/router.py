@@ -31,6 +31,7 @@ from app.shared.limits import RateLimiter
 from app.shared.ports import Subject
 from app.shared.request_context import Actor
 from app.shared.uow import UnitOfWork
+from easylocker_rules.custody import DeviceStatus
 
 router = APIRouter(tags=["access grants"])
 
@@ -210,7 +211,7 @@ class ArmedParcel(BaseModel):
 
 class CodesForDevice(ReadView):
     device_id: UUID
-    device_status: str = Field(description="Only an ACTIVE device is given codes.")
+    device_status: DeviceStatus = Field(description="Only an ACTIVE device is given codes.")
     batches: list[dict[str, Any]] = Field(
         description="Signed messages, oldest first, as easylocker/grant-batch/v1 fixes them. "
         "Apply them in order, then ask again with the number of the last one, until none comes."
