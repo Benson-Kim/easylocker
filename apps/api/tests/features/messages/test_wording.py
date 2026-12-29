@@ -118,7 +118,7 @@ def test_a_parcel_without_names_says_that_it_was_ordered_and_from_us(
     assert text.startswith("EasyLocker: ")
     assert {"en": "you ordered", "sw": "ulichoagiza"}[language.value] in text
     assert parts_of(text) == 1, (len(text), text)
-    for hidden in ("Wanjiku", "food", "bidhaa", "None", "  ", "you ordered for you"):
+    for hidden in ("Fashion", "food", "bidhaa", "None", "  ", "you ordered for you"):
         assert hidden not in text
 
 
