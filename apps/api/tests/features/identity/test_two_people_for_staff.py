@@ -295,6 +295,7 @@ def test_an_invitation_ends_when_somebody_behind_it_leaves(service, admin, secon
     service.set_password(phone)
     done(remove(admin, held_by(admin, other if gone == "asker" else third)))
     assert refusal(accept(service, phone, given)) == ENDED
+    service.clock.advance(timedelta(seconds=1))
     done(decide(second, done(ask(admin, "support", phone=phone))))
     done(accept(service, phone, given))
 
