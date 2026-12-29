@@ -270,7 +270,7 @@ test(
       refusal_reason: "NOT_SAID",
       refusal_in_doubt: false,
     });
-    expect(await textWith(/refused parcel/)).toMatch(/Call .+ by .+, or it goes back/);
+    expect(await textAbout(parcel, /refused parcel/)).toMatch(/Call .+ by .+, or it goes back/);
     await onPage(parcel, "POST", "/not-refused");
     expect(await step("status", { parcel })).toMatchObject({ refusal_in_doubt: true });
     expect(await setAside()).toEqual([]);
@@ -317,10 +317,11 @@ async function newShop() {
 const onPage = <Answer,>(parcel: string, method: "GET" | "POST", path: string, send?: object) =>
   step<Answer>("page", { parcel, method, path, send });
 
-/** The last text to the buyer's phone with these words. */
-async function textWith(words: RegExp): Promise<string> {
+/** The last text to the buyer's phone with these words. It names its parcel by the end of the number. */
+async function textAbout(parcel: string, words: RegExp): Promise<string> {
   const { texts } = await step<{ texts: readonly string[] }>("texts");
-  const text = texts.findLast((one) => words.test(one));
+  const { tracking_number: number } = await step<{ tracking_number: string }>("status", { parcel });
+  const text = texts.filter((one) => one.includes(number.slice(-5)) && words.test(one)).at(-1);
   if (text === undefined) throw new Error(`no text with ${String(words)}: ${texts.join(" | ")}`);
   return text;
 }
@@ -334,13 +335,13 @@ test(
     const { world, environment, takeIn } = await newShop();
     const { parcel, number, core } = await takeIn();
     expect((await core.sync()).outcome).toBe("IN_SYNC");
-    const code = digitsIn(await textWith(/\b\d{6}\b/));
+    const code = digitsIn(await textAbout(parcel, /\b\d{6}\b/));
 
     await onPage(parcel, "POST", "/phone-checks", { wish: "other_collector" });
-    const proof = digitsIn(await textWith(/on our page to/));
+    const proof = digitsIn(await textAbout(parcel, /on our page to/));
     await onPage(parcel, "POST", "/phone-checks/answer", { code: proof });
     await onPage(parcel, "POST", "/collector", { name: "Mary Wanjiku" });
-    expect(await textWith(/somebody else collect/)).not.toContain("Mary");
+    expect(await textAbout(parcel, /somebody else collect/)).not.toContain("Mary");
 
     const app = onScreen(world, environment);
     await app.pressTab("Parcels");
@@ -352,7 +353,6 @@ test(
     await app.press("Someone else collects it");
     await app.see("Mary Wanjiku collects this");
     await app.press("They have the digits and the code");
-    await app.press("Achieng types the digits");
     await app.type("5678");
     await app.press("Next");
     await app.see("The code from the SMS");
