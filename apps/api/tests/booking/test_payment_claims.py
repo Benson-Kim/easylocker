@@ -8,7 +8,7 @@ from uuid import uuid4
 
 import pytest
 from devdb.identity import done, moment, refusal
-from devdb.written import without_random
+from devdb.written import logged, without_random
 
 from app.features.pay_on_delivery.adapters import LoggedPaymentNotices
 from app.features.pay_on_delivery.consumers import NoPaymentNotices, notices_from_settings
@@ -528,7 +528,7 @@ def test_no_phone_till_or_amount_reaches_the_log_or_the_outbox(counter, query, c
             else LoggedPaymentNotices().update_recipient
         )
         send(notice, message_id=uuid4(), timeout=timedelta(seconds=1))
-    written = str([vars(record) for record in caplog.records])
+    written = logged(caplog.records)
     kept = str(query("SELECT payload FROM outbox")) + str(query("SELECT snapshot FROM audit_entry"))
 
     assert len(notices) == 2
