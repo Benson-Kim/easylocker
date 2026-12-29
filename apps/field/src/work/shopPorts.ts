@@ -1,8 +1,10 @@
+import type { CounterParcelItem, GoesToView, ReportRequest } from "@easylocker/contracts";
+
 import type { Answer } from "./answer";
 import type { PayToSeller } from "./ports";
 
 export interface GoesTo {
-  readonly kind: "POINT" | "LOCKER" | "DOOR" | "SELLER";
+  readonly kind: GoesToView["kind"];
   /** Of a door only its area. */
   readonly name: string | null;
 }
@@ -21,7 +23,7 @@ export interface ParcelDetail {
   /** The same for every parcel of one phone number. It says nothing about the number. */
   readonly personKey: string;
   readonly contents: string | null;
-  readonly place: "EXPECTED" | "HERE";
+  readonly place: CounterParcelItem["place"];
   /** The other phone of the shop can have put it on a shelf. */
   readonly shelf: string | null;
   readonly lastDayMs: number | null;
@@ -46,7 +48,7 @@ export interface Leaving {
   readonly parcelIds: readonly string[];
 }
 
-export type ShopProblem = "NOT_ORDERED" | "EMPTY" | "DAMAGED";
+export type ShopProblem = Exclude<ReportRequest["what"], "NOT_FOUND">;
 export type NotWanted = "ordered" | "never" | "mind" | "cost" | "damaged" | "none";
 
 /** What a shop needs from the server. An older one cannot do it, and then the app says so. */

@@ -1,5 +1,6 @@
 import { InstantTimer } from "../../src/offline/testing/fakes";
 import { DEVICE_ID, REGISTRATION, TestPhone } from "../../src/offline/testing/phone";
+import { knowsNoSuchAddress, says } from "../../src/offline/testing/says";
 import { FakeServer } from "../../src/offline/testing/server";
 import { signGrantBatch } from "../../src/offline/wire/grantBatch";
 import { NO_CIRCUMSTANCES, type Position } from "../../src/offline/wire/payloads";
@@ -207,8 +208,15 @@ export async function sampleWorld(
     timer: new InstantTimer(new Set([20_000, 30_000])),
     random: device.random,
     address: "https://preview.invalid",
-    fetch: async (address) =>
-      shop && phone.isOnline() ? placeServer(String(address)) : new Response("{}", { status: 404 }),
+    fetch: async (address, request) => {
+      if (!phone.isOnline()) throw new TypeError("no network");
+      if (String(address).endsWith("/device-outcomes")) {
+        const body = new TextDecoder().decode(request?.body as Uint8Array<ArrayBuffer>);
+        const asked = JSON.parse(body) as Parameters<FakeServer["tells"]>[0];
+        return says("POST /device-outcomes", sync.tells(asked, device.clock.nowMs()));
+      }
+      return shop ? placeServer(String(address)) : knowsNoSuchAddress();
+    },
     server,
     version: "0.0.0",
     supportNumber: "0700 000 000",

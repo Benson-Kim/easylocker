@@ -93,7 +93,16 @@ _MOVEMENT: Fields = MappingProxyType(
         ),
     }
 )
-_TAKEN_BY = _record({"who": _among("NAMED", "OTHER"), "named_since_ms": _maybe(_whole(0))})
+_TAKEN_BY: Fields = {
+    "who": _among("RECIPIENT", "NAMED", "OTHER"),
+    "named_since_ms": _maybe(_whole(0)),
+    "id_seen": _maybe(_flag),
+}
+_TAKEN_BY_BEFORE: Fields = {
+    "who": _among("NAMED", "OTHER"),
+    "named_since_ms": _maybe(_whole(0)),
+}
+"""Without the question whether they showed an ID."""
 _DOOR = _record(
     {
         "opened_sequence": _maybe(_whole(1)),
@@ -110,7 +119,7 @@ CUSTODY_FIELDS: Mapping[str, Fields] = MappingProxyType(
         "COLLECT": _MOVEMENT,
         "TRANSFER": _MOVEMENT,
         "DEPOSIT": {**_MOVEMENT, "door": _DOOR},
-        "HANDOVER": {**_MOVEMENT, "taken_by": _maybe(_TAKEN_BY)},
+        "HANDOVER": {**_MOVEMENT, "taken_by": _maybe(_record(_TAKEN_BY))},
         "PUT_BACK": {**_PUT_BACK, "report": _among(*WHY_PUT_BACK)},
         "RETURN": _MOVEMENT,
         "RETURN_HANDOVER": _MOVEMENT,
@@ -136,7 +145,9 @@ _EARLIER: Mapping[str, Fields] = {
     "HANDOVER": _MOVEMENT,
     "PUT_BACK": _PUT_BACK,
 }
-_WITHOUT_WHO: Mapping[str, tuple[Fields, ...]] = {"HANDOVER": (_MOVEMENT,)}
+_WITHOUT_WHO: Mapping[str, tuple[Fields, ...]] = {
+    "HANDOVER": (_MOVEMENT, {**_MOVEMENT, "taken_by": _record(_TAKEN_BY_BEFORE)})
+}
 EARLIER_FIELDS: Mapping[str, tuple[Fields, ...]] = MappingProxyType(
     {
         kind: (
@@ -270,13 +281,15 @@ EARLIER_OBSERVATION_FIELDS: Mapping[str, tuple[Fields, ...]] = MappingProxyType(
 can tell from it whether the rider waited. The earlier refusal has no visit, which is enough from a
 place."""
 
-ACCEPTS = (
+NewerForm = Literal[
     "ATTEMPT_FAILED.visit",
     "HANDOVER.taken_by",
+    "HANDOVER.id_seen",
     "RECIPIENT_REFUSED",
     "RECIPIENT_REFUSED.visit",
     "position_hash",
-)
+]
+ACCEPTS: tuple[NewerForm, ...] = get_args(NewerForm)
 """What a device may send although an earlier release of this server would set it aside. A device
 that was never told so keeps to the older form."""
 
@@ -292,11 +305,13 @@ class DoorProof:
 
 @dataclass(frozen=True)
 class TakenBy:
-    """Who collected it, when that was not its recipient. Whom the recipient named is only said by
-    the moment they did it, so that a name from before is seen to be one."""
+    """Who collected it, as the staff said. Whom the recipient named is only said by the moment they
+    did it, so that a name from before is seen to be one. `id_seen` is yes or no and nothing else
+    about the ID. It is None when nobody was asked, which is nobody's fault."""
 
-    who: Literal["NAMED", "OTHER"]
+    who: Literal["RECIPIENT", "NAMED", "OTHER"]
     named_since_ms: int | None
+    id_seen: bool | None = None
 
 
 @dataclass(frozen=True)

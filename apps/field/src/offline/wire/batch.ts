@@ -1,4 +1,4 @@
-import type { DeviceStatus } from "@easylocker/rules";
+import type { BatchAnswer as Said } from "@easylocker/contracts";
 
 import type { DeviceEvent } from "./deviceEvent";
 import type { Position } from "./payloads";
@@ -13,24 +13,29 @@ export interface EventBatch {
   readonly positions?: readonly (Position & { readonly salt: string })[];
 }
 
-/** `acknowledged_through` is the highest sequence up to which the server holds every event. */
-export interface BatchAnswer {
-  readonly batch_id: string;
-  readonly device_id: string;
-  readonly acknowledged_through: number;
-  /** The lowest sequence in this batch under which the server holds a different event. */
-  readonly conflict_at: number | null;
-  readonly device_status: DeviceStatus;
-  /** The newer forms this server can read. An earlier server does not say. */
-  readonly accepts?: unknown;
-}
+/** What this app cannot do without. An earlier server says less than the contract. */
+export type BatchAnswer = Pick<
+  Said,
+  "batch_id" | "device_id" | "acknowledged_through" | "conflict_at" | "device_status"
+> &
+  Partial<Pick<Said, "accepts">>;
+
+/** A form of a record that only some servers can read. */
+export type NewerForm = Said["accepts"][number];
+
+const STATUSES: Readonly<Record<Said["device_status"], true>> = {
+  REGISTERED: true,
+  ACTIVE: true,
+  SUSPENDED: true,
+  REVOKED: true,
+};
 
 const isAnswer = hasAtLeast({
   batch_id: isText,
   device_id: isText,
   acknowledged_through: isWhole(0),
   conflict_at: orNull(isWhole(1)),
-  device_status: isOneOf("REGISTERED", "ACTIVE", "SUSPENDED", "REVOKED"),
+  device_status: isOneOf(...Object.keys(STATUSES)),
 });
 
 /** Whatever is no list of names is nothing: this must never stop a phone from sending. */

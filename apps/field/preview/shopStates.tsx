@@ -252,6 +252,9 @@ export const shopStates: Readonly<Record<string, ShopState>> = {
       hours={{ state: "CLOSED_TODAY", at: null }}
     />
   )),
+  "pa2-fault": s("PA3-Closed", () => (
+    <counter.ShopToday {...today} place={answered({ ...PLACE_STATE, status: "fault" }, NOW)} />
+  )),
   pa5: s("PA5-List", () => <counter.ShopList {...list} />),
   "pa5-own": s("PA5-States", () => (
     <counter.ShopList {...list} parcels={[own]} asOfMs={null} lost={new Set()} />
@@ -317,8 +320,8 @@ export const shopStates: Readonly<Record<string, ShopState>> = {
     () => <counter.ShopHours place={{ state: "NO_NETWORK" }} onRetry={no} onBack={no} />,
     true,
   ),
-  "pa3-took": s("PA3-Done", () => <hand.TookThem {...taking} isSent />),
-  "pa3-took-offline": s("PA3-Offline", () => <hand.TookThem {...taking} isSent={false} />, true),
+  "pa3-took": s("PA3-Done", () => <hand.TookThem {...taking} answer="CONFIRMED" />),
+  "pa3-took-offline": s("PA3-Offline", () => <hand.TookThem {...taking} answer="WAITING" />, true),
   "pa3-off": s("PA3-Problems", () => (
     <hand.TakeOneOff from={KEVIN.name} parcels={COMING} onOff={no} onBack={no} />
   )),
@@ -397,7 +400,7 @@ export const shopStates: Readonly<Record<string, ShopState>> = {
       left={1}
       atMs={NOW}
       isSaidByBoth
-      isSent
+      answer="CONFIRMED"
       onDone={no}
     />
   )),
@@ -409,21 +412,21 @@ export const shopStates: Readonly<Record<string, ShopState>> = {
       left={0}
       atMs={NOW}
       isSaidByBoth={false}
-      isSent={false}
+      answer="WAITING"
       onDone={no}
     />
   )),
   pa6: s("PA6-Look", () => <out.FetchIt {...fetching} />),
   "pa6-pay": s("PA6-LookPay", () => <out.FetchIt {...fetching} pays isScanned />),
   "pb1-else": s("PB1-States", () => (
-    <out.SomeoneCollects named={undefined} onNamed={no} onHasCode={no} onNoCode={no} onBack={no} />
+    <out.SomeoneCollects named={undefined} onNamed={no} onOther={no} onNoCode={no} onBack={no} />
   )),
   "pb1-nobody": s("PB1-Name", () => (
     <out.SomeoneCollects
       named={null}
       saidAtMs={at(13, 2)}
       onNamed={no}
-      onHasCode={no}
+      onOther={no}
       onNoCode={no}
       onBack={no}
     />
@@ -435,7 +438,7 @@ export const shopStates: Readonly<Record<string, ShopState>> = {
     <out.SomeoneCollects
       named={{ name: "Otieno Odhiambo", sinceMs: at(9) }}
       onNamed={no}
-      onHasCode={no}
+      onOther={no}
       onNoCode={no}
       onBack={no}
     />
@@ -465,13 +468,25 @@ export const shopStates: Readonly<Record<string, ShopState>> = {
     <out.WhatIsWrong number={peters.number} isTooLate onTakeBack={no} onTheyKeep={no} onBack={no} />
   )),
   "pb9-case": s("PB9-Saved", () => (
-    <out.AfterProblem number={peters.number} isBack reference="C7WT 34NP" isSent onNext={no} />
+    <out.AfterProblem
+      number={peters.number}
+      isBack
+      reference="C7WT 34NP"
+      answer="CONFIRMED"
+      onNext={no}
+    />
   )),
   "pb9-call": s("new", () => (
-    <out.AfterProblem number={peters.number} isBack={false} reference={null} isSent onNext={no} />
+    <out.AfterProblem
+      number={peters.number}
+      isBack={false}
+      reference={null}
+      answer="CONFIRMED"
+      onNext={no}
+    />
   )),
   "pb10-back": s("PB10-Saved", () => (
-    <out.GoesBack number={peters.number} isSent={false} onNext={no} />
+    <out.GoesBack number={peters.number} answer="WAITING" onNext={no} />
   )),
   "dead-shop": s("PC3-Dead", () => <paper.DeadPhone side="SHOP" onCopy={no} onBack={no} />),
   "dead-copy": s("PC3-States", () => (

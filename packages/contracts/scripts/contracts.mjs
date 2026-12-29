@@ -20,6 +20,8 @@ async function generate(apiFolder, target) {
     ["-m", "app.export_openapi", resolve(document)],
     { cwd: apiFolder, stdio: ["ignore", "inherit", "inherit"] },
   );
+  const answers = [];
+  const questions = [];
   const { files } = await generateApi({
     input: document,
     output: false,
@@ -27,10 +29,23 @@ async function generate(apiFolder, target) {
     generateRouteTypes: true,
     enumStyle: "union",
     silent: true,
+    hooks: {
+      onCreateRoute({ request, response }) {
+        const path = request.path.replace(/\$\{(\w+)\}/g, "{$1}");
+        const address = `${request.method.toUpperCase()} ${path}`;
+        answers.push(`  "${address}": ${response.type};`);
+        const { type } = request.payload ?? {};
+        if (type) questions.push(`  "${address}": ${type};`);
+      },
+    },
   });
   if (files.length !== 1) throw new Error(`expected one types file, got ${files.length}`);
   mkdirSync(dirname(join(target, TYPES)), { recursive: true });
-  writeFileSync(join(target, TYPES), files[0].fileContent);
+  const byAddress = (name, types) =>
+    `\nexport interface ${name} {\n${types.sort().join("\n")}\n}\n`;
+  const text =
+    files[0].fileContent + byAddress("Answers", answers) + byAddress("Questions", questions);
+  writeFileSync(join(target, TYPES), text);
 }
 
 function read(folder, name) {

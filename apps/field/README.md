@@ -233,11 +233,12 @@ With the Keystore module as well:
 
 The server takes pairing and sync requests only when the device has signed them. `src/offline/wire/deviceRequest.ts` signs them and `adapters/httpSyncTransport.ts` sends the same bytes. `deviceRequest.test.ts` proves it against every `request_signature` in `fixtures/`.
 
-| Request               | Purpose  | Key                                        | Also needed                                   |
-| --------------------- | -------- | ------------------------------------------ | --------------------------------------------- |
-| `POST /devices`       | `pair`   | The new key, the one named in the body     | The person's session and an `Idempotency-Key` |
-| `POST /device-events` | `sync`   | The key of the device named in `device_id` | Nothing. Send no session                      |
-| `POST /device-grants` | `grants` | The key of the device named in `device_id` | Nothing. Send no session                      |
+| Request                 | Purpose    | Key                                        | Also needed                                   |
+| ----------------------- | ---------- | ------------------------------------------ | --------------------------------------------- |
+| `POST /devices`         | `pair`     | The new key, the one named in the body     | The person's session and an `Idempotency-Key` |
+| `POST /device-events`   | `sync`     | The key of the device named in `device_id` | Nothing. Send no session                      |
+| `POST /device-grants`   | `grants`   | The key of the device named in `device_id` | Nothing. Send no session                      |
+| `POST /device-outcomes` | `outcomes` | The key of the device named in `device_id` | Nothing. Send no session                      |
 
 **The header** is `Device-Signature`: 128 characters of lower-case hexadecimal, made as for an event. Ed25519, or P-256 as `r` then low `s`, never DER.
 
@@ -271,12 +272,12 @@ To test it, `request_signature` in each `batch` line of `fixtures/*.jsonl` is th
 
 A server sets aside for good what it cannot read. So its answer to every batch lists `accepts`, the newer forms it can read, and the phone keeps the last answer. Without a word about a form the phone writes the older one, and where there is none it keeps the matter to itself and says so on the screen.
 
-| Form                      | With it                                                                                                                                                             | Without it                                                               |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `ATTEMPT_FAILED.visit`    | The whole stop: arrival, wait, calls, why the rider left early. Also a silent seller                                                                                | The reason alone. Leaving early stays on this phone                      |
-| `RECIPIENT_REFUSED.visit` | A refusal is one, with the visit and whether the rider met the buyer or heard it on the phone. A buyer who gives no reason is recorded as that                      | The refusal without a visit from a shop, and a failed visit from a rider |
-| `HANDOVER.taken_by`       | When the staff say that it was not the buyer: `NAMED`, with the moment the buyer named them, or `OTHER`. Never the name                                             | The hand-over without it. The buyer is not told who came                 |
-| `position_hash`           | Every record signs a hash of the exact position. The position and its salt go beside the records in the batch, and leave the phone's store once the server has them | The exact position inside the record                                     |
+| Form                      | With it                                                                                                                                                                                  | Without it                                                               |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `ATTEMPT_FAILED.visit`    | The whole stop: arrival, wait, calls, why the rider left early. Also a silent seller                                                                                                     | The reason alone. Leaving early stays on this phone                      |
+| `RECIPIENT_REFUSED.visit` | A refusal is one, with the visit and whether the rider met the buyer or heard it on the phone. A buyer who gives no reason is recorded as that                                           | The refusal without a visit from a shop, and a failed visit from a rider |
+| `HANDOVER.id_seen`        | Where the staff were asked who collects: `RECIPIENT`, `NAMED` with the moment the buyer named them, or `OTHER`, and whether they saw an ID. Never a name, nor anything else about the ID | The hand-over without it. The buyer is not told who came                 |
+| `position_hash`           | Every record signs a hash of the exact position. The position and its salt go beside the records in the batch, and leave the phone's store once the server has them                      | The exact position inside the record                                     |
 
 A rider reads their own visits from `GET /visits` and what is asked at a door from `GET /visit-terms`. The last answers stay on the phone. A server without these addresses is said to be one, and the usual numbers in `src/work/visits.ts` are asked. A word that a later server uses is shown as a question for a person, never as a no.
 
@@ -292,6 +293,16 @@ A rider reads their own visits from `GET /visits` and what is asked at a door fr
 4. Keep `parcels`: it has the tracking number of each parcel in those messages, to find the code after a scan.
 
 Ask after every sync, when the app opens, when the network comes back, and every half minute while a buyer waits for the seller to confirm a payment. The recipient's code comes only after that confirmation. A 409 `unknown_batch` means that the store belongs to another pairing: stop and pair again. With a `device_status` other than `ACTIVE` there are no messages.
+
+## Asking what became of a record
+
+`POST /device-outcomes` with `{"device_id": "...", "log_of": "...", "changed_since_ms": null, "after": 0}`, signed with the purpose `outcomes`. `src/server/askAgain.ts` does it.
+
+- `log_of` is this phone, or a phone whose place it took after the key was lost.
+- `after` is the number below the oldest record still kept, and then `next_after` of the page before, until that is null. Only then does `through_ms` become the next `changed_since_ms`. A list that was broken off goes on where it stopped.
+- The phone asks after sending. While something is open it waits two minutes between two questions, and half an hour when nothing is. An answer to a repeated batch, `DUPLICATE`, is asked about at once.
+- What the app shows comes from the answer and from nothing else: `src/work/recordState.ts`. A word it does not know, and no answer yet, are both "not settled yet".
+- When the record says that a parcel is no longer with this phone's holder, or is with them after all, a notice says so until somebody has read it.
 
 ## What the server does
 

@@ -86,6 +86,7 @@ class Purpose(str, Enum):
     GRANTS = "grants"
     PAY_TO = "pay-to"
     HAND_ON = "hand-on"
+    OUTCOMES = "outcomes"
 
 
 def request_message(purpose: Purpose, body: bytes) -> bytes:

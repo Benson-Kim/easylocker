@@ -2,9 +2,10 @@ import { useState } from "react";
 import { View } from "react-native";
 
 import type { FieldStatus } from "../offline/statusFeed";
+import type { FieldEventKind } from "../offline/wire/payloads";
 import type { PlainKey } from "../i18n/translate";
 import { useText } from "../i18n/translate";
-import { space, type Tone } from "../theme/tokens";
+import { space } from "../theme/tokens";
 import {
   Button,
   Card,
@@ -18,13 +19,14 @@ import {
   Words,
 } from "../ui/basics";
 import { CountCard, Field, Result, Screen } from "../ui/field";
-import type { IconName } from "../ui/icons";
+import { stateLooks } from "../ui/answers";
 import { AsOfTime, CallSupport, useWhen } from "../ui/parts";
 import { Shell } from "../ui/shell";
 import type { HandInAnswer } from "../server/handInLeft";
+import type { Outcome } from "../work/outcomes";
+import { meaningOf } from "../work/words";
 import type { RecordLine } from "../work/parcelBook";
 import type { Told } from "../work/ports";
-import type { RecordState } from "../work/recordState";
 import { ending } from "./handover";
 import { PhoneNumberOfDevice } from "./start";
 
@@ -36,7 +38,7 @@ export interface ShownRecord extends RecordLine {
   readonly by?: string | null;
 }
 
-const kindWords: Readonly<Record<string, PlainKey>> = {
+const kindWords: Readonly<Record<Exclude<FieldEventKind, "HEARTBEAT">, PlainKey>> = {
   COLLECT: "kind.COLLECT",
   TRANSFER: "kind.TRANSFER",
   HANDOVER: "kind.HANDOVER",
@@ -47,18 +49,11 @@ const kindWords: Readonly<Record<string, PlainKey>> = {
   CODE_REJECTED: "kind.CODE_REJECTED",
   PAYMENT_CLAIMED: "kind.PAYMENT_CLAIMED",
   MANUAL: "kind.MANUAL",
+  PUT_BACK: "kind.PUT_BACK",
+  TAKE_CUSTODY: "kind.OTHER",
 };
-const kindOf = ({ event }: RecordLine): PlainKey => kindWords[event.kind] ?? "kind.OTHER";
-
-export const stateLooks: Readonly<
-  Record<RecordState, { tone: Tone; icon: IconName; label: PlainKey }>
-> = {
-  WAITING: { tone: "attention", icon: "upload", label: "record.waiting" },
-  SENT: { tone: "sent", icon: "tick", label: "record.sent" },
-  CONFIRMED: { tone: "done", icon: "right", label: "record.confirmed" },
-  UNCONFIRMED: { tone: "unknown", icon: "question", label: "record.unconfirmed" },
-  REFUSED: { tone: "failed", icon: "wrong", label: "record.refused" },
-};
+const kindOf = ({ event }: RecordLine): PlainKey =>
+  meaningOf(kindWords, event.kind as keyof typeof kindWords, "kind.OTHER");
 
 const HOUR = 3_600_000;
 const OLD_MS = 12 * HOUR;
@@ -326,7 +321,7 @@ export function MyRecord(props: {
   );
 }
 
-const reasonWords: Readonly<Record<string, PlainKey>> = {
+const reasonWords: Readonly<Record<NonNullable<Outcome["reason"]>, PlainKey>> = {
   NOT_HOLDER: "why.NOT_HOLDER",
   GRANT_REUSED: "why.GRANT_REUSED",
   BAD_GRANT: "why.BAD_GRANT",
@@ -336,11 +331,18 @@ const reasonWords: Readonly<Record<string, PlainKey>> = {
   WRONG_DEVICE: "why.WRONG_DEVICE",
   AFTER_TERMINAL: "why.AFTER_TERMINAL",
   WRONG_STATE: "why.WRONG_STATE",
+  BAD_SIGNATURE: "why.OTHER",
+  BROKEN_CHAIN: "why.OTHER",
+  GAP_CLOSED: "why.OTHER",
+  MALFORMED: "why.OTHER",
+  SEQUENCE_REUSED: "why.OTHER",
+  TOO_FAR_AHEAD: "why.OTHER",
+  UNKNOWN_PARCEL: "why.OTHER",
+  WAITING_FOR_HOLDER: "why.OTHER",
 };
 
-/** The server's codes come in either case. An unknown one is said to be unknown. */
-export const reasonKey = (reason: string | null): PlainKey =>
-  reasonWords[(reason ?? "").toUpperCase()] ?? "why.OTHER";
+export const reasonKey = (reason: Outcome["reason"]): PlainKey =>
+  meaningOf(reasonWords, reason, "why.OTHER");
 
 export function OneRecord(props: {
   readonly line: ShownRecord;

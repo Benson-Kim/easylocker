@@ -985,6 +985,14 @@
           "accepts": {
             "description": "Newer forms this server can read. A device sends one only after it was told so here, and until then the older form.",
             "items": {
+              "enum": [
+                "ATTEMPT_FAILED.visit",
+                "HANDOVER.taken_by",
+                "HANDOVER.id_seen",
+                "RECIPIENT_REFUSED",
+                "RECIPIENT_REFUSED.visit",
+                "position_hash"
+              ],
               "type": "string"
             },
             "title": "Accepts",
@@ -1022,6 +1030,12 @@
             "type": "string"
           },
           "device_status": {
+            "enum": [
+              "REGISTERED",
+              "ACTIVE",
+              "SUSPENDED",
+              "REVOKED"
+            ],
             "title": "Device Status",
             "type": "string"
           },
@@ -2174,6 +2188,12 @@
           },
           "device_status": {
             "description": "Only an ACTIVE device is given codes.",
+            "enum": [
+              "REGISTERED",
+              "ACTIVE",
+              "SUSPENDED",
+              "REVOKED"
+            ],
             "title": "Device Status",
             "type": "string"
           },
@@ -5684,6 +5704,149 @@
         "title": "LastDayOnThePage",
         "type": "object"
       },
+      "LaterEventResult": {
+        "properties": {
+          "awaits_other_side": {
+            "description": "It counts, and the one who gave stays liable until the other side says so too.",
+            "title": "Awaits Other Side",
+            "type": "boolean"
+          },
+          "corrected_at_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When a person at the platform last wrote down that the parcel is with someone else than the devices had said.",
+            "title": "Corrected At Ms"
+          },
+          "outcome": {
+            "enum": [
+              "RECEIVED",
+              "APPLIED",
+              "DUPLICATE",
+              "PENDING",
+              "CONFLICT",
+              "QUARANTINED",
+              "RESOLVED"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "MALFORMED",
+                  "BAD_SIGNATURE",
+                  "BROKEN_CHAIN",
+                  "SEQUENCE_REUSED",
+                  "REVOKED_DEVICE",
+                  "DEVICE_NOT_ACTIVE",
+                  "WRONG_DEVICE",
+                  "BAD_TIME",
+                  "BAD_GRANT",
+                  "GRANT_REUSED",
+                  "AFTER_TERMINAL",
+                  "WRONG_STATE",
+                  "NOT_HOLDER"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "UNKNOWN_PARCEL",
+                  "WAITING_FOR_HOLDER",
+                  "GAP_CLOSED",
+                  "TOO_FAR_AHEAD"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With RESOLVED it still says what the problem was.",
+            "title": "Reason"
+          },
+          "sequence": {
+            "title": "Sequence",
+            "type": "integer"
+          },
+          "with_you": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether the parcel is on record with the holder this device speaks for, now. Null for an event about no parcel, and while nothing has moved it.",
+            "title": "With You"
+          }
+        },
+        "required": [
+          "sequence",
+          "outcome",
+          "reason",
+          "awaits_other_side",
+          "corrected_at_ms",
+          "with_you"
+        ],
+        "title": "LaterEventResult",
+        "type": "object"
+      },
+      "LaterResults": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "log_of": {
+            "format": "uuid",
+            "title": "Log Of",
+            "type": "string"
+          },
+          "next_after": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when there is no more.",
+            "title": "Next After"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/LaterEventResult"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "through_ms": {
+            "description": "Send it as `changed_since_ms` next time.",
+            "title": "Through Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "as_of",
+          "log_of",
+          "through_ms",
+          "next_after",
+          "results"
+        ],
+        "title": "LaterResults",
+        "type": "object"
+      },
       "LeavesWithView": {
         "properties": {
           "carrier": {
@@ -8239,8 +8402,7 @@
             "type": "integer"
           },
           "status": {
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/LocationStatus"
           },
           "version": {
             "title": "Version",
@@ -13000,12 +13162,46 @@
       "SentEventResult": {
         "properties": {
           "outcome": {
+            "description": "DUPLICATE for an event the server had already: `POST /device-outcomes` says what became of it.",
+            "enum": [
+              "RECEIVED",
+              "APPLIED",
+              "DUPLICATE",
+              "PENDING",
+              "CONFLICT",
+              "QUARANTINED",
+              "RESOLVED"
+            ],
             "title": "Outcome",
             "type": "string"
           },
           "reason": {
             "anyOf": [
               {
+                "enum": [
+                  "MALFORMED",
+                  "BAD_SIGNATURE",
+                  "BROKEN_CHAIN",
+                  "SEQUENCE_REUSED",
+                  "REVOKED_DEVICE",
+                  "DEVICE_NOT_ACTIVE",
+                  "WRONG_DEVICE",
+                  "BAD_TIME",
+                  "BAD_GRANT",
+                  "GRANT_REUSED",
+                  "AFTER_TERMINAL",
+                  "WRONG_STATE",
+                  "NOT_HOLDER"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "UNKNOWN_PARCEL",
+                  "WAITING_FOR_HOLDER",
+                  "GAP_CLOSED",
+                  "TOO_FAR_AHEAD"
+                ],
                 "type": "string"
               },
               {
@@ -21783,6 +21979,129 @@
         "summary": "Ask Colleague",
         "tags": [
           "access grants"
+        ]
+      }
+    },
+    "/device-outcomes": {
+      "post": {
+        "description": "What became of records the server has already, for those where something changed: one that\nwaited was settled, the other side confirmed it, a person decided, or the parcel moved on. In\nthe order of the device's log. The same record may be told twice. A phone on hold and one that\nwas replaced or revoked are answered too: the records still say what they answer for.",
+        "operationId": "tell_what_became_device_outcomes_post",
+        "parameters": [
+          {
+            "description": "Over 'easylocker/device-request/v1', a new line, 'outcomes', a new line and the body as it is sent, with the device's key, in lower-case hexadecimal.",
+            "in": "header",
+            "name": "device-signature",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Over 'easylocker/device-request/v1', a new line, 'outcomes', a new line and the body as it is sent, with the device's key, in lower-case hexadecimal.",
+              "title": "Device-Signature"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "`changed_since_ms` is the `through_ms` of the last answer that was read to its end, and\nnull before the first. `after` is the number below the oldest record the device still keeps,\nand for the next page the `next_after` of the one before.",
+                "properties": {
+                  "after": {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "title": "After",
+                    "type": "integer"
+                  },
+                  "changed_since_ms": {
+                    "anyOf": [
+                      {
+                        "maximum": 221845392000000,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Changed Since Ms"
+                  },
+                  "device_id": {
+                    "format": "uuid",
+                    "title": "Device Id",
+                    "type": "string"
+                  },
+                  "log_of": {
+                    "description": "Whose records: its own, or those of a phone whose place it took.",
+                    "format": "uuid",
+                    "title": "Log Of",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "device_id",
+                  "log_of",
+                  "changed_since_ms",
+                  "after"
+                ],
+                "title": "OutcomesAsked",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaterResults"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "summary": "Tell What Became",
+        "tags": [
+          "custody"
         ]
       }
     },

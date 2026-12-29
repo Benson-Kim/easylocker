@@ -18,7 +18,16 @@ import { useTick } from "../../ui/field";
 import { type EarlyReason, WaitMeter } from "../../work/visits";
 import { callOnRecord } from "../actions";
 import { useAlarm } from "../../app/useAlarm";
-import { useApp, useDesk, useFeel, useKey, useNumberToCall, useStatus, useStop } from "../useApp";
+import {
+  useApp,
+  useDesk,
+  useFeel,
+  useKey,
+  useNumberToCall,
+  useStatus,
+  useStop,
+  useAnswer,
+} from "../useApp";
 import { Loading } from "../../app/flows/Small";
 
 type Step =
@@ -57,6 +66,7 @@ export function CouldNot(props: CouldNotProps) {
   const feel = useFeel();
   const view = useDesk();
   const { pendingCount } = useStatus();
+  const answer = useAnswer([parcelId]);
   const { key } = useKey();
   const number = useNumberToCall(parcelId);
   const [step, setStep] = useState<Step>(FIRST[props.start]);
@@ -143,9 +153,7 @@ export function CouldNot(props: CouldNotProps) {
     );
   }
   if (step.at === "SAVED") {
-    return (
-      <StillHaveIt delivery={delivery} isSent={pendingCount === 0} takeTo={null} onNext={go.home} />
-    );
+    return <StillHaveIt delivery={delivery} answer={answer} takeTo={null} onNext={go.home} />;
   }
   if (step.at === "LEFT_EARLY") {
     return (
@@ -153,7 +161,7 @@ export function CouldNot(props: CouldNotProps) {
         delivery={delivery}
         leftEarly={step.why}
         isTold={step.isTold}
-        isSent={step.isTold && pendingCount === 0}
+        answer={answer}
         takeTo={null}
         onNext={go.home}
       />

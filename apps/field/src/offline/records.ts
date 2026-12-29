@@ -1,4 +1,5 @@
 import type { RecordTransaction } from "./ports";
+import type { NewerForm } from "./wire/batch";
 
 /** Every collection and named value the core keeps, in one place. */
 export const EVENTS = "events";
@@ -49,7 +50,7 @@ export function removeState(tx: RecordTransaction, name: StateName): Promise<voi
  * Whether the server said in its last answer that it can read this newer form. An earlier server
  * would set it aside for good, so without a word from it the older form is written.
  */
-export async function serverReads(tx: RecordTransaction, form: string): Promise<boolean> {
+export async function serverReads(tx: RecordTransaction, form: NewerForm): Promise<boolean> {
   const said = await readState<{ readonly forms: readonly string[] }>(tx, "server_reads");
   return said?.forms.includes(form) ?? false;
 }

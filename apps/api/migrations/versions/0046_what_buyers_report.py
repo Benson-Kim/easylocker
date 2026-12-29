@@ -1,7 +1,12 @@
 """What buyers say is wrong, with their photos, until somebody has answered
 
+<<<<<<<< HEAD:apps/api/migrations/versions/0045_what_buyers_report.py
 Revision ID: 0045
 Revises: 0044
+========
+Revision ID: 0046
+Revises: 0045
+>>>>>>>> origin/feat/buyer-access:apps/api/migrations/versions/0046_what_buyers_report.py
 """
 
 import sqlalchemy as sa
@@ -10,8 +15,13 @@ from sqlalchemy.dialects import postgresql
 
 from app.shared.table_access import allow_delete, allow_insert_update, make_append_only
 
+<<<<<<<< HEAD:apps/api/migrations/versions/0045_what_buyers_report.py
 revision = "0045"
 down_revision = "0044"
+========
+revision = "0046"
+down_revision = "0045"
+>>>>>>>> origin/feat/buyer-access:apps/api/migrations/versions/0046_what_buyers_report.py
 branch_labels = None
 depends_on = None
 
@@ -59,8 +69,11 @@ TASKS_NOW = (
     "'left_with_parcels', 'rider_silent', 'released_in_fault', 'message_not_delivered', "
     "'not_found_at_shop', 'shop_problem', 'refusal_in_doubt', 'buyer_report'"
 )
+<<<<<<<< HEAD:apps/api/migrations/versions/0045_what_buyers_report.py
 
 
+========
+>>>>>>>> origin/feat/buyer-access:apps/api/migrations/versions/0046_what_buyers_report.py
 ONE_AT_A_TIME = (
     "'code_locked', 'standing_still', 'message_not_delivered', 'not_found_at_shop', "
     "'shop_problem', 'refusal_in_doubt'"

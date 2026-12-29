@@ -2,7 +2,7 @@ import { type ReactNode, useState } from "react";
 import { View } from "react-native";
 
 import { useText } from "../../i18n/translate";
-import type { PlaceState } from "../../server/places";
+import type { PlaceState, PlaceStatus } from "../../server/places";
 import type { Hold } from "../../shop/holds";
 import type { NotFound, ShopParcel } from "../../shop/shopDesk";
 import { EVIDENCE, OUT, shelfName } from "../../shop/shelves";
@@ -35,6 +35,7 @@ import { AsOfTime, CallSupport, inGroups, Quote, useWhen } from "../../ui/parts"
 import { Shell } from "../../ui/shell";
 import type { Answer } from "../../work/answer";
 import type { GoesTo } from "../../work/shopPorts";
+import { meaningOf } from "../../work/words";
 import type { Custody } from "../../work/parcelBook";
 import { ending } from "../handover";
 
@@ -68,6 +69,8 @@ export interface ShopTodayProps {
   readonly lastDay: number;
   readonly unconfirmed: number;
   readonly refused: readonly Custody[];
+  /** What the server knows better than this phone. */
+  readonly changes?: ReactNode;
   readonly notFound: readonly NotFound[];
   readonly numberOf: (parcelId: string) => string | null;
   readonly place: Answer<PlaceState> | null;
@@ -87,7 +90,15 @@ export interface ShopTodayProps {
   readonly onSend: () => unknown;
 }
 
-const NOT_TAKING = new Set(["PAUSED", "SUSPENDED", "CLOSING", "CLOSED"]);
+const STOPS: Readonly<Record<PlaceStatus, "counter.stopping" | "counter.fault" | null>> = {
+  planned: null,
+  active: null,
+  offline: null,
+  fault: "counter.fault",
+  draining: "counter.stopping",
+  inactive: "counter.stopping",
+  suspended: "counter.stopping",
+};
 
 /** Only what the shop has to do now, and the two things it does all day at the bottom. */
 /** Where a parcel goes that is not collected here. A place without a name is still another place. */
@@ -102,6 +113,7 @@ export function ShopToday(props: ShopTodayProps) {
   const when = useWhen();
   const { here, holds, place, hours } = props;
   const state = place?.state === "OK" ? place.value : null;
+  const stops = meaningOf(STOPS, state?.status, null);
   const isFirst = here === 0 && props.unconfirmed === 0 && props.expected === 0;
   const end = (
     <Row
@@ -128,6 +140,7 @@ export function ShopToday(props: ShopTodayProps) {
         </>
       }
     >
+      {props.changes}
       {props.refused.map((custody) => (
         <Notice key={custody.parcelId} tone="failed" icon="wrong" title={t("today.refused")}>
           <>
@@ -158,9 +171,9 @@ export function ShopToday(props: ShopTodayProps) {
           </>
         </Notice>
       )}
-      {state !== null && NOT_TAKING.has(state.status.toUpperCase()) && (
-        <Notice tone="attention" icon="stop" title={t("counter.stopping")}>
-          {t("counter.stopping.line")}
+      {stops !== null && (
+        <Notice tone="attention" icon="stop" title={t(stops)}>
+          {t(`${stops}.line`)}
         </Notice>
       )}
       {props.isStale && (

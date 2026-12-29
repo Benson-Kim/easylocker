@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 
 import type { Answer } from "../work/answer";
-import { useText } from "../i18n/translate";
+import { type PlainKey, useText } from "../i18n/translate";
+import type { RecordState } from "../work/recordState";
 import { AsOf, Reference } from "./field";
 import { Button, Notice, Words } from "./basics";
 import { Shell } from "./shell";
@@ -96,5 +97,27 @@ export function Fetched<Value>(props: {
           <CallSupport kind="link" />
         </>
       );
+  }
+}
+
+/** What it means that something was done, once the server has said so and not before. */
+export function WhatItMeans(props: {
+  readonly answer: RecordState;
+  readonly done: PlainKey;
+  readonly saved: PlainKey;
+}) {
+  const { t } = useText();
+  switch (props.answer) {
+    case "REFUSED":
+      return <CallSupport />;
+    case "CONFIRMED":
+      return <Words>{t(props.done)}</Words>;
+    case "WAITING":
+      return <Words>{t(props.saved)}</Words>;
+    case "DECIDED":
+      return <Words>{t("state.DECIDED")}</Words>;
+    case "SENT":
+    case "UNCONFIRMED":
+      return <Words>{t("answer.heard")}</Words>;
   }
 }

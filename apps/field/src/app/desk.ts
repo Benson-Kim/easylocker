@@ -12,10 +12,19 @@ import { type Circumstances, NO_CIRCUMSTANCES, type TakenBy } from "../offline/w
 import type { Phone } from "../phone/ports";
 import type { ShownRecord } from "../screens/records";
 import type { CodesAnswer, KnownParcel } from "../server/fetchCodes";
+import type { AskedAgain } from "../server/askAgain";
 import type { HandInAnswer } from "../server/handInLeft";
 import type { AppRecords } from "../work/appRecords";
-import { type Book, type Custody, ParcelBook, recordLines } from "../work/parcelBook";
+import {
+  type Asking,
+  type Book,
+  type Change,
+  type Custody,
+  ParcelBook,
+  recordLines,
+} from "../work/parcelBook";
 import type { ServerWork, VisitsPort } from "../work/ports";
+import type { RecordState } from "../work/recordState";
 import type { ShopPort } from "../work/shopPorts";
 import type { Ticket } from "../work/ticket";
 
@@ -38,6 +47,10 @@ export interface WorkView {
   readonly codes: CodesAnswer | null;
   readonly handIn: HandInAnswer | null;
   readonly notSent: number;
+  /** What became of the last record about each parcel. */
+  readonly answers: ReadonlyMap<string, RecordState>;
+  /** Where the server has a parcel somewhere else than this phone's own records say. */
+  readonly changes: readonly Change[];
 }
 
 export const NOTHING_READ: WorkView = {
@@ -51,6 +64,8 @@ export const NOTHING_READ: WorkView = {
   codes: null,
   handIn: null,
   notSent: 0,
+  answers: new Map(),
+  changes: [],
 };
 
 export interface DeskOptions {
@@ -66,6 +81,8 @@ export interface DeskOptions {
   readonly clock: Clock;
   readonly fetchCodes: () => Promise<CodesAnswer>;
   readonly handInLeft: () => Promise<HandInAnswer>;
+  /** Asks what became of the records, when it is time to or when somebody wants to know now. */
+  readonly askAgain: (asking: Asking, isWanted: boolean) => Promise<AskedAgain>;
 }
 
 export type Met = Ticket["from"];
@@ -83,6 +100,9 @@ export abstract class WorkDesk<View extends WorkView = WorkView> {
   protected readonly book: ParcelBook;
   private readonly listeners = new Set<() => void>();
   private waking: Promise<void> | null = null;
+  private isAskedAgain = false;
+  private isWanted = false;
+  private asking: Asking = { openSinceMs: null, inDoubt: null, logs: [] };
 
   constructor(
     protected readonly options: DeskOptions,
@@ -131,18 +151,47 @@ export abstract class WorkDesk<View extends WorkView = WorkView> {
     return () => stops.forEach((stop) => stop());
   }
 
-  /** Send, then fetch what the server has for this phone. A call during a run joins it. */
+  /**
+   * Send, then fetch what the server has for this phone. A call during a run gets one more run
+   * after it: whatever was recorded meanwhile may have missed the sending of the first.
+   */
   wake(): Promise<void> {
-    this.waking ??= this.sendAndFetch().finally(() => {
+    this.isAskedAgain = true;
+    this.waking ??= this.untilNobodyAsks().finally(() => {
       this.waking = null;
     });
     return this.waking;
+  }
+
+  /** Somebody pressed to hear what became of the records, so it is not put off. */
+  wakeNow(): Promise<void> {
+    this.isWanted = true;
+    return this.wake();
+  }
+
+  /** While the app stays open: what the clock changed, and what became of the records. */
+  async lookAgain(): Promise<void> {
+    await this.core.status.refresh();
+    if (this.waking !== null || !this.options.phone.isOnline()) return;
+    const answer = await this.options.askAgain(this.asking, false).catch(() => null);
+    if (answer === "HEARD") await this.refresh();
+  }
+
+  private async untilNobodyAsks(): Promise<void> {
+    while (this.isAskedAgain) {
+      this.isAskedAgain = false;
+      await this.sendAndFetch();
+    }
   }
 
   private async sendAndFetch(): Promise<void> {
     await this.refresh();
     if (this.options.phone.isOnline()) {
       await this.core.sync().catch(() => undefined);
+      await this.refresh();
+      const isWanted = this.isWanted;
+      this.isWanted = false;
+      await this.options.askAgain(this.asking, isWanted).catch(() => undefined);
       const codes = await this.options.fetchCodes().catch(() => "REFUSED" as const);
       const handIn = await this.options.handInLeft().catch(() => "NO_NETWORK" as const);
       this.update({ codes, handIn } as Partial<View>);
@@ -271,6 +320,12 @@ export abstract class WorkDesk<View extends WorkView = WorkView> {
     await this.refresh();
   }
 
+  /** Somebody has read that a parcel is somewhere else than this phone thought. */
+  async readChange(parcelId: string): Promise<void> {
+    await this.book.readChange(parcelId);
+    await this.refresh();
+  }
+
   async stillHave(parcelId: string): Promise<void> {
     await this.book.stillHave(parcelId, this.options.clock.nowMs());
     await this.refresh();
@@ -307,7 +362,16 @@ export abstract class WorkDesk<View extends WorkView = WorkView> {
       this.view = { ...this.view, parcels, grants };
       const own = await this.readOwn(book);
       const { pendingCount: notSent } = this.core.status.getSnapshot();
-      this.update({ ...own, isRead: true, isCurrent: true, notSent } as Partial<View>);
+      const { answers, changes } = book;
+      this.asking = book.asking;
+      this.update({
+        ...own,
+        answers,
+        changes,
+        isRead: true,
+        isCurrent: true,
+        notSent,
+      } as Partial<View>);
     } catch (error) {
       if (!(error instanceof OfflineError)) throw error;
       this.update({ isRead: true, isCurrent: false } as Partial<View>);

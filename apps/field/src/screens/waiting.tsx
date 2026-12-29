@@ -17,6 +17,7 @@ import type { VisitTerms } from "../work/ports";
 import { type HowRefused, REFUSAL_WORDS, type RefusalWords } from "../work/refusals";
 import { type Delivery, ending, firstName } from "./handover";
 import { type ToldState, WhoKnows } from "./told";
+import type { RecordState } from "../work/recordState";
 
 /** Counts up. The time it started stands beside it, so it means something after a restart. */
 export function WaitClock(props: { readonly waitedMs: number; readonly line: string }) {
@@ -354,7 +355,7 @@ export function StillHaveIt(props: {
   /** The rider left before the wait was over. Unless `isTold`, only this phone knows it. */
   readonly leftEarly?: EarlyReason | undefined;
   readonly isTold?: boolean;
-  readonly isSent: boolean;
+  readonly answer: RecordState;
   readonly takeTo: { readonly name: string; readonly by: string | null } | null;
   readonly onNext: () => void;
 }) {
@@ -367,9 +368,7 @@ export function StillHaveIt(props: {
         icon="box"
         title={t("still.title")}
         line={t("door.parcelEnding", { ending: ending(props.delivery.number) })}
-        {...(props.leftEarly === undefined || isTold
-          ? { isSaved: props.isSent ? "SENT" : "WAITING" }
-          : {})}
+        {...(props.leftEarly === undefined || isTold ? { answer: props.answer } : {})}
       />
       {props.leftEarly !== undefined && isTold && (
         <Notice tone="attention" icon="info" title={t("early.told")}>

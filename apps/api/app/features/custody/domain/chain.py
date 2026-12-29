@@ -35,7 +35,8 @@ class ChainLink:
     corrects: tuple[UUID, ...] = ()
     resolver_id: UUID | None = None
     correction_id: UUID | None = None
-    taken_by: Literal["NAMED", "OTHER"] | None = None
+    taken_by: Literal["RECIPIENT", "NAMED", "OTHER"] | None = None
+    id_seen: bool | None = None
 
     @classmethod
     def applied(
@@ -60,6 +61,7 @@ class ChainLink:
             accuracy_m=position.accuracy_m if position else None,
             distance_m=fields["distance_to_place_m"],
             taken_by=report.taken_by.who if report.taken_by else None,
+            id_seen=report.taken_by.id_seen if report.taken_by else None,
         )
 
     @classmethod

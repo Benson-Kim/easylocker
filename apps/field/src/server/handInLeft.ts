@@ -3,7 +3,7 @@ import type { LeftBehind } from "../offline/leftBehind";
 import type { Clock, RandomSource, Signer } from "../offline/ports";
 import { SIGNATURE_HEADER, signRequest } from "../offline/wire/deviceRequest";
 import { hasAtLeast, isText, isWhole } from "../offline/wire/shape";
-import { type ApiClient, bytesOf } from "./apiClient";
+import type { ApiClient } from "./apiClient";
 
 export type HandInAnswer =
   | "NOTHING_LEFT"
@@ -42,20 +42,17 @@ export async function handInLeft(options: {
     if (part === null) return "NOTHING_LEFT";
     if (part.events.length === 0) return "REFUSED";
     const batchId = newId(random);
-    const body = bytesOf({
+    const sent = {
       batch_id: batchId,
       device_id: deviceId,
       left_by: part.leftBy,
       sent_at_ms: clock.nowMs(),
       events: part.events,
-    });
-    const answer = await api.send({
-      method: "POST",
-      path: "/device-events/left-behind",
-      body,
+    };
+    const answer = await api.sendAhead("POST /device-events/left-behind", sent, async (body) => ({
       headers: { [SIGNATURE_HEADER]: await signRequest("left-behind", body, signer) },
       isAnonymous: true,
-    });
+    }));
     if (answer.state === "NO_ANSWER") return "NO_NETWORK";
     if (answer.state === "PROBLEM") {
       const { status } = answer.problem;

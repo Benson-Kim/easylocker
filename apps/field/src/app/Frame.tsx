@@ -88,7 +88,7 @@ export function Frame<Desk extends WorkDesk, Route extends Named>(props: FramePr
 
   useEffect(() => desk.start(), [desk]);
   useEffect(() => {
-    const handle = setInterval(() => void desk.core.status.refresh(), LOOK_AGAIN_MS);
+    const handle = setInterval(() => void desk.lookAgain(), LOOK_AGAIN_MS);
     return () => clearInterval(handle);
   }, [desk]);
 
@@ -175,7 +175,7 @@ export function Frame<Desk extends WorkDesk, Route extends Named>(props: FramePr
       return (
         <PairWaits
           left={status.leftCount}
-          onAskAgain={() => desk.heartbeat(desk.newKey()).then(() => desk.wake())}
+          onAskAgain={() => desk.heartbeat(desk.newKey()).then(() => desk.wakeNow())}
         />
       );
     }

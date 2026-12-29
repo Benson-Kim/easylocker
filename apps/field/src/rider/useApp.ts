@@ -5,7 +5,7 @@ import type { Route } from "../navigation/stack";
 import { numberToCall } from "./actions";
 import type { RiderDesk, RiderView } from "./riderDesk";
 
-export { positionNow, useFeel, useKey, useOnline, useStatus } from "../app/useWork";
+export { positionNow, useAnswer, useFeel, useKey, useOnline, useStatus } from "../app/useWork";
 
 export type AppValue = WorkValue<RiderDesk, Route>;
 

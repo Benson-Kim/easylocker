@@ -28,7 +28,7 @@ Acceptance is what ends the releasing side's liability. An event reported by the
 | `COLLECT` | seller → rider or location | Collect code held by the seller, entered on the receiving device; or the seller's signed booking when the seller drops off in person and the location scans the label |
 | `TRANSFER` | rider ↔ location, location ↔ location (manifest line), hub ↔ rider, rider ↔ rider | Both devices sign the same `handover_id`, or one device with the other party's code (grant purpose `transfer`). Rider to rider always needs the code. A release reported alone without a code applies as `unconfirmed` (section 1) |
 | `DEPOSIT` | rider → compartment | Reported by the locker controller only. Deposit code on the keypad, plus door-opened and door-closed events from the controller, plus occupancy or a photo by capability. If the power was out while the door moved, the controller may report the deposit from the accepted code and the occupancy sensor alone, with no door event numbers |
-| `HANDOVER` | rider, location or compartment → recipient | Recipient's phone suffix and one-time code, verified on the releasing device. At a staffed location somebody else may bring the code. The staff ask for an ID when the recipient named somebody, and refuse nobody for a name. The record then says `taken_by`: `NAMED`, with the moment the recipient named them, or `OTHER`. At a locker the controller records `HANDOVER` only when it has seen the door open. If the power failed around the opening, it records `HANDOVER` at the next start when the door stands open or the compartment is found empty |
+| `HANDOVER` | rider, location or compartment → recipient | Recipient's phone suffix and one-time code, verified on the releasing device. At a staffed location somebody else may bring the code. The staff ask for an ID when the recipient named somebody, and refuse nobody for a name. The record then says `taken_by`: `RECIPIENT`, `NAMED` with the moment the recipient named them, or `OTHER`; and `id_seen`: yes, no, or nothing when nobody was asked. It never says more about an ID. Without `taken_by` nobody was asked who came, which is not the same as `RECIPIENT`. At a locker the controller records `HANDOVER` only when it has seen the door open. If the power failed around the opening, it records `HANDOVER` at the next start when the door stands open or the compartment is found empty |
 | `PUT_BACK` | recipient → compartment, location or rider | Only inside the dispute window (30 minutes) after a `HANDOVER`, on the same device, back to whoever handed it over. At a locker the door is closed with the item reported inside. A rider says why: `WRONG_PARCEL`, `DAMAGED` or `OTHER`, with a photo in `evidence_refs` once photos exist |
 | `RETURN` | any holder → rider or location on the return leg | Same as `TRANSFER`, on a leg of kind return |
 | `RETURN_HANDOVER` | rider or location → seller | Return code held by the seller |
@@ -147,6 +147,15 @@ Resolution writes a new `CORRECTIVE` event signed by the resolver's session, nam
 **Put back at a counter or a door.** The recipient is told that somebody says they gave it back, because a rider or a shop could make that up to keep the goods. Support gets a task (`put_back`) with a last day, `custody.decide_within_hours` (24) later. They let it be handed over again, with a new code (`resumed`; a rider then has a new last leg, at no cost to the seller), or send it to the seller (`sent_back`).
 
 A used revoked code inside its offline cap is **not** a conflict. It applies normally and is also logged as a known-risk event (H46, C32).
+
+### What the device hears afterwards
+
+The answer to a batch is only the first word about it. An event can wait and be settled later, the other side can confirm it, a person can decide about it, and a parcel can move on by someone else's record. So a device asks again with `POST /device-outcomes`: what changed since the `through_ms` of its last answer, in pages of 100, in the order of its log.
+
+- An event the server had already is answered with `DUPLICATE` in a batch, whatever became of it the first time. Until the device has asked, that settles nothing.
+- `with_you` says whether the parcel is on record with the holder this device speaks for. It names no parcel and nobody, and goes only to the device that signed the event, or to the phone that took its place once a second person agreed to that.
+- A phone on hold, revoked or replaced is answered as well. The records say what its holder answers for.
+- Changes are told again for two minutes, because one request can write while another one reads. A phone may ask 120 times in an hour.
 
 ## 8. Worked examples
 

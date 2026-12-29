@@ -1,4 +1,4 @@
-import type { LocationItem, OccupancyView, ScheduleView } from "@easylocker/contracts";
+import type { Answers, LocationItem, ScheduleView } from "@easylocker/contracts";
 
 import { type Answer, answered } from "../work/answer";
 import type { ApiClient, ApiResult } from "./apiClient";
@@ -35,7 +35,11 @@ export interface PlaceState {
   readonly special: readonly { readonly day: string; readonly open: OpenDay | null }[];
 }
 
-export function answerOf<Value>(result: ApiResult, nowMs: number, read: (body: unknown) => Value) {
+export function answerOf<Body, Value>(
+  result: ApiResult<Body>,
+  nowMs: number,
+  read: (body: Body) => Value,
+) {
   switch (result.state) {
     case "OK":
       return answered(read(result.body), result.atMs ?? nowMs);
@@ -51,7 +55,9 @@ export function answerOf<Value>(result: ApiResult, nowMs: number, read: (body: u
   }
 }
 
-const placeOf = ({ id, name, area, address, kind }: LocationItem): Place => ({
+type Named = Pick<LocationItem | Answers["GET /locations/{locationId}"], keyof Place>;
+
+const placeOf = ({ id, name, area, address, kind }: Named): Place => ({
   id,
   name,
   area,
@@ -63,18 +69,17 @@ const MOST = 100;
 
 /** The places of the organisation that this person works for. A locker has a phone of its own. */
 export async function placesOf(api: ApiClient, nowMs: number): Promise<Answer<readonly Place[]>> {
-  const result = await api.send({ method: "GET", path: `/locations?limit=${MOST}` });
-  return answerOf(result, nowMs, (body) =>
-    (body as { readonly items: readonly LocationItem[] }).items
-      .filter(({ kind }) => kind !== "locker")
-      .map(placeOf),
+  const result = await api.send({ address: "GET /locations", query: { limit: MOST } });
+  return answerOf(result, nowMs, ({ items }) =>
+    items.filter(({ kind }) => kind !== "locker").map(placeOf),
   );
 }
 
 /** Whether the person who has just signed in may work here. The server decides it, not the phone. */
 export async function worksAt(api: ApiClient, placeId: string, nowMs: number) {
-  const result = await api.send({ method: "GET", path: `/locations/${placeId}` });
-  return answerOf(result, nowMs, (body) => placeOf(body as LocationItem));
+  const parts = { locationId: placeId };
+  const result = await api.send({ address: "GET /locations/{locationId}", parts });
+  return answerOf(result, nowMs, placeOf);
 }
 
 const minutes = (clock: string) => {
@@ -87,17 +92,16 @@ export async function readPlace(
   placeId: string,
   nowMs: number,
 ): Promise<Answer<PlaceState>> {
-  const path = `/locations/${placeId}`;
+  const parts = { locationId: placeId };
   const [occupancy, schedule] = await Promise.all([
-    api.send({ method: "GET", path: `${path}/occupancy` }),
-    api.send({ method: "GET", path: `${path}/opening-hours` }),
+    api.send({ address: "GET /locations/{locationId}/occupancy", parts }),
+    api.send({ address: "GET /locations/{locationId}/opening-hours", parts }),
   ]);
-  const hours = answerOf(schedule, nowMs, (body) => hoursOf(body as ScheduleView));
+  const hours = answerOf(schedule, nowMs, hoursOf);
   if (hours.state !== "OK") return hours;
-  return answerOf(occupancy, nowMs, (body) => {
-    const { status, max_parcels, occupied, reserved, evidence } = body as OccupancyView;
+  return answerOf(occupancy, nowMs, ({ status, max_parcels, occupied, reserved, evidence }) => {
     const space = { most: max_parcels, used: occupied, promised: reserved, evidence };
-    return { status: status as PlaceStatus, space, ...hours.value };
+    return { status, space, ...hours.value };
   });
 }
 

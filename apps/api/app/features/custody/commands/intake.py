@@ -12,6 +12,13 @@ from app.features.custody.domain.log import (
     assign_numbers,
     to_ms,
 )
+from app.features.custody.domain.outcome import (
+    GAP_CLOSED,
+    TOO_FAR_AHEAD,
+    Became,
+    WhyNotDone,
+    as_told,
+)
 from app.features.custody.domain.payloads import read_payload
 from app.features.custody.ports import EventLog, Exceptions
 from app.features.devices.commands import Device, DeviceLogs
@@ -19,17 +26,14 @@ from app.shared.request_context import RequestContext
 from easylocker_rules import GENESIS_HASH, Decision, Receipt, judge_envelope
 from easylocker_rules import Device as RuleDevice
 
-GAP_CLOSED = "GAP_CLOSED"
-TOO_FAR_AHEAD = "TOO_FAR_AHEAD"
-
 
 @dataclass(frozen=True)
 class Placed:
     """Where one entry went. `refused` says why it was not stored under the number, if so."""
 
     number: int | None
-    outcome: str | None = None
-    refused: str | None = None
+    outcome: Became | None = None
+    refused: WhyNotDone | None = None
     clashes: bool = False
 
 
@@ -103,11 +107,13 @@ class ReceiveBatch:
 
     def _not_new(self, device: Device, number: int | None, entry: Entry, held: Held) -> Placed:
         if number is None:
-            reason = "MALFORMED" if entry.event is None else "BAD_SIGNATURE"
-            return self._stray(device, None, entry, reason, flag=entry.event is not None)
+            if entry.event is None:
+                return self._stray(device, None, entry, "MALFORMED")
+            return self._stray(device, None, entry, "BAD_SIGNATURE", flag=True)
         if number not in held.hashes:
-            closed = number <= held.acknowledged_through
-            return self._stray(device, number, entry, GAP_CLOSED if closed else TOO_FAR_AHEAD)
+            if number <= held.acknowledged_through:
+                return self._stray(device, number, entry, GAP_CLOSED)
+            return self._stray(device, number, entry, TOO_FAR_AHEAD)
         decision = self._judge_repeat(device, number, entry, held)
         clashes = held.hashes[number] != entry.event_hash
         if clashes:
@@ -117,7 +123,7 @@ class ReceiveBatch:
             )
         if decision.reason and "FLAG_DEVICE" in decision.flags:
             device.flag(decision.reason, self._context.now())
-        return Placed(number, decision.outcome, decision.reason)
+        return Placed(number, as_told(decision), decision.reason)
 
     def _judge_repeat(self, device: Device, number: int, entry: Entry, held: Held) -> Decision:
         event = entry.event
@@ -143,7 +149,7 @@ class ReceiveBatch:
         device: Device,
         number: int | None,
         entry: Entry,
-        reason: str,
+        reason: WhyNotDone,
         *,
         flag: bool = False,
         clashes: bool = False,

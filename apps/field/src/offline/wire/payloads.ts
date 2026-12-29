@@ -1,5 +1,6 @@
 import type { VerifyOutcome } from "@easylocker/rules";
 
+import type { NewerForm } from "./batch";
 import { type HolderRef, isHolder } from "./holder";
 import {
   type Check,
@@ -45,13 +46,15 @@ export type Movement = Circumstances & {
 };
 
 /**
- * Who collected it, when the staff say that it was not the buyer. The name is never in a record:
- * only since when the buyer had named somebody, so that a name from before is seen to be one.
+ * Who collected it, as the staff said when they were asked. The name is never in a record: only
+ * since when the buyer had named somebody, so that a name from before is seen to be one. Of an ID
+ * the record says whether they saw one, and nothing else.
  */
-export type TakenBy =
+export type TakenBy = { readonly id_seen: boolean | null } & (
   | { readonly who: "NAMED"; readonly named_since_ms: number }
-  | { readonly who: "OTHER"; readonly named_since_ms: null };
-export const WHO_TOOK_IT = "HANDOVER.taken_by";
+  | { readonly who: "RECIPIENT" | "OTHER"; readonly named_since_ms: null }
+);
+export const WHO_TOOK_IT: NewerForm = "HANDOVER.id_seen";
 
 /** One whole stop. It needs nothing that was sent before or after it. */
 export type ToldStop = Circumstances & {
@@ -75,14 +78,14 @@ const REASONS_OF_A_STOP = [...REASONS, "PAYMENT_NOT_ANSWERED", "LEFT_EARLY"] as 
 export type StopReason = (typeof REASONS_OF_A_STOP)[number];
 
 /** Written only for a server that says it can read `visit`. */
-export const WHOLE_STOP = "ATTEMPT_FAILED.visit";
+export const WHOLE_STOP: NewerForm = "ATTEMPT_FAILED.visit";
 
 /** A refusal with the visit of the rider who heard it. */
-export const REFUSED_AT_THE_DOOR = "RECIPIENT_REFUSED.visit";
+export const REFUSED_AT_THE_DOOR: NewerForm = "RECIPIENT_REFUSED.visit";
 const REFUSALS = ["NOT_ORDERED", "DAMAGED", "CHANGED_MIND"] as const;
 
 /** A server that names it reads a hash in place of the exact position, which then lies beside. */
-export const SIGNS_HASH = "position_hash";
+export const SIGNS_HASH: NewerForm = "position_hash";
 
 /** What the app says. The log takes the position apart from it before it signs. */
 export interface Payloads {
@@ -156,11 +159,19 @@ const movementFields = {
 };
 
 const isMovement = hasExactly(movementFields);
-const isNamed = hasExactly({ who: isOneOf("NAMED"), named_since_ms: isWhole(0) });
-const isAnother = hasExactly({ who: isOneOf("OTHER"), named_since_ms: isOneOf(null) });
-const isTakenByAnother = hasExactly({
+const isNamed = hasExactly({
+  who: isOneOf("NAMED"),
+  named_since_ms: isWhole(0),
+  id_seen: orNull(isFlag),
+});
+const isUnnamed = hasExactly({
+  who: isOneOf("RECIPIENT", "OTHER"),
+  named_since_ms: isOneOf(null),
+  id_seen: orNull(isFlag),
+});
+const isTakenBySomebody = hasExactly({
   ...movementFields,
-  taken_by: (value) => isNamed(value) || isAnother(value),
+  taken_by: (value) => isNamed(value) || isUnnamed(value),
 });
 
 const isReasonAlone = hasExactly({
@@ -199,7 +210,7 @@ const saysWhyLeft: Check = (payload) => {
 const CHECKS: Readonly<Record<FieldEventKind, Check>> = {
   COLLECT: isMovement,
   TRANSFER: isMovement,
-  HANDOVER: (payload) => isMovement(payload) || isTakenByAnother(payload),
+  HANDOVER: (payload) => isMovement(payload) || isTakenBySomebody(payload),
   RETURN: isMovement,
   RETURN_HANDOVER: isMovement,
   PUT_BACK: hasExactly({ ...movementFields, item_inside: isOneOf(true) }),

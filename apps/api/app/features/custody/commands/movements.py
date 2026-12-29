@@ -135,7 +135,7 @@ class Movements:
                 self._grants.consume(UUID(event.grant_id), device.id, handover, effective_at)
             self._log_access(device, stored, report, decision, effective_at)
             taken_by = report.taken_by
-            if taken_by is not None:
+            if taken_by is not None and taken_by.who != "RECIPIENT":
                 said = {"at": effective_at.isoformat(), "named_since_ms": taken_by.named_since_ms}
                 self._outbox.enqueue(
                     TAKEN_BY_ANOTHER, said, subject=Subject("parcel", link.parcel_id)

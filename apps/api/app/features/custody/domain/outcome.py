@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import Enum
-from typing import Literal
+from typing import Final, Literal, cast
 from uuid import UUID
 
 from easylocker_rules import Decision
@@ -19,8 +19,15 @@ ServerFlag = (
         "AFTER_CANCEL",
     ]
 )
-UNKNOWN_PARCEL = "UNKNOWN_PARCEL"
-WAITING_FOR_HOLDER = "WAITING_FOR_HOLDER"
+WhyNotDone = Reason | Literal["UNKNOWN_PARCEL", "WAITING_FOR_HOLDER", "GAP_CLOSED", "TOO_FAR_AHEAD"]
+"""Everything a device may be told about a record that did not simply go through."""
+Became = Literal[
+    "RECEIVED", "APPLIED", "DUPLICATE", "PENDING", "CONFLICT", "QUARANTINED", "RESOLVED"
+]
+UNKNOWN_PARCEL: Final = "UNKNOWN_PARCEL"
+WAITING_FOR_HOLDER: Final = "WAITING_FOR_HOLDER"
+GAP_CLOSED: Final = "GAP_CLOSED"
+TOO_FAR_AHEAD: Final = "TOO_FAR_AHEAD"
 
 
 class AppliedState(str, Enum):
@@ -32,6 +39,10 @@ class AppliedState(str, Enum):
     QUARANTINED = "quarantined"
     RESOLVED = "resolved"
 
+    @property
+    def told(self) -> Became:
+        return cast(Became, self.value.upper())
+
 
 _STATES = {
     "APPLY": AppliedState.APPLIED,
@@ -40,6 +51,10 @@ _STATES = {
     "CONFLICT": AppliedState.CONFLICT,
     "QUARANTINED": AppliedState.QUARANTINED,
 }
+
+
+def as_told(decision: Decision) -> Became:
+    return _STATES[decision.outcome].told
 
 
 @dataclass(frozen=True)
@@ -53,7 +68,7 @@ class EventOutcome:
     event_id: UUID
     received_at: datetime
     state: AppliedState = AppliedState.RECEIVED
-    reason: Reason | str | None = None
+    reason: WhyNotDone | None = None
     flags: tuple[str, ...] = ()
     own_flags: tuple[ServerFlag, ...] = ()
     movement: MovementKind | None = None
@@ -72,7 +87,7 @@ class EventOutcome:
     ) -> "EventOutcome":
         if self.state not in (AppliedState.RECEIVED, AppliedState.PENDING):
             raise ValueError("this event already has its outcome")
-        reason: str | None = decision.reason
+        reason: WhyNotDone | None = decision.reason
         if decision.outcome == "PENDING":
             reason = WAITING_FOR_HOLDER if parcel_known else UNKNOWN_PARCEL
         applied = decision.outcome == "APPLY"

@@ -18,10 +18,13 @@ from datetime import timedelta
 from socket import AF_INET, SOCK_STREAM, socket
 from typing import Any
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 import uvicorn
 from fastapi import FastAPI, HTTPException
 
+from app.features.parcels.wiring import parcel_jobs
+from app.partners import PARCEL_PARTNERS
 from app.shared.settings import REPOSITORY_ROOT
 from devdb import schema
 from devdb.buyers import Browser
@@ -35,6 +38,7 @@ from devdb.road import Holding
 from devdb.throwaway import throwaway_cluster
 from device_sim.payloads import HolderRef
 
+NAIROBI = ZoneInfo("Africa/Nairobi")
 THE_BUYERS_PHONE = "5678"
 SERVER, STEPS = "FIELD_REAL_SERVER", "FIELD_REAL_STEPS"
 LOOPBACK = "127.0.0.1"
@@ -69,16 +73,23 @@ class Stage:
         self._corner = trip.point, trip.shop
         self._rider: HolderRef | None = None
         self._shop: tuple[Person, str] | None = None
+        self._has_till = False
         self._one_at_a_time = threading.RLock()
         self._steps: dict[str, Step] = {
             "now": lambda _: {"ms": self.trip.road.now_ms()},
             "advance": self._advance,
+            "morning": self._morning,
             "phone": self._phone_of_a_rider,
             "code": self._last_code,
             "ready": self._parcel_for_the_rider,
             "desk_takes": self._desk_takes,
+            "assign": self._assign,
+            "correct": self._correct,
+            "as": self._as_somebody,
+            "work": self._work,
             "shop": self._phone_of_a_shop,
             "for_shop": self._parcel_for_the_shop,
+            "rider_gives": self._rider_gives,
             "list": self._list_of_the_shop,
             "status": lambda body: self._parcel(body["parcel"]),
             "tries": self._tries,
@@ -116,6 +127,15 @@ class Stage:
         self.trip.clock.advance(timedelta(minutes=body["minutes"]))
         return {}
 
+    def _morning(self, _: Body) -> dict[str, Any]:
+        """Goes on to nine o'clock in Nairobi unless it is morning, so that no journey depends on
+        how late the one before it ended."""
+        local = self.trip.clock.now().astimezone(NAIROBI)
+        if not 9 <= local.hour < 11:
+            nine = local.replace(hour=9, minute=0, second=0, microsecond=0)
+            self.trip.clock.advance((nine - local) % timedelta(days=1))
+        return {}
+
     def _phone_of_a_rider(self, _: Body) -> dict[str, Any]:
         self.trip.sign_staff_in()
         market = self.trip.market
@@ -139,8 +159,42 @@ class Stage:
         return self._about(parcel, rider) | {"hub": self.trip.last_hub}
 
     def _desk_takes(self, body: Body) -> dict[str, Any]:
-        self._desk.take(body["parcel"], self._known_rider())
+        """From the rider, or from the shop when `from` says so."""
+        there = HolderRef(kind="LOCATION", id=self.trip.point)
+        giver = there if body.get("from") == "shop" else self._known_rider()
+        same = {"handover_id": body["handover"]} if "handover" in body else {}
+        self._desk.take(body["parcel"], giver, **same)
         return {"results": self._desk.sync()}
+
+    def _correct(self, body: Body) -> dict[str, Any]:
+        """Two of our own staff write down that the parcel is at the last hub."""
+        self.trip.sign_staff_in()
+        first, second = self.trip.support(), self.trip.support()
+        written = done(
+            first.send(
+                "POST",
+                "/custody-corrections",
+                {
+                    "parcel_id": body["parcel"],
+                    "to_holder": self._desk.holder.to_wire(),
+                    "happened_at": self.trip.clock.now().isoformat(),
+                    "evidence": "The book of the hub and a call to both",
+                },
+            )
+        )
+        approval = {"kind": "correct_holder", "subject_id": written["id"], "reason": "I called too"}
+        asked = done(first.send("POST", "/approvals", approval))
+        agreed = {"version": asked["version"]}
+        done(second.send("POST", f"/approvals/{asked['id']}/approve", agreed))
+        applied = {"version": written["version"], "approval_id": asked["id"]}
+        done(first.send("POST", f"/custody-corrections/{written['id']}/apply", applied))
+        return {}
+
+    def _assign(self, body: Body) -> dict[str, Any]:
+        """The next leg of this parcel is for the rider of `phone`."""
+        self.trip.sign_staff_in()
+        self.trip.road.assign(body["parcel"], Holding(self._known_rider()))
+        return {}
 
     def _phone_of_a_shop(self, _: Body) -> dict[str, Any]:
         """Nobody can register a shop that is host to a place through HTTP yet."""
@@ -155,10 +209,22 @@ class Stage:
         self.trip.point, self._shop = place, (keeper, place)
         return {"phone": keeper.phone, "place": place}
 
-    def _parcel_for_the_shop(self, _: Body) -> dict[str, Any]:
+    def _parcel_for_the_shop(self, body: Body) -> dict[str, Any]:
+        """`pay` is what the buyer still has to pay the seller."""
         self.trip.sign_staff_in()
-        parcel = self._at_last_hub(self.trip.book())
+        if "pay" in body and not self._has_till:
+            self.trip.seller = self.trip.market.service.sign_in_again(self.trip.seller)
+            self.trip.take_pay_on_delivery()
+            self._has_till = True
+        booked = self.trip.book(pay_on_delivery=body.get("pay", "0"))
+        parcel = self._at_last_hub(booked)
         return self._about(parcel, self.trip.rider.holder)
+
+    def _rider_gives(self, body: Body) -> dict[str, Any]:
+        """The rider's half of the hand-off to the shop, from a phone that has network."""
+        there, rider = HolderRef(kind="LOCATION", id=self.trip.point), self.trip.rider
+        rider.give(body["parcel"], there, handover_id=body["handover"])
+        return {"results": rider.sync()}
 
     def _list_of_the_shop(self, body: Body) -> dict[str, Any]:
         if self._shop is None:
@@ -170,15 +236,40 @@ class Stage:
         )
         return listed
 
+    def _as_somebody(self, body: Body) -> dict[str, Any]:
+        """One request of the seller, or of one of our own staff, signed in just now."""
+        self.trip.sign_staff_in()
+        service = self.trip.market.service
+        people: dict[str, Callable[[], Person]] = {
+            "seller": lambda: service.sign_in_again(self.trip.seller),
+            "support": self.trip.support,
+            "operations": lambda: self.trip.market.operations,
+        }
+        person = people[body["who"]]()
+        answered: dict[str, Any] = done(person.send(body["method"], body["path"], body.get("send")))
+        return answered
+
+    def _work(self, _: Body) -> dict[str, Any]:
+        """The worker, until nothing waits, with the jobs that look at the time."""
+        self._post.work()
+        service = self.trip.market.service
+        self.trip.chase()
+        for job in parcel_jobs(PARCEL_PARTNERS):
+            job.run(service.kernel.transactions, service.clock)
+        self._post.work()
+        return {}
+
     def _tries(self, body: Body) -> dict[str, Any]:
         parcel = self._parcel(body["parcel"])
         return {"tries": [parcel["failed_attempts"], parcel["uncounted_visits"]]}
 
-    def _texts(self, _: Body) -> dict[str, Any]:
-        """What the buyer's phone received so far. The network says that all of it arrived."""
+    def _texts(self, body: Body) -> dict[str, Any]:
+        """What a phone received so far, the buyer's unless it is `seller`. The network says that
+        all of it arrived."""
         self._post.work()
         self._post.arrive()
-        return {"texts": self._post.to(THE_BUYERS_PHONE)}
+        phone = self.trip.seller.phone[-4:] if body.get("to") == "seller" else THE_BUYERS_PHONE
+        return {"texts": self._post.to(phone)}
 
     def _parcel_that_waits(self, body: Body) -> dict[str, Any]:
         """At the first shop, for its buyer, booked as `body` says."""
@@ -280,6 +371,7 @@ class Stage:
         return {"parcel": parcel, "rider": rider.id, "number": number}
 
     def _parcel(self, parcel: str) -> dict[str, Any]:
+        self.trip.sign_staff_in()
         found: dict[str, Any] = self.trip.road.parcel(parcel)
         return found
 

@@ -1,13 +1,8 @@
 import { signerFrom } from "../offline/crypto";
 import { OfflineError } from "../offline/errors";
-import {
-  beginPairing,
-  completePairing,
-  type PairingParts,
-  type Registration,
-} from "../offline/pairing";
+import { beginPairing, completePairing, type PairingParts } from "../offline/pairing";
 import { SIGNATURE_HEADER, signRequest } from "../offline/wire/deviceRequest";
-import { type ApiClient, bytesOf } from "./apiClient";
+import { type ApiClient, question } from "./apiClient";
 
 export type PairAnswer =
   | { readonly state: "PAIRED" }
@@ -39,22 +34,16 @@ export async function pairPhone(
     const request = await beginPairing(parts);
     const key = await parts.signingKeys.find();
     if (key === null) return { state: "NOT_SAVED" };
-    const body = bytesOf({ ...request, kind: "field_phone", ...facts });
-    const signature = await signRequest("pair", body, signerFrom(key));
+    const asked = question("POST /devices", { ...request, kind: "field_phone", ...facts });
+    const signature = await signRequest("pair", asked.body, signerFrom(key));
     const headers = { [SIGNATURE_HEADER]: signature };
-    const answer = await api.send({
-      method: "POST",
-      path: "/devices",
-      body,
-      idempotencyKey,
-      headers,
-    });
+    const answer = await api.send({ ...asked, idempotencyKey, headers });
     if (answer.state === "NO_ANSWER") return { state: "NO_NETWORK" };
     if (answer.state === "PROBLEM") {
       const { status, reference } = answer.problem;
       return status === 401 ? { state: "SIGN_IN_AGAIN" } : { state: "BROKEN", reference };
     }
-    await completePairing(parts, answer.body as Registration);
+    await completePairing(parts, answer.body);
     return { state: "PAIRED" };
   } catch (error) {
     if (!(error instanceof OfflineError)) throw error;

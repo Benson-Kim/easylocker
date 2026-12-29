@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 
 import { Proof } from "../../app/flows/Proof";
 import { Scan } from "../../app/flows/Scan";
-import { useFeel, useStatus } from "../../app/useWork";
+import { useFeel, useAnswer } from "../../app/useWork";
 import { useText } from "../../i18n/translate";
 import {
   Collected,
@@ -20,7 +20,7 @@ export function SellerBack(props: { readonly parcelId: string; readonly scannedA
   const { desk, go } = useShop();
   const { t, times } = useText();
   const feel = useFeel();
-  const { pendingCount } = useStatus();
+  const answer = useAnswer([parcelId]);
   const [step, setStep] = useState<"FETCH" | "SCAN" | "PROOF" | "NO_CODE" | "DONE">("FETCH");
   const [atMs, setAt] = useState(0);
   const [shelf] = useState(() => desk.shelfOf(parcelId));
@@ -80,7 +80,7 @@ export function SellerBack(props: { readonly parcelId: string; readonly scannedA
         <Collected
           parcel={{ number, goesTo: null, by: null }}
           at={times.clock(atMs)}
-          isSent={pendingCount === 0}
+          answer={answer}
           isReturn
           onNext={go.home}
           onDone={go.home}

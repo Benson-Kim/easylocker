@@ -1,10 +1,12 @@
+import type { VisitItem } from "@easylocker/contracts";
 import { expect, test } from "vitest";
 
 import { FakeClock, InstantTimer } from "../offline/testing/fakes";
+import { knowsNoSuchAddress, says, saysLater } from "../offline/testing/says";
 import { ApiClient } from "./apiClient";
 import { RiderServer } from "./riderServer";
 
-const ITEM = {
+const ITEM: Partial<VisitItem> = {
   id: "v-1",
   parcel_id: "p-1",
   reason: "NOT_ANSWERING",
@@ -35,7 +37,8 @@ function serverThat(answer: (path: string) => Response) {
   return { asked, rider: new RiderServer({ api, clock: new FakeClock() }) };
 }
 
-const page = (...items: readonly object[]) => Response.json({ items, next_cursor: null });
+type Item = Partial<VisitItem>;
+const page = (...items: readonly Item[]) => says("GET /visits", { items, next_cursor: null });
 
 test("a visit is read as the server has it, and nothing it does not say is made up", async () => {
   const { rider, asked } = serverThat(() =>
@@ -60,22 +63,20 @@ test("a visit is read as the server has it, and nothing it does not say is made 
 
 test("words of a later server become a question for a person, never a no", async () => {
   const later = { ...ITEM, reason: "FLOOD", pay: "HALF", missing: ["MOON", "SUN", "WAIT"] };
-  const { rider } = serverThat(() => page(later));
+  const { rider } = serverThat(() => saysLater({ items: [later], next_cursor: null }));
   expect(await rider.list()).toMatchObject({
     value: [{ reason: "OTHER", pay: "LOOK", missing: ["OTHER", "WAIT"] }],
   });
 });
 
 test("an older server has no visits, and that is not a failure", async () => {
-  const { rider } = serverThat(() =>
-    Response.json({ error: { code: "not_found", message: "Not Found" } }, { status: 404 }),
-  );
+  const { rider } = serverThat(knowsNoSuchAddress);
   expect(await rider.list()).toEqual({ state: "NOT_AVAILABLE" });
   expect(await rider.terms()).toEqual({ state: "NOT_AVAILABLE" });
 });
 
 test.each([undefined, null, "8", -1, 1.5])("a term of %s is not used", async (wait_ms) => {
   const terms = { wait_ms, calls: 3, seller_answer_ms: 900_000, near_m: 300 };
-  const { rider } = serverThat(() => Response.json(terms));
+  const { rider } = serverThat(() => saysLater(terms));
   expect((await rider.terms()).state).toBe("FAILED");
 });
