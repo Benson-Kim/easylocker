@@ -173,6 +173,39 @@ def test_what_is_not_understood_is_set_aside_and_no_name_can_be_sent(taken) -> N
     assert read_payload("TRANSFER", {**movement, "taken_by": None}, 1) is None
 
 
+@pytest.mark.parametrize(
+    "where",
+    [
+        {"position": None},
+        {"position": {"lat_e7": -12_863_890, "lon_e7": 368_172_230, "accuracy_m": 9}},
+        {"position_hash": None},
+        {"position_hash": "a" * 64},
+    ],
+)
+def test_a_phone_that_does_not_know_the_question_still_hands_over(
+    trip, post, waiting, where
+) -> None:
+    """The last release signs the position itself, the one after it a hash of it."""
+    trip.shop.fetch()
+    [grant] = [one for one in trip.shop.armed if one.parcel_id == waiting]
+    sent = {
+        "parcel_id": waiting,
+        "leg_id": grant.leg_id,
+        "from_holder": grant.from_holder.to_wire(),
+        "to_holder": grant.to_holder.to_wire(),
+        "handover_id": grant.handover_id,
+        "grant_id": grant.grant_id,
+        "distance_to_place_m": None,
+        "evidence_refs": [],
+        **where,
+    }
+    trip.shop.device.record_unchecked("HANDOVER", sent)
+    assert trip.shop.sync()[-1] == APPLIED
+    assert trip.road.status(waiting) == "DELIVERED"
+    post.work()
+    assert post.to(BUYER) == []
+
+
 def test_a_phone_is_told_that_this_server_reads_it(trip, waiting) -> None:
     assert "HANDOVER.taken_by" in ACCEPTS
     assert done(trip.seller.get(f"/parcels/{waiting}"))["status"] == "AT_POINT"

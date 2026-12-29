@@ -32,7 +32,7 @@ from device_sim.device import CodeResult, DeviceIdentity, DeviceKind, Pairing, S
 from device_sim.entropy import SeededEntropy
 from device_sim.errors import LinkUnreachableError
 from device_sim.messages import GrantBatch, GrantRecord
-from device_sim.payloads import HolderRef, Movement, TakenBy
+from device_sim.payloads import CUSTODY_PAYLOADS, HolderRef, TakenBy
 from device_sim.requests import SyncRequest, request_message
 from device_sim.signing import PublicKey, SigningKey
 from device_sim.wire import BatchAck, EventBatch
@@ -152,7 +152,8 @@ class Phone:
     ) -> None:
         fields = {"leg_id": None, "handover_id": str(uuid4()), **more}
         self.device.record(
-            kind, Movement(parcel_id=parcel, from_holder=giver, to_holder=taker, **fields)
+            kind,
+            CUSTODY_PAYLOADS[kind](parcel_id=parcel, from_holder=giver, to_holder=taker, **fields),
         )
 
     def sync(self) -> list[Result]:
