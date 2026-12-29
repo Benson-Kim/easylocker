@@ -439,7 +439,7 @@ test("a buyer who gives no reason is not said to have changed their mind", async
 });
 
 /** Peter let Mary Wanjiku collect, and this server reads who came unless it is an earlier one. */
-async function withCollector(accepts: unknown = ["HANDOVER.taken_by"]) {
+async function withCollector(accepts: unknown = ["HANDOVER.id_seen"]) {
   const named = { name: "Mary Wanjiku", sinceMs: at(9) };
   const list = DETAILS.map((one) => (one.parcelId === PETERS.parcelId ? { ...one, named } : one));
   const server = sampleShopServer(() => NOW);
@@ -461,12 +461,12 @@ test("whom the buyer named is said with the parcel, and the record says since wh
   await app.see("Mary Wanjiku collects this");
   expect(app.text()).toContain("Write nothing down");
   expect(app.text()).not.toContain("may have changed this");
-  await app.press("It is Mary Wanjiku, with the digits and the code");
+  await app.press("Mary Wanjiku, and I saw the ID");
   await app.show(PETER);
   await app.press("Peter types the digits");
   await typeProof(app);
   await app.see("Peter has it");
-  expect(await takenBy(world)).toEqual({ who: "NAMED", named_since_ms: at(9) });
+  expect(await takenBy(world)).toEqual({ who: "NAMED", named_since_ms: at(9), id_seen: true });
   expect(JSON.stringify(await made(world))).not.toContain("Wanjiku");
 });
 
@@ -477,13 +477,13 @@ test("somebody else than the one who was named gets it with the code, and the re
   await app.press("Hand it to the customer");
   await app.see("The buyer lets Mary Wanjiku collect it");
   await app.press("Someone else collects it");
-  await app.press("Somebody else, with the digits and the code");
+  await app.press("Someone else, without an ID");
   await typeProof(app);
   await app.see("Peter has it");
-  expect(await takenBy(world)).toEqual({ who: "OTHER", named_since_ms: null });
+  expect(await takenBy(world)).toEqual({ who: "OTHER", named_since_ms: null, id_seen: false });
 });
 
-test("the buyer who comes after all is asked nothing, and nothing is said about who came", async () => {
+test("the buyer who comes after all presses nothing more, and the record says that it was them", async () => {
   const { world, app } = await withCollector();
   await app.press("Scan");
   await app.show(PETER);
@@ -493,16 +493,26 @@ test("the buyer who comes after all is asked nothing, and nothing is said about 
   await app.press("Peter types the digits");
   await typeProof(app);
   await app.see("Peter has it");
+  expect(await takenBy(world)).toEqual({
+    who: "RECIPIENT",
+    named_since_ms: null,
+    id_seen: null,
+  });
+});
+
+test("where nobody was named nobody is asked, and the record does not say that the buyer came", async () => {
+  const world = await shopWorld({ accepts: ["HANDOVER.id_seen"] });
+  await handedOver(onScreen(world));
   expect(await takenBy(world)).toBeUndefined();
 });
 
 test("an earlier server is not sent who came, because it would set the hand-over aside", async () => {
-  const { world, app } = await withCollector(["position_hash"]);
+  const { world, app } = await withCollector(["position_hash", "HANDOVER.taken_by"]);
   await app.press("Scan");
   await app.show(PETER);
   await app.press("Hand it to the customer");
   await app.press("Someone else collects it");
-  await app.press("It is Mary Wanjiku, with the digits and the code");
+  await app.press("Mary Wanjiku, without an ID");
   await typeProof(app);
   await app.see("Peter has it");
   expect(await takenBy(world)).toBeUndefined();
