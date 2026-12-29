@@ -61,6 +61,9 @@ class MemberItem(BaseModel):
     status: MemberStatus
     version: int
     created_at: datetime
+    invitation_ends_at: datetime | None = Field(
+        description="Until when an invited person can accept. In the past it has ended: ask again."
+    )
 
 
 class MemberView(MemberItem, ReadView):
@@ -81,7 +84,9 @@ def list_members(
     """One item for each role a person holds here."""
     actor = reads.context.actor
     return reads.run(
-        lambda db: identity.queries(db).members(actor, organisation_id, paging),
+        lambda db: identity.queries(db, reads.context.now()).members(
+            actor, organisation_id, paging
+        ),
         view=MemberPageView,
     )
 
@@ -154,13 +159,17 @@ def _change(
     actor = writes.context.actor
 
     def shown(uow: UnitOfWork, changed: UUID) -> Any:
-        return identity.queries(uow.session).member(actor, organisation_id, changed)
+        return identity.queries(uow.session, uow.context.now()).member(
+            actor, organisation_id, changed
+        )
 
     latest = None
     if member_id is not None:
         latest = Latest(
             Subject("organisation_member", member_id),
-            lambda db: identity.queries(db).member(actor, organisation_id, member_id),
+            lambda db: identity.queries(db, writes.context.now()).member(
+                actor, organisation_id, member_id
+            ),
         )
     return writes.run(
         lambda uow: shown(uow, change(uow)),

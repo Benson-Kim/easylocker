@@ -61,6 +61,7 @@ ROUTES = {
     "GET /parcels": "parcels.read",
     "POST /parcels": "parcels.book",
     "GET /parcels/{parcel_id}": "parcels.read",
+    "GET /parcels/{parcel_id}/recipient-contact": "parcels.read",
     "POST /parcels/{parcel_id}/cancel": "parcels.cancel",
     "POST /parcels/{parcel_id}/return": "parcels.return",
     "POST /parcels/{parcel_id}/collect-here": "parcels.redirect",

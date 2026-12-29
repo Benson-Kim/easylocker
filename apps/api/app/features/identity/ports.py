@@ -198,9 +198,9 @@ class StaffRequests(Protocol):
         self, organisation_id: UUID, about: NewColleague | PresentRole
     ) -> StaffRequest | None: ...
 
-    def was_agreed(self, member_id: UUID, role: Role) -> bool:
-        """Whether this role was given to this member by two people, or is on record as given
-        without a second."""
+    def last_given(self, member_id: UUID, role: Role) -> StaffRequest | None:
+        """How this role was given to this member the last time: by two people, or on record as
+        given without a second."""
 
     def save(self, request: StaffRequest, expected_version: int) -> None: ...
 
@@ -223,6 +223,11 @@ class StaffRules(Protocol):
 
     def still_manages(self, person_id: UUID) -> bool:
         """Whether this person may still ask for staff roles."""
+
+    def still_approves(self, person_id: UUID) -> bool:
+        """Whether this person may still be the second of two for a staff role."""
+
+    def invitation_valid_for(self, now: datetime) -> timedelta: ...
 
 
 class Passwords(Protocol):

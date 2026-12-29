@@ -33,7 +33,7 @@ from app.shared.errors import Unauthenticated
 from app.shared.http.access import requires, signed_by_a_device
 from app.shared.http.actor import PresentedToken
 from app.shared.http.dependencies import CurrentKernel, Paging, RawBody, RequestModel
-from app.shared.http.looks import COUNTED_LIST, COUNTED_PARCEL
+from app.shared.http.looks import COUNTED_PARCEL, CountedNames
 from app.shared.http.reads import SignedInReads
 from app.shared.http.views import ReadView
 from app.shared.http.writes import (
@@ -284,11 +284,12 @@ def set_till(
 @router.get(
     "",
     response_model=PaymentPage,
-    dependencies=[requires(Permission.PARCELS_READ), COUNTED_LIST],
+    dependencies=[requires(Permission.PARCELS_READ)],
 )
 def list_payments(
     reads: SignedInReads,
     paging: Paging,
+    names: CountedNames,
     status: Annotated[list[CodStatus], Query(max_length=len(CodStatus))] = [],  # noqa: B006
     with_support: bool = False,
     to_settle: Annotated[
@@ -301,12 +302,16 @@ def list_payments(
 ) -> Any:
     """Payments that are not settled, oldest booking first. `status=CLAIMED_PAID` are the ones a
     recipient waits for. `with_support` leaves those that support has taken over."""
-    return reads.run_recorded(
-        lambda uow: show_payments(
-            uow, status, paging, with_support=with_support, to_settle=to_settle
-        ),
-        view=PaymentPage,
-    )
+
+    def found(uow: UnitOfWork) -> Any:
+        page = show_payments(
+            uow, status, names.page(paging), with_support=with_support, to_settle=to_settle
+        )
+        names.count([item.parcel_id for item in page.items])
+        return page
+
+    with names:
+        return reads.run_recorded(found, view=PaymentPage)
 
 
 @router.get(

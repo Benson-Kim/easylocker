@@ -314,9 +314,7 @@ def test_the_times_are_settings(counter) -> None:
         ("wait_or_leave_minutes", 2),
         ("support_after_hours", 1),
     ):
-        staff = counter.market.service.sign_in_again(counter.market.operations)
-        body = {"version": 0, "value": value}
-        done(staff.send("PUT", f"/settings/pay_on_delivery.{name}", body))
+        counter.market.set(f"pay_on_delivery.{name}", value)
     claimed(counter)
 
     assert [counter.after(minutes=wait) for wait in (1, 1, 57, 1)] == [1, 1, 0, 1]

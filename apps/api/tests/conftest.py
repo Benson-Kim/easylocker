@@ -15,6 +15,7 @@ from devdb.fixtures import (
     sample_template,
     shared_database,
 )
+from devdb.redis_server import redis_server
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -25,6 +26,7 @@ __all__ = [
     "fresh_sample_database",
     "migrated_template",
     "postgres_cluster",
+    "redis_server",
     "sample_template",
     "shared_database",
 ]

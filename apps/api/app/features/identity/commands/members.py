@@ -132,11 +132,10 @@ class MemberCommands:
             self._check_ready_for(organisation.kind, command.role, user_id)
         invitee = None if belongs else Invitee(command.full_name, phone)
         earlier = next((member for member in held if member.role is command.role), None)
-        if agreed and earlier is not None and earlier.status is MemberStatus.INVITED:
-            return earlier
         if earlier is not None:
             before = earlier.version
-            earlier.join_again(now, invitee)
+            renews = agreed or earlier.has_ended(self._staff_rules.invitation_valid_for(now), now)
+            earlier.join_again(now, invitee, renews=renews)
             saved = self._save("member.invited", earlier, before, command.reason)
             return self._given_alone(saved, command.reason) if alone else saved
         member = Membership.join(
@@ -225,7 +224,11 @@ class MemberCommands:
         return self._given_alone(saved, command.reason) if alone else saved
 
     def remove(self, command: RemoveMember) -> Membership:
+        """One person does it at once. A colleague of the platform is removed only after a recent
+        sign-in, or a stolen one could send everybody away."""
         organisation = self._organisation(command.organisation_id, locked=True)
+        if organisation.kind is OrganisationKind.OPERATOR:
+            self.require_fresh_sign_in()
         member = self._member(organisation, command.member_id)
         self._check_from_outside(organisation, member.user_id, command.reason, gives_a_role=False)
         ruled = member.is_administrator
@@ -244,13 +247,16 @@ class MemberCommands:
         member = self._memberships.invitation_locked(user_id, member_id)
         if member is None:
             raise NotFound("Invitation not found.")
+        now = self._context.now()
         if accepted:
+            if member.has_ended(self._staff_rules.invitation_valid_for(now), now):
+                raise _ended("This invitation has ended.")
             staff = self._memberships.is_staff(user_id)
             self._policy.join(member.organisation_kind, person_is_staff=staff)
             self._check_ready_for(member.organisation_kind, member.role, user_id)
             self._require_agreed(member)
         before = member.version
-        member.answer(accepted, self._context.now())
+        member.answer(accepted, now)
         action = "member.invitation_accepted" if accepted else "member.invitation_declined"
         return self._save(action, member, before)
 
@@ -327,15 +333,21 @@ class MemberCommands:
         return member
 
     def _require_agreed(self, member: Membership) -> None:
-        """An invitation that one person sent before two were needed is not enough."""
-        if makes_staff(
-            member.organisation_kind, member.role
-        ) and not self._staff_requests.was_agreed(member.id, member.role):
+        """An invitation that one person sent before two were needed is not enough, and neither is
+        one of people who may not agree to it any more."""
+        if not makes_staff(member.organisation_kind, member.role):
+            return
+        given = self._staff_requests.last_given(member.id, member.role)
+        if given is None:
             raise Conflict(
                 "Two people have to agree to this role. Ask whoever invited you to ask for it"
                 " again.",
                 code="second_person_needed",
             )
+        asker, second = given.requested_by, given.decided_by
+        stands = asker is None or self._staff_rules.still_manages(asker)
+        if not stands or (second is not None and not self._staff_rules.still_approves(second)):
+            raise _ended("Somebody who agreed to this role has left.")
 
     def count_invitation(self, organisation: Organisation) -> None:
         self._quota.spend(str(self._context.actor.id), INVITATIONS_PER_PERSON)
@@ -406,3 +418,7 @@ class MemberCommands:
         subject = Subject("organisation_member", member.id)
         snapshot = member.snapshot() | ({"reason": reason} if reason else {})
         self._audit.record(AuditRecord(action, subject, snapshot, version=member.version))
+
+
+def _ended(why: str) -> Conflict:
+    return Conflict(f"{why} Ask for a new one.", code="invitation_ended")

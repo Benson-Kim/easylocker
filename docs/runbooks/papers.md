@@ -2,7 +2,7 @@
 
 How the rule works is in [the design](../../apps/api/app/features/compliance/DESIGN.md). This page is for whoever releases it and whoever keeps the papers.
 
-## Before the release that brings it (revisions 0034 and 0035)
+## Before the release that brings it (revisions 0035 and 0036)
 
 From that release on, nothing is quoted, booked, offered or dispatched without papers that a second person has checked. There are none on file at first. Plan for it:
 

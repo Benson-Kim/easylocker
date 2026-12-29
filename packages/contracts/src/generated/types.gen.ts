@@ -48,7 +48,9 @@ export type StaffRequestStatus =
 export type StaffNoticeKind =
   | "emergency_admin"
   | "first_colleague"
-  | "many_parcels";
+  | "many_parcels"
+  | "many_parcels_in_a_day"
+  | "new_approver";
 
 /**
  * Settlement
@@ -634,6 +636,8 @@ export interface ApprovalItem {
   decided_at: string | null;
   /** Decided By */
   decided_by: string | null;
+  /** Decided By Name */
+  decided_by_name: string | null;
   /**
    * Expires At
    * @format date-time
@@ -653,6 +657,8 @@ export interface ApprovalItem {
    * @format uuid
    */
   requested_by: string;
+  /** Requested By Name */
+  requested_by_name: string | null;
   status: ApprovalStatus;
   /**
    * Subject Id
@@ -704,6 +710,8 @@ export interface ApprovalView {
   decided_at: string | null;
   /** Decided By */
   decided_by: string | null;
+  /** Decided By Name */
+  decided_by_name: string | null;
   /**
    * Expires At
    * @format date-time
@@ -723,6 +731,8 @@ export interface ApprovalView {
    * @format uuid
    */
   requested_by: string;
+  /** Requested By Name */
+  requested_by_name: string | null;
   status: ApprovalStatus;
   /**
    * Subject Id
@@ -2211,6 +2221,11 @@ export interface MemberItem {
    * @format uuid
    */
   id: string;
+  /**
+   * Invitation Ends At
+   * Until when an invited person can accept. In the past it has ended: ask again.
+   */
+  invitation_ends_at: string | null;
   /** Phone */
   phone: string | null;
   /** In order of precedence: the first role a person holds is the one history records. */
@@ -2260,6 +2275,11 @@ export interface MemberView {
    * @format uuid
    */
   id: string;
+  /**
+   * Invitation Ends At
+   * Until when an invited person can accept. In the past it has ended: ask again.
+   */
+  invitation_ends_at: string | null;
   /** Phone */
   phone: string | null;
   /** In order of precedence: the first role a person holds is the one history records. */
@@ -3420,6 +3440,10 @@ export interface ParcelView {
   /** Pickup Deadline */
   pickup_deadline: string | null;
   price: PriceView;
+  /**
+   * Our own staff get neither the number nor the email here. With `contact_withheld`, a read of
+   * /parcels/{parcel_id}/recipient-contact gives them, and leaves a record.
+   */
   recipient: RecipientOnParcel;
   /** Refusal Reason */
   refusal_reason: "NOT_ORDERED" | "DAMAGED" | "CHANGED_MIND" | null;
@@ -4324,6 +4348,24 @@ export interface RecipientChanges {
   version: number;
 }
 
+/** RecipientContact */
+export interface RecipientContact {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Email */
+  email: string | null;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  /** Phone */
+  phone: string;
+}
+
 /** RecipientItem */
 export interface RecipientItem {
   address: AddressItem | null;
@@ -4347,14 +4389,26 @@ export interface RecipientItem {
   version: number;
 }
 
-/** RecipientOnParcel */
+/**
+ * RecipientOnParcel
+ * Our own staff get neither the number nor the email here. With `contact_withheld`, a read of
+ * /parcels/{parcel_id}/recipient-contact gives them, and leaves a record.
+ */
 export interface RecipientOnParcel {
-  /** Email */
+  /** Contact Withheld */
+  contact_withheld: boolean;
+  /**
+   * Email
+   * Null when the parcel has none, or when `contact_withheld` is set.
+   */
   email: string | null;
   /** Name */
   name: string;
-  /** Phone */
-  phone: string;
+  /**
+   * Phone
+   * Null only when `contact_withheld` is set.
+   */
+  phone: string | null;
 }
 
 /** RecipientPage */
@@ -5125,6 +5179,8 @@ export interface SettingRequestItem {
   decided_at: string | null;
   /** Decided By */
   decided_by: string | null;
+  /** Decided By Name */
+  decided_by_name: string | null;
   /**
    * Effective From
    * Null for at once.
@@ -5153,6 +5209,8 @@ export interface SettingRequestItem {
    * @format uuid
    */
   requested_by: string;
+  /** Requested By Name */
+  requested_by_name: string | null;
   /** Setting Version */
   setting_version: number;
   status: RequestStatus;
@@ -5191,6 +5249,8 @@ export interface SettingRequestView {
   decided_at: string | null;
   /** Decided By */
   decided_by: string | null;
+  /** Decided By Name */
+  decided_by_name: string | null;
   /**
    * Effective From
    * Null for at once.
@@ -5219,6 +5279,8 @@ export interface SettingRequestView {
    * @format uuid
    */
   requested_by: string;
+  /** Requested By Name */
+  requested_by_name: string | null;
   /** Setting Version */
   setting_version: number;
   status: RequestStatus;
@@ -5463,6 +5525,11 @@ export interface StaffHistoryView {
 /** StaffNoticeItem */
 export interface StaffNoticeItem {
   /**
+   * Can Put Away
+   * False for whoever took part in it: somebody else has to see it. Then it stays until there is a third person.
+   */
+  can_put_away: boolean;
+  /**
    * Created At
    * @format date-time
    */
@@ -5472,7 +5539,7 @@ export interface StaffNoticeItem {
    * @format uuid
    */
   id: string;
-  /** `emergency_admin`: somebody on the server made this person an administrator. `first_colleague`: this person brought in the first colleague alone. `many_parcels`: this person opened far more parcels in an hour than the work needs. */
+  /** `emergency_admin`: somebody on the server made this person an administrator. `first_colleague`: this person brought in the first colleague alone. `many_parcels` and `many_parcels_in_a_day`: this person saw far more buyers in an hour, or in 24 hours, than the work needs. `new_approver`: two people gave this person the role of administrator or operations. */
   kind: StaffNoticeKind;
   /**
    * Person Id
@@ -5522,6 +5589,11 @@ export interface StaffNoticeView {
    */
   as_of: string;
   /**
+   * Can Put Away
+   * False for whoever took part in it: somebody else has to see it. Then it stays until there is a third person.
+   */
+  can_put_away: boolean;
+  /**
    * Created At
    * @format date-time
    */
@@ -5531,7 +5603,7 @@ export interface StaffNoticeView {
    * @format uuid
    */
   id: string;
-  /** `emergency_admin`: somebody on the server made this person an administrator. `first_colleague`: this person brought in the first colleague alone. `many_parcels`: this person opened far more parcels in an hour than the work needs. */
+  /** `emergency_admin`: somebody on the server made this person an administrator. `first_colleague`: this person brought in the first colleague alone. `many_parcels` and `many_parcels_in_a_day`: this person saw far more buyers in an hour, or in 24 hours, than the work needs. `new_approver`: two people gave this person the role of administrator or operations. */
   kind: StaffNoticeKind;
   /**
    * Person Id
@@ -5743,6 +5815,11 @@ export interface StaffRequestView {
 
 /** StaffRoleItem */
 export interface StaffRoleItem {
+  /**
+   * Invitation Ends At
+   * Until when an invited person can accept. In the past it has ended: ask again.
+   */
+  invitation_ends_at: string | null;
   /**
    * Member Id
    * @format uuid
@@ -8619,7 +8696,7 @@ export namespace Organisations {
 
 export namespace Parcels {
   /**
-   * @description Newest first. `search` takes a tracking number, a phone number, its last four digits, or words of the recipient's name.
+   * @description Newest first. `search` takes a tracking number, a phone number, its last four digits, or words of the recipient's name. Our own staff get at most 25 to a page, and each name counts: `too_many_parcels` says when they may go on.
    * @tags parcels
    * @name ListParcelsParcelsGet
    * @summary List Parcels
@@ -8929,6 +9006,34 @@ export namespace Parcels {
       "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = PlaceView;
+  }
+
+  /**
+   * @description Ask for it only when somebody wants to call or write. For our own staff each one is written down with who saw it and when, and counts: `too_many_parcels` says when they may go on.
+   * @tags parcels
+   * @name ReadRecipientContactParcelsParcelIdRecipientContactGet
+   * @summary Read Recipient Contact
+   * @request GET:/parcels/{parcel_id}/recipient-contact
+   * @secure
+   */
+  export namespace ReadRecipientContactParcelsParcelIdRecipientContactGet {
+    export type RequestParams = {
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcelId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = RecipientContact;
   }
 
   /**
@@ -9823,7 +9928,7 @@ export namespace SellerLimits {
   }
 
   /**
-   * @description may_be_raised advises. It does not stop you, and the audit trail keeps what it said.
+   * @description may_be_raised advises. It does not stop you, and the audit trail keeps what it said. One person changes `parcels_per_day`, and sends `max_declared_value` as it is. Another value for that takes two people (`second_person_needed`): ask for the setting `sellers.max_declared_value` of this seller at `/setting-requests`.
    * @tags selling
    * @name ChangeSellerLimitsSellerLimitsSellerIdPut
    * @summary Change Seller Limits
@@ -10805,7 +10910,7 @@ export namespace StaffNotices {
   }
 
   /**
-   * @description Puts it away for everybody, and keeps who did. `already_seen` when a colleague was first, `about_yourself` for the person it is about.
+   * @description Puts it away for everybody, and keeps who did. `already_seen` when a colleague was first, `about_yourself` for whoever took part in it.
    * @tags members
    * @name SeeStaffNoticeStaffNoticesNoticeIdSeenPost
    * @summary See Staff Notice

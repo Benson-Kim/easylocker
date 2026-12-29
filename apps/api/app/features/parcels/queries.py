@@ -146,6 +146,15 @@ class ParcelDetail:
     has_earlier_handoffs: bool
     can_cancel: bool
     can_request_return: bool
+    contact_withheld: bool
+
+
+@dataclass(frozen=True)
+class ContactCard:
+    parcel_id: UUID
+    organisation_id: UUID
+    phone: str = field(repr=False)
+    email: str | None = field(repr=False)
 
 
 @dataclass(frozen=True)
@@ -308,7 +317,17 @@ class ParcelQueries:
             can_cancel=self._policy.may_cancel(actor) and row.status in ALLOWED_STATES["cancel"],
             can_request_return=self._policy.may_request_return(actor)
             and self._grounds(actor, row, legs, destination).reason() is not None,
+            contact_withheld=scope.everything,
         )
+
+    def contact(self, actor: Actor, parcel_id: UUID) -> ContactCard:
+        """How to reach the recipient, as the seller typed it at booking."""
+        row, scope = ParcelRow, self._policy.read_parcels(actor)
+        wanted = select(row.id, row.organisation_id, row.recipient_phone, row.recipient_email)
+        found = self._session.execute(within(wanted.where(row.id == parcel_id), row, scope)).first()
+        if found is None:
+            raise NotFound("Parcel not found.")
+        return ContactCard(*found)
 
     def takes_pay_on_delivery(self, actor: Actor) -> bool:
         """Whether the organisation this person acts for can book with pay on delivery."""

@@ -68,6 +68,7 @@ from app.features.parcels.ports import (
 )
 from app.features.parcels.queries import (
     CollectionAddressQueries,
+    ContactCard,
     ParcelDetail,
     ParcelFilter,
     ParcelQueries,
@@ -348,6 +349,14 @@ def show_parcel(uow: UnitOfWork, partners: ParcelPartners, parcel_id: UUID) -> P
     found = queries.one(uow.context.actor, parcel_id)
     shown = Shown(found.row.id, found.row.organisation_id)
     DisclosureLog(uow.context, uow.audit).opened("parcels", shown)
+    return found
+
+
+def show_contact(uow: UnitOfWork, partners: ParcelPartners, parcel_id: UUID) -> ContactCard:
+    queries = parcel_queries(uow.session, partners, uow.context.now())
+    found = queries.contact(uow.context.actor, parcel_id)
+    shown = Shown(found.parcel_id, found.organisation_id)
+    DisclosureLog(uow.context, uow.audit).told_the_contact("parcels", shown)
     return found
 
 

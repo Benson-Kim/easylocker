@@ -126,8 +126,9 @@ class Places:
     def new_terms(self, location: str, **changes: Any) -> None:
         """Proposed, approved and started today, for a location in service."""
         first, second = self.operations(), self.operations()
-        notice = "/settings/points.terms_notice_days"
-        first.send("PUT", notice, {"version": 0, "value": 0})
+        notice = "points.terms_notice_days"
+        if done(first.get(f"/settings/{notice}"))["value"]:
+            self.agree_on(notice, 0)
         path, today = f"/locations/{location}/terms", self.clock.now().date().isoformat()
         version = done(first.get(path))["version"]
         done(first.send("PUT", path, terms_of(version, **changes, effective_from=today)))
