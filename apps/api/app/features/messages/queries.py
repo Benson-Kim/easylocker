@@ -8,7 +8,13 @@ from sqlalchemy.orm import Session, aliased
 
 from app.features.messages.domain.failure import Unsent
 from app.features.messages.domain.kinds import CODES, COLLECTION_CODES, FOR_THE_RECIPIENT, Kind
-from app.features.messages.domain.message import GIVEN_WHOLE, AttemptStatus, MessageStatus, SentTo
+from app.features.messages.domain.message import (
+    GIVEN_WHOLE,
+    WARNED,
+    AttemptStatus,
+    MessageStatus,
+    SentTo,
+)
 from app.features.messages.policy import MessagePolicy
 from app.features.messages.tables import (
     MessageAttemptRow,
@@ -299,28 +305,37 @@ def was_sent_a_code(session: Session, parcel_id: UUID, *, besides: UUID) -> bool
     return session.scalar(within(select(row.id), row, earlier).limit(1)) is not None
 
 
-def given_whole_numbers(
+@dataclass(frozen=True)
+class Heard:
+    """What the recipients of some parcels were sent, as far as anybody knows. A message that
+    failed, that nobody reported on in time or that went to an earlier number does not count."""
+
+    whole_number: Collection[UUID]
+    warning: Collection[UUID]
+
+
+def heard_by_recipients(
     session: Session, parcel_ids: Collection[UUID], corrected_at: Mapping[UUID, datetime]
-) -> set[UUID]:
-    """The parcels whose whole number their recipient was sent, as far as anybody knows. A message
-    that failed, that nobody reported on in time or that went to an earlier number does not
-    count."""
+) -> Heard:
     row, attempt = MessageRow, MessageAttemptRow
     came = [AttemptStatus.ACCEPTED.value, AttemptStatus.DELIVERED.value]
     statement = (
-        select(row.fields[GIVEN_WHOLE], attempt.started_at)
+        select(row.fields[GIVEN_WHOLE], row.fields[WARNED], attempt.started_at)
         .join(attempt, attempt.message_id == row.id)
         .where(row.kind.in_(_RECIPIENTS), attempt.status.in_(came))
     )
     about = or_(*(_about(parcel_id) for parcel_id in parcel_ids), false())
-    found = session.execute(within(within(statement, row, about), attempt, true()))
-    given = {
-        parcel_id
-        for ids, sent_at in found
-        for parcel_id in map(UUID, ids or ())
-        if parcel_id not in corrected_at or sent_at >= corrected_at[parcel_id]
-    }
-    return given & set(parcel_ids)
+    heard: tuple[set[UUID], set[UUID]] = set(), set()
+    for whole, warned, sent_at in session.execute(
+        within(within(statement, row, about), attempt, true())
+    ):
+        for known, ids in zip(heard, (whole, warned), strict=True):
+            known.update(
+                parcel_id
+                for parcel_id in map(UUID, ids or ())
+                if parcel_id not in corrected_at or sent_at >= corrected_at[parcel_id]
+            )
+    return Heard(*heard)
 
 
 def _started_since(since: datetime | None) -> ColumnElement[bool]:

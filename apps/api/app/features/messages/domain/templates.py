@@ -4,8 +4,8 @@ A message has one part where that is possible: optional pieces are left out, the
 first, until it fits. No text holds a link, and none holds both a code and an amount.
 
 The first text that a recipient gets about a parcel holds its whole number, because the page asks
-for it, and says that we never send payment links. A text with their code holds the whole number as
-well when that fits, and optional pieces make room for it.
+for it, and says that we never send payment links. When that has no room, the next text says it. A
+text with their code holds the whole number as well when that fits, and optional pieces make room.
 """
 
 from collections.abc import Mapping, Sequence
@@ -629,6 +629,8 @@ class Rendered:
     text: str
     version: int
     given_whole: Sequence[UUID] = ()
+    warned: Sequence[UUID] = ()
+    """The parcels whose recipient reads here that we never send payment links."""
 
     @property
     def parts(self) -> int:
@@ -645,7 +647,7 @@ def render(
     """`fields` may hold moments and days. Times are always those of the place."""
     said = {name: _said(value, language, zone) for name, value in fields.items()}
     pieces = TEMPLATES[kind].pieces[language]
-    if any(number.is_new for number in numbers):
+    if any(number.is_new or not number.is_warned for number in numbers):
         pieces = _with_no_links(pieces, language)
     text, naming = "", None
     for naming in namings(numbers, whole_if_it_fits=kind in COLLECTION_CODES):
@@ -654,7 +656,9 @@ def render(
             break
     if naming is None:
         text = _fitted(pieces, said)
-    return Rendered(text, TEMPLATES[kind].version, naming.given_whole if naming else ())
+    warned = [number.parcel_id for number in numbers if _NO_LINKS[language] in text]
+    whole = naming.given_whole if naming else ()
+    return Rendered(text, TEMPLATES[kind].version, whole, warned)
 
 
 def _with_no_links(pieces: Sequence[Piece], language: Language) -> Sequence[Piece]:

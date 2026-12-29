@@ -14,6 +14,8 @@ class ParcelNumber:
     digits: str = field(repr=False)
     is_new: bool = False
     """The recipient was not sent the whole number yet. Without it nobody can find their parcel."""
+    is_warned: bool = True
+    """A text about it has said that we never send payment links."""
 
     @property
     def end(self) -> str:

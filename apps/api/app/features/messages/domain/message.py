@@ -11,6 +11,9 @@ from app.features.messages.domain.kinds import CODES, FOR_THE_RECIPIENT, Kind, L
 GIVEN_WHOLE = "given_whole"
 """The field with the parcels whose whole number the text held. The number itself is not in it."""
 
+WARNED = "warned"
+"""The field with the parcels whose text said that we never send payment links."""
+
 
 class MessageStatus(str, Enum):
     WAITING = "waiting"

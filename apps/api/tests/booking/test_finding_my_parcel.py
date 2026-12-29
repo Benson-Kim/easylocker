@@ -109,6 +109,17 @@ def test_a_first_text_that_was_reported_lost_does_not_count(trip, post, query) -
     assert NO_LINKS in text
 
 
+def test_the_next_text_says_what_the_first_had_no_room_for(trip, post, query) -> None:
+    parcel = trip.at_hub(trip.book())
+    [coming] = post.to(BUYER)
+    assert NO_LINKS in coming
+    query("UPDATE message SET fields = fields - 'warned' RETURNING id")
+    post.clear()
+    to_the_shop(trip, parcel)
+    [text] = post.to(BUYER)
+    assert NO_LINKS in text
+
+
 def test_who_muted_the_first_text_gets_it_with_the_code(trip, post, query) -> None:
     earlier = trip.at_hub(trip.book())
     post.choose(earlier, Language.ENGLISH, Kind.COMING)
