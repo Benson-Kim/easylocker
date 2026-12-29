@@ -1,5 +1,6 @@
 import type { Span } from "../../lib/format/openingHours";
 import type { Money } from "../../lib/format/values";
+import type { Language } from "../../lib/i18n/translate";
 
 /**
  * How well this browser has shown whose parcel it is.
@@ -441,11 +442,14 @@ export interface RecipientPort {
   /** Once it matches, `standing` says so at once, within the same visit. */
   proveItIsMe: (asked: { lastDigits: string }) => Promise<Match>;
   glimpse: () => Promise<Glimpse>;
-  /** Sends a code to the phone of the parcel. It never says whether one was sent. */
-  askForProof: (wish: Wish, key: string) => Promise<void>;
+  /**
+   * Sends a code to the phone of the parcel, in the language of the page they type it on. It never
+   * says whether one was sent.
+   */
+  askForProof: (asked: { wish: Wish; language: Language }, key: string) => Promise<void>;
   proveThePhone: (asked: { code: string }) => Promise<Match>;
   /** The same for a number that is locked. What it returns goes back with the code. */
-  askToOpen: (asked: { number: string }) => Promise<string>;
+  askToOpen: (asked: { number: string; language: Language }) => Promise<string>;
   openWithProof: (asked: { asked: string; code: string }) => Promise<Match>;
 
   parcel: () => Promise<Parcel>;

@@ -222,7 +222,9 @@ export async function answer(site: Site, visit: Visit): Promise<Answer> {
       const attempt = isProof ? null : carried(posted);
       const wish = page.phoneActs?.[action];
       // One press is enough: the code is on its way when the page asks for it.
-      if (wish && standing !== "link") await port.askForProof(wish, newKey());
+      if (wish && standing !== "link") {
+        await port.askForProof({ wish, language: words.language }, newKey());
+      }
       return await show(allowed, { ...asIs, attempt }, port);
     }
     if (action === CHECK) return await check(page, posted, asIs, port);

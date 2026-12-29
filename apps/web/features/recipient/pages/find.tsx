@@ -71,7 +71,8 @@ export function lockedPage(until: number, view: View): Shown {
 async function askToOpen({ port, form, view }: Asked): Promise<Outcome> {
   const number = findTrackingNumber(form.text("number"));
   if (number === null) return wrong("number", view.words.t("find.numberMissing"));
-  return { problem: { kind: "proofAsked", asked: await port.askToOpen({ number }) } };
+  const token = await port.askToOpen({ number, language: view.words.language });
+  return { problem: { kind: "proofAsked", asked: token } };
 }
 
 async function openWithProof(asked: Asked): Promise<Outcome> {

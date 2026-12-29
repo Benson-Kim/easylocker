@@ -428,7 +428,9 @@ describe("deciding with the phone", () => {
       { cookie: open, fields: refusing },
     );
     expect(heading(html)).toBe("Show that you have the phone");
-    expect(sentTo(send, "/phone-checks").map(({ body }) => body)).toEqual([{ wish: "refuse" }]);
+    expect(sentTo(send, "/phone-checks").map(({ body }) => body)).toEqual([
+      { wish: "refuse", language: "en" },
+    ]);
     expect(sentTo(send, "/refuse")).toEqual([]);
     expect(html).toContain('name="pressed" value="notOrdered"');
     expect(html).toContain('name="pressedKey" value="key-1"');
@@ -488,7 +490,10 @@ describe("deciding with the phone", () => {
         fields: { do: "sendProof", pressed: "allow", pressedKey: "key-1", name: "Mary Wanjiku" },
       },
     );
-    expect(sentTo(send, "/phone-checks")[0]?.body).toEqual({ wish: "other_collector" });
+    expect(sentTo(send, "/phone-checks")[0]?.body).toEqual({
+      wish: "other_collector",
+      language: "en",
+    });
     expect(html).toContain('name="name" value="Mary Wanjiku"');
     expect(html).toContain("If another SMS can be sent today");
   });
@@ -517,6 +522,10 @@ describe("deciding with the phone", () => {
       { "POST /my-parcel/phone-checks/locked-number": () => Response.json({ check_token: LINK }) },
       { fields: { do: "askToOpen", number: NUMBER } },
     );
+    expect(sentTo(asked.send, "/phone-checks/locked-number")[0]?.body).toEqual({
+      number: NUMBER,
+      language: "en",
+    });
     expect(asked.html).toContain(`name="asked" value="${LINK}"`);
     expect(asked.html).toContain("If this parcel number is right");
     const opened = await visit(

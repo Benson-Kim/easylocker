@@ -21,10 +21,10 @@ export async function typeProof(asked: Asked, go: PageId): Promise<Outcome> {
 }
 
 /** For the act that was pressed before the code was asked for. */
-export async function sendProof({ port, form, key }: Asked, page: AnyPage): Promise<Outcome> {
+export async function sendProof({ port, form, key, view }: Asked, page: AnyPage): Promise<Outcome> {
   const wish = page.phoneActs?.[form.text(PRESSED)];
   if (!wish) return { go: page.id };
-  await port.askForProof(wish, key);
+  await port.askForProof({ wish, language: view.words.language }, key);
   return { problem: { kind: "proofAsked", asked: null } };
 }
 

@@ -206,11 +206,12 @@ export function serverPort(tools: ServerTools) {
       const { as_of, progress } = await unlessRefused(call<Glimpse>("GET", "/glimpse"));
       return { asOf: Date.parse(as_of), progress };
     },
-    askForProof: (wish, key) => press("/phone-checks", key, { wish: WISHES[wish] }),
+    askForProof: ({ wish, language }, key) =>
+      press("/phone-checks", key, { wish: WISHES[wish], language }),
     proveThePhone: ({ code }) => matching("/phone-checks/answer", { code }),
-    askToOpen: async ({ number }) => {
+    askToOpen: async (asked) => {
       const path = "/phone-checks/locked-number";
-      const { check_token } = await unlessRefused(call<Asked>("POST", path, { number }));
+      const { check_token } = await unlessRefused(call<Asked>("POST", path, asked));
       return check_token;
     },
     openWithProof: ({ asked, code }) =>
