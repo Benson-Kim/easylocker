@@ -46,6 +46,21 @@ Whatever is missing makes it `LOOK`: a person asks. It is never a no by itself. 
 
 One evening is paid once: a second record of the same rider and parcel within the same hours is `WITH_ANOTHER`. A rider who left in the rain and came back is paid for coming back.
 
+## One stop is paid once
+
+A building with six parcels is one stop and one pay. Every parcel keeps its own record, and `paid_with` names the one that is paid. The others are `WITH_STOP`.
+
+Two records of one rider are one stop when
+
+- the phone gave them the same visit id, or
+- the parcels go to places within `visits.one_stop_metres` (50) of each other, with no more than `visits.one_stop_minutes` (30) between them. A phone that calls every parcel a visit of its own is not paid for each.
+
+Places that are known to be apart are two stops, also when the rider forgot to end the first. When the times overlap and a place is not on the map, nobody can tell: the second is `LOOK` with `ONE_STOP`.
+
+It does not matter which parcel arrives first or which of them shows everything. As soon as one is due, those of the stop that were waiting for a person are paid with it. When a person says that the paid one was no visit, the others are looked at. The pay of one rider is settled one record at a time.
+
+`visits.further_parcel_addition` is what a further parcel adds. It is nothing, and nothing reads it until riders are paid from here. Because every parcel keeps its record, pay for each parcel stays possible.
+
 ## A person decides
 
 Support reads `GET /visits?pay=LOOK` and sends `POST /visits/{id}/decide` with a reason. `was_there: false` says that nobody was at the door: it is not paid and the recipient gets the try back, once. Nobody decides about their own visit. The parcel is locked first, as when a visit is recorded, so one evening is not paid twice by two decisions either. What was typed stays on the record and out of the audit trail.
@@ -64,6 +79,5 @@ The exact position is in the device's own event and nowhere else.
 ## Left for later
 
 - Exact positions are to be kept for 90 days. They are part of signed events that are never changed, here and for every hand-off, so that needs a decision of its own.
-- Whether a stop with several parcels is paid once or for each parcel. Every record names its stop, so both can be worked out.
 - A seller or a buyer who says that nobody came cannot say so here. They call support, who decide.
 - Photos: only their hashes are kept until there is a place to send them.

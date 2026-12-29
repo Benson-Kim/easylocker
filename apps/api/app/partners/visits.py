@@ -5,14 +5,16 @@ from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID
 
+from sqlalchemy.orm import Session
+
 from app.features.custody.domain.log import from_ms
 from app.features.custody.ports import ToldVisit
 from app.features.locations.queries import map_place_of
 from app.features.parcels.domain.errors import RefusedError
 from app.features.parcels.domain.record import ParcelRecord
-from app.features.parcels.queries import pin_of
+from app.features.parcels.queries import pin_of, where_it_goes
 from app.features.parcels.wiring import journal, parcels
-from app.features.visits.commands import MadeVisit, Place, Stop, Tries, Whose
+from app.features.visits.commands import MadeVisit, Place, Stop, Tries, Whose, metres_between
 from app.features.visits.wiring import recording
 from app.shared.uow import UnitOfWork
 from easylocker_rules import VisitFacts
@@ -23,7 +25,7 @@ DEGREE = 10_000_000
 class KeptVisits:
     def __init__(self, uow: UnitOfWork) -> None:
         self._uow = uow
-        self._recording = recording(uow)
+        self._recording = recording(uow, DoorsOfParcels(uow))
 
     def is_with_another(self, parcel_id: UUID, visit: ToldVisit, between: timedelta) -> bool:
         return self._recording.is_with_another(parcel_id, visit.ended_at, between)
@@ -53,10 +55,23 @@ class KeptVisits:
         )
 
     def _meant_for(self, record: ParcelRecord) -> Place | None:
-        place, session = record.destination.place, self._uow.session
-        where = pin_of if place.kind == "ADDRESS" else map_place_of
-        found = where(session, UUID(place.id))
-        return Place(*found) if found else None
+        place = record.destination.place
+        return _on_the_map(self._uow.session, place.kind == "ADDRESS", UUID(place.id))
+
+
+class DoorsOfParcels:
+    def __init__(self, uow: UnitOfWork) -> None:
+        self._session = uow.session
+
+    def metres_between(self, parcel_id: UUID, other_id: UUID) -> int | None:
+        goes_to = where_it_goes(self._session, (parcel_id, other_id))
+        one, other = goes_to.get(parcel_id), goes_to.get(other_id)
+        if one is None or other is None:
+            return None
+        if one == other:
+            return 0
+        here, there = _on_the_map(self._session, *one), _on_the_map(self._session, *other)
+        return metres_between(here, there) if here and there else None
 
 
 class TriesOfParcels:
@@ -77,6 +92,11 @@ class TriesOfParcels:
             return
         saved.save(parcel)
         journal(self._uow).record("parcel.try_given_back", parcel, cause_id=visit_id)
+
+
+def _on_the_map(session: Session, is_address: bool, place_id: UUID) -> Place | None:
+    found = (pin_of if is_address else map_place_of)(session, place_id)
+    return Place(*found) if found else None
 
 
 def _tries(before: ParcelRecord, after: ParcelRecord | None) -> Tries:

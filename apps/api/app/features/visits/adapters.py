@@ -1,7 +1,8 @@
+from collections.abc import Sequence
 from datetime import datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, and_, exists, select
+from sqlalchemy import ColumnElement, and_, case, exists, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.features.settings.queries import (
@@ -9,10 +10,12 @@ from app.features.settings.queries import (
     PAY_ON_DELIVERY_WAIT_OR_LEAVE_MINUTES,
     VISITS_CALLS,
     VISITS_NEAR_METRES,
+    VISITS_ONE_STOP_METRES,
+    VISITS_ONE_STOP_MINUTES,
     VISITS_WAIT_MINUTES,
     SqlSettingValues,
 )
-from app.features.visits.domain import Pay, Stop, Tries, Visit, Whose
+from app.features.visits.domain import Pay, Stop, StopTerms, Tries, Visit, Whose
 from app.features.visits.tables import DoorVisitRow
 from app.shared.scope import Scope
 from app.shared.tenancy import within
@@ -21,6 +24,7 @@ from easylocker_rules import VisitFacts, VisitTerms
 
 EVERY_VISIT = Scope.all_organisations()
 MINUTE_MS = 60_000
+AT_ONE_STOP = 200
 
 
 class SqlVisits:
@@ -51,6 +55,7 @@ class SqlVisits:
                 tries=visit.tries.value,
                 pay=visit.pay.value,
                 missing=list(visit.missing),
+                paid_with=visit.paid_with,
                 version=visit.version,
                 created_at=visit.created_at,
                 updated_at=visit.updated_at,
@@ -82,6 +87,7 @@ class SqlVisits:
             values={
                 "tries": visit.tries.value,
                 "pay": visit.pay.value,
+                "paid_with": visit.paid_with,
                 "decided_by": visit.decided_by,
                 "decided_at": visit.decided_at,
                 "decided_because": visit.decided_because,
@@ -93,13 +99,44 @@ class SqlVisits:
         counted = DoorVisitRow.tries.in_([Tries.USED.value, Tries.KEPT.value])
         return self._any(_near(parcel_id, at, between), counted)
 
-    def is_paid_near(self, visit: Visit, between: timedelta) -> bool:
-        return self._any(
+    def one_at_a_time(self, rider_id: UUID) -> None:
+        name = func.hashtextextended(f"visit-pay/{rider_id}", 0)
+        self._session.execute(select(func.pg_advisory_xact_lock(name)))
+
+    def paid_near(self, visit: Visit, between: timedelta) -> Visit | None:
+        row = DoorVisitRow
+        found = self._found(
             _near(visit.whose.parcel_id, visit.stop.ended_at, between),
-            DoorVisitRow.rider_id == visit.whose.rider_id,
-            DoorVisitRow.id != visit.id,
-            DoorVisitRow.pay == Pay.DUE.value,
+            row.rider_id == visit.whose.rider_id,
+            row.id != visit.id,
+            row.pay == Pay.DUE.value,
         )
+        return found[0] if found else None
+
+    def around(self, visit: Visit, pause: timedelta) -> Sequence[Visit]:
+        row, stop = DoorVisitRow, visit.stop
+        began = stop.believable_arrival or stop.ended_at
+        about_then = and_(
+            row.ended_at >= began - pause,
+            func.coalesce(row.arrived_at, row.ended_at) <= stop.ended_at + pause,
+        )
+        return self._found(
+            row.rider_id == visit.whose.rider_id,
+            row.parcel_id != visit.whose.parcel_id,
+            row.pay.in_([Pay.DUE.value, Pay.LOOK.value]),
+            or_(row.visit_id == stop.visit_id, about_then) if stop.visit_id else about_then,
+        )
+
+    def paid_with(self, visit_id: UUID) -> Sequence[Visit]:
+        return self._found(DoorVisitRow.paid_with == visit_id)
+
+    def _found(self, *wanted: ColumnElement[bool]) -> list[Visit]:
+        row = DoorVisitRow
+        is_paid = case((row.pay == Pay.DUE.value, 0), else_=1)
+        statement = within(select(row).where(*wanted), row, EVERY_VISIT)
+        statement = statement.order_by(is_paid, row.ended_at, row.id).limit(AT_ONE_STOP)
+        rows = self._session.scalars(statement.execution_options(populate_existing=True))
+        return [_to_visit(found) for found in rows]
 
     def _any(self, *wanted: ColumnElement[bool]) -> bool:
         return bool(
@@ -145,6 +182,7 @@ def _to_visit(row: DoorVisitRow) -> Visit:
         decided_by=row.decided_by,
         decided_at=row.decided_at,
         decided_because=row.decided_because,
+        paid_with=row.paid_with,
     )
 
 
@@ -163,3 +201,10 @@ class TermsFromSettings:
 
     def between(self, moment: datetime) -> timedelta:
         return timedelta(hours=self._values.value(DELIVERY_HOURS_BETWEEN_ATTEMPTS, moment))
+
+    def of_a_stop(self, moment: datetime) -> StopTerms:
+        value = self._values.value
+        return StopTerms(
+            value(VISITS_ONE_STOP_METRES, moment),
+            timedelta(minutes=value(VISITS_ONE_STOP_MINUTES, moment)),
+        )

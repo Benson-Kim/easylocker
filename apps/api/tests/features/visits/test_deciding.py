@@ -30,7 +30,6 @@ def test_nobody_decides_about_their_own_visit() -> None:
             was_there=True,
             reason="I was there",
             by=rider,
-            is_paid_with_another=False,
             now=NOW,
         )
 

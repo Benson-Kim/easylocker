@@ -12,6 +12,7 @@ from easylocker_rules import VisitFacts, VisitJudgement
 EARTH_M = 6_371_000
 LONGEST_STOP = timedelta(days=1)
 HANDED_ON = "HANDED_ON"
+ONE_STOP = "ONE_STOP"
 
 
 class Tries(str, Enum):
@@ -25,12 +26,14 @@ class Tries(str, Enum):
 
 
 class Pay(str, Enum):
-    """Whether the rider is owed for it. How much is never said here."""
+    """Whether the rider is owed for it. How much is never said here. WITH_ANOTHER is a second
+    record of one parcel and one evening, WITH_STOP a further parcel of a stop that is paid."""
 
     DUE = "DUE"
     NOT_DUE = "NOT_DUE"
     LOOK = "LOOK"
     WITH_ANOTHER = "WITH_ANOTHER"
+    WITH_STOP = "WITH_STOP"
 
 
 PAY_BY_PART: Mapping[str, Pay] = {"DONE": Pay.DUE, "NOT_DONE": Pay.NOT_DUE, "UNCLEAR": Pay.LOOK}
@@ -47,6 +50,12 @@ def metres_between(one: Place, other: Place) -> int:
     flat = cos(radians(one.latitude)) * cos(radians(other.latitude))
     part = sin(up / 2) ** 2 + flat * sin(across / 2) ** 2
     return round(2 * EARTH_M * asin(min(1.0, sqrt(part))))
+
+
+@dataclass(frozen=True)
+class StopTerms:
+    metres: int
+    pause: timedelta
 
 
 @dataclass(frozen=True)
@@ -78,6 +87,33 @@ class Stop:
             return None
         return arrived
 
+    def apart_from(self, other: "Stop") -> timedelta:
+        """Nothing or less when the rider was at both at one time."""
+        began, other_began = (
+            self.believable_arrival or self.ended_at,
+            other.believable_arrival or other.ended_at,
+        )
+        return max(began, other_began) - min(self.ended_at, other.ended_at)
+
+
+class SameStop(str, Enum):
+    YES = "YES"
+    NO = "NO"
+    UNCLEAR = "UNCLEAR"
+
+
+def is_same_stop(one: Stop, other: Stop, metres: int | None, terms: StopTerms) -> SameStop:
+    """The phone's own word joins two parcels. Without it the places decide, because a phone that
+    names every parcel a visit of its own would be paid for each. Two times that overlap at places
+    nobody knows are not enough to take a pay away, and not nothing either."""
+    if one.visit_id is not None and one.visit_id == other.visit_id:
+        return SameStop.YES
+    apart = one.apart_from(other)
+    if metres is None:
+        return SameStop.UNCLEAR if apart < timedelta(0) else SameStop.NO
+    is_one = metres <= terms.metres and apart <= terms.pause
+    return SameStop.YES if is_one else SameStop.NO
+
 
 @dataclass
 class Visit:
@@ -94,6 +130,7 @@ class Visit:
     decided_by: UUID | None = None
     decided_at: datetime | None = None
     decided_because: str | None = field(default=None, repr=False)
+    paid_with: UUID | None = None
 
     @classmethod
     def judged(
@@ -124,10 +161,28 @@ class Visit:
         if self.pay is Pay.DUE:
             self.pay = Pay.LOOK
 
-    def is_paid_with_another(self) -> None:
-        """One evening is paid once. What was not due stays so."""
+    def may_be_of_a_paid_stop(self) -> None:
+        if self.pay is Pay.DUE:
+            self.pay = Pay.LOOK
+            self.missing = (*self.missing, ONE_STOP)
+
+    def is_paid_with(self, other: "Visit") -> None:
+        """One evening is paid once, and so is one stop. What was not due stays so."""
         if self.pay is not Pay.NOT_DUE:
-            self.pay = Pay.WITH_ANOTHER
+            same_parcel = self.whose.parcel_id == other.whose.parcel_id
+            self.pay = Pay.WITH_ANOTHER if same_parcel else Pay.WITH_STOP
+            self.paid_with = other.id
+
+    def goes_with(self, other: "Visit", now: datetime) -> None:
+        """It was kept before, and the stop turned out to be paid through another parcel."""
+        self.is_paid_with(other)
+        self._changed(now)
+
+    def lost_what_paid_it(self, now: datetime) -> None:
+        """The record it was paid with is not due any more. Nobody can tell from here whether this
+        one still is."""
+        self.pay, self.paid_with = Pay.LOOK, None
+        self._changed(now)
 
     def decide(
         self,
@@ -137,7 +192,6 @@ class Visit:
         was_there: bool,
         reason: str,
         by: UUID,
-        is_paid_with_another: bool,
         now: datetime,
     ) -> bool:
         """What a person found out. Returns whether the recipient gets a try back, because nobody
@@ -152,13 +206,15 @@ class Visit:
             raise Conflict("The try was given back already.", code="already_given_back")
         gives_back = not was_there and self.tries is Tries.USED
         self.tries = Tries.GIVEN_BACK if gives_back else self.tries
-        self.pay = Pay.NOT_DUE
-        if is_due:
-            self.pay = Pay.WITH_ANOTHER if is_paid_with_another else Pay.DUE
+        self.pay = Pay.DUE if is_due else Pay.NOT_DUE
+        self.paid_with = None
         self.decided_by, self.decided_at, self.decided_because = by, now, reason
+        self._changed(now)
+        return gives_back
+
+    def _changed(self, now: datetime) -> None:
         self.version += 1
         self.updated_at = now
-        return gives_back
 
     def snapshot(self) -> dict[str, Any]:
         """For the audit trail, without what somebody typed."""
@@ -167,4 +223,5 @@ class Visit:
             "reason": self.stop.reason,
             "tries": self.tries.value,
             "pay": self.pay.value,
+            "paid_with": str(self.paid_with) if self.paid_with else None,
         }

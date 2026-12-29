@@ -37,10 +37,16 @@ class DoorVisitRow(Identified, Versioned, Guarded, Updated, Base):
             "num_nonnulls(decided_by, decided_at, decided_because) IN (0, 3)", name="decided"
         ),
         CheckConstraint("decided_by <> rider_id", name="not_for_yourself"),
+        CheckConstraint(
+            "(pay IN ('WITH_ANOTHER', 'WITH_STOP')) = (paid_with IS NOT NULL)", name="paid_with"
+        ),
         Index(None, "created_at", "id"),
         Index(None, "pay", "created_at", "id"),
         Index(None, "parcel_id", "ended_at"),
         Index(None, "rider_id", "created_at", "id"),
+        Index(None, "rider_id", "ended_at"),
+        Index(None, "rider_id", "visit_id"),
+        Index(None, "paid_with"),
         Index(None, "carrier_organisation_id", "created_at", "id"),
         Index(None, "seller_organisation_id", "created_at", "id"),
     )
@@ -63,6 +69,7 @@ class DoorVisitRow(Identified, Versioned, Guarded, Updated, Base):
     evidence: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
     tries: Mapped[str] = mapped_column(Text)
     pay: Mapped[str] = mapped_column(Text)
+    paid_with: Mapped[UUID | None] = mapped_column(ForeignKey("door_visit.id"))
     missing: Mapped[list[str]] = mapped_column(ARRAY(Text))
     decided_by: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
     decided_at: Mapped[datetime | None]

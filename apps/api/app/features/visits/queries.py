@@ -44,6 +44,7 @@ class VisitCard:
     tries: str
     rider_id: UUID | None
     pay: str | None
+    paid_with: UUID | None
     missing: Sequence[str] | None
     decided_at: datetime | None
     decided_because: str | None = field(repr=False)
@@ -115,6 +116,7 @@ def _card(row: DoorVisitRow, reach: Reach) -> VisitCard:
         tries=row.tries,
         rider_id=row.rider_id if shows_pay else None,
         pay=row.pay if shows_pay else None,
+        paid_with=row.paid_with if shows_pay else None,
         missing=row.missing if shows_pay else None,
         decided_at=row.decided_at,
         decided_because=row.decided_because if shows_pay else None,

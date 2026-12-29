@@ -488,6 +488,18 @@ def pin_of(session: Session, address_id: UUID) -> tuple[float, float] | None:
 EVERY_PARCEL = Scope.all_organisations()
 
 
+def where_it_goes(session: Session, parcels: Collection[UUID]) -> dict[UUID, tuple[bool, UUID]]:
+    """Whether the end is an address, and the id of that address or location."""
+    row = ParcelRow
+    statement = select(row.id, row.destination_address_id, row.destination_location_id)
+    statement = within(statement.where(row.id.in_(parcels)), row, EVERY_PARCEL)
+    return {
+        found.id: (found.destination_address_id is not None, place)
+        for found in session.execute(statement)
+        if (place := found.destination_address_id or found.destination_location_id) is not None
+    }
+
+
 def parcels_going_on() -> Select[tuple[UUID]]:
     """The parcels that have not ended, to use inside another query, which says whose it reads."""
     running = ParcelRow.status.not_in(sorted(TERMINAL_STATES))

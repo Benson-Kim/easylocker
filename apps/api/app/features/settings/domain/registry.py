@@ -479,6 +479,26 @@ VISITS_NEAR_METRES = SettingKey(
     300,
     in_use=True,
 )
+VISITS_ONE_STOP_METRES = SettingKey(
+    "visits.one_stop_metres",
+    "How close two places are to be one stop of a rider, which is paid once.",
+    WholeNumber(0, 1_000),
+    50,
+    in_use=True,
+)
+VISITS_ONE_STOP_MINUTES = SettingKey(
+    "visits.one_stop_minutes",
+    "The longest pause between two parcels at one place that still makes them one stop.",
+    WholeNumber(0, 240),
+    30,
+    in_use=True,
+)
+VISITS_FURTHER_PARCEL_ADDITION = SettingKey(
+    "visits.further_parcel_addition",
+    "What a rider gets on top for each further parcel of a stop that is paid once.",
+    Amount(),
+    "0.00",
+)
 WATCH_LATE_HOURS = SettingKey(
     "watch.late_hours",
     "How long after the expected hand-off a parcel with a rider becomes a task.",
@@ -581,6 +601,9 @@ _KEYS: tuple[SettingKey[Any], ...] = (
     VISITS_WAIT_MINUTES,
     VISITS_CALLS,
     VISITS_NEAR_METRES,
+    VISITS_ONE_STOP_METRES,
+    VISITS_ONE_STOP_MINUTES,
+    VISITS_FURTHER_PARCEL_ADDITION,
     WATCH_LATE_HOURS,
     WATCH_AT_HUB_HOURS,
     WATCH_EXPIRED_HOURS,

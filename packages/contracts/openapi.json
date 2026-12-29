@@ -7151,12 +7151,13 @@
         "type": "object"
       },
       "Pay": {
-        "description": "Whether the rider is owed for it. How much is never said here.",
+        "description": "Whether the rider is owed for it. How much is never said here. WITH_ANOTHER is a second\nrecord of one parcel and one evening, WITH_STOP a further parcel of a stop that is paid.",
         "enum": [
           "DUE",
           "NOT_DUE",
           "LOOK",
-          "WITH_ANOTHER"
+          "WITH_ANOTHER",
+          "WITH_STOP"
         ],
         "title": "Pay",
         "type": "string"
@@ -13302,7 +13303,10 @@
                       "type": "string"
                     },
                     {
-                      "const": "HANDED_ON",
+                      "enum": [
+                        "HANDED_ON",
+                        "ONE_STOP"
+                      ],
                       "type": "string"
                     }
                   ]
@@ -13313,8 +13317,21 @@
                 "type": "null"
               }
             ],
-            "description": "Why it is not simply due. `HANDED_ON`: somebody else had the parcel by then.",
+            "description": "Why it is not simply due. `HANDED_ON`: somebody else had the parcel by then. `ONE_STOP`: another visit of the same rider at the same time is paid already, and nobody can tell from a map whether both were one stop.",
             "title": "Missing"
+          },
+          "paid_with": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The visit that is paid for this one too.",
+            "title": "Paid With"
           },
           "parcel_id": {
             "format": "uuid",
@@ -13330,7 +13347,7 @@
                 "type": "null"
               }
             ],
-            "description": "`LOOK` waits for a person, `WITH_ANOTHER` is paid with a visit just before or after it. Not shown to the seller. Never an amount."
+            "description": "`LOOK` waits for a person. `WITH_ANOTHER` is paid with a visit for the same parcel just before or after it, `WITH_STOP` with another parcel of the same stop. Not shown to the seller. Never an amount."
           },
           "reason": {
             "enum": [
@@ -13410,6 +13427,7 @@
           "tries",
           "rider_id",
           "pay",
+          "paid_with",
           "missing",
           "decided_at",
           "decided_because"
@@ -13633,7 +13651,10 @@
                       "type": "string"
                     },
                     {
-                      "const": "HANDED_ON",
+                      "enum": [
+                        "HANDED_ON",
+                        "ONE_STOP"
+                      ],
                       "type": "string"
                     }
                   ]
@@ -13644,8 +13665,21 @@
                 "type": "null"
               }
             ],
-            "description": "Why it is not simply due. `HANDED_ON`: somebody else had the parcel by then.",
+            "description": "Why it is not simply due. `HANDED_ON`: somebody else had the parcel by then. `ONE_STOP`: another visit of the same rider at the same time is paid already, and nobody can tell from a map whether both were one stop.",
             "title": "Missing"
+          },
+          "paid_with": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The visit that is paid for this one too.",
+            "title": "Paid With"
           },
           "parcel_id": {
             "format": "uuid",
@@ -13661,7 +13695,7 @@
                 "type": "null"
               }
             ],
-            "description": "`LOOK` waits for a person, `WITH_ANOTHER` is paid with a visit just before or after it. Not shown to the seller. Never an amount."
+            "description": "`LOOK` waits for a person. `WITH_ANOTHER` is paid with a visit for the same parcel just before or after it, `WITH_STOP` with another parcel of the same stop. Not shown to the seller. Never an amount."
           },
           "reason": {
             "enum": [
@@ -13742,6 +13776,7 @@
           "tries",
           "rider_id",
           "pay",
+          "paid_with",
           "missing",
           "decided_at",
           "decided_because"

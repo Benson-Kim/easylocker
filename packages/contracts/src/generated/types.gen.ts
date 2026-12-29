@@ -198,9 +198,10 @@ export type PayeeKind = "TILL" | "POCHI";
 
 /**
  * Pay
- * Whether the rider is owed for it. How much is never said here.
+ * Whether the rider is owed for it. How much is never said here. WITH_ANOTHER is a second
+ * record of one parcel and one evening, WITH_STOP a further parcel of a stop that is paid.
  */
-export type Pay = "DUE" | "NOT_DUE" | "LOOK" | "WITH_ANOTHER";
+export type Pay = "DUE" | "NOT_DUE" | "LOOK" | "WITH_ANOTHER" | "WITH_STOP";
 
 /** OrganisationStatus */
 export type OrganisationStatus = "pending" | "active" | "suspended" | "closed";
@@ -5847,7 +5848,7 @@ export interface VisitItem {
   left_because: "RAIN" | "LATE" | "OTHER" | null;
   /**
    * Missing
-   * Why it is not simply due. `HANDED_ON`: somebody else had the parcel by then.
+   * Why it is not simply due. `HANDED_ON`: somebody else had the parcel by then. `ONE_STOP`: another visit of the same rider at the same time is paid already, and nobody can tell from a map whether both were one stop.
    */
   missing:
     | (
@@ -5858,14 +5859,20 @@ export interface VisitItem {
         | "CALLS"
         | "FAR"
         | "HANDED_ON"
+        | "ONE_STOP"
       )[]
     | null;
+  /**
+   * Paid With
+   * The visit that is paid for this one too.
+   */
+  paid_with: string | null;
   /**
    * Parcel Id
    * @format uuid
    */
   parcel_id: string;
-  /** `LOOK` waits for a person, `WITH_ANOTHER` is paid with a visit just before or after it. Not shown to the seller. Never an amount. */
+  /** `LOOK` waits for a person. `WITH_ANOTHER` is paid with a visit for the same parcel just before or after it, `WITH_STOP` with another parcel of the same stop. Not shown to the seller. Never an amount. */
   pay: Pay | null;
   /** Reason */
   reason:
@@ -5979,7 +5986,7 @@ export interface VisitView {
   left_because: "RAIN" | "LATE" | "OTHER" | null;
   /**
    * Missing
-   * Why it is not simply due. `HANDED_ON`: somebody else had the parcel by then.
+   * Why it is not simply due. `HANDED_ON`: somebody else had the parcel by then. `ONE_STOP`: another visit of the same rider at the same time is paid already, and nobody can tell from a map whether both were one stop.
    */
   missing:
     | (
@@ -5990,14 +5997,20 @@ export interface VisitView {
         | "CALLS"
         | "FAR"
         | "HANDED_ON"
+        | "ONE_STOP"
       )[]
     | null;
+  /**
+   * Paid With
+   * The visit that is paid for this one too.
+   */
+  paid_with: string | null;
   /**
    * Parcel Id
    * @format uuid
    */
   parcel_id: string;
-  /** `LOOK` waits for a person, `WITH_ANOTHER` is paid with a visit just before or after it. Not shown to the seller. Never an amount. */
+  /** `LOOK` waits for a person. `WITH_ANOTHER` is paid with a visit for the same parcel just before or after it, `WITH_STOP` with another parcel of the same stop. Not shown to the seller. Never an amount. */
   pay: Pay | null;
   /** Reason */
   reason:

@@ -68,11 +68,15 @@ class VisitItem(BaseModel):
     )
     rider_id: UUID | None = Field(description="Not shown to the seller.")
     pay: Pay | None = Field(
-        description="`LOOK` waits for a person, `WITH_ANOTHER` is paid with a visit just before or"
-        " after it. Not shown to the seller. Never an amount."
+        description="`LOOK` waits for a person. `WITH_ANOTHER` is paid with a visit for the same"
+        " parcel just before or after it, `WITH_STOP` with another parcel of the same stop. Not"
+        " shown to the seller. Never an amount."
     )
-    missing: list[Missing | Literal["HANDED_ON"]] | None = Field(
+    paid_with: UUID | None = Field(description="The visit that is paid for this one too.")
+    missing: list[Missing | Literal["HANDED_ON", "ONE_STOP"]] | None = Field(
         description="Why it is not simply due. `HANDED_ON`: somebody else had the parcel by then."
+        " `ONE_STOP`: another visit of the same rider at the same time is paid already, and nobody"
+        " can tell from a map whether both were one stop."
     )
     decided_at: datetime | None
     decided_because: str | None

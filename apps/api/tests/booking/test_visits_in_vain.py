@@ -17,6 +17,19 @@ def door(trip):
     return Door(trip)
 
 
+@pytest.fixture
+def pin(database):
+    def put(parcel=None, latitude=-1.2676, longitude=36.8108) -> None:
+        with database.cluster.connect_admin(database.name) as connection:
+            connection.execute(
+                "UPDATE address SET pin_latitude = %s, pin_longitude = %s WHERE %s::uuid IS NULL"
+                " OR id = (SELECT destination_address_id FROM parcel WHERE id = %s::uuid)",
+                (latitude, longitude, parcel, parcel),
+            )
+
+    return put
+
+
 class Door:
     def __init__(self, trip) -> None:
         self.trip = trip
@@ -267,12 +280,127 @@ def test_somebody_who_never_had_the_parcel_visited_nobody(door) -> None:
     assert door.standing(parcel, trip.support()) == []
 
 
-def test_two_parcels_for_one_door_are_two_records_of_one_visit(door) -> None:
+def test_a_stop_with_several_parcels_is_paid_once_and_every_parcel_keeps_its_record(door) -> None:
+    first, second, third = door.parcel(), door.parcel(), door.parcel()
+    visit = door.went(first)
+    door.went(second, id=visit["id"])
+    door.went(third, id=visit["id"], waited=1, rang=0)
+
+    [paid], [other], [last] = (door.seen(parcel) for parcel in (first, second, third))
+
+    assert {item["visit_id"] for item in (paid, other, last)} == {visit["id"]}
+    assert [item["pay"] for item in (paid, other, last)] == ["DUE", "WITH_STOP", "WITH_STOP"]
+    assert [item["paid_with"] for item in (paid, other, last)] == [None, paid["id"], paid["id"]]
+    assert [door.tries(parcel) for parcel in (first, second, third)] == [(1, 0)] * 3
+
+
+def test_what_was_unclear_at_a_stop_needs_nobody_once_the_stop_is_paid(door) -> None:
+    first, second = door.parcel(), door.parcel()
+    visit = door.went(first, waited=1)
+    door.went(second, id=visit["id"])
+
+    [paid] = door.seen(second)
+    assert paid["pay"] == "DUE"
+    assert [(item["pay"], item["paid_with"]) for item in door.seen(first)] == [
+        ("WITH_STOP", paid["id"])
+    ]
+    assert done(door.trip.support().get("/visits?pay=LOOK"))["items"] == []
+
+
+def test_one_building_is_one_stop_whatever_the_phone_calls_it(door, pin) -> None:
+    first, second = door.parcel(), door.parcel()
+    pin()
+    door.went(first)
+    door.trip.clock.advance(timedelta(minutes=20))
+    door.went(second)
+    door.trip.clock.advance(timedelta(hours=2))
+    third = door.parcel()
+    pin()
+    door.went(third)
+
+    assert [door.standing(parcel)[0][1] for parcel in (first, second, third)] == [
+        "DUE",
+        "WITH_STOP",
+        "DUE",
+    ]
+
+
+def test_two_places_are_two_stops_also_when_the_phone_kept_the_first_one_open(door, pin) -> None:
+    first, second = door.parcel(), door.parcel()
+    pin(first)
+    pin(second, latitude=-1.2776)
+    door.went(first, waited=9)
+    door.trip.clock.advance(timedelta(minutes=5))
+    door.went(second, waited=12)
+
+    assert [door.standing(parcel)[0][1] for parcel in (first, second)] == ["DUE", "DUE"]
+
+
+def test_two_stops_at_one_time_and_no_map_are_looked_at(door) -> None:
+    first, second, later = door.parcel(), door.parcel(), door.parcel()
+    door.went(first)
+    door.trip.clock.advance(timedelta(minutes=5))
+    door.went(second)
+    door.trip.clock.advance(timedelta(minutes=30))
+    door.went(later)
+
+    [item] = door.seen(second)
+    assert (item["pay"], item["missing"]) == ("LOOK", ["ONE_STOP"])
+    assert done(door.decide(door.trip.support(), item, "DUE"))["pay"] == "DUE"
+    assert door.standing(later) == [("USED", "DUE")]
+
+
+def test_the_stop_of_another_rider_takes_nothing_away(door, pin) -> None:
+    other = door.trip.road.rider()
+    first, second = door.parcel(), door.parcel(other)
+    pin()
+    visit = door.went(first)
+    door.went(second, rider=other, id=visit["id"])
+
+    assert door.standing(second, other.person) == [("USED", "DUE")]
+
+
+def test_when_the_paid_record_of_a_stop_falls_the_others_are_looked_at(door) -> None:
     first, second = door.parcel(), door.parcel()
     visit = door.went(first)
     door.went(second, id=visit["id"])
+    support = door.trip.support()
+    [paid] = door.seen(first, support)
 
-    assert {door.seen(parcel)[0]["visit_id"] for parcel in (first, second)} == {visit["id"]}
+    done(door.decide(support, paid, "NOT_DUE", was_there=False))
+
+    [other] = door.seen(second, support)
+    assert (other["pay"], other["paid_with"]) == ("LOOK", None)
+    assert done(door.decide(support, other, "DUE"))["pay"] == "DUE"
+    [paid] = door.seen(first, support)
+    assert refusal(door.decide(support, paid, "DUE")) == (409, "already_given_back")
+
+
+def test_a_decision_does_not_pay_a_stop_twice_either(door) -> None:
+    first, second = door.parcel(), door.parcel()
+    visit = door.went(first, waited=1)
+    door.went(second, id=visit["id"], waited=1)
+    support = door.trip.support()
+    [one], [other] = door.seen(first, support), door.seen(second, support)
+
+    assert done(door.decide(support, one, "DUE"))["pay"] == "DUE"
+
+    [other] = door.seen(second, support)
+    assert (other["pay"], other["paid_with"]) == ("WITH_STOP", one["id"])
+    assert done(door.decide(support, other, "DUE"))["pay"] == "WITH_STOP"
+
+
+def test_a_closed_shop_is_one_stop_for_all_its_parcels(door) -> None:
+    trip, parcels = door.trip, []
+    for _ in range(2):
+        parcel = trip.at_hub(trip.book())
+        trip.rider.take(parcel, trip.hub_desk.holder)
+        trip.rider.sync()
+        parcels.append(parcel)
+    for parcel in parcels:
+        door.went(parcel, "CLOSED", waited=1, rang=1)
+
+    assert [door.standing(parcel)[0][1] for parcel in parcels] == ["DUE", "WITH_STOP"]
 
 
 @pytest.mark.parametrize("arrived", [0, 2**53 - 1])

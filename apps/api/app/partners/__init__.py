@@ -65,7 +65,7 @@ from app.partners.places import (
 )
 from app.partners.returns import PricedReturns
 from app.partners.seller_rules import LimitsAsSettings, RulesFromSettings, VisitsFromSettings
-from app.partners.visits import KeptVisits, TriesOfParcels
+from app.partners.visits import DoorsOfParcels, KeptVisits, TriesOfParcels
 from app.partners.watching import LockedCodes, WatchedParcels, WatchedRiders
 from app.shared.settings import CodeSettings
 
@@ -102,7 +102,7 @@ PARCEL_FACTS = ParcelFacts(
     kept_visits=KeptVisits,
     return_legs=PricedReturns,
 )
-VISIT_PARTNERS = VisitPartners(parcels=TriesOfParcels)
+VISIT_PARTNERS = VisitPartners(parcels=TriesOfParcels, doors=DoorsOfParcels)
 
 
 def custody_partners(tools: Callable[[], AccessGrantTools]) -> CustodyPartners:
