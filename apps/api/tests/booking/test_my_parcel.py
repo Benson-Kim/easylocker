@@ -273,9 +273,10 @@ def test_the_last_day_is_not_told_while_the_time_stands_still(trip, read) -> Non
     assert page["wait"]["days_left"] == -((trip.clock.now() - until) // timedelta(days=1))
 
 
-def test_what_goes_back_is_waiting_for_nobody(trip, read) -> None:
+def test_what_goes_back_is_waiting_for_nobody(trip, post, read) -> None:
     parcel = trip.at_point(trip.book())
     refuse(trip.shop, parcel)
+    post.arrive()
     trip.clock.advance(timedelta(minutes=61))
     trip.sign_staff_in()
     done(trip.ask_back(parcel))

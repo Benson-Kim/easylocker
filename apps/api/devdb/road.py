@@ -64,6 +64,13 @@ class Inbox:
         ]
 
 
+@dataclass(frozen=True)
+class Holding:
+    """Somebody whose phone is not played here."""
+
+    holder: HolderRef
+
+
 class Phone:
     """A paired device that really checks codes, with its own log and its own store of codes."""
 
@@ -289,7 +296,7 @@ class Road:
         )
         return Phone(self, device, holder)
 
-    def assign(self, parcel: str, rider: Phone) -> None:
+    def assign(self, parcel: str, rider: "Phone | Holding") -> None:
         body = {"version": self.parcel(parcel)["version"], "rider_id": rider.holder.id}
         done(self.operations.send("POST", f"/parcels/{parcel}/rider", body))
         self.work()
