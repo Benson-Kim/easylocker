@@ -226,7 +226,11 @@ Payment, grant and unlock columns added by the domain work, to be folded into th
 
 **case** **v** — `reference text U`, `parcel_id →? I`, `kind text` (not_received, wrong_or_empty, damaged, cannot_collect, payment_query, custody_exception, other), `status text`, `owner_user_id →?`, `opened_by_kind text`, `summary text`. **case_entry** **A** — `case_id →`, `author_user_id →?`, `kind text` (note, call, assisted_action, status_change), `body text`.
 
-**claim** **v** — `case_id → U`, `parcel_id →`, `kind text` (lost, damaged), `amount_claimed num`, `amount_approved num?`, `currency`, `cap_applied num`, `status text`, `approver_1 →?`, `approver_2 →?`. Check: approvers differ from each other and from the submitter.
+**claim** **v** — `organisation_id →` (the seller), `parcel_id → U`, `kind text` (lost, damaged, missing_goods), `told_by text` (seller, buyer, system), `told_at ts`, `status text` (open, ready, prepared, half_decided, approved, refused, paid, closed), as at booking: `declared_value num?`, `limit_at_booking num?`, `price_paid num`, `currency`, `terms_id →?`, `is_sealed bool`; `wall_at ts`, `alarm_at ts`, `due_at ts?`, `chased_for ts?`, `incident_id uuid? I`, `papers_at ts?`, `decide_by ts?`, `proven_value num?`, `not_paid text?`, `no_limit text?`, `terms_of text?` (ours, carrier), `carrier_terms text?`, `reason text?`, `evidence text?`, `goods num?`, `price num?`, `prepared_by →?`, `decided_by →?`, `second_by →?` (three different people), `decided_at ts?`, `pay_by ts?`, `had_a_part uuid[]`, `look_because text?`.
+
+**claim_note** (append-only) — `claim_id →`, `step text`, `side text?`, `by →?`, `text text?`.
+
+**claim_payment** (append-only) — `claim_id →`, `part text` (goods, price; **U** with the claim), `reference text U`, `paid_at ts`, `paid_by →?`.
 
 **maintenance_ticket** **v** — `subject_kind text` (location, compartment, device, vehicle), `subject_id uuid`, `kind text`, `status text`, `assignee_user_id →?`, `auto bool`, `opened_reason text`.
 

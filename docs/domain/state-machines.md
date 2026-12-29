@@ -287,7 +287,7 @@ Rider: `APPLIED → VETTED → ACTIVE ⇄ SUSPENDED → LEFT`. Freelance and emp
 
 Case: `OPEN → IN_PROGRESS → WAITING_ON_CUSTOMER ⇄ IN_PROGRESS → RESOLVED → CLOSED`.
 
-Claim: `SUBMITTED → UNDER_REVIEW → APPROVED | REJECTED → PAID` (if approved). Approval above the threshold needs two different users, neither the submitter.
+Claim: `OPEN → READY → PREPARED → APPROVED | REFUSED`, with `HALF_DECIDED` between for an owner's matter, and `APPROVED → PAID` when both parts are paid. `REFUSED`, and `APPROVED` before a payment, go back to `READY` by an objection. What is undecided can end `CLOSED`, and opens again when somebody tells of it. Who prepares, who decides and who pays are different people.
 
 ## 17. Notification
 
