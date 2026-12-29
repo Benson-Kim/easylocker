@@ -229,6 +229,7 @@ Changing where buyers pay needs one of the seller's administrators, signed in wi
 | `FAULT` | `clear_fault` | Ticket closed | `ACTIVE` | Maintenance |
 | `ACTIVE`, `OFFLINE` | `drain` | — | `DRAINING` | Operations, contract termination |
 | `DRAINING` | last parcel leaves | Nothing is held there, reserved there or passing through | `INACTIVE` | Automatic |
+| `ACTIVE` | `suspend` | Nothing does it yet: a permit that ends changes no status | `SUSPENDED` (no new parcels) | System |
 
 The terms of a point (commission, number of parcels, days) are written by one person before it opens. Later a change is a proposal, which a second person approves exactly as it stands. Terms that are worse for the shop in any point start `points.terms_notice_days` (30) after the approval at the earliest, better ones may start at once. The people of the shop are told when it is approved. A new proposal needs a new approval. The worker starts it on its day, by the clock of the place.
 
