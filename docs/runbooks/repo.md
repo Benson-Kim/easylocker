@@ -23,11 +23,21 @@ Every pull request into `develop`, `release` or `main` runs `.github/workflows/c
 | `audit` | a dependency has an open advisory or is a pre-release, or `package-lock.json` is incomplete | `make audit` |
 | `workflows` | an action or image is not pinned, or a workflow is invalid | `make workflows` |
 
+On GitHub `make check` is divided over jobs, and `check` passes only when all of them did:
+
+| Job | Runs |
+|---|---|
+| `code` | `make check-code check-js contracts-check`, the start of a private database, and `make count-tests` |
+| `tests (1)` to `tests (4)` | `make tests PART=1/4` and so on, each with a database of its own |
+| `check` | compares the count with what the parts say. A test that no part ran, or that was skipped, fails it |
+
+Whole test files are dealt out by the seconds in `.github/test-times.json`. A file that is not in it counts as an average one, so new tests need nothing. When one part takes much longer than the others, run `make test-times RUN=<run id>` with the id of a green run and commit the file. For a fifth part, add it to `matrix` and `outputs` of `tests` in `ci.yml`.
+
 `make ci` runs all five. `audit` and `secrets` also run every Monday and can be started by hand from the Actions tab. GitHub runs scheduled workflows from the default branch only, and only once the workflow file is there.
 
 As of 2026-12-24 these workflows have never run on GitHub. actionlint accepts them and their commands pass locally, except where this runbook says otherwise. Expect to correct something on the first pull request.
 
-The `check` job installs PostgreSQL 19 on the runner from the PostgreSQL project's signed apt repository and starts the same private cluster as a development machine (`make db-start`). Exact apt versions disappear from that repository, so the minor version floats within 19 and the job prints which one it got. The apt steps could not be tested on a development machine; if the first run fails there, start with the `Install PostgreSQL 19` step. Redis runs as a service container pinned by digest.
+The `code` and `tests` jobs install PostgreSQL 19 on the runner from the PostgreSQL project's signed apt repository, and `code` starts the same private cluster as a development machine (`make db-start`). Exact apt versions disappear from that repository, so the minor version floats within 19 and the jobs print which one they got. The apt steps could not be tested on a development machine; if the first run fails there, start with the `Install PostgreSQL 19` step. For `make up`, Redis runs as a service container pinned by digest. The tests that start and stop a Redis of their own use the `redis-server` of the runner's distribution.
 
 The field app is not built in CI yet. Its build job waits for the field app work; until then only its lint, types and tests are checked.
 
