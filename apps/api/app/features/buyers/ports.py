@@ -100,6 +100,19 @@ class SeenParcel:
 
 
 @dataclass(frozen=True)
+class NumberChange:
+    """Somebody asked us to send the code to another phone. The one it has now can stop that."""
+
+    takes_effect_at: datetime
+    is_stopped: bool
+
+
+class StopsNumberChanges(Protocol):
+    def stop(self, parcel_id: UUID) -> bool:
+        """False when no change is on its way."""
+
+
+@dataclass(frozen=True)
 class SentMessage:
     kind: str
     at: datetime
@@ -123,6 +136,8 @@ class WhatBuyersSee(Protocol):
     def parcel(self, parcel_id: UUID) -> SeenParcel: ...
 
     def phone_corrected_at(self, parcel_id: UUID) -> datetime | None: ...
+
+    def number_change(self, parcel_id: UUID) -> NumberChange | None: ...
 
     def code(self, parcel_id: UUID) -> Code: ...
 

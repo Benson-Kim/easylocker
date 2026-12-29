@@ -60,6 +60,9 @@ export type StaffNoticeKind =
   | "many_parcels_in_a_day"
   | "new_approver";
 
+/** Side */
+export type Side = "recipient" | "seller" | "staff";
+
 /**
  * Settlement
  * How support found the money of a parcel that ended without a delivery.
@@ -171,6 +174,7 @@ export type Permission =
   | "pay_on_delivery.answer"
   | "pay_on_delivery.settle"
   | "payments.read"
+  | "recipient_phones.change"
   | "recipients.manage"
   | "platform_rates.manage"
   | "point_terms.manage"
@@ -288,6 +292,7 @@ export type Kind =
   | "more_time"
   | "not_sent"
   | "other_collector"
+  | "number_will_change"
   | "code_for_pick_up"
   | "code_for_return"
   | "code_for_hand_on"
@@ -298,6 +303,8 @@ export type Kind =
   | "place_lost"
   | "refused_by_buyer"
   | "do_not_send"
+  | "ask_about_number"
+  | "buyers_number_changes"
   | "sign_in_code"
   | "password_changed"
   | "email_not_accepted"
@@ -402,7 +409,10 @@ export type ExceptionKind =
   | "left_with_parcels"
   | "rider_silent"
   | "released_in_fault"
-  | "message_not_delivered";
+  | "message_not_delivered"
+  | "number_change_asked"
+  | "number_change_objected"
+  | "given_to_earlier_number";
 
 /** DocumentKind */
 export type DocumentKind =
@@ -449,11 +459,23 @@ export type CodStatus =
  */
 export type Channel = "sms" | "whatsapp" | "push";
 
+/** ChangeStatus */
+export type ChangeStatus =
+  | "written"
+  | "waiting"
+  | "objected"
+  | "done"
+  | "withdrawn"
+  | "overtaken";
+
 /** CardStatus */
 export type CardStatus = "draft" | "published" | "retired";
 
 /** CardKind */
 export type CardKind = "party" | "platform";
+
+/** Because */
+export type Because = "mistyped" | "phone_lost" | "new_number";
 
 /**
  * AttemptStatus
@@ -484,7 +506,8 @@ export type ApprovalKind =
   | "extra_code"
   | "take_custody"
   | "accept_hand_over"
-  | "correct_holder";
+  | "correct_holder"
+  | "change_recipient_phone";
 
 /** ActorKind */
 export type ActorKind =
@@ -912,6 +935,19 @@ export interface BatchAnswer {
 }
 
 /**
+ * BesidesView
+ * Others like it, for whoever agrees. The last two look back 30 days.
+ */
+export interface BesidesView {
+  /** Of This Parcel */
+  of_this_parcel: number;
+  /** To This Number */
+  to_this_number: number;
+  /** Written By This Person */
+  written_by_this_person: number;
+}
+
+/**
  * BookingReceipt
  * Kept whole, so a repeated booking gets exactly the first answer. It has nothing personal
  * in it for that reason.
@@ -987,6 +1023,19 @@ export interface BookingReceipt {
   tracking_number: string;
   /** Version */
   version: number;
+}
+
+/** BothNumbersView */
+export interface BothNumbersView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Asked For */
+  asked_for: string;
+  /** Now */
+  now: string;
 }
 
 /** BuyerLinkView */
@@ -1079,6 +1128,62 @@ export interface CapabilitiesModel {
    * @default false
    */
   takes_counter_payment?: boolean;
+}
+
+/** ChangeDecided */
+export interface ChangeDecided {
+  /**
+   * Note
+   * @minLength 3
+   * @maxLength 1000
+   * @pattern \S
+   */
+  note: string;
+  /**
+   * Stands
+   * False keeps the number that the parcel had.
+   */
+  stands: boolean;
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+}
+
+/** ChangeStarted */
+export interface ChangeStarted {
+  /**
+   * Approval Id
+   * Of kind `change_recipient_phone`, about this change.
+   * @format uuid
+   */
+  approval_id: string;
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
+}
+
+/** ChangeStopped */
+export interface ChangeStopped {
+  /**
+   * Note
+   * Who says that it is not right.
+   * @minLength 3
+   * @maxLength 1000
+   * @pattern \S
+   */
+  note: string;
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
 }
 
 /** CheckAnswer */
@@ -2786,6 +2891,8 @@ export interface MyParcelView {
   money: MoneyView | null;
   /** Number */
   number: string;
+  /** We were asked to send the code to another phone. Until it is settled no code works. `is_stopped` once somebody said that it is not right. */
+  number_change: AppFeaturesBuyersRouterNumberChangeView | null;
   /** Where it is collected. */
   place: WaitingPlaceView | null;
   /** It is not wanted, by what they or whoever holds it said. It says more than `status`. Their code works until the parcel leaves. */
@@ -2878,7 +2985,7 @@ export interface NewApproval {
   reason: string;
   /**
    * Subject Id
-   * The code that is replaced, for `extra_code`. The parcel, for `take_custody`. The custody exception, for `accept_hand_over`. The correction, for `correct_holder`.
+   * The code that is replaced, for `extra_code`. The parcel, for `take_custody`. The custody exception, for `accept_hand_over`. The correction, for `correct_holder`. The change, for `change_recipient_phone`.
    * @format uuid
    */
   subject_id: string;
@@ -2934,6 +3041,21 @@ export interface NewBooking {
     | "HYGIENE"
     | null;
   size: SizeRequest;
+}
+
+/** NewChange */
+export interface NewChange {
+  because: Because;
+  /**
+   * Evidence
+   * What this rests on: who said it, and how you know them. No numbers or codes.
+   * @minLength 3
+   * @maxLength 1000
+   * @pattern \S
+   */
+  evidence: string;
+  /** The same number typed twice. */
+  phone: NewNumber;
 }
 
 /**
@@ -3059,6 +3181,25 @@ export interface NewMember {
   reason?: string | null;
   /** In order of precedence: the first role a person holds is the one history records. */
   role: Role;
+}
+
+/**
+ * NewNumber
+ * The same number typed twice.
+ */
+export interface NewNumber {
+  /**
+   * Confirmation
+   * @minLength 7
+   * @maxLength 24
+   */
+  confirmation: string;
+  /**
+   * Number
+   * @minLength 7
+   * @maxLength 24
+   */
+  number: string;
 }
 
 /** NewPasswordSignIn */
@@ -3312,6 +3453,84 @@ export interface NumberAndDigits {
    * @maxLength 600
    */
   number: string;
+}
+
+/**
+ * NumberChangeItem
+ * It never holds a number. A seller gets no names or notes of our people.
+ */
+export interface NumberChangeItem {
+  because: Because;
+  /** Only for one, and only for our own staff. */
+  besides: BesidesView | null;
+  /**
+   * By Seller
+   * Asked by the seller, whose yes it is as well.
+   */
+  by_seller: boolean;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Decided At */
+  decided_at: string | null;
+  /** Decided By Name */
+  decided_by_name: string | null;
+  /** Ended At */
+  ended_at: string | null;
+  /** Evidence */
+  evidence: string | null;
+  /** First Person Name */
+  first_person_name: string | null;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Note */
+  note: string | null;
+  /** Objected At */
+  objected_at: string | null;
+  objected_by: Side | null;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  /** Second Person Name */
+  second_person_name: string | null;
+  /** Seller Agreed At */
+  seller_agreed_at: string | null;
+  /** Started At */
+  started_at: string | null;
+  /** `written` changes nothing yet. No code opens the parcel while it is `waiting` or `objected`. `done` when the parcel has the number, `withdrawn` when it keeps the one it had, `overtaken` when it ended or went back first. */
+  status: ChangeStatus;
+  /**
+   * Takes Effect At
+   * Up to 24 hours later when the phone it had is off, so that it can hear of it.
+   */
+  takes_effect_at: string | null;
+  /** Version */
+  version: number;
+  /** Written By */
+  written_by: string | null;
+  /** Written By Name */
+  written_by_name: string | null;
+}
+
+/** NumberChangeList */
+export interface NumberChangeList {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Items
+   * Newest first, at most 50.
+   */
+  items: NumberChangeItem[];
 }
 
 /** OccupancyView */
@@ -4171,6 +4390,18 @@ export interface PersonView {
   id: string;
   /** Phone */
   phone: string | null;
+}
+
+/** PhoneCorrection */
+export interface PhoneCorrection {
+  /** The same number typed twice. */
+  phone: PhoneRequest;
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
+  version: number;
 }
 
 /**
@@ -5123,6 +5354,18 @@ export interface ScheduleView {
   as_of: string;
   schedule: ScheduleItem;
   /** Version */
+  version: number;
+}
+
+/** SellerAnswer */
+export interface SellerAnswer {
+  /** Agrees */
+  agrees: boolean;
+  /**
+   * Version
+   * @min 1
+   * @max 2147483646
+   */
   version: number;
 }
 
@@ -6514,6 +6757,17 @@ export interface WeekdayHoursModel {
   weekday: number;
 }
 
+/** NumberChangeView */
+export interface AppFeaturesBuyersRouterNumberChangeView {
+  /** Is Stopped */
+  is_stopped: boolean;
+  /**
+   * Takes Effect At
+   * @format date-time
+   */
+  takes_effect_at: string;
+}
+
 /** LocationView */
 export interface AppFeaturesLocationsRouterLocationView {
   /** Address */
@@ -6568,6 +6822,72 @@ export interface AppFeaturesLocationsRouterLocationView {
   updated_at: string;
   /** Version */
   version: number;
+}
+
+/** NumberChangeView */
+export interface AppFeaturesNumberChangesRouterNumberChangeView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  because: Because;
+  /** Only for one, and only for our own staff. */
+  besides: BesidesView | null;
+  /**
+   * By Seller
+   * Asked by the seller, whose yes it is as well.
+   */
+  by_seller: boolean;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Decided At */
+  decided_at: string | null;
+  /** Decided By Name */
+  decided_by_name: string | null;
+  /** Ended At */
+  ended_at: string | null;
+  /** Evidence */
+  evidence: string | null;
+  /** First Person Name */
+  first_person_name: string | null;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Note */
+  note: string | null;
+  /** Objected At */
+  objected_at: string | null;
+  objected_by: Side | null;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  /** Second Person Name */
+  second_person_name: string | null;
+  /** Seller Agreed At */
+  seller_agreed_at: string | null;
+  /** Started At */
+  started_at: string | null;
+  /** `written` changes nothing yet. No code opens the parcel while it is `waiting` or `objected`. `done` when the parcel has the number, `withdrawn` when it keeps the one it had, `overtaken` when it ended or went back first. */
+  status: ChangeStatus;
+  /**
+   * Takes Effect At
+   * Up to 24 hours later when the phone it had is off, so that it can hear of it.
+   */
+  takes_effect_at: string | null;
+  /** Version */
+  version: number;
+  /** Written By */
+  written_by: string | null;
+  /** Written By Name */
+  written_by_name: string | null;
 }
 
 /**
@@ -8987,6 +9307,30 @@ export namespace MyParcel {
   }
 
   /**
+   * @description Somebody else asked for the code of this parcel to go to another phone. Number and digits are enough to stop it, and then a person looks at it. 409 `no_number_change`.
+   * @tags my-parcel
+   * @name ThisWasNotMeMyParcelNumberChangeStopPost
+   * @summary This Was Not Me
+   * @request POST:/my-parcel/number-change/stop
+   * @secure
+   */
+  export namespace ThisWasNotMeMyParcelNumberChangeStopPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = DoneView;
+  }
+
+  /**
    * @description 429 `too_many_tries` comes after 5 wrong tries on a number in 15 minutes from one address, 6 in a day, or 10 in a day from everywhere, whether or not the number exists. An address with many wrong tries has one look at each number. A right try costs nothing, and neither does 422 `invalid_number`.
    * @tags my-parcel
    * @name OpenMyParcelMyParcelOpenPost
@@ -9849,6 +10193,137 @@ export namespace Parcels {
   }
 
   /**
+   * @description By the seller alone while the parcel is with them. After that 409 `parcel_has_left`: ask at `/parcels/{id}/recipient-phone-changes`.
+   * @tags parcels
+   * @name CorrectThePhoneParcelsParcelIdRecipientPhonePost
+   * @summary Correct The Phone
+   * @request POST:/parcels/{parcel_id}/recipient-phone
+   * @secure
+   */
+  export namespace CorrectThePhoneParcelsParcelIdRecipientPhonePost {
+    export type RequestParams = {
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcelId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = PhoneCorrection;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = ParcelStanding;
+  }
+
+  /**
+   * No description
+   * @tags recipient-phone-changes
+   * @name ListChangesOfANumberParcelsParcelIdRecipientPhoneChangesGet
+   * @summary List Changes Of A Number
+   * @request GET:/parcels/{parcel_id}/recipient-phone-changes
+   * @secure
+   */
+  export namespace ListChangesOfANumberParcelsParcelIdRecipientPhoneChangesGet {
+    export type RequestParams = {
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcelId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = NumberChangeList;
+  }
+
+  /**
+   * @description For a parcel that has left its seller. Before that the seller corrects it alone. Nothing changes yet: the seller has to say yes in their own account, unless they are the one who asks, and two people of our staff agree to exactly this.
+   * @tags recipient-phone-changes
+   * @name AskForAnotherNumberParcelsParcelIdRecipientPhoneChangesPost
+   * @summary Ask For Another Number
+   * @request POST:/parcels/{parcel_id}/recipient-phone-changes
+   * @secure
+   */
+  export namespace AskForAnotherNumberParcelsParcelIdRecipientPhoneChangesPost {
+    export type RequestParams = {
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcelId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = NewChange;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = AppFeaturesNumberChangesRouterNumberChangeView;
+  }
+
+  /**
+   * @description Ask for them only to call. Each one is written down with who saw it, and counts.
+   * @tags recipient-phone-changes
+   * @name ReadBothNumbersParcelsParcelIdRecipientPhoneChangesChangeIdNumbersGet
+   * @summary Read Both Numbers
+   * @request GET:/parcels/{parcel_id}/recipient-phone-changes/{change_id}/numbers
+   * @secure
+   */
+  export namespace ReadBothNumbersParcelsParcelIdRecipientPhoneChangesChangeIdNumbersGet {
+    export type RequestParams = {
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcelId: string;
+      /**
+       * Change Id
+       * @format uuid
+       */
+      changeId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = BothNumbersView;
+  }
+
+  /**
    * @description The server decides from its own facts whether a return is possible, and why. A seller hears `answer_payment_first` while the recipient says that they paid and nobody answered, and `pay_back_first` when the money came and `will_pay_back` is not set. Our own staff give `staff_reason`, and hear `answer_awaited` while the seller is still being asked.
    * @tags parcels
    * @name AskForReturnParcelsParcelIdReturnPost
@@ -10555,6 +11030,176 @@ export namespace RateCards {
       "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = RateCardView;
+  }
+}
+
+export namespace RecipientPhoneChanges {
+  /**
+   * @description Read it before you agree to it.
+   * @tags recipient-phone-changes
+   * @name ReadChangeOfANumberRecipientPhoneChangesChangeIdGet
+   * @summary Read Change Of A Number
+   * @request GET:/recipient-phone-changes/{change_id}
+   * @secure
+   */
+  export namespace ReadChangeOfANumberRecipientPhoneChangesChangeIdGet {
+    export type RequestParams = {
+      /**
+       * Change Id
+       * @format uuid
+       */
+      changeId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = AppFeaturesNumberChangesRouterNumberChangeView;
+  }
+
+  /**
+   * @description 403 `third_person_needed` for the two who agreed and for whoever wrote it.
+   * @tags recipient-phone-changes
+   * @name DecideAboutAnObjectionRecipientPhoneChangesChangeIdDecidePost
+   * @summary Decide About An Objection
+   * @request POST:/recipient-phone-changes/{change_id}/decide
+   * @secure
+   */
+  export namespace DecideAboutAnObjectionRecipientPhoneChangesChangeIdDecidePost {
+    export type RequestParams = {
+      /**
+       * Change Id
+       * @format uuid
+       */
+      changeId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = ChangeDecided;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = AppFeaturesNumberChangesRouterNumberChangeView;
+  }
+
+  /**
+   * @description Yes only while it is `written`. No stops it at any time before it takes effect.
+   * @tags recipient-phone-changes
+   * @name AnswerAsTheSellerRecipientPhoneChangesChangeIdSellerAnswerPost
+   * @summary Answer As The Seller
+   * @request POST:/recipient-phone-changes/{change_id}/seller-answer
+   * @secure
+   */
+  export namespace AnswerAsTheSellerRecipientPhoneChangesChangeIdSellerAnswerPost {
+    export type RequestParams = {
+      /**
+       * Change Id
+       * @format uuid
+       */
+      changeId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = SellerAnswer;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = AppFeaturesNumberChangesRouterNumberChangeView;
+  }
+
+  /**
+   * @description The code stops now, and the phone it had is told. The new number gets a code of its own at `takes_effect_at`. Nobody can shorten that. 409 `seller_must_agree` or `approval_needed`.
+   * @tags recipient-phone-changes
+   * @name StartAChangeRecipientPhoneChangesChangeIdStartPost
+   * @summary Start A Change
+   * @request POST:/recipient-phone-changes/{change_id}/start
+   * @secure
+   */
+  export namespace StartAChangeRecipientPhoneChangesChangeIdStartPost {
+    export type RequestParams = {
+      /**
+       * Change Id
+       * @format uuid
+       */
+      changeId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = ChangeStarted;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = AppFeaturesNumberChangesRouterNumberChangeView;
+  }
+
+  /**
+   * @description When somebody calls and says that it is not right. One person is enough. Once it has started a third person decides.
+   * @tags recipient-phone-changes
+   * @name StopAChangeRecipientPhoneChangesChangeIdStopPost
+   * @summary Stop A Change
+   * @request POST:/recipient-phone-changes/{change_id}/stop
+   * @secure
+   */
+  export namespace StopAChangeRecipientPhoneChangesChangeIdStopPost {
+    export type RequestParams = {
+      /**
+       * Change Id
+       * @format uuid
+       */
+      changeId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = ChangeStopped;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = AppFeaturesNumberChangesRouterNumberChangeView;
   }
 }
 

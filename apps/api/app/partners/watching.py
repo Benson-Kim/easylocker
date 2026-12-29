@@ -12,6 +12,7 @@ from app.features.devices.queries import last_heard_of
 from app.features.identity.queries import organisation_card, person_card, rides_for
 from app.features.identity.wiring import named_person_of
 from app.features.messages.queries import has_not_heard_of_the_code, reached_nobody
+from app.features.number_changes.queries import waits_for_staff, without_a_code_since
 from app.features.parcels.queries import (
     carries_for,
     changed_at,
@@ -57,7 +58,8 @@ class LockedCodes:
 
     def holds_time_still(self, parcel_id: UUID) -> bool:
         """While no code opens the parcel, or its recipient has not heard of the one that does."""
-        locked = locked_since(self._session, parcel_id)
+        changing = without_a_code_since(self._session, [parcel_id]).get(parcel_id)
+        locked = changing or locked_since(self._session, parcel_id)
         since = locked or has_not_heard_of_the_code(self._session, parcel_id)
         if since is None:
             return False
@@ -88,6 +90,10 @@ class WatchedParcels:
     def moved_since(self, parcel_id: UUID, moment: datetime) -> bool:
         changed = changed_at(self._session, parcel_id)
         return changed is not None and changed > moment
+
+    def number_change_waits(self, parcel_id: UUID, *, is_objected: bool) -> bool:
+        waits = waits_for_staff(self._session, parcel_id)
+        return waits.is_objected if is_objected else waits.is_asked
 
     def has_no_code(self, parcel_id: UUID) -> bool:
         is_locked = locked_since(self._session, parcel_id) is not None

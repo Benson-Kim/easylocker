@@ -188,6 +188,10 @@ class Watched(Protocol):
         """A message about the parcel, which has not ended, did not arrive, and nothing later
         did."""
 
+    def number_change_waits(self, parcel_id: UUID, *, is_objected: bool) -> bool:
+        """A seller asked for another number and nobody took it up, or somebody says that a change
+        which has started is not right."""
+
 
 @dataclass(frozen=True)
 class ToCall:

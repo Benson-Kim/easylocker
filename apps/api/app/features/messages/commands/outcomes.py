@@ -3,7 +3,7 @@ from uuid import UUID
 
 from app.features.messages.commands.telling import send_due
 from app.features.messages.domain.failure import Unsent
-from app.features.messages.domain.kinds import Kind
+from app.features.messages.domain.kinds import NOBODYS_TASK, Kind
 from app.features.messages.domain.message import MessageStatus, OutgoingMessage, Report
 from app.features.messages.events import HEARD_LATE, NOT_TOLD
 from app.features.messages.ports import RulesInForce
@@ -12,11 +12,6 @@ from app.shared.ports import Outbox, Subject
 LATE_AFTER = timedelta(minutes=30)
 STARTS_THE_TIME = frozenset({Kind.CODE_AT_SHOP, Kind.CODE_REPLACED})
 """The recipient can only collect what they have a code for."""
-
-
-ONLY_WHILE_THEY_WAIT = frozenset({Kind.PHONE_CHECK})
-"""Whoever asked sits at the page, which says what to do. A task would come too late, and anybody
-at the page could make many."""
 
 
 class Outcomes:
@@ -51,7 +46,7 @@ class Outcomes:
         """Whether a text without a code arrived is not worth a person's time when nobody said
         that it did not."""
         message.give_up(now, because)
-        if message.kind in ONLY_WHILE_THEY_WAIT:
+        if message.kind in NOBODYS_TASK:
             return
         unsure = message.status is MessageStatus.UNKNOWN and not message.holds_a_code
         if message.about.parcel_id is None or unsure:

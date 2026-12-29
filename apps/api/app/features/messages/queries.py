@@ -8,7 +8,13 @@ from sqlalchemy import ColumnElement, and_, exists, false, func, or_, select, tr
 from sqlalchemy.orm import Session, aliased
 
 from app.features.messages.domain.failure import Unsent
-from app.features.messages.domain.kinds import CODES, COLLECTION_CODES, FOR_THE_RECIPIENT, Kind
+from app.features.messages.domain.kinds import (
+    CODES,
+    COLLECTION_CODES,
+    FOR_THE_RECIPIENT,
+    NOBODYS_TASK,
+    Kind,
+)
 from app.features.messages.domain.message import (
     GIVEN_WHOLE,
     WARNED,
@@ -295,10 +301,14 @@ def sent_to_recipient(
     return [SentCard(kind, sent_at) for kind, sent_at in found]
 
 
-def was_sent_a_code(session: Session, parcel_id: UUID, *, besides: UUID) -> bool:
-    """Whether the recipient was sent another code before, so that they know of two."""
+def was_sent_a_code(
+    session: Session, parcel_id: UUID, *, besides: UUID, since: datetime | None = None
+) -> bool:
+    """Whether the recipient was sent another code before, so that they know of two. `since` is
+    when their number was corrected."""
     row = MessageRow
     earlier = and_(
+        true() if since is None else row.created_at >= since,
         row.parcel_id == parcel_id,
         row.kind.in_([kind.value for kind in COLLECTION_CODES]),
         row.grant_id != besides,
@@ -348,6 +358,13 @@ def was_told(session: Session, parcel_id: UUID) -> bool:
     return bool(sent_to_recipient(session, parcel_id))
 
 
+def what_became_of(session: Session, key: str) -> MessageStatus | None:
+    """Of the one message with this key. None when nobody asked for it yet."""
+    row = MessageRow
+    found = session.scalar(within(select(row.status), row, row.key == key))
+    return MessageStatus(found) if found else None
+
+
 def reached_nobody(session: Session, parcel_id: UUID) -> bool:
     """Whether a message about this parcel failed and nothing later reached the same person. A
     code that nobody knows about counts as failed, any other text does not."""
@@ -367,7 +384,7 @@ def reached_nobody(session: Session, parcel_id: UUID) -> bool:
     )
     still_needed = and_(
         failed.unsent.is_distinct_from(Unsent.NOT_NEEDED.value),
-        failed.kind != Kind.PHONE_CHECK.value,
+        failed.kind.not_in([kind.value for kind in NOBODYS_TASK]),
     )
     statement = select(failed.id).where(lost, still_needed, ~exists(made_up_for)).limit(1)
     return session.scalar(within(statement, failed, failed.parcel_id == parcel_id)) is not None

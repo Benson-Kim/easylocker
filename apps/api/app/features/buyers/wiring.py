@@ -32,6 +32,7 @@ from app.features.buyers.ports import (
     CodesAgain,
     GivesMoreTime,
     RefusesParcels,
+    StopsNumberChanges,
     TellsRecipients,
     WhatBuyersSee,
 )
@@ -59,6 +60,7 @@ class BuyerPartners:
     tells: Callable[[UnitOfWork], TellsRecipients]
     chooses: Callable[[UnitOfWork], ChoosesMessages]
     more_time: Callable[[UnitOfWork], GivesMoreTime]
+    number_changes: Callable[[UnitOfWork], StopsNumberChanges]
     tell_staff_of_many_checks: Callable[[UnitOfWork], None]
 
 

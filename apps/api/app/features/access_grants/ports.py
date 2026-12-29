@@ -84,6 +84,8 @@ class AccessGrants(Protocol):
     def save(self, stored: Stored) -> int:
         """Returns the new version. The code is cleared as soon as the grant is not live."""
 
+    def made_at(self, grant_id: UUID) -> datetime: ...
+
     def sealed_code(self, grant_id: UUID) -> bytes | None:
         """The only read of the encrypted code. None once the grant is closed."""
 

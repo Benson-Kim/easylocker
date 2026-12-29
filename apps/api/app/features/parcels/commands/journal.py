@@ -7,6 +7,7 @@ from app.features.parcels.domain.events import (
     ParcelDisputed,
     ParcelEvent,
     ParcelRefusedBeforeDispatch,
+    RecipientPhoneCorrected,
     RecipientRefusedParcel,
 )
 from app.features.parcels.domain.parcel import Parcel
@@ -32,6 +33,8 @@ ANNOUNCED: Mapping[type[ParcelEvent], Topic] = MappingProxyType(
 `PARCEL_CHANGED` for each command. A topic needs a consumer, so each is added here
 together with the first feature that listens."""
 
+
+STILL_TO_LEAVE = ("BOOKED", "READY")
 
 NOTHING_MORE: Mapping[str, str | None] = MappingProxyType({})
 
@@ -71,7 +74,9 @@ class ParcelJournal:
         )
         if events:
             self._outbox.enqueue(PARCEL_CHANGED, {"version": parcel.version}, subject=subject)
-        if parcel.record.contents.sealed_goods and parcel.version == 1:
+        is_somebody_new = any(isinstance(event, RecipientPhoneCorrected) for event in events)
+        is_first = parcel.version == 1 or (is_somebody_new and parcel.status in STILL_TO_LEAVE)
+        if parcel.record.contents.sealed_goods and is_first:
             self._outbox.enqueue(PARCEL_SEALED, {}, subject=subject)
         for event in events:
             topic = ANNOUNCED.get(type(event))

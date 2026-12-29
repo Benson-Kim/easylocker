@@ -144,10 +144,6 @@ class Route:
         return next((leg for leg in self.open_legs if leg.status != "IN_PROGRESS"), None)
 
     @property
-    def final_leg_has_started(self) -> bool:
-        return any(leg.kind == "FINAL" and leg.started_at is not None for leg in self.legs)
-
-    @property
     def open_return_leg(self) -> ParcelLeg | None:
         return next((leg for leg in self.open_legs if leg.kind == "RETURN"), None)
 

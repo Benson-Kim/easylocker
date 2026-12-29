@@ -98,6 +98,7 @@ RULES = MappingProxyType(
             Permission.POINT_TERMS_MANAGE,
             Permission.RATE_CARDS_MANAGE,
             Permission.RATE_CARDS_READ,
+            Permission.RECIPIENT_PHONES_CHANGE,
             Permission.RIDERS_READ,
             Permission.SELLER_LIMITS_MANAGE,
             Permission.SETTINGS_MANAGE,
@@ -123,6 +124,7 @@ RULES = MappingProxyType(
             Permission.PARCELS_REDIRECT,
             Permission.PARCELS_RETURN,
             Permission.PAY_ON_DELIVERY_SETTLE,
+            Permission.RECIPIENT_PHONES_CHANGE,
             Permission.USERS_READ,
         ),
         Role.FINANCE: _staff(

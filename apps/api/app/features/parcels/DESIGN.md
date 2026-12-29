@@ -225,7 +225,7 @@ When staff list or open another organisation's parcels or saved recipients, `aud
 - The pickup is still charged for a parcel that is dropped off. No place is reserved at the drop-off point; the parcel counts there once it is handed in.
 - A seller cannot choose another destination when the place is full. They cancel and book again.
 
-- Correcting a phone, refusing before dispatch, the share link and photos have no command or route yet.
+- Photos have no command or route yet. A phone is corrected at `POST /parcels/{id}/recipient-phone` while the seller has the parcel, and by `features/number_changes` after that.
 - `destination_location_id` has no foreign key yet, nor have a leg's carrier and payee. Tests still book with invented ones.
 - `recipient_phone_hash` waits for its first reader and an index key.
 - A seller cannot call back a parcel on its way without grounds.

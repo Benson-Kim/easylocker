@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
@@ -29,7 +30,9 @@ class OpenLeg:
 @dataclass(frozen=True)
 class ParcelFacts:
     """`open_legs` are those not finished yet, in route order. `point_id` is the point it goes to,
-    and None for a door and a locker."""
+    and None for a door and a locker.
+    While the recipient's number is changing nobody has a code. `number_changed_at` is when two
+    people last gave it another one."""
 
     id: UUID
     seller_id: UUID
@@ -41,6 +44,8 @@ class ParcelFacts:
     open_legs: tuple[OpenLeg, ...]
     phone: str = field(repr=False)
     declared_value: Decimal | None = None
+    number_is_changing: bool = False
+    number_changed_at: datetime | None = None
 
     @property
     def goes_to_door(self) -> bool:
@@ -63,6 +68,7 @@ class Need:
     holder: CodeHolder
     phone: str | None = field(default=None, repr=False)
     tell_now: bool = True
+    phone_since: datetime | None = None
 
     @property
     def phone_suffix(self) -> str | None:
@@ -82,6 +88,8 @@ def _needs(parcel: ParcelFacts) -> Iterator[Need]:
     elif going_back:
         if parcel.status in _ON_THE_WAY | _WAITING | {"RETURNING"}:
             yield Need(_scope(parcel, GrantPurpose.RETURN, going_back.id), seller)
+    elif parcel.number_is_changing:
+        return
     elif parcel.status in _WAITING:
         yield _handover(parcel)
     elif parcel.status in _ON_THE_WAY and next_leg and next_leg.kind == "FINAL":
@@ -100,6 +108,7 @@ def _handover(parcel: ParcelFacts) -> Need:
         CodeHolder(HolderKind.RECIPIENT, parcel.id),
         parcel.phone,
         tell_now=parcel.goes_to_door or parcel.status in _WAITING,
+        phone_since=parcel.number_changed_at,
     )
 
 

@@ -31,6 +31,9 @@ class ExceptionKind(str, Enum):
     RIDER_SILENT = "rider_silent"
     RELEASED_IN_FAULT = "released_in_fault"
     MESSAGE_NOT_DELIVERED = "message_not_delivered"
+    NUMBER_CHANGE_ASKED = "number_change_asked"
+    NUMBER_CHANGE_OBJECTED = "number_change_objected"
+    GIVEN_TO_EARLIER_NUMBER = "given_to_earlier_number"
 
 
 CONFLICTS = frozenset(

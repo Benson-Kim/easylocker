@@ -1,7 +1,11 @@
 from typing import Literal
 from uuid import UUID
 
-from app.features.buyers.commands.refusals import nobody_collects_it, not_a_name
+from app.features.buyers.commands.refusals import (
+    nobody_collects_it,
+    not_a_name,
+    number_is_changing,
+)
 from app.features.buyers.commands.throttle import CollectorThrottle
 from app.features.buyers.domain.collector import NotANameError, name_as_on_an_id
 from app.features.buyers.ports import (
@@ -47,6 +51,7 @@ class Deciding:
         said = self._said.lock(parcel_id)
         if self._seen.is_refused(parcel_id):
             return
+        self._require_a_settled_number(parcel_id)
         if self._parcels.refuse(parcel_id, reason, proved_by) == "not_sent":
             self._tells.will_not_be_sent(parcel_id)
         said.refused_at = self._context.now()
@@ -60,6 +65,7 @@ class Deciding:
         except NotANameError:
             raise not_a_name() from None
         said = self._said.lock(parcel_id)
+        self._require_a_settled_number(parcel_id)
         if not self._seen.can_be_collected(parcel_id):
             raise nobody_collects_it()
         throttle.count(parcel_id)
@@ -68,6 +74,11 @@ class Deciding:
         self._said.save(said)
         self._tells.other_collector(parcel_id, now)
         self._note("parcel.collector_named", parcel_id, proved_by)
+
+    def _require_a_settled_number(self, parcel_id: UUID) -> None:
+        """Who the recipient is is in doubt, so nothing is decided that cannot be undone."""
+        if self._seen.number_change(parcel_id) is not None:
+            raise number_is_changing()
 
     def let_nobody_collect(
         self, parcel_id: UUID, proved_by: ProvedBy, throttle: CollectorThrottle

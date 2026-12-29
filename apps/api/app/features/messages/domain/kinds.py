@@ -35,6 +35,7 @@ class Kind(str, Enum):
     MORE_TIME = "more_time"
     NOT_SENT = "not_sent"
     OTHER_COLLECTOR = "other_collector"
+    NUMBER_WILL_CHANGE = "number_will_change"
 
     CODE_FOR_PICK_UP = "code_for_pick_up"
     CODE_FOR_RETURN = "code_for_return"
@@ -46,6 +47,8 @@ class Kind(str, Enum):
     PLACE_LOST = "place_lost"
     REFUSED_BY_BUYER = "refused_by_buyer"
     DO_NOT_SEND = "do_not_send"
+    ASK_ABOUT_NUMBER = "ask_about_number"
+    BUYERS_NUMBER_CHANGES = "buyers_number_changes"
 
     SIGN_IN_CODE = "sign_in_code"
     PASSWORD_CHANGED = "password_changed"  # noqa: S105
@@ -101,6 +104,9 @@ CAN_WAIT = frozenset(
     }
 )
 """Nobody stands at a counter for these, so they do not wake anybody."""
+NOBODYS_TASK = frozenset({Kind.PHONE_CHECK, Kind.NUMBER_WILL_CHANGE})
+"""When it reaches nobody. Whoever asked for a check sits at the page, where a task would come too
+late and anybody could make many. A number that changes is often one that nobody has."""
 CAN_BE_STOPPED = frozenset({Kind.COMING, Kind.LAST_DAY, Kind.LATE})
 """A person can do without these and still get the parcel."""
 FOR_THE_RECIPIENT = frozenset(list(Kind)[: list(Kind).index(Kind.CODE_FOR_PICK_UP)])

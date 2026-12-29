@@ -27,6 +27,7 @@ from app.features.messages.domain.kinds import Kind, Language, Wish
 from app.features.messages.domain.message import About, MessageStatus, Report
 from app.features.messages.domain.numbers import ParcelNumber
 from app.features.messages.domain.opening_words import opening_words
+from app.features.messages.domain.quiet_hours import QuietHours
 from app.features.messages.domain.templates import WISHES
 from app.features.messages.domain.wording import safe_name
 from app.features.messages.policy import MessagePolicy
@@ -139,6 +140,10 @@ def planning(uow: UnitOfWork, partners: MessagePartners) -> Planning:
 
 def contact_now(session: Session, now: datetime) -> Contact:
     return RulesFromSettings(SqlSettingValues(session)).contact(now)
+
+
+def quiet_hours(session: Session, now: datetime) -> QuietHours:
+    return RulesFromSettings(SqlSettingValues(session)).at(now).quiet
 
 
 def late_rules(session: Session, now: datetime) -> LateRules:

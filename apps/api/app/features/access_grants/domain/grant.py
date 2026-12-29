@@ -380,6 +380,10 @@ class AccessGrant:
         self.revoked_at = now
         return IssuedGrant(fresh.grant, fresh.entry, (*retired, *fresh.events))
 
+    @property
+    def can_be_replaced(self) -> bool:
+        return self.status in _REPLACEABLE
+
     def may_be_followed(self, limits: GrantLimits, codes_tried: int) -> bool:
         """Whether another code may be made without a person checking who asks. codes_tried counts
         the codes of this hand-off that had a wrong try, this one included. A code nobody tried

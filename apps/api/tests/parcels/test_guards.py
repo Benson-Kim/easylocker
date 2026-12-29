@@ -23,6 +23,7 @@ from easylocker_rules import Decision, Holder
 
 HOUR = timedelta(hours=1)
 SECOND = timedelta(seconds=1)
+OLD_PHONE = ConfirmedPhone("+254722000111")
 NEW_PHONE = ConfirmedPhone("+254711111111")
 
 
@@ -198,22 +199,20 @@ def test_every_release_checks_payment(world, state):
         assert parcel.status == "DELIVERED"
 
 
-def test_phone_correction_stops_when_the_final_leg_starts(world, consent):
+def test_a_seller_corrects_the_phone_only_while_the_parcel_is_with_them(world):
     parcel = world.ready(world.door_destination)
-    world.move(parcel, "COLLECT", world.rider)
     parcel.correct_recipient_phone(NEW_PHONE, world.now)
     assert parcel.record.recipient.phone == NEW_PHONE
     assert parcel.record.recipient.name == "Achieng"
-    world.move(parcel, "TRANSFER", world.hub)
-    parcel.correct_recipient_phone(NEW_PHONE, world.now)
-    world.move(parcel, "TRANSFER", world.other_rider)
-    parcel.redirect(world.redirect_offer(), consent, world.now)
+    world.move(parcel, "COLLECT", world.rider)
     parcel.pull_events()
     refuses(
         parcel,
-        errors.FinalLegStartedError,
+        errors.IllegalParcelTransitionError,
         lambda: parcel.correct_recipient_phone(NEW_PHONE, world.now),
     )
+    parcel.change_recipient_phone(OLD_PHONE, world.now)
+    assert parcel.record.recipient.phone == OLD_PHONE
 
 
 def test_door_delivery_with_a_failed_attempt(world):

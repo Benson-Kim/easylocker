@@ -14,7 +14,6 @@ from app.features.parcels.domain.errors import (
     DecisionMismatchError,
     DisposalNotAllowedError,
     ExtensionRefusedError,
-    FinalLegStartedError,
     GuardRefusedError,
     HandoverInProgressError,
     IllegalParcelTransitionError,
@@ -282,9 +281,17 @@ class Parcel:
         return replace(self._record, status=status, route=self._record.route.abandoned(status))
 
     def correct_recipient_phone(self, phone: ConfirmedPhone, now: datetime) -> None:
+        """By the seller alone, as long as nobody else has the parcel."""
         self._require("correct_recipient_phone", now)
-        if self._record.route.final_leg_has_started:
-            raise FinalLegStartedError("the final leg has started")
+        self._give_phone(phone, now)
+
+    def change_recipient_phone(self, phone: ConfirmedPhone, now: datetime) -> None:
+        """Once it has left its seller. The caller has seen to it that enough people agreed and
+        that the phone it had could object."""
+        self._require("change_recipient_phone", now)
+        self._give_phone(phone, now)
+
+    def _give_phone(self, phone: ConfirmedPhone, now: datetime) -> None:
         recipient = replace(self._record.recipient, phone=phone)
         self._commit(
             now,

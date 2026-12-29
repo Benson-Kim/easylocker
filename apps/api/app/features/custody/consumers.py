@@ -19,6 +19,9 @@ def custody_consumers(
     *,
     code_locked: Topic | None = None,
     not_told: Topic | None = None,
+    number_asked: Topic | None = None,
+    number_objected: Topic | None = None,
+    given_to_earlier_number: Topic | None = None,
     role_ended: Topic | None = None,
     still_hold: StillHold = nobody_known,
 ) -> list[Consumer]:
@@ -64,6 +67,21 @@ def custody_consumers(
         with work.unit_of_work() as uow:
             alerts(uow, partners).message_not_delivered(message.subject.id, kind, due_at)
 
+    def look_at_number(message: Message, work: Work) -> None:
+        if message.subject is None:
+            raise PermanentFailure("a change of a number names its parcel")
+        with work.unit_of_work() as uow:
+            alerts(uow, partners).number_change(
+                message.subject.id,
+                is_objected=number_objected is not None and message.topic == number_objected.name,
+            )
+
+    def find_out_who_has_it(message: Message, work: Work) -> None:
+        if message.subject is None:
+            raise PermanentFailure("a parcel that was given out is named")
+        with work.unit_of_work() as uow:
+            alerts(uow, partners).given_to_earlier_number(message.subject.id)
+
     def hold(message: Message, work: Work) -> None:
         if message.subject is None:
             raise PermanentFailure("a phone on hold is named")
@@ -90,12 +108,18 @@ def custody_consumers(
     about_messages = (
         [Consumer("custody.message_not_delivered", (not_told,), call_them)] if not_told else []
     )
+    numbers = tuple(topic for topic in (number_asked, number_objected) if topic)
+    about_numbers = [Consumer("custody.number_change", numbers, look_at_number)] if numbers else []
+    if given_to_earlier_number:
+        name = "custody.given_to_earlier_number"
+        about_numbers.append(Consumer(name, (given_to_earlier_number,), find_out_who_has_it))
     about_people = (
         [Consumer("custody.role_ended", (role_ended,), put_tasks_back)] if role_ended else []
     )
     return [
         *about_codes,
         *about_messages,
+        *about_numbers,
         *about_people,
         Consumer("custody.key_lost", (DEVICE_KEY_LOST,), retire_grants),
         Consumer("custody.phone_on_hold", (DEVICE_SUSPENDED,), hold),

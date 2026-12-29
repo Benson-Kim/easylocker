@@ -24,6 +24,13 @@ def parcel_not_found() -> NotFound:
     return NotFound("Parcel not found.")
 
 
+def parcel_has_left() -> Conflict:
+    return Conflict(
+        "The parcel has left you. Ask for the change, and somebody of our staff looks at it.",
+        code="parcel_has_left",
+    )
+
+
 def recipient_not_found() -> NotFound:
     return NotFound("Saved recipient not found.")
 

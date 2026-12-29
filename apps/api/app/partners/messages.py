@@ -42,6 +42,7 @@ from app.features.messages.wiring import (
     safe_name,
     telling,
 )
+from app.features.number_changes.queries import change_on_its_way, seller_to_ask
 from app.features.parcels.ports import (
     PlaceLost,
     PlaceNews,
@@ -211,6 +212,12 @@ class WhatIsTrue:
             return self._place_lost(parcel)
         if kind is Kind.SEALED:
             return {} if parcel.is_with_the_seller or parcel.is_on_its_way else None
+        if kind in {Kind.NUMBER_WILL_CHANGE, Kind.BUYERS_NUMBER_CHANGES}:
+            change = change_on_its_way(self._session, parcel.id)
+            return {"until": change.takes_effect_at} if change else None
+        if kind is Kind.ASK_ABOUT_NUMBER:
+            asked = seller_to_ask(self._session, UUID(message.fields["change"]))
+            return {} if asked else None
         if kind in {Kind.PLACE_OUT, Kind.PLACE_BACK}:
             return self._place(parcel) if parcel.is_there else None
         return {}
@@ -392,7 +399,8 @@ class QueuedCodes:
 
     def _to_recipient(self, parcel: ParcelToTellAbout, grant_id: UUID, event_id: UUID) -> None:
         for_a_shop = parcel.destination_location_id is not None
-        if was_sent_a_code(self._session, parcel.id, besides=grant_id):
+        since = phones_corrected_at(self._session, [parcel.id]).get(parcel.id)
+        if was_sent_a_code(self._session, parcel.id, besides=grant_id, since=since):
             kind = Kind.CODE_REPLACED
         else:
             kind = Kind.CODE_AT_SHOP if for_a_shop else Kind.CODE_FOR_DOOR
@@ -491,6 +499,30 @@ class QueuedParcelNotices:
             about = About(parcel_id, (), seller_id, person_id)
             draft = Draft(f"{kind.value}:{event_id}:{person_id}", kind, about, fields)
             telling(self._uow).tell(draft)
+
+
+def number_will_change_key(change_id: UUID) -> str:
+    return f"number_will_change:{change_id}"
+
+
+class QueuedNumberNotices:
+    def __init__(self, uow: UnitOfWork) -> None:
+        self._uow = uow
+
+    def seller_is_asked(self, parcel_id: UUID, seller_id: UUID, change_id: UUID) -> None:
+        self._to_seller(seller_id, parcel_id, Kind.ASK_ABOUT_NUMBER, change_id)
+
+    def number_will_change(self, parcel_id: UUID, change_id: UUID) -> None:
+        parcel = parcels_to_tell_about(self._uow.session, [parcel_id])[parcel_id]
+        key, about = number_will_change_key(change_id), About(parcel_id=parcel_id)
+        telling(self._uow).tell(Draft(key, Kind.NUMBER_WILL_CHANGE, about))
+        self._to_seller(parcel.seller_id, parcel_id, Kind.BUYERS_NUMBER_CHANGES, change_id)
+
+    def _to_seller(self, seller_id: UUID, parcel_id: UUID, kind: Kind, change_id: UUID) -> None:
+        for person_id in _people_of(self._uow, seller_id, Permission.PARCELS_BOOK) or NOBODY:
+            about = About(parcel_id, (), seller_id, person_id)
+            key, fields = f"{kind.value}:{change_id}:{person_id}", {"change": str(change_id)}
+            telling(self._uow).tell(Draft(key, kind, about, fields))
 
 
 class NotTakenYet(Unavailable):

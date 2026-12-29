@@ -19,6 +19,7 @@ from app.features.identity.ports import Codes
 from app.features.identity.wiring import sign_in_codes, tell_staff_of_many_phone_checks
 from app.features.messages.ports import PhoneChecks
 from app.features.messages.wiring import MessagePartners
+from app.features.number_changes.wiring import NumberChangePartners
 from app.features.parcels.wiring import ParcelPartners
 from app.features.pay_on_delivery.wiring import CounterPartners, PayeePartners, claiming
 from app.features.settings.queries import SqlSettingValues
@@ -30,6 +31,7 @@ from app.partners.buyers import (
     MessagesOfRecipients,
     MoreTimeForBuyers,
     NewsForRecipients,
+    NumberChangesOfBuyers,
     ParcelsOfBuyers,
     RefusedParcels,
 )
@@ -45,6 +47,14 @@ from app.partners.devices import (
 )
 from app.partners.messages import NoPhoneChecks, ParcelStories, RecipientsOfParcels, WhatIsTrue
 from app.partners.not_built import NoCompartments, NoPaperCodes
+from app.partners.numbers import (
+    ApprovedNumbers,
+    CodesOfNumbers,
+    NumbersOfParcels,
+    PeopleWithPhones,
+    ToldPhones,
+    WaitOfNumbers,
+)
 from app.partners.organisations import (
     ApprovedCustody,
     ApprovedDecisions,
@@ -136,6 +146,20 @@ def grant_tools_from_settings() -> AccessGrantTools:
 CUSTODY_PARTNERS = custody_partners(grant_tools_from_settings)
 
 
+def number_change_partners(tools: Callable[[], AccessGrantTools]) -> NumberChangePartners:
+    return NumberChangePartners(
+        parcels=NumbersOfParcels,
+        people=PeopleWithPhones,
+        two_people=ApprovedNumbers,
+        codes=lambda uow: CodesOfNumbers(uow, tools()),
+        earlier=ToldPhones,
+        waits=WaitOfNumbers,
+    )
+
+
+NUMBER_CHANGE_PARTNERS = number_change_partners(grant_tools_from_settings)
+
+
 def buyer_partners(
     tools: Callable[[], AccessGrantTools], messages: MessagePartners
 ) -> BuyerPartners:
@@ -146,6 +170,7 @@ def buyer_partners(
         tells=NewsForRecipients,
         chooses=lambda uow: MessagesOfRecipients(uow, messages),
         more_time=lambda uow: MoreTimeForBuyers(uow, PARCEL_PARTNERS),
+        number_changes=lambda uow: NumberChangesOfBuyers(uow, number_change_partners(tools)),
         tell_staff_of_many_checks=tell_staff_of_many_phone_checks,
     )
 

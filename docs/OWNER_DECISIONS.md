@@ -50,5 +50,6 @@ The owner said "take the best decisions" on 2026-12-25, and accepted rows 16 to 
 | 44 | When a parcel will arrive | An expected day is shown and never promised | A promise we cannot keep costs more trust than none |
 | 45 | The message "on its way" | Has no link | People learn to distrust links in messages, and thieves send them |
 | 46 | Doors for customers | Only after pickup points work | One thing at a time |
+| 47 | How row 19 works | The seller says yes in their own account, two of our staff agree, the earlier number is told at once and can stop it, and the new code goes out after 2 hours of daytime. The new number does not read a code to us to confirm itself: we tell people never to read a code to anybody. *Proposed 2026-12-29* | One person, or one side, could otherwise take a parcel |
 
 Still the owner's alone: questions for a lawyer (courier licence and locker drops, data protection impact assessment 60 days before storing learned locations, crypto), who reviews the Swahili, first sellers and sites, and access to the Safaricom and tax authority checks.

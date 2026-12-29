@@ -4,11 +4,14 @@ from uuid import UUID
 from app.features.parcels.commands import refusals
 from app.features.parcels.commands.journal import ParcelJournal
 from app.features.parcels.commands.loading import load_at_version
+from app.features.parcels.commands.recipients import PhoneEntry
 from app.features.parcels.commands.refusals import telling_the_person
 from app.features.parcels.domain.facts import CancelReason, StaffReason, VisitRules
 from app.features.parcels.domain.parcel import Parcel
 from app.features.parcels.domain.record import ParcelRecord
 from app.features.parcels.domain.return_request import ReturnGrounds
+from app.features.parcels.domain.transitions import ALLOWED_STATES
+from app.features.parcels.domain.values import ConfirmedPhone
 from app.features.parcels.policy import ParcelPolicy
 from app.features.parcels.ports import (
     Locations,
@@ -27,6 +30,13 @@ class CancelParcel:
     reason: CancelReason
     note: str = field(default="", repr=False)
     will_pay_back: bool = False
+
+
+@dataclass(frozen=True)
+class CorrectPhone:
+    parcel_id: UUID
+    version: int
+    phone: PhoneEntry
 
 
 @dataclass(frozen=True)
@@ -69,6 +79,45 @@ class CancelParcelHandler:
             parcel.cancel(command.reason, self._context.now(), command.note)
         self._parcels.save(parcel)
         self._journal.record("parcel.cancelled", parcel)
+        return parcel
+
+
+class CorrectPhoneHandler:
+    """The seller typed it wrong, and still has the parcel. Afterwards it takes more people."""
+
+    def __init__(
+        self,
+        context: RequestContext,
+        policy: ParcelPolicy,
+        parcels: ParcelRepository,
+        journal: ParcelJournal,
+        *,
+        country: str,
+    ) -> None:
+        self._context = context
+        self._policy = policy
+        self._parcels = parcels
+        self._journal = journal
+        self._country = country
+
+    def permit(self, parcel_id: UUID) -> None:
+        if not self._parcels.is_owned(self._policy.book(self._context.actor), parcel_id):
+            raise refusals.parcel_not_found()
+
+    def handle(self, command: CorrectPhone) -> Parcel:
+        scope = self._policy.book(self._context.actor)
+        parcel = load_at_version(self._parcels, scope, command.parcel_id, command.version)
+        if parcel.status not in ALLOWED_STATES["correct_recipient_phone"]:
+            raise refusals.parcel_has_left()
+        with telling_the_person():
+            phone = ConfirmedPhone.from_entries(
+                command.phone.number, command.phone.confirmation, self._country
+            )
+            if phone == parcel.record.recipient.phone:
+                return parcel
+            parcel.correct_recipient_phone(phone, self._context.now())
+        self._parcels.save(parcel)
+        self._journal.record("parcel.recipient_phone_corrected", parcel)
         return parcel
 
 

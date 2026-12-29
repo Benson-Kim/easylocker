@@ -172,7 +172,9 @@ class Issuing:
             self._issue(need, generation=1)
             return
         grant = latest.grant
-        if grant.is_live:
+        if self._is_for_an_earlier_phone(latest, need):
+            self._for_the_new_phone(latest, need)
+        elif grant.is_live:
             if self._phone_changed(latest, need) and not self._replaced(
                 latest, need, "phone_changed"
             ):
@@ -196,6 +198,20 @@ class Issuing:
     def _send_once(self, grant_id: UUID) -> None:
         if self._grants.announce(grant_id):
             self._journal.send_code(grant_id)
+
+    def _is_for_an_earlier_phone(self, stored: Stored, need: Need) -> bool:
+        if need.phone_since is None or stored.grant.status is GrantStatus.CONSUMED:
+            return False
+        return self._grants.made_at(stored.grant.id) < need.phone_since
+
+    def _for_the_new_phone(self, latest: Stored, need: Need) -> None:
+        """Two people looked at who asks, so what was typed wrong for the earlier phone does not
+        count against this one."""
+        grant = latest.grant
+        if grant.is_live or (grant.can_be_replaced and grant.replaced_by is None):
+            self._replace(latest, need, "phone_changed", person_checked=True)
+        else:
+            self._issue(need, generation=grant.generation + 1)
 
     def _phone_changed(self, stored: Stored, need: Need) -> bool:
         sealed = self._grants.sealed_code(stored.grant.id)

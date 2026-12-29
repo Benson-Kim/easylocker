@@ -570,7 +570,8 @@
           "extra_code",
           "take_custody",
           "accept_hand_over",
-          "correct_holder"
+          "correct_holder",
+          "change_recipient_phone"
         ],
         "title": "ApprovalKind",
         "type": "string"
@@ -1019,6 +1020,39 @@
         "title": "BatchAnswer",
         "type": "object"
       },
+      "Because": {
+        "enum": [
+          "mistyped",
+          "phone_lost",
+          "new_number"
+        ],
+        "title": "Because",
+        "type": "string"
+      },
+      "BesidesView": {
+        "description": "Others like it, for whoever agrees. The last two look back 30 days.",
+        "properties": {
+          "of_this_parcel": {
+            "title": "Of This Parcel",
+            "type": "integer"
+          },
+          "to_this_number": {
+            "title": "To This Number",
+            "type": "integer"
+          },
+          "written_by_this_person": {
+            "title": "Written By This Person",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "of_this_parcel",
+          "written_by_this_person",
+          "to_this_number"
+        ],
+        "title": "BesidesView",
+        "type": "object"
+      },
       "BookingReceipt": {
         "description": "Kept whole, so a repeated booking gets exactly the first answer. It has nothing personal\nin it for that reason.",
         "properties": {
@@ -1186,6 +1220,30 @@
           "liability_cap"
         ],
         "title": "BookingReceipt",
+        "type": "object"
+      },
+      "BothNumbersView": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "asked_for": {
+            "title": "Asked For",
+            "type": "string"
+          },
+          "now": {
+            "title": "Now",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "now",
+          "asked_for"
+        ],
+        "title": "BothNumbersView",
         "type": "object"
       },
       "BuyerLinkView": {
@@ -1358,6 +1416,96 @@
         ],
         "title": "CardStatus",
         "type": "string"
+      },
+      "ChangeDecided": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "maxLength": 1000,
+            "minLength": 3,
+            "pattern": "\\S",
+            "title": "Note",
+            "type": "string"
+          },
+          "stands": {
+            "description": "False keeps the number that the parcel had.",
+            "title": "Stands",
+            "type": "boolean"
+          },
+          "version": {
+            "maximum": 2147483646.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "stands",
+          "note"
+        ],
+        "title": "ChangeDecided",
+        "type": "object"
+      },
+      "ChangeStarted": {
+        "additionalProperties": false,
+        "properties": {
+          "approval_id": {
+            "description": "Of kind `change_recipient_phone`, about this change.",
+            "format": "uuid",
+            "title": "Approval Id",
+            "type": "string"
+          },
+          "version": {
+            "maximum": 2147483646.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "approval_id"
+        ],
+        "title": "ChangeStarted",
+        "type": "object"
+      },
+      "ChangeStatus": {
+        "enum": [
+          "written",
+          "waiting",
+          "objected",
+          "done",
+          "withdrawn",
+          "overtaken"
+        ],
+        "title": "ChangeStatus",
+        "type": "string"
+      },
+      "ChangeStopped": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "description": "Who says that it is not right.",
+            "maxLength": 1000,
+            "minLength": 3,
+            "pattern": "\\S",
+            "title": "Note",
+            "type": "string"
+          },
+          "version": {
+            "maximum": 2147483646.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "note"
+        ],
+        "title": "ChangeStopped",
+        "type": "object"
       },
       "Channel": {
         "description": "How a message left us. A line in a log is none.",
@@ -3806,7 +3954,10 @@
           "left_with_parcels",
           "rider_silent",
           "released_in_fault",
-          "message_not_delivered"
+          "message_not_delivered",
+          "number_change_asked",
+          "number_change_objected",
+          "given_to_earlier_number"
         ],
         "title": "ExceptionKind",
         "type": "string"
@@ -4706,6 +4857,7 @@
           "more_time",
           "not_sent",
           "other_collector",
+          "number_will_change",
           "code_for_pick_up",
           "code_for_return",
           "code_for_hand_on",
@@ -4716,6 +4868,8 @@
           "place_lost",
           "refused_by_buyer",
           "do_not_send",
+          "ask_about_number",
+          "buyers_number_changes",
           "sign_in_code",
           "password_changed",
           "email_not_accepted",
@@ -5854,6 +6008,17 @@
             "title": "Number",
             "type": "string"
           },
+          "number_change": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/app__features__buyers__router__NumberChangeView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "We were asked to send the code to another phone. Until it is settled no code works. `is_stopped` once somebody said that it is not right."
+          },
           "place": {
             "anyOf": [
               {
@@ -5964,6 +6129,7 @@
           "wait",
           "expected_on",
           "is_late",
+          "number_change",
           "accepted_at",
           "missed",
           "refusal",
@@ -6084,7 +6250,7 @@
             "type": "string"
           },
           "subject_id": {
-            "description": "The code that is replaced, for `extra_code`. The parcel, for `take_custody`. The custody exception, for `accept_hand_over`. The correction, for `correct_holder`.",
+            "description": "The code that is replaced, for `extra_code`. The parcel, for `take_custody`. The custody exception, for `accept_hand_over`. The correction, for `correct_holder`. The change, for `change_recipient_phone`.",
             "format": "uuid",
             "title": "Subject Id",
             "type": "string"
@@ -6206,6 +6372,32 @@
           "pay_on_delivery"
         ],
         "title": "NewBooking",
+        "type": "object"
+      },
+      "NewChange": {
+        "additionalProperties": false,
+        "properties": {
+          "because": {
+            "$ref": "#/components/schemas/Because"
+          },
+          "evidence": {
+            "description": "What this rests on: who said it, and how you know them. No numbers or codes.",
+            "maxLength": 1000,
+            "minLength": 3,
+            "pattern": "\\S",
+            "title": "Evidence",
+            "type": "string"
+          },
+          "phone": {
+            "$ref": "#/components/schemas/NewNumber"
+          }
+        },
+        "required": [
+          "phone",
+          "because",
+          "evidence"
+        ],
+        "title": "NewChange",
         "type": "object"
       },
       "NewCollectionAddress": {
@@ -6443,6 +6635,30 @@
           "role"
         ],
         "title": "NewMember",
+        "type": "object"
+      },
+      "NewNumber": {
+        "additionalProperties": false,
+        "description": "The same number typed twice.",
+        "properties": {
+          "confirmation": {
+            "maxLength": 24,
+            "minLength": 7,
+            "title": "Confirmation",
+            "type": "string"
+          },
+          "number": {
+            "maxLength": 24,
+            "minLength": 7,
+            "title": "Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "confirmation"
+        ],
+        "title": "NewNumber",
         "type": "object"
       },
       "NewPasswordSignIn": {
@@ -6990,6 +7206,263 @@
           "digits"
         ],
         "title": "NumberAndDigits",
+        "type": "object"
+      },
+      "NumberChangeItem": {
+        "description": "It never holds a number. A seller gets no names or notes of our people.",
+        "properties": {
+          "because": {
+            "$ref": "#/components/schemas/Because"
+          },
+          "besides": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BesidesView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for one, and only for our own staff."
+          },
+          "by_seller": {
+            "description": "Asked by the seller, whose yes it is as well.",
+            "title": "By Seller",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decided_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By Name"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence"
+          },
+          "first_person_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Person Name"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "objected_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Objected At"
+          },
+          "objected_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Side"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          },
+          "second_person_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Second Person Name"
+          },
+          "seller_agreed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seller Agreed At"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ChangeStatus",
+            "description": "`written` changes nothing yet. No code opens the parcel while it is `waiting` or `objected`. `done` when the parcel has the number, `withdrawn` when it keeps the one it had, `overtaken` when it ended or went back first."
+          },
+          "takes_effect_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Up to 24 hours later when the phone it had is off, so that it can hear of it.",
+            "title": "Takes Effect At"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "written_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Written By"
+          },
+          "written_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Written By Name"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "parcel_id",
+          "because",
+          "evidence",
+          "by_seller",
+          "written_by",
+          "written_by_name",
+          "status",
+          "created_at",
+          "seller_agreed_at",
+          "started_at",
+          "takes_effect_at",
+          "first_person_name",
+          "second_person_name",
+          "objected_by",
+          "objected_at",
+          "decided_at",
+          "decided_by_name",
+          "note",
+          "ended_at",
+          "besides"
+        ],
+        "title": "NumberChangeItem",
+        "type": "object"
+      },
+      "NumberChangeList": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "items": {
+            "description": "Newest first, at most 50.",
+            "items": {
+              "$ref": "#/components/schemas/NumberChangeItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "as_of",
+          "items"
+        ],
+        "title": "NumberChangeList",
         "type": "object"
       },
       "OccupancyView": {
@@ -9332,6 +9805,7 @@
           "pay_on_delivery.answer",
           "pay_on_delivery.settle",
           "payments.read",
+          "recipient_phones.change",
           "recipients.manage",
           "platform_rates.manage",
           "point_terms.manage",
@@ -9400,6 +9874,26 @@
           "has_password"
         ],
         "title": "PersonView",
+        "type": "object"
+      },
+      "PhoneCorrection": {
+        "additionalProperties": false,
+        "properties": {
+          "phone": {
+            "$ref": "#/components/schemas/PhoneRequest"
+          },
+          "version": {
+            "maximum": 2147483646.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "phone"
+        ],
+        "title": "PhoneCorrection",
         "type": "object"
       },
       "PhoneRequest": {
@@ -11483,6 +11977,27 @@
         "title": "ScheduleView",
         "type": "object"
       },
+      "SellerAnswer": {
+        "additionalProperties": false,
+        "properties": {
+          "agrees": {
+            "title": "Agrees",
+            "type": "boolean"
+          },
+          "version": {
+            "maximum": 2147483646.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "agrees"
+        ],
+        "title": "SellerAnswer",
+        "type": "object"
+      },
       "SellerItem": {
         "properties": {
           "code": {
@@ -12922,6 +13437,15 @@
         ],
         "title": "SettlementRequest",
         "type": "object"
+      },
+      "Side": {
+        "enum": [
+          "recipient",
+          "seller",
+          "staff"
+        ],
+        "title": "Side",
+        "type": "string"
       },
       "SignInView": {
         "properties": {
@@ -14711,6 +15235,25 @@
         "title": "WeekdayHoursModel",
         "type": "object"
       },
+      "app__features__buyers__router__NumberChangeView": {
+        "properties": {
+          "is_stopped": {
+            "title": "Is Stopped",
+            "type": "boolean"
+          },
+          "takes_effect_at": {
+            "format": "date-time",
+            "title": "Takes Effect At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "takes_effect_at",
+          "is_stopped"
+        ],
+        "title": "NumberChangeView",
+        "type": "object"
+      },
       "app__features__locations__router__LocationView": {
         "properties": {
           "address": {
@@ -14860,6 +15403,245 @@
           "updated_at"
         ],
         "title": "LocationView",
+        "type": "object"
+      },
+      "app__features__number_changes__router__NumberChangeView": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "because": {
+            "$ref": "#/components/schemas/Because"
+          },
+          "besides": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BesidesView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for one, and only for our own staff."
+          },
+          "by_seller": {
+            "description": "Asked by the seller, whose yes it is as well.",
+            "title": "By Seller",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decided_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By Name"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence"
+          },
+          "first_person_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Person Name"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "objected_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Objected At"
+          },
+          "objected_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Side"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          },
+          "second_person_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Second Person Name"
+          },
+          "seller_agreed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seller Agreed At"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ChangeStatus",
+            "description": "`written` changes nothing yet. No code opens the parcel while it is `waiting` or `objected`. `done` when the parcel has the number, `withdrawn` when it keeps the one it had, `overtaken` when it ended or went back first."
+          },
+          "takes_effect_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Up to 24 hours later when the phone it had is off, so that it can hear of it.",
+            "title": "Takes Effect At"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "written_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Written By"
+          },
+          "written_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Written By Name"
+          }
+        },
+        "required": [
+          "as_of",
+          "id",
+          "version",
+          "parcel_id",
+          "because",
+          "evidence",
+          "by_seller",
+          "written_by",
+          "written_by_name",
+          "status",
+          "created_at",
+          "seller_agreed_at",
+          "started_at",
+          "takes_effect_at",
+          "first_person_name",
+          "second_person_name",
+          "objected_by",
+          "objected_at",
+          "decided_at",
+          "decided_by_name",
+          "note",
+          "ended_at",
+          "besides"
+        ],
+        "title": "NumberChangeView",
         "type": "object"
       },
       "app__features__parcels__router__views__LiabilityCap": {
@@ -22665,6 +23447,77 @@
         ]
       }
     },
+    "/my-parcel/number-change/stop": {
+      "post": {
+        "description": "Somebody else asked for the code of this parcel to go to another phone. Number and digits\nare enough to stop it, and then a person looks at it. 409 `no_number_change`.",
+        "operationId": "this_was_not_me_my_parcel_number_change_stop_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoneView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "ParcelVisit": []
+          }
+        ],
+        "summary": "This Was Not Me",
+        "tags": [
+          "my-parcel"
+        ]
+      }
+    },
     "/my-parcel/open": {
       "post": {
         "description": "429 `too_many_tries` comes after 5 wrong tries on a number in 15 minutes from one address, 6\nin a day, or 10 in a day from everywhere, whether or not the number exists. An address with\nmany wrong tries has one look at each number. A right try costs nothing, and neither does 422\n`invalid_number`.",
@@ -25361,6 +26214,409 @@
         ]
       }
     },
+    "/parcels/{parcel_id}/recipient-phone": {
+      "post": {
+        "description": "By the seller alone while the parcel is with them. After that 409 `parcel_has_left`: ask at\n`/parcels/{id}/recipient-phone-changes`.",
+        "operationId": "correct_the_phone_parcels__parcel_id__recipient_phone_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "parcel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Parcel Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneCorrection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParcelStanding"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Correct The Phone",
+        "tags": [
+          "parcels"
+        ]
+      }
+    },
+    "/parcels/{parcel_id}/recipient-phone-changes": {
+      "get": {
+        "operationId": "list_changes_of_a_number_parcels__parcel_id__recipient_phone_changes_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "parcel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Parcel Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NumberChangeList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "List Changes Of A Number",
+        "tags": [
+          "recipient-phone-changes"
+        ]
+      },
+      "post": {
+        "description": "For a parcel that has left its seller. Before that the seller corrects it alone. Nothing\nchanges yet: the seller has to say yes in their own account, unless they are the one who asks,\nand two people of our staff agree to exactly this.",
+        "operationId": "ask_for_another_number_parcels__parcel_id__recipient_phone_changes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "parcel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Parcel Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__features__number_changes__router__NumberChangeView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Ask For Another Number",
+        "tags": [
+          "recipient-phone-changes"
+        ]
+      }
+    },
+    "/parcels/{parcel_id}/recipient-phone-changes/{change_id}/numbers": {
+      "get": {
+        "description": "Ask for them only to call. Each one is written down with who saw it, and counts.",
+        "operationId": "read_both_numbers_parcels__parcel_id__recipient_phone_changes__change_id__numbers_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "parcel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Parcel Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "change_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Change Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BothNumbersView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Read Both Numbers",
+        "tags": [
+          "recipient-phone-changes"
+        ]
+      }
+    },
     "/parcels/{parcel_id}/return": {
       "post": {
         "description": "The server decides from its own facts whether a return is possible, and why. A seller hears\n`answer_payment_first` while the recipient says that they paid and nobody answered, and\n`pay_back_first` when the money came and `will_pay_back` is not set. Our own staff give\n`staff_reason`, and hear `answer_awaited` while the seller is still being asked.",
@@ -27675,6 +28931,534 @@
         "summary": "Retire Rate Card",
         "tags": [
           "pricing"
+        ]
+      }
+    },
+    "/recipient-phone-changes/{change_id}": {
+      "get": {
+        "description": "Read it before you agree to it.",
+        "operationId": "read_change_of_a_number_recipient_phone_changes__change_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "change_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Change Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__features__number_changes__router__NumberChangeView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Read Change Of A Number",
+        "tags": [
+          "recipient-phone-changes"
+        ]
+      }
+    },
+    "/recipient-phone-changes/{change_id}/decide": {
+      "post": {
+        "description": "403 `third_person_needed` for the two who agreed and for whoever wrote it.",
+        "operationId": "decide_about_an_objection_recipient_phone_changes__change_id__decide_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "change_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Change Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeDecided"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__features__number_changes__router__NumberChangeView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Decide About An Objection",
+        "tags": [
+          "recipient-phone-changes"
+        ]
+      }
+    },
+    "/recipient-phone-changes/{change_id}/seller-answer": {
+      "post": {
+        "description": "Yes only while it is `written`. No stops it at any time before it takes effect.",
+        "operationId": "answer_as_the_seller_recipient_phone_changes__change_id__seller_answer_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "change_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Change Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SellerAnswer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__features__number_changes__router__NumberChangeView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Answer As The Seller",
+        "tags": [
+          "recipient-phone-changes"
+        ]
+      }
+    },
+    "/recipient-phone-changes/{change_id}/start": {
+      "post": {
+        "description": "The code stops now, and the phone it had is told. The new number gets a code of its own at\n`takes_effect_at`. Nobody can shorten that. 409 `seller_must_agree` or `approval_needed`.",
+        "operationId": "start_a_change_recipient_phone_changes__change_id__start_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "change_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Change Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeStarted"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__features__number_changes__router__NumberChangeView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Start A Change",
+        "tags": [
+          "recipient-phone-changes"
+        ]
+      }
+    },
+    "/recipient-phone-changes/{change_id}/stop": {
+      "post": {
+        "description": "When somebody calls and says that it is not right. One person is enough. Once it has started\na third person decides.",
+        "operationId": "stop_a_change_recipient_phone_changes__change_id__stop_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "change_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Change Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeStopped"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__features__number_changes__router__NumberChangeView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Stop A Change",
+        "tags": [
+          "recipient-phone-changes"
         ]
       }
     },

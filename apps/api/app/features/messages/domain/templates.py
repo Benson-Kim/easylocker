@@ -445,6 +445,45 @@ TEMPLATES: Mapping[Kind, Template] = MappingProxyType(
                 _NOT_YOU_SW,
             ],
         ),
+        Kind.NUMBER_WILL_CHANGE: _t(
+            [
+                "{shop}: we were asked to send the code for parcel {parcel} to another phone.",
+                Piece(" Not you? Call {help} before {until}.", only_with="help"),
+                Piece(" Not you? Tell {shop} before {until}.", only_without="help"),
+                Piece(" Your code has stopped.", 1),
+            ],
+            [
+                "{shop}: tumeombwa kutuma msimbo wa kifurushi {parcel} kwa simu nyingine.",
+                Piece(" Si wewe? Piga {help} kabla ya {until}.", only_with="help"),
+                Piece(" Si wewe? Mwambie {shop} kabla ya {until}.", only_without="help"),
+                Piece(" Msimbo wako umesimama.", 1),
+            ],
+        ),
+        Kind.ASK_ABOUT_NUMBER: _t(
+            [
+                "EasyLocker: is there another phone for the buyer of parcel {parcel}?",
+                " We were asked to change it. Say yes or no in EasyLocker.",
+                Piece(" Never by phone or SMS.", 1),
+            ],
+            [
+                "EasyLocker: je, mnunuzi wa kifurushi {parcel} ana simu nyingine?",
+                " Tumeombwa kuibadilisha. Jibu ndiyo au hapana kwenye EasyLocker.",
+                Piece(" Si kwa simu wala SMS.", 1),
+            ],
+        ),
+        Kind.BUYERS_NUMBER_CHANGES: _t(
+            [
+                "EasyLocker: the code for parcel {parcel} goes to another phone from {until}.",
+                " Not right? Stop it in EasyLocker before then.",
+                Piece(" Help {help}", 1),
+            ],
+            [
+                "EasyLocker: msimbo wa kifurushi {parcel} utaenda kwa simu nyingine",
+                " kuanzia {until}.",
+                " Si sahihi? Uzuie kwenye EasyLocker kabla ya hapo.",
+                Piece(" Msaada {help}", 1),
+            ],
+        ),
         Kind.DO_NOT_SEND: _t(
             [
                 "EasyLocker: the buyer refused parcel {parcel} before it left you.",

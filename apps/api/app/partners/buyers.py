@@ -18,6 +18,7 @@ from app.features.buyers.ports import (
     Door,
     MoreTime,
     NoMoreTime,
+    NumberChange,
     Payment,
     Preferences,
     RefusalReason,
@@ -57,6 +58,8 @@ from app.features.messages.wiring import (
     tell_phone_check,
     usual_language,
 )
+from app.features.number_changes.queries import change_on_its_way
+from app.features.number_changes.wiring import NumberChangePartners, changing
 from app.features.parcels.commands.more_time import AskForMoreTime
 from app.features.parcels.queries import (
     AddressCard,
@@ -145,6 +148,10 @@ class ParcelsOfBuyers:
 
     def phone_corrected_at(self, parcel_id: UUID) -> datetime | None:
         return phones_corrected_at(self._session, [parcel_id]).get(parcel_id)
+
+    def number_change(self, parcel_id: UUID) -> NumberChange | None:
+        found = change_on_its_way(self._session, parcel_id)
+        return NumberChange(found.takes_effect_at, found.is_objected) if found else None
 
     def code(self, parcel_id: UUID) -> Code:
         found = recipient_code(self._session, parcel_id, self._now)
@@ -243,6 +250,14 @@ class CodesForBuyers:
 
     def replace(self, parcel_id: UUID, reason: str) -> bool:
         return self._asking.replace(parcel_id, reason)
+
+
+class NumberChangesOfBuyers:
+    def __init__(self, uow: UnitOfWork, partners: NumberChangePartners) -> None:
+        self._changing = changing(uow, partners)
+
+    def stop(self, parcel_id: UUID) -> bool:
+        return self._changing.recipient_objects(parcel_id)
 
 
 class RefusedParcels:

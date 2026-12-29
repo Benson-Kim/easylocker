@@ -20,6 +20,7 @@ from app.features.identity.wiring import build_identity
 from app.features.locations.router import ROUTERS as LOCATION_ROUTERS
 from app.features.messages.router import router as messages_router
 from app.features.messages.wiring import MessageDesk, desk_from
+from app.features.number_changes.router import router as number_changes_router
 from app.features.parcels.router import ROUTERS as PARCEL_ROUTERS
 from app.features.parcels.wiring import ParcelPartners
 from app.features.pay_on_delivery.router import router as pay_on_delivery_router
@@ -34,6 +35,7 @@ from app.partners import (
     custody_partners,
     live_checks,
     message_partners,
+    number_change_partners,
     supply_partners,
 )
 from app.shared.clock import Clock, SystemClock
@@ -66,6 +68,7 @@ FEATURE_ROUTERS: Sequence[APIRouter] = (
     access_grants_router,
     approvals_router,
     messages_router,
+    number_changes_router,
     *BUYER_ROUTERS,
 )
 
@@ -124,6 +127,7 @@ def create_app(
         )
         app.state.message_partners = messages
         app.state.buyer_partners = buyer_partners(lambda: grant_tools, messages)
+        app.state.number_change_partners = number_change_partners(lambda: grant_tools)
         app.state.payee_partners = payees
         app.state.counter_partners = COUNTER_PARTNERS
         if active.in_development:

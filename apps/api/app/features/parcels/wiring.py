@@ -18,7 +18,11 @@ from app.features.parcels.adapters import (
     SqlSellerRecords,
 )
 from app.features.parcels.commands.booking import BookingPartners, BookParcelHandler
-from app.features.parcels.commands.changes import CancelParcelHandler, RequestReturnHandler
+from app.features.parcels.commands.changes import (
+    CancelParcelHandler,
+    CorrectPhoneHandler,
+    RequestReturnHandler,
+)
 from app.features.parcels.commands.collection_address import CollectionAddressHandler
 from app.features.parcels.commands.deadlines import Expiring, HeldParcel
 from app.features.parcels.commands.disclosure import DisclosureLog, Shown
@@ -43,6 +47,8 @@ from app.features.parcels.commands.refused import (
 from app.features.parcels.commands.refusing import Refusing
 from app.features.parcels.commands.seller_limits import SellerLimitsHandler
 from app.features.parcels.commands.throttle import BookingThrottle
+from app.features.parcels.domain.parcel import Parcel
+from app.features.parcels.domain.values import ConfirmedPhone
 from app.features.parcels.policy import ParcelPolicy
 from app.features.parcels.ports import (
     Arrivals,
@@ -88,6 +94,7 @@ from app.shared.clock import Clock
 from app.shared.jobs import Job, job_context
 from app.shared.limits import RateLimiter
 from app.shared.pagination import Page, PageRequest
+from app.shared.scope import Scope
 from app.shared.uow import Transactions, UnitOfWork
 
 COUNTRY = "KE"
@@ -129,6 +136,21 @@ def parcels(uow: UnitOfWork) -> SqlParcels:
 
 def journal(uow: UnitOfWork) -> ParcelJournal:
     return ParcelJournal(SqlParcelHistory(uow.session, uow.context), uow.audit, uow.outbox)
+
+
+def held_for_its_number(uow: UnitOfWork, scope: Scope, parcel_id: UUID) -> Parcel | None:
+    """Under its lock, for whoever changes the number of its recipient."""
+    return parcels(uow).get_owned(scope, parcel_id)
+
+
+def give_another_phone(uow: UnitOfWork, parcel_id: UUID, phone: str) -> None:
+    saved = parcels(uow)
+    parcel = saved.get_for_custody(parcel_id)
+    if parcel is None:
+        raise ValueError("the parcel whose number changes is held")
+    parcel.change_recipient_phone(ConfirmedPhone(phone), uow.context.now())
+    saved.save(parcel)
+    journal(uow).record("parcel.recipient_phone_changed", parcel)
 
 
 def hold_parcel(uow: UnitOfWork, parcel_id: UUID) -> HeldParcel | None:
@@ -245,6 +267,12 @@ def cancel_parcel(uow: UnitOfWork, partners: ParcelPartners) -> CancelParcelHand
         parcels(uow),
         partners.payment_standings(uow.session),
         journal(uow),
+    )
+
+
+def correct_phone(uow: UnitOfWork) -> CorrectPhoneHandler:
+    return CorrectPhoneHandler(
+        uow.context, ParcelPolicy(), parcels(uow), journal(uow), country=COUNTRY
     )
 
 

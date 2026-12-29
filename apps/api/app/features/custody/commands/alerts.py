@@ -14,6 +14,8 @@ from app.features.custody.ports import (
 from app.features.devices.commands import DeviceLogs
 from app.shared.request_context import RequestContext
 
+ABOUT_NUMBERS = (ExceptionKind.NUMBER_CHANGE_ASKED, ExceptionKind.NUMBER_CHANGE_OBJECTED)
+
 
 class Alerts:
     """Tells support about what will not settle by itself."""
@@ -99,6 +101,33 @@ class Alerts:
                 parcel_id=parcel_id,
                 detail=message,
                 due_at=due_at,
+            )
+        )
+
+    def number_change(self, parcel_id: UUID, *, is_objected: bool) -> bool:
+        """The recipient has no code meanwhile, or waits for the right person to get it."""
+        now = self._context.now()
+        if not self._watched.number_change_waits(parcel_id, is_objected=is_objected):
+            return False
+        asked, objected = ExceptionKind.NUMBER_CHANGE_ASKED, ExceptionKind.NUMBER_CHANGE_OBJECTED
+        return self._exceptions.add(
+            CustodyException.open(
+                objected if is_objected else asked,
+                now,
+                parcel_id=parcel_id,
+                due_at=now + self._rules.at(now).answer_locked_within,
+            )
+        )
+
+    def given_to_earlier_number(self, parcel_id: UUID) -> bool:
+        """Somebody finds out whether the right person has it."""
+        now = self._context.now()
+        return self._exceptions.add(
+            CustodyException.open(
+                ExceptionKind.GIVEN_TO_EARLIER_NUMBER,
+                now,
+                parcel_id=parcel_id,
+                due_at=now + self._rules.at(now).decide_within,
             )
         )
 
@@ -201,6 +230,10 @@ class Alerts:
             is_over = not self._watched.has_no_code(found.parcel_id)
         elif found.kind is ExceptionKind.MESSAGE_NOT_DELIVERED:
             is_over = not self._watched.reached_nobody(found.parcel_id)
+        elif found.kind in ABOUT_NUMBERS:
+            is_over = not self._watched.number_change_waits(
+                found.parcel_id, is_objected=found.kind is ExceptionKind.NUMBER_CHANGE_OBJECTED
+            )
         else:
             is_over = self._watched.moved_since(found.parcel_id, found.created_at)
         if is_over:

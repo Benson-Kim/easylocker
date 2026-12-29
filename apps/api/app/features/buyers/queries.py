@@ -19,6 +19,7 @@ from app.features.buyers.domain.story import (
 )
 from app.features.buyers.domain.waiting import Wait, said_since, wait_of
 from app.features.buyers.ports import (
+    NumberChange,
     Preferences,
     SeenParcel,
     SentMessage,
@@ -38,6 +39,7 @@ class ParcelPage:
     refusal: Refusal | None
     refused_early_at: datetime | None
     steps: list[Step]
+    number_change: NumberChange | None
 
 
 @dataclass(frozen=True)
@@ -72,6 +74,7 @@ class BuyerQueries:
             else refusal_of(parcel.status, parcel.refusal_reason, parcel.news, said.refused_at),
             refused_early_at=refused_early_at(parcel.news),
             steps=steps_of(parcel.news),
+            number_change=self._seen.number_change(parcel_id),
         )
 
     def collector(self, parcel_id: UUID) -> CollectorPage:

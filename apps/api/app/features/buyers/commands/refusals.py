@@ -44,6 +44,17 @@ def phone_check_needed() -> Forbidden:
     )
 
 
+def number_is_changing() -> Conflict:
+    return Conflict(
+        "We were asked to send the code to another phone. Say first whether that is right.",
+        code="number_is_changing",
+    )
+
+
+def no_change_to_stop() -> Conflict:
+    return Conflict("No other phone is waiting for this parcel.", code="no_number_change")
+
+
 def not_a_name() -> ValidationFailed:
     return ValidationFailed("Write the name as on the ID, first and last.", code="invalid_name")
 

@@ -36,6 +36,9 @@ To change the secret: set the new one, restart, change the address at Africa's T
 | `way_in_searched`, `many_phone_checks` | Everyone in operations and the administrators | At once, also at night, at most once an hour. After the second no more of these codes leave until the hour is over |
 | `not_sent`, `do_not_send` | The recipient; everybody who runs the seller's account | When the recipient refuses a parcel before it was sent |
 | `other_collector` | Recipient | Each time they let somebody else collect |
+| `number_will_change` | The number the parcel has until now | At once, also at night, when two people agreed to another one. Not a task when it reaches nobody |
+| `ask_about_number` | Everybody who books for the seller | Our staff wrote down another number, and the seller has to say yes in EasyLocker |
+| `buyers_number_changes` | The same people | With `number_will_change` |
 | `sign_in_code`, `password_changed`, `email_not_accepted`, `till_changed` | The person | As it happens |
 | `fee_returned` | | Has a text and no cause yet: refunds are not built |
 
@@ -54,7 +57,7 @@ Open the parcel's messages. Each try shows the provider, whose number it went to
 | Because | What it means | Do |
 |---|---|---|
 | `phone_off` | Off or without network. Sent again after 30 minutes | Wait, or call another number the seller has |
-| `wrong_number` | The network does not know it | Ask the seller, correct the number on the parcel. A new code follows |
+| `wrong_number` | The network does not know it | Ask the seller for the right one, or let them ask in EasyLocker. Write it down at `/parcels/{id}/recipient-phone-changes`. A new code follows after the wait |
 | `blocked` | The person, or a register, blocks the sender | Ask them to unblock it at their network |
 | `no_route` | No provider reaches this network or country | Call them |
 | `no_report` | Nobody said what became of it | Ask whether it came |

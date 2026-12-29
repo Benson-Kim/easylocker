@@ -15,7 +15,8 @@ Terminal: `DELIVERED`, `RETURNED`, `CANCELLED`, `LOST`, `DAMAGED`, `DISPOSED`.
 | `BOOKED`, `READY` | `cancel` | No custody event applied yet | `CANCELLED` | Seller, operations | `ParcelCancelled` |
 | `BOOKED`, `READY` | `recipient_refuse` | Before first custody event; proved to hold the phone | `CANCELLED` | Recipient (page, USSD) | `ParcelRefusedBeforeDispatch` |
 | `CANCELLED` | apply `COLLECT` | Custody checks; the event was refused only because the parcel had ended | `RETURNING` with a free return leg; the cancel reason stays | Custody applier | `CustodyChanged`, `ReturnPlanned`, `ParcelReturning` |
-| `BOOKED`, `READY`, on the way (`IN_TRANSIT`, `AT_HUB`) | `correct_recipient_phone` | New number confirmed; final leg not started | same | Seller, support | `RecipientPhoneCorrected` |
+| `BOOKED`, `READY` | `correct_recipient_phone` | New number typed twice | same | Seller alone | `RecipientPhoneCorrected` |
+| `IN_TRANSIT`, `AT_HUB`, `OUT_FOR_DELIVERY`, `AT_POINT`, `IN_LOCKER` | `change_recipient_phone` | A change of the number took effect (section 20). No return leg is open | same | Worker | `RecipientPhoneCorrected` |
 | `READY`, or `BOOKED` once the fee is settled | apply `COLLECT` | Custody checks pass; platform fee settled; one of a seller's first parcels with a drop-off goes to that shop or the destination point | `IN_TRANSIT`; `AT_POINT` if dropped off at the destination point | Custody applier | `ParcelCollected`; `ParcelReady` first if it was `BOOKED` |
 | `IN_TRANSIT` | apply `TRANSFER` to hub or desk that is not the destination | Custody checks | `AT_HUB` | Custody applier | `ParcelAtHub` |
 | `AT_HUB` | apply `TRANSFER` out | Custody checks | `IN_TRANSIT` | Custody applier | `ParcelInTransit` |
@@ -117,7 +118,7 @@ Two kinds are about a parcel and not about an event. `code_locked` is above. `st
 | `DISPUTED` | `watch.disputed_hours` | 24 |
 | `IN_CUSTODY` | `watch.in_custody_hours` | 720 |
 
-`BOOKED` and `READY` are still with their seller, and a parcel that waits for its recipient has a last day already. The number for goods in our care only says when somebody looks at them again. It is not how long they have to be kept. A task ends by itself when the parcel moved or the code was replaced. A third kind, `message_not_delivered`, comes when a message about the parcel reached nobody, and ends when a later one arrives. When somebody noted it and the parcel still stands there after the same time, it is raised again.
+`BOOKED` and `READY` are still with their seller, and a parcel that waits for its recipient has a last day already. The number for goods in our care only says when somebody looks at them again. It is not how long they have to be kept. A task ends by itself when the parcel moved or the code was replaced. Three kinds are about the number of a recipient (section 20): `number_change_asked` and `number_change_objected` end by themselves when somebody took them up, and `given_to_earlier_number` is for a person. Another kind, `message_not_delivered`, comes when a message about the parcel reached nobody, and ends when a later one arrives. When somebody noted it and the parcel still stands there after the same time, it is raised again.
 
 Three kinds are about a person (`person_id`):
 
@@ -304,3 +305,24 @@ Statement: `OPEN → CLOSED` at period end; unique on `(organisation, period)`.
 ## 19. Approval
 
 `OPEN → APPROVED → USED`; `OPEN → DECLINED`; `OPEN → LAPSED` when nobody decided in time. The person who asks is the first of the two; a different one approves, in their own session. It is for one step on one record and is used once.
+
+## 20. Change of a recipient's number
+
+Whoever has the number gets the code, so changing it is how a wrong number is put right and also how a parcel could be taken. While the parcel is with its seller, the seller corrects it alone. Afterwards:
+
+| From | Command | Guard | To | Who |
+|---|---|---|---|---|
+| — | `write` | The parcel left its seller, is not with a rider at that moment, does not go back. The new number is not that of our staff, a rider, a shop or this seller. What it rests on is said, without numbers. One open change for a parcel | `WRITTEN` | Seller, or somebody of the staff |
+| `WRITTEN` | `seller_agrees` | In the seller's own account. When the seller wrote it, that is their yes | same | Seller |
+| `WRITTEN` | `start` | The seller said yes; an approval of two people about exactly this change; neither number belongs to one of them | `WAITING` | Staff |
+| `WRITTEN` | `object` | — | `WITHDRAWN` | Seller, staff |
+| `WAITING` | `object` | One is enough | `OBJECTED` | Whoever is let in to the parcel's page with number and digits; seller; staff for a caller |
+| `OBJECTED` | `decide` | Somebody who had no part in it | `WAITING`, or `WITHDRAWN` | Staff, third person |
+| `WAITING` | `take_effect` | The wait is over, and the phone it had was told or could not be | `DONE` | Worker |
+| `WRITTEN`, `WAITING`, `OBJECTED` | `overtake` | The parcel ended or goes back | `OVERTAKEN` | Worker |
+
+From `start` on no code opens the parcel and none is sent: every code of the earlier number stops in that transaction. The earlier number and everybody who books for the seller are told at once. The wait is `recipients.number_wait_minutes` (120), needs two people to change, and quiet hours do not count. A phone that is off is waited for, 24 hours at most. A number that no network knows is not.
+
+When it takes effect the parcel gets the number, a new code goes to it, and the time to collect is at least `pickup.minimum_notice_hours` from then. Visits, links and phone checks of the earlier number end (invariant I120, I127). When it is withdrawn the earlier number gets a new code. While it waits the parcel cannot expire, for `grants.locked_holds_hours` at most, and nobody can refuse it or name a collector on the page.
+
+A shop's phone without network can still give the parcel out with the earlier code. Then the change is overtaken, no code is sent, and `given_to_earlier_number` asks a person to find out who has it.

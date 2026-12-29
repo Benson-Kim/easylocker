@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any, TypeVar
 from uuid import UUID
 
-from sqlalchemy import Select, and_, func, or_, select
+from sqlalchemy import Select, and_, func, or_, select, true
 from sqlalchemy.orm import Session as Database
 
 from app.features.identity.domain.membership import MemberStatus
@@ -435,6 +435,32 @@ def holders_of(database: Database, organisation_id: UUID, permission: Permission
     )
     found = database.scalars(within(statement, MemberRow, Scope.organisation(organisation_id)))
     return list(dict.fromkeys(found))
+
+
+def phones_of_people(database: Database, people: Collection[UUID]) -> list[str]:
+    row = UserRow
+    found = within(select(row.phone), row, and_(row.id.in_(people), row.phone.is_not(None)))
+    return [phone for phone in database.scalars(found) if phone is not None]
+
+
+def works_with_parcels(database: Database, phone: str, seller_id: UUID) -> bool:
+    """Whether the number is that of somebody who works for us, for a carrier or in a shop, or for
+    this seller. The seller's own number counts as well."""
+    others = OrganisationRow.kind != OrganisationKind.SELLER.value
+    statement = (
+        select(MemberRow.id)
+        .join(UserRow, UserRow.id == MemberRow.user_id)
+        .join(OrganisationRow, OrganisationRow.id == MemberRow.organisation_id)
+        .where(MemberRow.status == MemberStatus.ACTIVE.value)
+    )
+    theirs = within(statement, UserRow, UserRow.phone == phone)
+    reach = or_(others, OrganisationRow.id == seller_id)
+    works = within(within(theirs, OrganisationRow, reach), MemberRow, true())
+    if database.scalar(works.limit(1)) is not None:
+        return True
+    is_seller = and_(OrganisationRow.id == seller_id, OrganisationRow.phone == phone)
+    own = within(select(OrganisationRow.id), OrganisationRow, is_seller)
+    return database.scalar(own) is not None
 
 
 def rides_for(database: Database, user_id: UUID) -> list[UUID]:

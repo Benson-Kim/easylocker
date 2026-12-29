@@ -777,6 +777,7 @@ STATE_FOR = {
     "cancel": "READY",
     "recipient_refuse": "READY",
     "correct_recipient_phone": "READY",
+    "change_recipient_phone": "AT_POINT",
     "assign_leg": "READY",
     "reassign_leg": "READY",
     "fail_leg": "READY",

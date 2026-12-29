@@ -371,6 +371,9 @@ ATTEMPTS = {
     "correct_recipient_phone": lambda w, p: p.correct_recipient_phone(
         ConfirmedPhone("+254711111111"), w.now
     ),
+    "change_recipient_phone": lambda w, p: p.change_recipient_phone(
+        ConfirmedPhone("+254711111111"), w.now
+    ),
     "assign_leg": lambda w, p: p.assign_leg(
         next(iter(p.record.route.open_legs), p.record.route.legs[0]).id,
         Carrier("carrier-1", "rider-1"),

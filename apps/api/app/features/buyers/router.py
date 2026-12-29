@@ -12,6 +12,7 @@ from pydantic import AwareDatetime, BaseModel, Field, SecretStr
 from app.features.buyers.commands.entering import Entered, NotMatched, OpenVisit
 from app.features.buyers.commands.refusals import (
     digits_needed,
+    no_change_to_stop,
     no_number,
     nothing_open,
     phone_check_needed,
@@ -328,6 +329,11 @@ class WaitView(BaseModel):
     days_left: int | None = Field(description="What is left of the time that stands still.")
 
 
+class NumberChangeView(BaseModel):
+    takes_effect_at: datetime
+    is_stopped: bool
+
+
 class MissedView(BaseModel):
     at: datetime
     reason: MissedReason
@@ -359,6 +365,10 @@ class MyParcelView(ReadView):
     wait: WaitView | None = Field(description="While it waits at its place.")
     expected_on: date | None
     is_late: bool
+    number_change: NumberChangeView | None = Field(
+        description="We were asked to send the code to another phone. Until it is settled no code"
+        " works. `is_stopped` once somebody said that it is not right."
+    )
     accepted_at: datetime | None
     missed: MissedView | None
     refusal: RefusalView | None = Field(
@@ -438,6 +448,9 @@ def _page(page: ParcelPage) -> dict[str, Any]:
         "door": DoorView(area=parcel.door.area, near=parcel.door.near) if parcel.door else None,
         "money": money if parcel.payment != "nothing" else None,
         "wait": _wait(page.wait) if page.wait and not parcel.goes_back else None,
+        "number_change": NumberChangeView(**vars(page.number_change))
+        if page.number_change
+        else None,
         "accepted_at": page.accepted_at,
         "missed": MissedView(**vars(page.missed)) if page.missed else None,
         "refusal": RefusalView(**vars(page.refusal)) if page.refusal else None,
@@ -701,6 +714,19 @@ def refuse_my_parcel(
 
     def work(uow: UnitOfWork) -> DoneView:
         deciding(uow, partners).refuse(opened.parcel.id, sent.reason, "phone_check")
+        return DoneView()
+
+    return writes.run(work, view=DoneView, whose=str(opened.visit.id))
+
+
+@router.post("/number-change/stop", response_model=DoneView)
+def this_was_not_me(writes: AnonymousWrites, opened: Owned, partners: Partners) -> Any:
+    """Somebody else asked for the code of this parcel to go to another phone. Number and digits
+    are enough to stop it, and then a person looks at it. 409 `no_number_change`."""
+
+    def work(uow: UnitOfWork) -> DoneView:
+        if not partners.number_changes(uow).stop(opened.parcel.id):
+            raise no_change_to_stop()
         return DoneView()
 
     return writes.run(work, view=DoneView, whose=str(opened.visit.id))

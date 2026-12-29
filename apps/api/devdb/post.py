@@ -28,7 +28,15 @@ from app.features.messages.wiring import (
     show_sent_to_recipient,
     take_report,
 )
+from app.features.number_changes.consumers import number_change_consumers
+from app.features.number_changes.events import (
+    CHANGE_OBJECTED,
+    CHANGE_WRITTEN,
+    GIVEN_TO_EARLIER_NUMBER,
+)
+from app.features.number_changes.wiring import number_change_jobs
 from app.features.parcels.consumers import parcel_consumers, recipient_consumers
+from app.features.parcels.domain.transitions import ALLOWED_STATES
 from app.features.parcels.domain.values import ConfirmedPhone
 from app.features.parcels.events import PARCEL_CHANGED
 from app.features.parcels.wiring import journal, parcels
@@ -37,6 +45,7 @@ from app.partners import message_partners
 from app.partners.messages import (
     PaymentMessages,
     QueuedCodes,
+    QueuedNumberNotices,
     QueuedParcelNotices,
     QueuedSignInMessages,
     heard_late,
@@ -104,6 +113,9 @@ class Post:
                     state.custody_partners,
                     code_locked=CODE_LOCKED,
                     not_told=NOT_TOLD,
+                    number_asked=CHANGE_WRITTEN,
+                    number_objected=CHANGE_OBJECTED,
+                    given_to_earlier_number=GIVEN_TO_EARLIER_NUMBER,
                     role_ended=ROLE_ENDED,
                     still_hold=staff_hold,
                 ),
@@ -112,6 +124,7 @@ class Post:
                     AnswerersOfSellers,
                     lambda work: PaymentMessages(work, partners, lambda: self.providers),
                 ),
+                *number_change_consumers(QueuedNumberNotices),
                 *message_consumers(
                     partners,
                     lambda: self.providers,
@@ -121,6 +134,7 @@ class Post:
             ]
         )
         self.jobs = {job.name.removeprefix("messages."): job for job in message_jobs(partners)}
+        [self.numbers] = number_change_jobs(state.number_change_partners)
 
     def work(self) -> None:
         """The worker, until nothing is due."""
@@ -140,6 +154,11 @@ class Post:
         found = self.jobs[job].run(self.service.kernel.transactions, self.service.clock)
         self.work()
         return found
+
+    def let_numbers_go_on(self) -> int:
+        moved = self.numbers.run(self.service.kernel.transactions, self.service.clock)
+        self.work()
+        return moved
 
     def report(
         self, provider: ScriptedProvider, reference: str, because: Failure | None = None
@@ -171,7 +190,9 @@ class Post:
             found = saved.get_for_custody(UUID(parcel))
             assert found is not None  # noqa: S101
             phone = ConfirmedPhone.from_entries(number, number, "KE")
-            found.correct_recipient_phone(phone, uow.context.now())
+            has_left = found.status not in ALLOWED_STATES["correct_recipient_phone"]
+            give = found.change_recipient_phone if has_left else found.correct_recipient_phone
+            give(phone, uow.context.now())
             saved.save(found)
             journal(uow).record("parcel.phone_corrected", found)
 

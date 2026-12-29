@@ -43,6 +43,7 @@ from app.features.access_grants.tables import (
     GrantRejectionRow,
 )
 from app.features.approvals.commands import ApprovalKind, ApprovalsInUse
+from app.features.number_changes.queries import number_changed_at, without_a_code_since
 from app.features.parcels.queries import parcel_labels, sealed_goods_of
 from app.features.parcels.wiring import hold_parcel, parcels
 from app.features.settings.queries import (
@@ -334,6 +335,13 @@ class SqlAccessGrants:
             .values(last_rejection_sequence=sequence)
             .execution_options(synchronize_session=False)
         )
+
+    def made_at(self, grant_id: UUID) -> datetime:
+        one = AccessGrantRow.id == grant_id
+        made: datetime = self._session.scalars(
+            within(select(AccessGrantRow.created_at), AccessGrantRow, one)
+        ).one()
+        return made
 
     def sealed_code(self, grant_id: UUID) -> bytes | None:
         one = AccessGrantRow.id == grant_id
@@ -637,7 +645,7 @@ class BookedParcels:
 
     def lock(self, reach: Scope, parcel_id: UUID) -> ParcelFacts | None:
         found = self._parcels.get_owned(reach, parcel_id)
-        return _facts(found.record) if found else None
+        return _facts([found.record], self._uow.session)[0] if found else None
 
     def is_owned(self, reach: Scope, parcel_id: UUID) -> bool:
         return self._parcels.is_owned(reach, parcel_id)
@@ -658,7 +666,7 @@ class ParcelsOfHolder:
         self._parcels = parcels(uow)
 
     def page(self, holder: Holder, after: UUID | None, limit: int) -> Sequence[ParcelFacts]:
-        return [_facts(record) for record in self._parcels.concerning(holder, after, limit)]
+        return _facts(self._parcels.concerning(holder, after, limit), self._session)
 
     def tracking_numbers(self, parcel_ids: Collection[UUID]) -> Mapping[UUID, str]:
         labels = parcel_labels(self._session, Scope.all_organisations(), parcel_ids)
@@ -668,7 +676,16 @@ class ParcelsOfHolder:
         return dict(sealed_goods_of(self._session, parcel_ids))
 
 
-def _facts(record: Any) -> ParcelFacts:
+def _facts(records: Sequence[Any], session: Session) -> list[ParcelFacts]:
+    ids = [UUID(record.id) for record in records]
+    changing, changed = without_a_code_since(session, ids), number_changed_at(session, ids)
+    return [
+        _facts_of(record, is_changing=parcel_id in changing, changed_at=changed.get(parcel_id))
+        for parcel_id, record in zip(ids, records, strict=True)
+    ]
+
+
+def _facts_of(record: Any, *, is_changing: bool, changed_at: datetime | None) -> ParcelFacts:
     declared, end = record.contents.declared_value, record.destination
     return ParcelFacts(
         id=UUID(record.id),
@@ -688,6 +705,8 @@ def _facts(record: Any) -> ParcelFacts:
         ),
         phone=record.recipient.phone.e164,
         declared_value=declared.amount if declared else None,
+        number_is_changing=is_changing,
+        number_changed_at=changed_at,
     )
 
 

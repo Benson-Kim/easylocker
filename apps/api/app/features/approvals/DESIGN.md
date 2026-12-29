@@ -20,6 +20,9 @@ The person who asks is the first of the two. `decided_by` is the second.
 |---|---|---|---|
 | `extra_code` | An access grant | `access_grants.manage` | Access grants, for a code past the limit |
 | `take_custody` | A parcel | `custody.take`, which operations hold | The custody applier, when an operations device reports `TAKE_CUSTODY` |
+| `accept_hand_over` | A custody exception | `custody_exceptions.resolve` | Custody, for a hand-over without a checked code |
+| `correct_holder` | A custody correction | `custody_exceptions.resolve` | Custody, when it is applied |
+| `change_recipient_phone` | A change of a number | `recipient_phones.change` | Number changes, when it starts |
 
 To add a kind: add it to `ApprovalKind`, give it a permission in `policy.NEEDED`, and widen the `kind` check in a migration.
 

@@ -118,10 +118,6 @@ class DeliveryJobNotAcceptedError(GuardRefusedError):
     pass
 
 
-class FinalLegStartedError(GuardRefusedError):
-    pass
-
-
 class RecipientRefusedError(GuardRefusedError):
     pass
 

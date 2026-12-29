@@ -24,7 +24,10 @@ COMMANDS = {
     "confirm_fee": {"BOOKED": "READY"},
     "cancel": {"BOOKED": "CANCELLED", "READY": "CANCELLED"},
     "recipient_refuse": {"BOOKED": "CANCELLED", "READY": "CANCELLED"},
-    "correct_recipient_phone": same("BOOKED", "READY", "IN_TRANSIT", "AT_HUB"),
+    "correct_recipient_phone": same("BOOKED", "READY"),
+    "change_recipient_phone": same(
+        "IN_TRANSIT", "AT_HUB", "OUT_FOR_DELIVERY", "AT_POINT", "IN_LOCKER"
+    ),
     "assign_leg": same(*LEGS_CHANGE),
     "reassign_leg": same(*LEGS_CHANGE),
     "fail_leg": same(*LEGS_CHANGE),

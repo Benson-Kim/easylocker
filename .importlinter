@@ -215,8 +215,30 @@ forbidden_modules =
     app.features.pricing
     app.features.unlock_commands
 
+[importlinter:contract:number-changes-know-no-other-feature]
+name = Changes of a number reach parcels, codes, people and messages only through ports
+type = forbidden
+source_modules =
+    app.features.number_changes
+forbidden_modules =
+    app.features.access_grants
+    app.features.approvals
+    app.features.buyers
+    app.features.capacity
+    app.features.custody
+    app.features.devices
+    app.features.identity
+    app.features.locations
+    app.features.messages
+    app.features.parcels
+    app.features.pay_on_delivery
+    app.features.payments
+    app.features.pricing
+    app.features.settings
+    app.features.unlock_commands
+
 [importlinter:contract:access-grants-build-on-parcels-and-settings]
-name = Access grants follow parcels, read settings and use approvals, and know no other feature
+name = Access grants follow parcels and changed numbers, read settings and use approvals
 type = forbidden
 source_modules =
     app.features.access_grants

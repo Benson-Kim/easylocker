@@ -43,6 +43,7 @@ TWO_PEOPLE_DECIDE = (
     "pickup.more_time",
     "points.",
     "pricing.currency",
+    "recipients.",
     "riders.",
     "sellers.max_declared_value",
     "sellers.staffed_first_parcels",
@@ -484,6 +485,14 @@ POINTS_TERMS_NOTICE_DAYS = SettingKey(
     30,
     in_use=True,
 )
+RECIPIENTS_NUMBER_WAIT_MINUTES = SettingKey(
+    "recipients.number_wait_minutes",
+    "How long after two people agreed to another number for a recipient it takes effect. Quiet"
+    " hours do not count. Until then no code opens the parcel, and the number it had can object.",
+    WholeNumber(15, 24 * 60),
+    120,
+    in_use=True,
+)
 RIDERS_EXPECTED_HAND_OFF_HOURS = SettingKey(
     "riders.expected_hand_off_hours",
     "By when a rider is expected to hand on what they took last. It stands in for a planned time"
@@ -727,6 +736,7 @@ _KEYS: tuple[SettingKey[Any], ...] = (
     RIDERS_CALL_AFTER_MINUTES,
     RIDERS_CALL_WITHIN_MINUTES,
     RIDERS_EMERGENCY_NUMBER,
+    RECIPIENTS_NUMBER_WAIT_MINUTES,
     RIDERS_EXPECTED_HAND_OFF_HOURS,
     WATCH_LATE_HOURS,
     WATCH_AT_HUB_HOURS,

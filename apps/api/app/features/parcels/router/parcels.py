@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import AwareDatetime, Field, model_validator
 
 from app.features.parcels.commands.booking import BookParcel
-from app.features.parcels.commands.changes import CancelParcel, RequestReturn
+from app.features.parcels.commands.changes import CancelParcel, CorrectPhone, RequestReturn
 from app.features.parcels.commands.dispatching import GiveToRider
 from app.features.parcels.commands.redirecting import CollectHere
 from app.features.parcels.commands.throttle import BookingThrottle
@@ -44,6 +44,7 @@ from app.features.parcels.wiring import (
     booking_throttle,
     cancel_parcel,
     collect_here,
+    correct_phone,
     dispatch,
     parcel_queries,
     request_return,
@@ -70,6 +71,11 @@ def current_throttle(request: Request) -> BookingThrottle:
 
 
 Throttle = Annotated[BookingThrottle, Depends(current_throttle)]
+
+
+class PhoneCorrection(RequestModel):
+    version: Version
+    phone: PhoneRequest
 
 
 class DestinationRequest(RequestModel):
@@ -338,6 +344,25 @@ def cancel(parcel_id: UUID, sent: Cancellation, writes: SignedInWrites, partners
     return writes.run(
         lambda uow: _standing(uow, partners, cancel_parcel(uow, partners).handle(command)),
         permit=lambda uow: cancel_parcel(uow, partners).permit(parcel_id),
+        view=ParcelStanding,
+        latest=_latest(writes, partners, parcel_id),
+    )
+
+
+@router.post(
+    "/{parcel_id}/recipient-phone",
+    response_model=ParcelStanding,
+    dependencies=[requires(Permission.PARCELS_BOOK)],
+)
+def correct_the_phone(
+    parcel_id: UUID, sent: PhoneCorrection, writes: SignedInWrites, partners: Partners
+) -> Any:
+    """By the seller alone while the parcel is with them. After that 409 `parcel_has_left`: ask at
+    `/parcels/{id}/recipient-phone-changes`."""
+    command = CorrectPhone(parcel_id, sent.version, sent.phone.entry())
+    return writes.run(
+        lambda uow: _standing(uow, partners, correct_phone(uow).handle(command)),
+        permit=lambda uow: correct_phone(uow).permit(parcel_id),
         view=ParcelStanding,
         latest=_latest(writes, partners, parcel_id),
     )
