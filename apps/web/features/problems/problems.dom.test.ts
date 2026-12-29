@@ -409,6 +409,7 @@ describe("people who have to be called", () => {
       "tel:999",
     ]);
     expect(screen.getByText("No number on record. Go on to the next.")).toBeTruthy();
+    expect(document.activeElement?.textContent).toBe("Whom to call, in this order");
     expect(calls.whomToCall).toHaveBeenCalledExactlyOnceWith("p", expect.any(AbortSignal));
   });
 

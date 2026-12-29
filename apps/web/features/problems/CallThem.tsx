@@ -2,7 +2,7 @@
 
 import { PhoneOutlined } from "@ant-design/icons";
 import { Button } from "antd";
-import { useCallback } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
 import { RouteLink } from "../../components/RouteLink";
 import { Section } from "../../components/Section";
@@ -44,6 +44,15 @@ function State({ state, words }: { state: Asked<unknown>; words: Record<StateWor
 }
 type StateWord = "before" | "known" | "failed" | "gone";
 
+/** The button that was pressed goes away, and the reading goes on at the title of what came. */
+function useTitleOnce(isKnown: boolean) {
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (isKnown) title.current?.focus();
+  }, [isKnown]);
+  return title;
+}
+
 /** For a rider who fell silent. The numbers are private, so they come only on a press. */
 export function WhomToCall({ port, problem: { id } }: CallThemProps) {
   const { t } = useLanguage();
@@ -51,8 +60,9 @@ export function WhomToCall({ port, problem: { id } }: CallThemProps) {
   const { state, ask } = useAsked(
     useCallback((signal: AbortSignal) => port.whomToCall(id, signal), [port, id]),
   );
+  const title = useTitleOnce(state.kind === "known");
   return (
-    <Section title={t("calls.whom")}>
+    <Section title={t("calls.whom")} headingRef={title}>
       {state.kind === "known" ? (
         <>
           <ol className={styles.cards}>
@@ -105,8 +115,9 @@ export function TheirParcels({
   const { state, ask } = useAsked(
     useCallback((signal: AbortSignal) => port.parcelsOf(personId, signal), [port, personId]),
   );
+  const title = useTitleOnce(state.kind === "known");
   return (
-    <Section title={t("calls.parcels")}>
+    <Section title={t("calls.parcels")} headingRef={title}>
       {state.kind === "known" ? (
         <>
           {state.value.parcels.length === 0 ? <p>{t("calls.parcels.none")}</p> : null}
