@@ -1,6 +1,5 @@
 import { definePage, type Shown } from "../page";
 import {
-  Actions,
   Ask,
   AsOf,
   Box,
@@ -202,7 +201,7 @@ function claimed(payment: SellerPayment, view: View): Shown {
 }
 
 function disputed(payment: SellerPayment, view: View): Shown {
-  const { words, href, now } = view;
+  const { words, now } = view;
   const { t } = words;
   const { seller, at, payTo, lastDay, answeredAt, asOf, maySayPaid } = payment;
   const said = {
@@ -243,10 +242,7 @@ function disputed(payment: SellerPayment, view: View): Shown {
         ) : (
           <p>{t("pay.say.enough")}</p>
         )}
-        <Actions>
-          <CallUs words={words} look={maySayPaid ? "plain" : "main"} />
-          <Go to={href("report", { about: "PAYMENT" })}>{t("pay.disputed.report")}</Go>
-        </Actions>
+        <CallUs words={words} look={maySayPaid ? "plain" : "main"} />
       </>
     ),
   };

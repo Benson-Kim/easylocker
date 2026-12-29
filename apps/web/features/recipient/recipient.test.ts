@@ -7,7 +7,7 @@ import { GET, POST } from "../../app/my-parcel/[[...page]]/route";
 import { areRecipientPagesOpen } from "../../lib/recipientAccess";
 import { statusEntry } from "../../lib/status/registry";
 import { addressOf, pageAt, RECIPIENT_PATH, stepIn } from "./address";
-import { sampleContact } from "./contact";
+import { noContact, sampleContact } from "./contact";
 import { shopAt } from "./hours";
 import { messagesEn, type RecipientKey } from "./messages.en";
 import { messagesSw } from "./messages.sw";
@@ -621,6 +621,19 @@ describe("the words", () => {
 
   test("both languages put the same things in the same messages", () => {
     for (const key of keys) expect(marks(messagesSw[key]), key).toEqual(marks(messagesEn[key]));
+  });
+
+  test("speak of a call only when there is a number", () => {
+    const calls = /call us|on this page, never|\b(?:ku)?tupigi/i;
+    const ofTheButton = ["shell.call", "shell.callWith", "callReference"];
+    const labels = [...ofTheButton, "refuse.late.call", "place.arrived.call"];
+    for (const language of ["en", "sw"] as const) {
+      const [some, none] = [createWords(language), createWords(language, noContact)];
+      const spoken = keys.filter((key) => !labels.includes(key));
+      expect(spoken.filter((key) => calls.test(none.t(key)))).toEqual([]);
+      expect(spoken.filter((key) => calls.test(some.t(key))).length).toBeGreaterThan(30);
+      for (const key of spoken) expect(some.t(key) + none.t(key), key).not.toMatch(/[[\]|]/);
+    }
   });
 
   test("speak of the menu once there is one, and of something that works until then", () => {

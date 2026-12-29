@@ -8,6 +8,8 @@ import { messagesEn, type RecipientKey } from "./messages.en";
 import { messagesSw } from "./messages.sw";
 
 const NO_BREAK_SPACE = "\u00a0";
+/** `[call us|ask the seller]`: what is said with a number to call, and without one. */
+const WITH_OR_WITHOUT_A_CALL = /\[([^|\]]*)\|([^\]]*)\]/g;
 const catalogues: Record<Language, Readonly<Record<RecipientKey, string>>> = {
   en: messagesEn,
   sw: messagesSw,
@@ -59,12 +61,14 @@ const spoken = (hour: number) =>
         : "dayPart.evening";
 
 export function createWords(language: Language, contact: Contact = sampleContact): Words {
-  const { menu } = contact;
+  const { menu, call } = contact;
   const messages = catalogues[language];
   /** Said on every page that would send people to the menu, while there is none. */
   const saying = (key: RecipientKey): string => {
     const instead = `${key}.noMenu`;
-    return menu === null && instead in messages ? messages[instead as RecipientKey] : messages[key];
+    const text =
+      menu === null && instead in messages ? messages[instead as RecipientKey] : messages[key];
+    return text.replace(WITH_OR_WITHOUT_A_CALL, call ? "$1" : "$2");
   };
   const always: MessageParams = menu === null ? {} : { menu };
   const timeZone = DEFAULT_TIME_ZONE;

@@ -1,3 +1,4 @@
+import { type Contact, sampleContact } from "../../recipient/contact";
 import { addressOf, stepIn } from "../../recipient/address";
 import { drawPage, respond, visitLanguage } from "../../recipient/respond";
 import type { Form } from "../../recipient/page";
@@ -63,7 +64,11 @@ function typedInto({ typed = {}, photo }: Sample): Posted {
 }
 
 /** One state of one page, drawn by the same code as the real page. */
-export async function respondWithSample(request: Request, page: PageId): Promise<Response> {
+export async function respondWithSample(
+  request: Request,
+  page: PageId,
+  contact: Contact = sampleContact,
+): Promise<Response> {
   const url = new URL(request.url);
   const state = recipientState(page, url.searchParams.get("state"));
   const sample = sampleAt(page, state);
@@ -71,6 +76,7 @@ export async function respondWithSample(request: Request, page: PageId): Promise
   const href = demoHref(page, sample);
   const site: Site = {
     port,
+    contact,
     now: sample.now ?? NOW,
     href,
     newKey: () => "sample",
@@ -81,7 +87,7 @@ export async function respondWithSample(request: Request, page: PageId): Promise
     isOffline: sample.isOffline ?? false,
     ...(sample.position ? { position: sample.position } : {}),
   };
-  const words = wordsIn(visitLanguage(request));
+  const words = wordsIn(visitLanguage(request), contact);
   const isShown = request.method === "GET" && !url.searchParams.has("language");
 
   if (isShown && sample.isLoading) {

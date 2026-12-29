@@ -2,7 +2,9 @@ import { describe, expect, test, vi } from "vitest";
 
 import { GET, POST } from "../../../app/demo/my-parcel/[[...page]]/route";
 import { addressOf } from "../../recipient/address";
+import { noContact } from "../../recipient/contact";
 import { PAGE_IDS } from "../../recipient/view";
+import { respondWithSample } from "./respond";
 import { samples } from "./samples";
 import { RECIPIENT_DEMO_PATH, stateNames } from "./states";
 
@@ -45,6 +47,17 @@ describe.each(["en", "sw"])("in %s", (language) => {
     expect(text).not.toMatch(/\*\d+#|\bdial\b|\bmenu\b|\bmenyu\b|bonyeze/i);
     expect(text.replace(KNOWN_PHONES, "")).not.toMatch(/\b0[17]\d{2} ?\d{3} ?\d{3}\b/);
     expect(html).not.toMatch(/(?:href|action|src)="https?:/);
+  });
+});
+
+describe.each(["en", "sw"])("in %s, while we have no number to call,", (language) => {
+  test.each(every)("$page: $state sends nobody to the phone", async ({ page, state }) => {
+    const request = new Request(`http://localhost/?state=${state}`, {
+      headers: { cookie: `language=${language}` },
+    });
+    const html = await (await respondWithSample(request, page, noContact)).text();
+    expect(html).not.toMatch(/call us|call you from|\b(?:ku)?tupigi|0700 000 000|254700000000/i);
+    if (state !== "loading") expect(html).not.toMatch(/<p>\s*<\/p>/);
   });
 });
 
