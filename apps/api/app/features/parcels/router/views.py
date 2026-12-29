@@ -173,6 +173,10 @@ class ParcelView(ReadView):
         " by itself."
     )
     refusal_reason: RefusalReason | None
+    buyer_may_object_until: datetime | None = Field(
+        description="Somebody else wrote the refusal down, and the buyer was told that they can"
+        " object until then. Nobody can send it back before."
+    )
     refusal_in_doubt: bool = Field(
         description="Nobody knows yet whether it is true: the rider's phone did not show it, or the"
         " recipient denies it. It goes nowhere until our staff have decided."
@@ -278,6 +282,7 @@ def parcel_answer(detail: ParcelDetail) -> dict[str, Any]:
         "has_earlier_handoffs": detail.has_earlier_handoffs,
         "can_cancel": detail.can_cancel,
         "can_request_return": detail.can_request_return,
+        "buyer_may_object_until": detail.buyer_may_object_until,
     }
 
 

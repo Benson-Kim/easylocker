@@ -48,6 +48,7 @@ COMMANDS = {
         "OUT_FOR_DELIVERY": "IN_TRANSIT",
         "IN_TRANSIT": "IN_TRANSIT",
         "AT_HUB": "AT_HUB",
+        "EXPIRED": "EXPIRED",
     },
     "redirect": same("IN_TRANSIT"),
     "open_dispute": dict.fromkeys(("AT_POINT", "IN_LOCKER", "OUT_FOR_DELIVERY"), "DISPUTED"),

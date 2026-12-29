@@ -7747,6 +7747,19 @@
             "title": "Booked Via",
             "type": "string"
           },
+          "buyer_may_object_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Somebody else wrote the refusal down, and the buyer was told that they can object until then. Nobody can send it back before.",
+            "title": "Buyer May Object Until"
+          },
           "can_cancel": {
             "title": "Can Cancel",
             "type": "boolean"
@@ -8089,6 +8102,7 @@
           "sealed_goods",
           "refused_at",
           "refusal_reason",
+          "buyer_may_object_until",
           "refusal_in_doubt",
           "failed_attempts",
           "uncounted_visits",

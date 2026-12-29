@@ -310,14 +310,21 @@ class PutBackParcel:
     phone: Secret = field(repr=False)
 
 
-RefusalAnswer = Literal["AGREED", "NOT_YET", "NOT_TOLD"]
+@dataclass(frozen=True)
+class Objection:
+    """Whether the recipient let the time to object pass. It runs while somebody answers our
+    phone, from when they were told. NOT_TOLD: the message did not reach them. until is the moment
+    after which their silence counts, as far as it is known now."""
+
+    answer: Literal["AGREED", "NOT_YET", "NOT_TOLD"]
+    until: datetime | None = None
 
 
 class RefusalAnswers(Protocol):
-    def of(self, parcel_id: UUID, refused_at: datetime) -> RefusalAnswer:
-        """Whether the recipient let the time to object pass. It runs while somebody answers our
-        phone, from when they were told. NOT_TOLD: the message did not reach them."""
+    def of(self, parcel_id: UUID, refused_at: datetime) -> Objection: ...
 
+
+class RefusalDoubts(Protocol):
     def ask_a_person(self, parcel_id: UUID) -> None:
         """Support finds out whether it is true. One task for each parcel."""
 

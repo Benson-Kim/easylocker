@@ -104,6 +104,8 @@ class DoorRefusal:
     refused_at: datetime
     reason: RefusalReason | None = None
     in_doubt: bool = False
+    by_recipient: bool = False
+    """They said so themselves, so nobody has to ask them whether it is true."""
 
 
 @dataclass(frozen=True)

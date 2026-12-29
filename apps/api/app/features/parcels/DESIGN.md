@@ -81,7 +81,7 @@ Before judging, the applier asks `leg_kind(leg_id)` and `needs_arrival(event)`. 
 |---|---|
 | `BookParcel` | `seller_not_active`, `quote_not_found`, `no_route`, `quote_expired`, `collection_address_needed`, `pickup_area_mismatch`, `daily_parcel_limit`, `declared_value_needed`, `declared_value_too_high`, `staffed_point_needed`, `drop_off_not_found`, `drop_off_unavailable`, `contents_refused`, `refused_goods_list_changed`, `quote_already_booked`, `price_changed`, `destination_mismatch`, `address_not_found`, `address_without_area`, `location_not_found`, `location_unavailable`, `no_capacity`, `till_needed`, `recipient_must_prepay`, `pay_on_delivery_paused`, `parcel_does_not_fit`, `phone_not_confirmed`, `prohibited_items_not_accepted` |
 | `CancelParcel` | `answer_payment_first`, `pay_back_first`, `not_possible_in_this_state`, `stale_version` |
-| `RequestReturn` | `return_not_possible`, `return_already_planned`, `return_not_priced`, `answer_payment_first`, `pay_back_first`, `reason_required` and `answer_awaited` (our staff), `stale_version` |
+| `RequestReturn` | `return_not_possible`, `buyer_may_object` (with `until`), `refusal_in_doubt`, `return_already_planned`, `return_not_priced`, `answer_payment_first`, `pay_back_first`, `reason_required` and `answer_awaited` (our staff), `stale_version` |
 | `CollectHere` | `not_at_a_point`, `location_unavailable`, `not_possible_in_this_state`, `stale_version` |
 | `GiveToRider` | `rider_not_found`, `no_leg_to_give`, `not_possible_in_this_state`, `stale_version` |
 | `SaveRecipient`, `EditRecipient` | `recipient_already_saved`, `phone_not_confirmed`, `stale_version` |

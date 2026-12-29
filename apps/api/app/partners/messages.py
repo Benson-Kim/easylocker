@@ -220,6 +220,8 @@ class WhatIsTrue:
         waits = refusal.in_doubt and not refusal.goes_back
         if message.kind is Kind.REFUSED_BY_BUYER:
             return {"doubt": "yes" if waits else None}
+        if refusal.by_recipient:
+            return None
         by = "call" if contact_now(self._session, self._now).phone else "page"
         said: dict[str, Any] = dict.fromkeys(
             ("call", "call_by", "call_now", "page", "page_by", "page_now", "object_until")

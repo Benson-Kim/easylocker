@@ -433,24 +433,30 @@ class Parcel:
         *,
         in_doubt: bool = False,
         by_an_earlier_rider: bool = False,
+        by_recipient: bool = False,
     ) -> None:
         """The recipient saw it and does not want it. Whoever has it keeps it until it goes back.
         Nobody waits any longer, and it is no failed visit. While it is still there the recipient
         can change their mind: their code goes on working. The phone of a rider can say so after
         the next one said that it took the parcel, which moves nothing. Saying it again is
-        refused, so nobody talks a doubt away."""
+        refused, so nobody talks a doubt away, except the recipient themselves."""
         self._require("refuse", now)
         require_member(reason, RefusalReason, "a reason to refuse")
         record = self._record
         if record.route.open_return_leg is not None:
             raise GuardRefusedError("the parcel is already going back to the seller")
         waited = record.status in ALLOWED_STATES["expire"]
+        if record.status == "EXPIRED" and not by_recipient:
+            raise GuardRefusedError("its time is over, so only the recipient can still say it")
+        waited = waited or record.status == "EXPIRED"
         at_a_door = record.destination.kind == "DOOR" and (
             record.status in _ON_THE_WAY if by_an_earlier_rider else record.holder.kind == "RIDER"
         )
         if not at_a_door and (not waited or by_an_earlier_rider):
             raise GuardRefusedError("nobody was offering the parcel to its recipient")
-        if record.door_refusal is not None and record.door_refusal.reason is not None:
+        before = record.door_refusal
+        is_news = before is None or before.reason is None
+        if not is_news and (not by_recipient or (before is not None and before.by_recipient)):
             raise AlreadyRefusedError("the recipient refused it before")
         offered: ParcelState = "EXPIRED" if waited else "IN_TRANSIT"
         self._commit(
@@ -459,7 +465,7 @@ class Parcel:
                 record,
                 status=record.status if by_an_earlier_rider else offered,
                 deadline_paused_since=None,
-                door_refusal=DoorRefusal(now, reason, in_doubt),
+                door_refusal=DoorRefusal(now, reason, in_doubt, by_recipient),
             ),
             partial(events.RecipientRefusedParcel, reason=reason),
         )

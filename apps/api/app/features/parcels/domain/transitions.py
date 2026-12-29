@@ -58,7 +58,7 @@ ALLOWED_STATES: Mapping[Command, frozenset[ParcelState]] = MappingProxyType(
         "record_late_visit": _ON_THE_WAY | {"OUT_FOR_DELIVERY"},
         "give_a_try_back": _ON_THE_WAY | {"OUT_FOR_DELIVERY"},
         "accept_redelivery": _ON_THE_WAY | {"EXPIRED"},
-        "refuse": _WAITING | _ON_THE_WAY | {"OUT_FOR_DELIVERY"},
+        "refuse": _WAITING | _ON_THE_WAY | {"OUT_FOR_DELIVERY", "EXPIRED"},
         "answer_refusal": _ON_THE_WAY | {"EXPIRED"},
         "redirect": frozenset({"IN_TRANSIT"}),
         "open_dispute": _WAITING | {"OUT_FOR_DELIVERY"},

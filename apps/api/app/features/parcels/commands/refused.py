@@ -7,6 +7,7 @@ from app.features.parcels.ports import (
     PaymentStandings,
     PutBackParcel,
     RefusalAnswers,
+    RefusalDoubts,
     RefusedParcel,
     ReturnLegs,
     ReturnNotPricedError,
@@ -29,6 +30,7 @@ class SendingRefusedBack:
         payments: PaymentStandings,
         return_legs: ReturnLegs,
         answers: RefusalAnswers,
+        doubts: RefusalDoubts,
         journal: ParcelJournal,
     ) -> None:
         self._context = context
@@ -36,6 +38,7 @@ class SendingRefusedBack:
         self._payments = payments
         self._return_legs = return_legs
         self._answers = answers
+        self._doubts = doubts
         self._journal = journal
 
     def send_back(self, parcel_id: UUID) -> bool:
@@ -48,12 +51,14 @@ class SendingRefusedBack:
         refusal = parcel.record.door_refusal
         if refusal is None or refusal.reason is None or refusal.in_doubt:
             return False
-        answer = self._answers.of(parcel_id, refusal.refused_at)
+        answer = "AGREED"
+        if not refusal.by_recipient:
+            answer = self._answers.of(parcel_id, refusal.refused_at).answer
         if answer == "NOT_TOLD":
             parcel.doubt_refusal("NOT_TOLD", self._context.now())
             self._parcels.save(parcel)
             self._journal.record("parcel.refusal_answered", parcel)
-            self._answers.ask_a_person(parcel_id)
+            self._doubts.ask_a_person(parcel_id)
         if answer != "AGREED" or self._payments.waits_for_answer(parcel_id):
             return False
         try:

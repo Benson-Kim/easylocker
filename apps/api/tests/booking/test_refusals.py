@@ -156,7 +156,7 @@ def test_a_rider_cannot_send_a_parcel_back_from_the_sofa(door, visit, pay) -> No
     assert door.pay(parcel) == [("REFUSED", "NOT_COUNTED", pay)]
     assert door.send_back(24 * 60) == 0
     asked = door.trip.ask_back(parcel)
-    assert refusal(asked) == (409, "return_not_possible")
+    assert refusal(asked) == (409, "refusal_in_doubt")
 
 
 def test_a_call_from_the_gate_is_enough(door) -> None:

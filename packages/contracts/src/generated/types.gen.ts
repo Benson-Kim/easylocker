@@ -3695,6 +3695,11 @@ export interface ParcelView {
   as_of: string;
   /** Booked Via */
   booked_via: "PORTAL" | "LINK" | "USSD" | "DESK" | "API";
+  /**
+   * Buyer May Object Until
+   * Somebody else wrote the refusal down, and the buyer was told that they can object until then. Nobody can send it back before.
+   */
+  buyer_may_object_until: string | null;
   /** Can Cancel */
   can_cancel: boolean;
   /** Can Request Return */

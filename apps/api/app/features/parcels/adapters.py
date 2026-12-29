@@ -87,7 +87,12 @@ def _refusal(row: ParcelRow) -> DoorRefusal | None:
     """The previous release clears the time and leaves the reason."""
     if row.door_refused_at is None:
         return None
-    return DoorRefusal(row.door_refused_at, row.refusal_reason, row.refusal_in_doubt)  # type: ignore[arg-type]
+    return DoorRefusal(
+        row.door_refused_at,
+        row.refusal_reason,  # type: ignore[arg-type]
+        row.refusal_in_doubt,
+        row.refused_by_recipient,
+    )
 
 
 def _constraint(error: IntegrityError) -> str | None:
@@ -161,6 +166,8 @@ def parcel_values(record: ParcelRecord) -> dict[str, Any]:
         "last_visit_at": record.last_visit_at,
         "door_refused_at": record.door_refusal.refused_at if record.door_refusal else None,
         "refusal_reason": record.door_refusal.reason if record.door_refusal else None,
+        "refused_by_recipient": record.door_refusal is not None
+        and record.door_refusal.by_recipient,
         "refusal_in_doubt": record.door_refusal is not None and record.door_refusal.in_doubt,
         "redirect_consent_at": record.redirect_consent_at,
         "cancel_reason": cancellation.reason if cancellation else None,

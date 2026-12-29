@@ -70,7 +70,7 @@ from app.partners.places import (
     OccupiedPlaces,
     OutagesOfPlaces,
 )
-from app.partners.refusals import AnswersOfRecipients, DenialsOfBuyers
+from app.partners.refusals import AnswersOfRecipients, DenialsOfBuyers, DoubtsAboutRefusals
 from app.partners.returns import PricedReturns
 from app.partners.seller_rules import LimitsAsSettings, RulesFromSettings, VisitsFromSettings
 from app.partners.visits import DoorsOfParcels, KeptVisits, TriesOfParcels
@@ -98,6 +98,7 @@ PARCEL_PARTNERS = ParcelPartners(
     arrivals=lambda uow: OccupiedPlaces(uow.session, capacity_commands(uow), uow.context.now()),
     outages=OutagesOfPlaces,
     refusals=AnswersOfRecipients,
+    doubts=DoubtsAboutRefusals,
 )
 PAYEE_PARTNERS = PayeePartners(administrators=AdministratorsOfSellers)
 COUNTER_PARTNERS = CounterPartners(sender=asks_what_is_paid, holder=speaks_for)

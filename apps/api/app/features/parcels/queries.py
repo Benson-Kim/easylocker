@@ -31,8 +31,10 @@ from app.features.parcels.policy import ParcelPolicy
 from app.features.parcels.ports import (
     LocationCard,
     Locations,
+    Objection,
     Parties,
     PaymentStandings,
+    RefusalAnswers,
     RiderCard,
     RulesOfSellers,
     SellerRecords,
@@ -141,6 +143,7 @@ class ParcelDetail:
     has_earlier_handoffs: bool
     can_cancel: bool
     can_request_return: bool
+    buyer_may_object_until: datetime | None
 
 
 @dataclass(frozen=True)
@@ -235,12 +238,14 @@ class ParcelQueries:
         locations: Locations,
         parties: Parties,
         payments: PaymentStandings,
+        refusals: RefusalAnswers,
         *,
         country: str,
         attempt_limit: int,
     ) -> None:
         self._session = session
         self._payments = payments
+        self._refusals = refusals
         self._policy = policy
         self._locations = locations
         self._parties = parties
@@ -290,6 +295,7 @@ class ParcelQueries:
             _as_stored(within(select(ParcelLegRow), ParcelLegRow, ParcelLegRow.parcel_id == row.id))
         ).all()
         handoffs, has_earlier = self._handoffs(row, legs, actor.organisation_id)
+        objection = self._objection(row)
         return ParcelDetail(
             row=row,
             pay_on_delivery_status=self._payments.of([row.id]).get(row.id)
@@ -301,13 +307,23 @@ class ParcelQueries:
             has_earlier_handoffs=has_earlier,
             can_cancel=self._policy.may_cancel(actor) and row.status in ALLOWED_STATES["cancel"],
             can_request_return=self._policy.may_request_return(actor)
-            and self._grounds(actor, row, legs, destination).reason() is not None,
+            and self._grounds(actor, row, legs, destination).reason() is not None
+            and objection.answer == "AGREED",
+            buyer_may_object_until=objection.until if objection.answer == "NOT_YET" else None,
         )
 
     def takes_pay_on_delivery(self, actor: Actor) -> bool:
         """Whether the organisation this person acts for can book with pay on delivery."""
         seller_id = actor.organisation_id
         return seller_id is not None and self._payments.is_available(seller_id)
+
+    def _objection(self, row: ParcelRow) -> Objection:
+        """Nothing stands in the way of a parcel that nobody else says was refused."""
+        is_told_by_others = row.door_refused_at is not None and not row.refused_by_recipient
+        waits = row.status in ("IN_TRANSIT", "AT_HUB", "EXPIRED") and not row.refusal_in_doubt
+        if row.door_refused_at is None or not (is_told_by_others and waits and row.refusal_reason):
+            return Objection("AGREED")
+        return self._refusals.of(row.id, row.door_refused_at)
 
     def _grounds(
         self,
@@ -833,6 +849,7 @@ def refusal_in_doubt(session: Session, parcel_id: UUID) -> bool:
 class RefusalCard:
     refused_at: datetime
     in_doubt: bool
+    by_recipient: bool
     goes_back: bool
 
 
@@ -840,7 +857,10 @@ def refusal_of(session: Session, parcel_id: UUID) -> RefusalCard | None:
     """None when it was not refused, was given out after all or has reached another end."""
     row = ParcelRow
     statement = select(
-        row.door_refused_at, row.refusal_in_doubt, _goes_back().label("goes_back")
+        row.door_refused_at,
+        row.refusal_in_doubt,
+        row.refused_by_recipient,
+        _goes_back().label("goes_back"),
     ).where(
         row.id == parcel_id,
         row.door_refused_at.is_not(None),
@@ -849,7 +869,12 @@ def refusal_of(session: Session, parcel_id: UUID) -> RefusalCard | None:
     found = session.execute(within(statement, row, EVERY_PARCEL)).one_or_none()
     if found is None or found.door_refused_at is None:
         return None
-    return RefusalCard(found.door_refused_at, found.refusal_in_doubt, found.goes_back)
+    return RefusalCard(
+        found.door_refused_at,
+        found.refusal_in_doubt,
+        found.refused_by_recipient,
+        found.goes_back,
+    )
 
 
 def refused_since(session: Session, moment: datetime) -> Sequence[UUID]:
@@ -861,7 +886,7 @@ def refused_since(session: Session, moment: datetime) -> Sequence[UUID]:
     statement = select(row.id).where(
         row.refusal_reason.is_not(None),
         ~row.refusal_in_doubt,
-        row.door_refused_at <= moment,
+        or_(row.door_refused_at <= moment, row.refused_by_recipient),
         row.status.in_(["IN_TRANSIT", "AT_HUB", "EXPIRED"]),
         ~within(select(leg.id), leg, going_back).exists(),
     )

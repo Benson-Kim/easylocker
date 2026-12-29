@@ -58,6 +58,7 @@ from app.features.parcels.ports import (
     Quotes,
     RecipientStandings,
     RefusalAnswers,
+    RefusalDoubts,
     RefusedParcel,
     ReturnLegs,
     Riders,
@@ -113,7 +114,8 @@ class ParcelPartners:
     visit_rules: Callable[[Session, datetime], VisitRulesInForce]
     arrivals: Callable[[UnitOfWork], Arrivals]
     outages: Callable[[Session], Outages]
-    refusals: Callable[[UnitOfWork], RefusalAnswers]
+    refusals: Callable[[Session, datetime], RefusalAnswers]
+    doubts: Callable[[UnitOfWork], RefusalDoubts]
 
 
 def _tracking_numbers() -> TrackingNumbers:
@@ -240,6 +242,7 @@ def request_return(uow: UnitOfWork, partners: ParcelPartners) -> RequestReturnHa
         partners.locations(uow.session, uow.context.now()),
         partners.return_legs(uow.session, uow.context.now()),
         partners.payment_standings(uow.session),
+        partners.refusals(uow.session, uow.context.now()),
         journal(uow),
         visits=partners.visit_rules(uow.session, uow.context.now()).visits(),
     )
@@ -318,6 +321,7 @@ def parcel_queries(session: Session, partners: ParcelPartners, now: datetime) ->
         partners.locations(session, now),
         partners.parties(session),
         partners.payment_standings(session),
+        partners.refusals(session, now),
         country=COUNTRY,
         attempt_limit=partners.visit_rules(session, now).visits().attempt_limit,
     )
@@ -395,7 +399,8 @@ def parcel_jobs(partners: ParcelPartners) -> list[Job]:
                     parcels(uow),
                     partners.payment_standings(uow.session),
                     partners.return_legs(uow.session, uow.context.now()),
-                    partners.refusals(uow),
+                    partners.refusals(uow.session, uow.context.now()),
+                    partners.doubts(uow),
                     journal(uow),
                 ).send_back(parcel_id)
         return sent

@@ -136,14 +136,6 @@ def test_nothing_goes_back_while_the_seller_has_not_said_if_the_money_came(trip,
     assert send_back(trip) == 1
 
 
-def test_the_seller_need_not_wait_for_the_hour(trip) -> None:
-    parcel = trip.at_point(trip.book())
-    refuse(trip.shop, parcel)
-    done(trip.ask_back(parcel))
-    trip.clock.advance(timedelta(minutes=60))
-    assert send_back(trip) == 0
-
-
 def test_sealed_goods_are_announced_before_they_are_sent(trip, told) -> None:
     body = trip.market.to_point(trip.seller, trip.point) | {"sealed_goods": "COSMETICS"}
     parcel = done(trip.seller.send("POST", "/parcels", body))["id"]
