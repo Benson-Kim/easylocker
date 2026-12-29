@@ -110,7 +110,7 @@ class PhotoContentView(ReadView):
     content: str = Field(description="Base64. We built the picture anew, without its position.")
 
 
-class SellersCaseView(ReadView):
+class SellersCaseView(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     reference: str
@@ -123,6 +123,12 @@ class SellersCaseView(ReadView):
         description="When false the buyer did not agree that you see what they wrote."
     )
     entries: list[CaseEntryView]
+
+
+class SellersCasePage(ReadView):
+    case: SellersCaseView | None = Field(
+        description="Empty also when there is one that is not for the seller to answer."
+    )
 
 
 def _something(text: str) -> str:
@@ -221,12 +227,11 @@ def _say(case_id: UUID, writes: SignedInWrites, partners: CasePartners, step: An
     )
 
 
-@router.get("/parcels/{parcel_id}/case", response_model=SellersCaseView, dependencies=SELLERS)
+@router.get("/parcels/{parcel_id}/case", response_model=SellersCasePage, dependencies=SELLERS)
 def read_what_the_buyer_reported(parcel_id: UUID, reads: SignedInReads) -> Any:
-    """404 `no_report` also when there is one that is not for the seller to answer."""
     return reads.run(
-        lambda db: CaseQueries(db).for_seller(reads.context.actor, parcel_id),
-        view=SellersCaseView,
+        lambda db: {"case": CaseQueries(db).for_seller(reads.context.actor, parcel_id)},
+        view=SellersCasePage,
     )
 
 

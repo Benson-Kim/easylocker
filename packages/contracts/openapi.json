@@ -13060,13 +13060,34 @@
         "title": "SellerView",
         "type": "object"
       },
-      "SellersCaseView": {
+      "SellersCasePage": {
         "properties": {
           "as_of": {
             "format": "date-time",
             "title": "As Of",
             "type": "string"
           },
+          "case": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SellersCaseView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty also when there is one that is not for the seller to answer."
+          }
+        },
+        "required": [
+          "as_of",
+          "case"
+        ],
+        "title": "SellersCasePage",
+        "type": "object"
+      },
+      "SellersCaseView": {
+        "properties": {
           "closed_at": {
             "anyOf": [
               {
@@ -13118,7 +13139,6 @@
           }
         },
         "required": [
-          "as_of",
           "reference",
           "kind",
           "trouble",
@@ -29894,7 +29914,6 @@
     },
     "/parcels/{parcel_id}/case": {
       "get": {
-        "description": "404 `no_report` also when there is one that is not for the seller to answer.",
         "operationId": "read_what_the_buyer_reported_parcels__parcel_id__case_get",
         "parameters": [
           {
@@ -29932,7 +29951,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SellersCaseView"
+                  "$ref": "#/components/schemas/SellersCasePage"
                 }
               }
             },

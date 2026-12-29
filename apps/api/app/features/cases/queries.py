@@ -150,7 +150,7 @@ class CaseQueries:
         has_changed = changed is not None and row.created_at < changed
         return CaseCard(row, self._entries(row.id), has_changed)
 
-    def for_seller(self, actor: Actor, parcel_id: UUID) -> CaseCard:
+    def for_seller(self, actor: Actor, parcel_id: UUID) -> CaseCard | None:
         """What the buyer wrote and photographed only when they agreed. Without that, nothing at
         all of what is not for the seller to answer. Our own words to the buyer stay theirs."""
         scope = self._policy.of_own_parcels(actor)
@@ -158,13 +158,13 @@ class CaseQueries:
             raise NotFound("Parcel not found.")
         row = _newest(self._session, _theirs(self._session, parcel_id))
         if row is None or not (row.seller_may_see or is_for_the_seller(row.kind, row.trouble)):
-            raise NotFound("The buyer reported nothing to you.", code="no_report")
+            return None
         entries = self._entries(row.id) if row.seller_may_see else ()
         return CaseCard(row, [entry for entry in entries if not entry.is_ours])
 
     def photo_for_seller(self, actor: Actor, parcel_id: UUID, photo_id: UUID) -> ShownPhoto:
         found = self.for_seller(actor, parcel_id)
-        if not found.case.seller_may_see:
+        if found is None or not found.case.seller_may_see:
             raise NotFound("Photo not found.")
         return self.photo(found.case.id, photo_id)
 

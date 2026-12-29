@@ -5999,13 +5999,19 @@ export interface SellerView {
   version: number;
 }
 
-/** SellersCaseView */
-export interface SellersCaseView {
+/** SellersCasePage */
+export interface SellersCasePage {
   /**
    * As Of
    * @format date-time
    */
   as_of: string;
+  /** Empty also when there is one that is not for the seller to answer. */
+  case: SellersCaseView | null;
+}
+
+/** SellersCaseView */
+export interface SellersCaseView {
   /** Closed At */
   closed_at: string | null;
   /**
@@ -11687,7 +11693,7 @@ export namespace Parcels {
   }
 
   /**
-   * @description 404 `no_report` also when there is one that is not for the seller to answer.
+   * No description
    * @tags cases
    * @name ReadWhatTheBuyerReportedParcelsParcelIdCaseGet
    * @summary Read What The Buyer Reported
@@ -11711,7 +11717,7 @@ export namespace Parcels {
        */
       "x-expected-organisation"?: string | null;
     };
-    export type ResponseBody = SellersCaseView;
+    export type ResponseBody = SellersCasePage;
   }
 
   /**
@@ -14213,7 +14219,7 @@ export interface Answers {
   "GET /parcels": ParcelPage;
   "GET /parcels/{parcelId}": ParcelView;
   "GET /parcels/{parcelId}/access-grants": GrantPage;
-  "GET /parcels/{parcelId}/case": SellersCaseView;
+  "GET /parcels/{parcelId}/case": SellersCasePage;
   "GET /parcels/{parcelId}/case/photos/{photoId}": PhotoContentView;
   "GET /parcels/{parcelId}/messages": MessagePage;
   "GET /parcels/{parcelId}/recipient-contact": RecipientContact;
