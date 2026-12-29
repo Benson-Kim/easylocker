@@ -31,11 +31,11 @@ async function handOver(world: World) {
   return app;
 }
 
-test.each(["conflict", "quarantined"])(
+test.each(["CONFLICT", "QUARANTINED"])(
   "a hand-over that the server answers with %s is not shown as done, and nobody is let off",
   async (outcome) => {
     const world = await sampleWorld({ shop: [MARY, ROSE] });
-    world.sync.judge = ({ kind }) => (kind === "HANDOVER" ? outcome : "applied");
+    world.sync.judge = ({ kind }) => (kind === "HANDOVER" ? outcome : "APPLIED");
     const app = await handOver(world);
     await app.see("Our system did not accept this record");
     expect(app.text()).toContain("Not accepted");
@@ -45,7 +45,7 @@ test.each(["conflict", "quarantined"])(
 
 test("only a hand-over that the server has settled lets the shop off", async () => {
   const world = await sampleWorld({ shop: [MARY, ROSE] });
-  world.sync.judge = () => "applied";
+  world.sync.judge = () => "APPLIED";
   const app = await handOver(world);
   await app.see(LET_OFF);
   expect(app.text()).toContain("Confirmed");
@@ -53,7 +53,7 @@ test("only a hand-over that the server has settled lets the shop off", async () 
 
 test("a record that has to wait for another one is not settled", async () => {
   const world = await sampleWorld({ shop: [MARY, ROSE] });
-  world.sync.judge = ({ kind }) => (kind === "HANDOVER" ? "pending" : "applied");
+  world.sync.judge = ({ kind }) => (kind === "HANDOVER" ? "PENDING" : "APPLIED");
   const app = await handOver(world);
   await app.see("has not settled it yet");
   expect(app.text()).not.toMatch(LET_OFF);
@@ -61,7 +61,7 @@ test("a record that has to wait for another one is not settled", async () => {
 
 test("a visit that the server did not accept is not shown as sent", async () => {
   const world = await sampleWorld({ accepts: ["ATTEMPT_FAILED.visit"] });
-  world.sync.judge = ({ kind }) => (kind === "ATTEMPT_FAILED" ? "quarantined" : "applied");
+  world.sync.judge = ({ kind }) => (kind === "ATTEMPT_FAILED" ? "QUARANTINED" : "APPLIED");
   const app = onScreen(world);
   await app.pressTab("Holding");
   await app.press(/4821 6640 55237/);

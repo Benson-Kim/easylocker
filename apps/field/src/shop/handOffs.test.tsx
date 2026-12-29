@@ -50,7 +50,7 @@ async function receive(app: App, scans: readonly string[], square = squareOf()) 
 
 test("a shop takes three parcels in: one square, three labels, one press, one shelf", async () => {
   const world = await shopWorld();
-  world.sync.judge = () => "applied";
+  world.sync.judge = () => "APPLIED";
   const app = onScreen(world);
   await receive(app, [DRESS, CLOTH, SHOES]);
   await app.press("I have these 3 parcels");
@@ -260,7 +260,7 @@ test("a parcel that a customer waits for is asked about before it leaves", async
 
 test("a rider hands in at a shop, and takes from one, with the same squares", async () => {
   const world = await sampleWorld();
-  world.sync.judge = () => "applied";
+  world.sync.judge = () => "APPLIED";
   const app = onScreen(world);
   await app.pressTab("Holding");
   await app.press("Hand in at a shop");
