@@ -212,6 +212,9 @@ class MyParcelView(ReadView):
     is_in_doubt: bool = Field(
         description="Somebody looks into whether the place really has it. Do not send anyone there."
     )
+    is_code_locked: bool = Field(
+        description="Too many wrong codes were typed. Nobody is given it before a person checked."
+    )
     place: WaitingPlaceView | None = Field(description="Where it is collected.")
     door: DoorView | None = Field(description="Where it is brought.")
     money: MoneyView | None = Field(description="What the recipient pays the seller.")
@@ -276,7 +279,16 @@ def _wait(wait: Wait) -> WaitView:
 
 def _page(page: ParcelPage) -> dict[str, Any]:
     parcel = page.parcel
-    named = ("number", "seller", "contents", "status", "goes_back", "is_in_doubt", "sealed_goods")
+    named = (
+        "number",
+        "seller",
+        "contents",
+        "status",
+        "goes_back",
+        "is_in_doubt",
+        "is_code_locked",
+        "sealed_goods",
+    )
     money = MoneyView(amount=parcel.amount, currency=parcel.currency, state=parcel.payment)
     return {
         **{name: getattr(parcel, name) for name in named},

@@ -5408,6 +5408,11 @@
             "title": "Has Earlier Steps",
             "type": "boolean"
           },
+          "is_code_locked": {
+            "description": "Too many wrong codes were typed. Nobody is given it before a person checked.",
+            "title": "Is Code Locked",
+            "type": "boolean"
+          },
           "is_in_doubt": {
             "description": "Somebody looks into whether the place really has it. Do not send anyone there.",
             "title": "Is In Doubt",
@@ -5533,6 +5538,7 @@
           "status",
           "goes_back",
           "is_in_doubt",
+          "is_code_locked",
           "place",
           "door",
           "money",

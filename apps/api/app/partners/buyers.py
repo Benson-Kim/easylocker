@@ -7,7 +7,7 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
-from app.features.access_grants.queries import recipient_code
+from app.features.access_grants.queries import locked_since, recipient_code
 from app.features.access_grants.wiring import AccessGrantTools, asking_again
 from app.features.buyers.domain.code_state import Code, LastMessage
 from app.features.buyers.domain.story import Happening, Spot
@@ -74,6 +74,7 @@ class ParcelsOfBuyers:
             status=cast(ParcelState, found.status),
             goes_back=found.goes_back,
             is_in_doubt=found.status in THERE and is_arrival_in_doubt(session, parcel_id),
+            is_code_locked=locked_since(session, parcel_id) is not None,
             place=self._place(here, found) if here else None,
             door=_door(found.address) if found.address else None,
             amount=found.pay_on_delivery,

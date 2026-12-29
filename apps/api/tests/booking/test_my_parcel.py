@@ -76,7 +76,7 @@ def test_the_story_of_a_parcel_up_to_the_shop(trip, read) -> None:
     trip.shop.take(parcel, trip.rider.holder)
     trip.shop.sync()
     page = read(parcel)
-    assert page["status"] == "AT_POINT"
+    assert (page["status"], page["is_code_locked"]) == ("AT_POINT", False)
     assert kinds(page)[:3] == ["AT_POINT", "LEFT_FOR", "AT_HUB"]
     assert page["place"]["area"] == "Westlands"
     assert moment(page["wait"]["until"]) > trip.clock.now()

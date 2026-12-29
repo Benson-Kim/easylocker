@@ -159,6 +159,7 @@ def test_a_locked_code_stays_locked(trip, parcel, buyer) -> None:
     trip.shop.sync()
     trip.road.work()
     assert state(opened)["kind"] == "locked"
+    assert done(opened.send("GET", "/parcel"))["is_code_locked"] is True
     assert refusal(opened.send("POST", "/code", {})) == (409, "code_locked")
     assert codes(trip, parcel) == [right]
 
