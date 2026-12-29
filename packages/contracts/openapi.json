@@ -4740,6 +4740,22 @@
         "title": "Language",
         "type": "string"
       },
+      "LastDayOnThePage": {
+        "additionalProperties": false,
+        "properties": {
+          "last_day": {
+            "description": "As the page showed it, so that two presses are one.",
+            "format": "date-time",
+            "title": "Last Day",
+            "type": "string"
+          }
+        },
+        "required": [
+          "last_day"
+        ],
+        "title": "LastDayOnThePage",
+        "type": "object"
+      },
       "LeftView": {
         "properties": {
           "left": {
@@ -5671,6 +5687,79 @@
           "state"
         ],
         "title": "MoneyView",
+        "type": "object"
+      },
+      "MoreTimeView": {
+        "description": "It costs nothing. Either the three about the offer are set or `not_possible` is.",
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "last_day": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Day"
+          },
+          "new_last_day": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Last Day"
+          },
+          "not_possible": {
+            "anyOf": [
+              {
+                "enum": [
+                  "goes_back",
+                  "not_waiting",
+                  "refused",
+                  "in_doubt",
+                  "time_stands_still",
+                  "place_is_closing",
+                  "no_more_time",
+                  "place_is_full"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Possible"
+          },
+          "times_left": {
+            "title": "Times Left",
+            "type": "integer"
+          },
+          "was_given": {
+            "title": "Was Given",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "as_of",
+          "was_given",
+          "last_day",
+          "new_last_day",
+          "times_left",
+          "not_possible"
+        ],
+        "title": "MoreTimeView",
         "type": "object"
       },
       "MyParcelView": {
@@ -22437,6 +22526,141 @@
           }
         ],
         "summary": "What We Sent",
+        "tags": [
+          "my-parcel"
+        ]
+      }
+    },
+    "/my-parcel/more-time": {
+      "get": {
+        "operationId": "whether_there_is_more_time_my_parcel_more_time_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoreTimeView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "ParcelVisit": []
+          }
+        ],
+        "summary": "Whether There Is More Time",
+        "tags": [
+          "my-parcel"
+        ]
+      },
+      "post": {
+        "description": "409 with what `not_possible` would say when it is not possible any more.",
+        "operationId": "give_me_more_time_my_parcel_more_time_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LastDayOnThePage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoneView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "ParcelVisit": []
+          }
+        ],
+        "summary": "Give Me More Time",
         "tags": [
           "my-parcel"
         ]

@@ -2372,6 +2372,16 @@ export interface KeyModel {
   publicKey: string;
 }
 
+/** LastDayOnThePage */
+export interface LastDayOnThePage {
+  /**
+   * Last Day
+   * As the page showed it, so that two presses are one.
+   * @format date-time
+   */
+  last_day: string;
+}
+
 /** LeftView */
 export interface LeftView {
   /**
@@ -2708,6 +2718,37 @@ export interface MoneyView {
    * `said_paid` waits for the seller to say that it came: nobody pays twice.
    */
   state: "nothing" | "to_pay" | "said_paid" | "settled";
+}
+
+/**
+ * MoreTimeView
+ * It costs nothing. Either the three about the offer are set or `not_possible` is.
+ */
+export interface MoreTimeView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Last Day */
+  last_day: string | null;
+  /** New Last Day */
+  new_last_day: string | null;
+  /** Not Possible */
+  not_possible:
+    | "goes_back"
+    | "not_waiting"
+    | "refused"
+    | "in_doubt"
+    | "time_stands_still"
+    | "place_is_closing"
+    | "no_more_time"
+    | "place_is_full"
+    | null;
+  /** Times Left */
+  times_left: number;
+  /** Was Given */
+  was_given: boolean;
 }
 
 /** MyParcelView */
@@ -8904,6 +8945,46 @@ export namespace MyParcel {
     export type RequestBody = never;
     export type RequestHeaders = {};
     export type ResponseBody = SentView;
+  }
+
+  /**
+   * No description
+   * @tags my-parcel
+   * @name WhetherThereIsMoreTimeMyParcelMoreTimeGet
+   * @summary Whether There Is More Time
+   * @request GET:/my-parcel/more-time
+   * @secure
+   */
+  export namespace WhetherThereIsMoreTimeMyParcelMoreTimeGet {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {};
+    export type ResponseBody = MoreTimeView;
+  }
+
+  /**
+   * @description 409 with what `not_possible` would say when it is not possible any more.
+   * @tags my-parcel
+   * @name GiveMeMoreTimeMyParcelMoreTimePost
+   * @summary Give Me More Time
+   * @request POST:/my-parcel/more-time
+   * @secure
+   */
+  export namespace GiveMeMoreTimeMyParcelMoreTimePost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = LastDayOnThePage;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+    };
+    export type ResponseBody = DoneView;
   }
 
   /**

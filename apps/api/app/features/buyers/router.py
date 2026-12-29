@@ -7,7 +7,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel, Field, SecretStr
+from pydantic import AwareDatetime, BaseModel, Field, SecretStr
 
 from app.features.buyers.commands.entering import Entered, NotMatched, OpenVisit
 from app.features.buyers.commands.refusals import (
@@ -28,7 +28,7 @@ from app.features.buyers.domain.progress import Progress, progress_of
 from app.features.buyers.domain.story import MissedReason, Spot, StepKind
 from app.features.buyers.domain.visit import Standing
 from app.features.buyers.domain.waiting import Place, Wait
-from app.features.buyers.ports import Payment, RefusalReason
+from app.features.buyers.ports import NoMoreTime, Payment, RefusalReason
 from app.features.buyers.queries import ParcelPage
 from app.features.buyers.wiring import (
     BuyerPartners,
@@ -216,6 +216,22 @@ class CollectorView(ReadView):
         description="With `removed_at`. When false the one who was named may still know the code."
     )
     can_be_named: bool
+
+
+class LastDayOnThePage(RequestModel):
+    last_day: AwareDatetime = Field(
+        description="As the page showed it, so that two presses are one."
+    )
+
+
+class MoreTimeView(ReadView):
+    """It costs nothing. Either the three about the offer are set or `not_possible` is."""
+
+    was_given: bool
+    last_day: datetime | None
+    new_last_day: datetime | None
+    times_left: int
+    not_possible: NoMoreTime | None
 
 
 class SentItem(BaseModel):
@@ -724,6 +740,26 @@ def let_nobody_else_collect(
 
     def work(uow: UnitOfWork) -> DoneView:
         deciding(uow, partners).let_nobody_collect(opened.parcel.id, "phone_check", collectors)
+        return DoneView()
+
+    return writes.run(work, view=DoneView, whose=str(opened.visit.id))
+
+
+@router.get("/more-time", response_model=MoreTimeView)
+def whether_there_is_more_time(reads: AnonymousReads, opened: Owned, partners: Partners) -> Any:
+    return reads.run_recorded(
+        lambda uow: vars(partners.more_time(uow).of(opened.parcel.id)), view=MoreTimeView
+    )
+
+
+@router.post("/more-time", response_model=DoneView)
+def give_me_more_time(
+    sent: LastDayOnThePage, writes: AnonymousWrites, opened: Owned, partners: Partners
+) -> Any:
+    """409 with what `not_possible` would say when it is not possible any more."""
+
+    def work(uow: UnitOfWork) -> DoneView:
+        partners.more_time(uow).give(opened.parcel.id, sent.last_day)
         return DoneView()
 
     return writes.run(work, view=DoneView, whose=str(opened.visit.id))

@@ -1062,6 +1062,7 @@ class RecipientParcel:
     sealed_goods: str | None
     pickup_deadline: datetime | None
     time_stands_still_since: datetime | None
+    times_extended: int
     refusal_reason: str | None
     news: Sequence[ParcelNews]
     has_earlier_news: bool
@@ -1089,6 +1090,7 @@ def parcel_for_its_recipient(session: Session, parcel_id: UUID) -> RecipientParc
         sealed_goods=row.sealed_goods,
         pickup_deadline=row.pickup_deadline,
         time_stands_still_since=row.deadline_paused_since,
+        times_extended=row.deadline_extensions,
         refusal_reason=row.refusal_reason,
         news=news,
         has_earlier_news=has_earlier,
