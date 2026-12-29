@@ -6,6 +6,7 @@ from typing import Literal, Protocol
 from uuid import UUID
 
 from app.features.buyers.domain.code_state import Code, LastMessage
+from app.features.buyers.domain.payment import Payment as SellerPayment
 from app.features.buyers.domain.phone_check import PhoneCheck, Wish
 from app.features.buyers.domain.story import Happening
 from app.features.buyers.domain.visit import ParcelLink, Visit
@@ -141,6 +142,15 @@ class WhatBuyersSee(Protocol):
     def last_code_message(self, parcel_id: UUID, since: datetime) -> LastMessage | None: ...
 
     def no_message_leaves_since(self) -> datetime | None: ...
+
+
+class WhatTheyPay(Protocol):
+    def lock(self, parcel_id: UUID) -> None:
+        """The parcel, so that no hand-over and no answer of the seller comes in between."""
+
+    def of(self, parcel_id: UUID) -> SellerPayment | None: ...
+
+    def say_paid(self, parcel_id: UUID) -> None: ...
 
 
 class CodesAgain(Protocol):

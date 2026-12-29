@@ -11,6 +11,8 @@ from app.features.access_grants.queries import locked_since, recipient_code
 from app.features.access_grants.wiring import AccessGrantTools, asking_again
 from app.features.buyers.domain.code_state import Code, LastMessage
 from app.features.buyers.domain.collector import Collector
+from app.features.buyers.domain.payment import Claim, MoneyBack, PayTo
+from app.features.buyers.domain.payment import Payment as SellerPayment
 from app.features.buyers.domain.phone_check import Wish
 from app.features.buyers.domain.story import Happening, Spot
 from app.features.buyers.domain.waiting import DAYS_SHOWN, NEWS_IS_OLD_AFTER, Place, PlaceDay
@@ -70,9 +72,16 @@ from app.features.parcels.queries import (
     refusal_of,
     was_refused_early,
 )
-from app.features.parcels.wiring import ParcelPartners, more_time, refusing
-from app.features.pay_on_delivery.domain.record import CodStatus
-from app.features.pay_on_delivery.queries import payments_of
+from app.features.parcels.wiring import ParcelPartners, hold_parcel, more_time, refusing
+from app.features.pay_on_delivery.domain.payee import Payee
+from app.features.pay_on_delivery.domain.record import AnswerTimes, CodStatus
+from app.features.pay_on_delivery.queries import (
+    RecipientsPayment,
+    payment_of_recipient,
+    payments_of,
+)
+from app.features.pay_on_delivery.wiring import claiming, times_of_claims
+from app.partners.payments import AnswerersOfSellers
 from app.shared.access import Permission
 from app.shared.errors import Conflict, NotFound
 from app.shared.keys import KeyRing
@@ -283,6 +292,55 @@ class MoreTimeForBuyers:
 
     def give(self, parcel_id: UUID, last_day: datetime) -> None:
         self._command.give(AskForMoreTime(parcel_id, last_day, "recipient_on_the_page"))
+
+
+class PaymentsToSellers:
+    def __init__(self, uow: UnitOfWork) -> None:
+        self._uow = uow
+
+    def lock(self, parcel_id: UUID) -> None:
+        hold_parcel(self._uow, parcel_id)
+
+    def of(self, parcel_id: UUID) -> SellerPayment | None:
+        session, now = self._uow.session, self._uow.context.now()
+        found = payment_of_recipient(session, parcel_id)
+        if found is None:
+            return None
+        times, most_claims = times_of_claims(session, now)
+        back = None
+        if found.to_settle_since is not None:
+            back = MoneyBack(found.to_settle_since, found.repaid_at, found.settled_at)
+        return SellerPayment(
+            amount=found.amount,
+            currency=found.currency,
+            status=found.status.value,
+            pay_to=_pay_to(found.payee) if found.payee else None,
+            claim=_claim(found, times),
+            answered_at=found.answered_at,
+            claims_left=max(most_claims - found.claims, 0),
+            money_back=back,
+        )
+
+    def say_paid(self, parcel_id: UUID) -> None:
+        claiming(self._uow, AnswerersOfSellers(self._uow)).paid_on_the_page(parcel_id)
+
+
+def _pay_to(payee: Payee) -> PayTo:
+    return PayTo(payee.kind.value, payee.public_number, payee.ends_in, payee.registered_name)
+
+
+def _claim(found: RecipientsPayment, times: AnswerTimes) -> Claim | None:
+    if found.status is not CodStatus.CLAIMED_PAID or found.claimed_at is None:
+        return None
+    return Claim(
+        at=found.claimed_at,
+        seller_asked_at=found.seller_asked_at,
+        seller_reminded_at=found.seller_reminded_at,
+        remind_at=found.claimed_at + times.remind_seller,
+        wait_until=found.claimed_at + times.tell_recipient,
+        support_asks_at=found.claimed_at + times.give_to_support,
+        wait_ended_at=found.wait_ended_at,
+    )
 
 
 class NewsForRecipients:

@@ -175,6 +175,8 @@ ROUTES = {
     "POST /my-parcel/collector/remove": BUYER,
     "GET /my-parcel/more-time": BUYER,
     "POST /my-parcel/more-time": BUYER,
+    "GET /my-parcel/payment": BUYER,
+    "POST /my-parcel/payment/said-paid": BUYER,
     "GET /my-parcel/messages": BUYER,
     "GET /my-parcel/preferences": BUYER,
     "POST /my-parcel/preferences": BUYER,

@@ -23,6 +23,7 @@ from app.features.buyers.commands.throttle import (
     WayInThrottle,
 )
 from app.features.buyers.domain.code_state import Arrival, CodeState
+from app.features.buyers.domain.payment import PaymentPage, PaymentStatus, When
 from app.features.buyers.domain.phone_check import Wish
 from app.features.buyers.domain.progress import Progress, progress_of
 from app.features.buyers.domain.story import MissedReason, Spot, StepKind
@@ -40,6 +41,7 @@ from app.features.buyers.wiring import (
     entering,
     find_visit,
     following,
+    paying,
     proving,
     way_in_throttle,
 )
@@ -232,6 +234,46 @@ class MoreTimeView(ReadView):
     new_last_day: datetime | None
     times_left: int
     not_possible: NoMoreTime | None
+
+
+class PayToView(BaseModel):
+    kind: Literal["TILL", "POCHI"]
+    number: str | None = Field(
+        description="Empty for Pochi la Biashara, which is a phone number: whoever has the parcel"
+        " shows it."
+    )
+    ends_in: str
+    name: str | None = Field(description="As the seller typed it. Nobody checked it.")
+
+
+class ClaimView(BaseModel):
+    at: datetime
+    seller_asked_at: datetime | None = Field(description="Empty while nobody was reached.")
+    seller_reminded_at: datetime | None
+    remind_at: datetime
+    wait_until: datetime = Field(description="Then they wait or go, and the days stand still.")
+    support_asks_at: datetime
+    wait_ended_at: datetime | None = Field(description="The days count again since then.")
+
+
+class MoneyBackView(BaseModel):
+    since: datetime
+    said_repaid_at: datetime | None = Field(description="The seller's word only.")
+    settled_at: datetime | None
+
+
+class PaymentView(ReadView):
+    amount: Decimal
+    currency: str
+    status: PaymentStatus
+    when: When = Field(description="`now` while the parcel can be given to them.")
+    pay_to: PayToView | None = Field(description="Only `now`, and not once they said they paid.")
+    claim: ClaimView | None = Field(description="While the seller has not answered.")
+    answered_at: datetime | None
+    may_say_paid: bool
+    money_back: MoneyBackView | None = Field(
+        description="The parcel never came to them, and the seller may have the money."
+    )
 
 
 class SentItem(BaseModel):
@@ -459,6 +501,21 @@ def _page(page: ParcelPage) -> dict[str, Any]:
             for step in page.steps
         ],
         "has_earlier_steps": parcel.has_earlier_news,
+    }
+
+
+def _payment(page: PaymentPage) -> dict[str, Any]:
+    payment = page.payment
+    return {
+        "amount": payment.amount,
+        "currency": payment.currency,
+        "status": payment.status,
+        "when": page.when,
+        "pay_to": PayToView(**vars(page.pay_to)) if page.pay_to else None,
+        "claim": ClaimView(**vars(payment.claim)) if payment.claim else None,
+        "answered_at": payment.answered_at,
+        "may_say_paid": page.may_say_paid,
+        "money_back": MoneyBackView(**vars(payment.money_back)) if payment.money_back else None,
     }
 
 
@@ -782,6 +839,25 @@ def give_me_more_time(
 
     def work(uow: UnitOfWork) -> DoneView:
         partners.more_time(uow).give(opened.parcel.id, sent.last_day)
+        return DoneView()
+
+    return writes.run(work, view=DoneView, whose=str(opened.visit.id))
+
+
+@router.get("/payment", response_model=PaymentView)
+def what_i_pay_the_seller(reads: AnonymousReads, opened: Owned, partners: Partners) -> Any:
+    """409 `nothing_to_pay` when nothing was agreed."""
+    return reads.run_recorded(
+        lambda uow: _payment(paying(uow, partners).page(opened.parcel.id)), view=PaymentView
+    )
+
+
+@router.post("/payment/said-paid", response_model=DoneView)
+def say_that_i_paid(writes: AnonymousWrites, opened: Owned, partners: Partners) -> Any:
+    """It releases nothing. 409 `not_to_be_paid_now` or `said_often_enough`."""
+
+    def work(uow: UnitOfWork) -> DoneView:
+        paying(uow, partners).say_paid(opened.parcel.id)
         return DoneView()
 
     return writes.run(work, view=DoneView, whose=str(opened.visit.id))

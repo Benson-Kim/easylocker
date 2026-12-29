@@ -198,7 +198,7 @@ A provider callback never settles a payment by itself. It is stored as evidence 
 | From | Command | Guard | To | Who |
 |---|---|---|---|---|
 | — | created with the parcel | `cod_expected > 0`; payee till on file | `EXPECTED` | Booking |
-| `EXPECTED` | `claim_paid` | The device speaks for the holder of the parcel | `CLAIMED_PAID` | Recipient (tells the rider or point; the device records `PAYMENT_CLAIMED`) |
+| `EXPECTED` | `claim_paid` | The device speaks for the holder of the parcel; or the recipient's own page, while the parcel can be given to them | `CLAIMED_PAID` | Recipient (tells the rider or point; the device records `PAYMENT_CLAIMED`; or says it on their page) |
 | `DISPUTED` | `claim_paid` | As above; said fewer than `pay_on_delivery.max_claims` (3) times. All waiting times start again | `CLAIMED_PAID` | Recipient, as above |
 | `EXPECTED`, `CLAIMED_PAID`, `DISPUTED` | `confirm` | From the seller's authenticated session or USSD, or from an authorised till notification | `CONFIRMED` | Seller, integration |
 | `CLAIMED_PAID` | `dispute` | Seller says not received | `DISPUTED` | Seller |

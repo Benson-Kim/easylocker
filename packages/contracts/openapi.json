@@ -1442,6 +1442,80 @@
         "title": "ChosenMessages",
         "type": "object"
       },
+      "ClaimView": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "remind_at": {
+            "format": "date-time",
+            "title": "Remind At",
+            "type": "string"
+          },
+          "seller_asked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty while nobody was reached.",
+            "title": "Seller Asked At"
+          },
+          "seller_reminded_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seller Reminded At"
+          },
+          "support_asks_at": {
+            "format": "date-time",
+            "title": "Support Asks At",
+            "type": "string"
+          },
+          "wait_ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The days count again since then.",
+            "title": "Wait Ended At"
+          },
+          "wait_until": {
+            "description": "Then they wait or go, and the days stand still.",
+            "format": "date-time",
+            "title": "Wait Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "seller_asked_at",
+          "seller_reminded_at",
+          "remind_at",
+          "wait_until",
+          "support_asks_at",
+          "wait_ended_at"
+        ],
+        "title": "ClaimView",
+        "type": "object"
+      },
       "Clash": {
         "description": "The record as it is now, for someone whose copy was out of date.",
         "properties": {
@@ -5994,6 +6068,47 @@
         "title": "MissingOptionItem",
         "type": "object"
       },
+      "MoneyBackView": {
+        "properties": {
+          "said_repaid_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The seller's word only.",
+            "title": "Said Repaid At"
+          },
+          "settled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settled At"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          }
+        },
+        "required": [
+          "since",
+          "said_repaid_at",
+          "settled_at"
+        ],
+        "title": "MoneyBackView",
+        "type": "object"
+      },
       "MoneyItem": {
         "properties": {
           "amount": {
@@ -8558,6 +8673,54 @@
         "title": "Pay",
         "type": "string"
       },
+      "PayToView": {
+        "properties": {
+          "ends_in": {
+            "title": "Ends In",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "TILL",
+              "POCHI"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As the seller typed it. Nobody checked it.",
+            "title": "Name"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty for Pochi la Biashara, which is a phone number: whoever has the parcel shows it.",
+            "title": "Number"
+          }
+        },
+        "required": [
+          "kind",
+          "number",
+          "ends_in",
+          "name"
+        ],
+        "title": "PayToView",
+        "type": "object"
+      },
       "PayeeInFull": {
         "properties": {
           "kind": {
@@ -9279,439 +9442,6 @@
           "next_cursor"
         ],
         "title": "PaymentPage",
-        "type": "object"
-      },
-      "PaymentView": {
-        "properties": {
-          "amount": {
-            "title": "Amount",
-            "type": "string"
-          },
-          "as_of": {
-            "format": "date-time",
-            "title": "As Of",
-            "type": "string"
-          },
-          "claim_made_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "When the recipient said it, by the clock of the phone that wrote it down. It is earlier than `claimed_at` when that phone was offline. No time is counted from it.",
-            "title": "Claim Made At"
-          },
-          "claimed_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "When we heard that the recipient says they paid. It proves nothing.",
-            "title": "Claimed At"
-          },
-          "claims": {
-            "description": "How often the recipient said that they paid.",
-            "title": "Claims",
-            "type": "integer"
-          },
-          "confirmed_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Confirmed At"
-          },
-          "confirmed_by": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Confirmed By"
-          },
-          "confirmed_by_kind": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ConfirmedBy"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "currency": {
-            "title": "Currency",
-            "type": "string"
-          },
-          "disputed_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Disputed At"
-          },
-          "disputed_by": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Disputed By"
-          },
-          "parcel_id": {
-            "format": "uuid",
-            "title": "Parcel Id",
-            "type": "string"
-          },
-          "parcel_status": {
-            "title": "Parcel Status",
-            "type": "string"
-          },
-          "payee": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PayeeShown"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Null on a parcel that was booked before payees were kept."
-          },
-          "payee_till": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The older form of `payee`: null for a Pochi number too.",
-            "title": "Payee Till"
-          },
-          "pickup_deadline": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Pickup Deadline"
-          },
-          "recipient_name": {
-            "title": "Recipient Name",
-            "type": "string"
-          },
-          "recipient_told_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "When the recipient was told to wait or leave. Their time to collect stands still from then until the answer.",
-            "title": "Recipient Told At"
-          },
-          "repaid_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "When the seller said that they paid it back. The recipient may not agree.",
-            "title": "Repaid At"
-          },
-          "repaid_by": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Repaid By"
-          },
-          "seller_ask_failed_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Nobody at the seller could be told so far. Null again once somebody was.",
-            "title": "Seller Ask Failed At"
-          },
-          "seller_asked_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "When a message about this claim was handed to a provider for somebody who can answer. Null until then: do not say that the seller was asked.",
-            "title": "Seller Asked At"
-          },
-          "seller_asked_by": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Channel"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "seller_id": {
-            "format": "uuid",
-            "title": "Seller Id",
-            "type": "string"
-          },
-          "settled_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Settled At"
-          },
-          "settled_by": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Settled By"
-          },
-          "settlement": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Settlement"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "settlement_note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Settlement Note"
-          },
-          "settlement_with_support_since": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Settlement With Support Since"
-          },
-          "status": {
-            "$ref": "#/components/schemas/CodStatus"
-          },
-          "to_settle_since": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The parcel ended without a delivery, and somebody said that it was paid. It stays in the list until `settled_at`.",
-            "title": "To Settle Since"
-          },
-          "tracking_number": {
-            "title": "Tracking Number",
-            "type": "string"
-          },
-          "version": {
-            "title": "Version",
-            "type": "integer"
-          },
-          "wait_ended_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "When we gave up waiting for the seller. The time to collect goes on since.",
-            "title": "Wait Ended At"
-          },
-          "waive_note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Waive Note"
-          },
-          "waive_reason": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/WaiveReason"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "waived_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Waived At"
-          },
-          "waived_by": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Waived By"
-          },
-          "with_support_since": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "With Support Since"
-          }
-        },
-        "required": [
-          "as_of",
-          "parcel_id",
-          "seller_id",
-          "version",
-          "status",
-          "tracking_number",
-          "parcel_status",
-          "recipient_name",
-          "pickup_deadline",
-          "amount",
-          "currency",
-          "payee_till",
-          "payee",
-          "created_at",
-          "claimed_at",
-          "recipient_told_at",
-          "with_support_since",
-          "confirmed_at",
-          "confirmed_by_kind",
-          "confirmed_by",
-          "disputed_at",
-          "disputed_by",
-          "waived_at",
-          "waived_by",
-          "waive_reason",
-          "waive_note",
-          "claims",
-          "claim_made_at",
-          "seller_asked_at",
-          "seller_asked_by",
-          "seller_ask_failed_at",
-          "wait_ended_at",
-          "to_settle_since",
-          "settlement_with_support_since",
-          "repaid_at",
-          "repaid_by",
-          "settled_at",
-          "settled_by",
-          "settlement",
-          "settlement_note"
-        ],
-        "title": "PaymentView",
         "type": "object"
       },
       "Permission": {
@@ -16030,6 +15760,107 @@
         "title": "CollectorView",
         "type": "object"
       },
+      "app__features__buyers__router__PaymentView": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "answered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered At"
+          },
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "claim": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClaimView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "While the seller has not answered."
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "may_say_paid": {
+            "title": "May Say Paid",
+            "type": "boolean"
+          },
+          "money_back": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MoneyBackView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The parcel never came to them, and the seller may have the money."
+          },
+          "pay_to": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayToView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only `now`, and not once they said they paid."
+          },
+          "status": {
+            "enum": [
+              "EXPECTED",
+              "CLAIMED_PAID",
+              "CONFIRMED",
+              "DISPUTED",
+              "WAIVED"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "when": {
+            "description": "`now` while the parcel can be given to them.",
+            "enum": [
+              "not_yet",
+              "now",
+              "over"
+            ],
+            "title": "When",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "amount",
+          "currency",
+          "status",
+          "when",
+          "pay_to",
+          "claim",
+          "answered_at",
+          "may_say_paid",
+          "money_back"
+        ],
+        "title": "PaymentView",
+        "type": "object"
+      },
       "app__features__counter__router__CollectorView": {
         "description": "Whom the buyer lets collect. The code is what opens the parcel, whoever brings it, and the\nbuyer may still come themselves. The place compares the name with an ID and writes no number\nof it down.",
         "properties": {
@@ -16271,6 +16102,439 @@
           "opening_hours"
         ],
         "title": "LocationView",
+        "type": "object"
+      },
+      "app__features__pay_on_delivery__router__PaymentView": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "claim_made_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the recipient said it, by the clock of the phone that wrote it down. It is earlier than `claimed_at` when that phone was offline. No time is counted from it.",
+            "title": "Claim Made At"
+          },
+          "claimed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When we heard that the recipient says they paid. It proves nothing.",
+            "title": "Claimed At"
+          },
+          "claims": {
+            "description": "How often the recipient said that they paid.",
+            "title": "Claims",
+            "type": "integer"
+          },
+          "confirmed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed At"
+          },
+          "confirmed_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed By"
+          },
+          "confirmed_by_kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConfirmedBy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "disputed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disputed At"
+          },
+          "disputed_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disputed By"
+          },
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          },
+          "parcel_status": {
+            "title": "Parcel Status",
+            "type": "string"
+          },
+          "payee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayeeShown"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null on a parcel that was booked before payees were kept."
+          },
+          "payee_till": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The older form of `payee`: null for a Pochi number too.",
+            "title": "Payee Till"
+          },
+          "pickup_deadline": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pickup Deadline"
+          },
+          "recipient_name": {
+            "title": "Recipient Name",
+            "type": "string"
+          },
+          "recipient_told_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the recipient was told to wait or leave. Their time to collect stands still from then until the answer.",
+            "title": "Recipient Told At"
+          },
+          "repaid_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the seller said that they paid it back. The recipient may not agree.",
+            "title": "Repaid At"
+          },
+          "repaid_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repaid By"
+          },
+          "seller_ask_failed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nobody at the seller could be told so far. Null again once somebody was.",
+            "title": "Seller Ask Failed At"
+          },
+          "seller_asked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When a message about this claim was handed to a provider for somebody who can answer. Null until then: do not say that the seller was asked.",
+            "title": "Seller Asked At"
+          },
+          "seller_asked_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Channel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "seller_id": {
+            "format": "uuid",
+            "title": "Seller Id",
+            "type": "string"
+          },
+          "settled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settled At"
+          },
+          "settled_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settled By"
+          },
+          "settlement": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Settlement"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "settlement_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settlement Note"
+          },
+          "settlement_with_support_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settlement With Support Since"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CodStatus"
+          },
+          "to_settle_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The parcel ended without a delivery, and somebody said that it was paid. It stays in the list until `settled_at`.",
+            "title": "To Settle Since"
+          },
+          "tracking_number": {
+            "title": "Tracking Number",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "wait_ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When we gave up waiting for the seller. The time to collect goes on since.",
+            "title": "Wait Ended At"
+          },
+          "waive_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waive Note"
+          },
+          "waive_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WaiveReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "waived_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waived At"
+          },
+          "waived_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waived By"
+          },
+          "with_support_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "With Support Since"
+          }
+        },
+        "required": [
+          "as_of",
+          "parcel_id",
+          "seller_id",
+          "version",
+          "status",
+          "tracking_number",
+          "parcel_status",
+          "recipient_name",
+          "pickup_deadline",
+          "amount",
+          "currency",
+          "payee_till",
+          "payee",
+          "created_at",
+          "claimed_at",
+          "recipient_told_at",
+          "with_support_since",
+          "confirmed_at",
+          "confirmed_by_kind",
+          "confirmed_by",
+          "disputed_at",
+          "disputed_by",
+          "waived_at",
+          "waived_by",
+          "waive_reason",
+          "waive_note",
+          "claims",
+          "claim_made_at",
+          "seller_asked_at",
+          "seller_asked_by",
+          "seller_ask_failed_at",
+          "wait_ended_at",
+          "to_settle_since",
+          "settlement_with_support_since",
+          "repaid_at",
+          "repaid_by",
+          "settled_at",
+          "settled_by",
+          "settlement",
+          "settlement_note"
+        ],
+        "title": "PaymentView",
         "type": "object"
       },
       "app__features__pricing__router__LiabilityCap": {
@@ -24853,6 +25117,134 @@
         ]
       }
     },
+    "/my-parcel/payment": {
+      "get": {
+        "description": "409 `nothing_to_pay` when nothing was agreed.",
+        "operationId": "what_i_pay_the_seller_my_parcel_payment_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__features__buyers__router__PaymentView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "ParcelVisit": []
+          }
+        ],
+        "summary": "What I Pay The Seller",
+        "tags": [
+          "my-parcel"
+        ]
+      }
+    },
+    "/my-parcel/payment/said-paid": {
+      "post": {
+        "description": "It releases nothing. 409 `not_to_be_paid_now` or `said_often_enough`.",
+        "operationId": "say_that_i_paid_my_parcel_payment_said_paid_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DoneView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "ParcelVisit": []
+          }
+        ],
+        "summary": "Say That I Paid",
+        "tags": [
+          "my-parcel"
+        ]
+      }
+    },
     "/my-parcel/phone-checks": {
       "post": {
         "description": "To the phone on the parcel. The answer is the same when none is sent, after 3 in a day. A\nnew one stops the one before it.",
@@ -28195,7 +28587,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PaymentView"
+                  "$ref": "#/components/schemas/app__features__pay_on_delivery__router__PaymentView"
                 }
               }
             },

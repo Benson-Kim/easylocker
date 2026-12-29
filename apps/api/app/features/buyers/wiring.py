@@ -18,6 +18,7 @@ from app.features.buyers.adapters import (
 from app.features.buyers.commands.deciding import Deciding
 from app.features.buyers.commands.entering import Doorkeeper, Entering, OpenVisit
 from app.features.buyers.commands.following import Following
+from app.features.buyers.commands.paying import Paying
 from app.features.buyers.commands.proving import Proving
 from app.features.buyers.commands.sending_checks import SendingChecks
 from app.features.buyers.commands.throttle import (
@@ -35,6 +36,7 @@ from app.features.buyers.ports import (
     RefusesParcels,
     TellsRecipients,
     WhatBuyersSee,
+    WhatTheyPay,
 )
 from app.features.buyers.queries import BuyerQueries
 from app.features.identity.wiring import tell_staff_of_a_search
@@ -61,6 +63,7 @@ class BuyerPartners:
     tells: Callable[[UnitOfWork], TellsRecipients]
     chooses: Callable[[UnitOfWork], ChoosesMessages]
     more_time: Callable[[UnitOfWork], GivesMoreTime]
+    pays: Callable[[UnitOfWork], WhatTheyPay]
     tell_staff_of_many_checks: Callable[[UnitOfWork], None]
 
 
@@ -96,6 +99,10 @@ def following(uow: UnitOfWork, partners: BuyerPartners) -> Following:
         partners.denials(uow),
         uow.audit,
     )
+
+
+def paying(uow: UnitOfWork, partners: BuyerPartners) -> Paying:
+    return Paying(partners.seen(uow.session, uow.context.now()), partners.pays(uow))
 
 
 def deciding(uow: UnitOfWork, partners: BuyerPartners) -> Deciding:
