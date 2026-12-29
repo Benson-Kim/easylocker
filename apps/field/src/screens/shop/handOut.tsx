@@ -88,6 +88,8 @@ export function SomeoneCollects(props: {
   readonly named: Collector | null | undefined;
   /** When the server said so. Given only while it cannot be asked again. */
   readonly saidAtMs?: number | null;
+  readonly onNamed: (named: Collector) => void;
+  /** Somebody else. The code is right for them as well. */
   readonly onHasCode: () => void;
   readonly onNoCode: () => void;
   readonly onBack: () => void;
@@ -114,7 +116,18 @@ export function SomeoneCollects(props: {
       {named !== undefined && saidAtMs !== null && (
         <Words>{t("out.named.old", { time: when(saidAtMs) })}</Words>
       )}
-      <Row icon="right" title={t("out.hasCode")} onPress={props.onHasCode} />
+      {named && (
+        <Row
+          icon="person"
+          title={t("out.isNamed", { name: named.name })}
+          onPress={() => props.onNamed(named)}
+        />
+      )}
+      <Row
+        icon="right"
+        title={t(named ? "out.another" : "out.hasCode")}
+        onPress={props.onHasCode}
+      />
       <Row icon="question" title={t("out.noCode")} onPress={props.onNoCode} />
       <Say to="customer" words={sayIn("out.noCode.say")} />
       {named === undefined && (

@@ -352,7 +352,7 @@ test(
     await app.see("The buyer lets Mary Wanjiku collect it");
     await app.press("Someone else collects it");
     await app.see("Mary Wanjiku collects this");
-    await app.press("They have the digits and the code");
+    await app.press("It is Mary Wanjiku, with the digits and the code");
     await app.type("5678");
     await app.press("Next");
     await app.see("The code from the SMS");
@@ -368,6 +368,7 @@ test(
       "/parcel",
     );
     expect(story[0]?.kind).toBe("HANDED_OVER");
+    expect(await textAbout(parcel, /collected parcel/)).toMatch(/Mary Wanjiku .+ as you allowed/);
     const { rows } = await step<{ rows: readonly (readonly string[])[] }>("events");
     expect(JSON.stringify(rows)).not.toMatch(new RegExp(`Wanjiku|${code}`));
     expect(await setAside()).toEqual([]);

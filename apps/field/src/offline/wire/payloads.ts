@@ -44,6 +44,15 @@ export type Movement = Circumstances & {
   readonly grant_id: string | null;
 };
 
+/**
+ * Who collected it, when the staff say that it was not the buyer. The name is never in a record:
+ * only since when the buyer had named somebody, so that a name from before is seen to be one.
+ */
+export type TakenBy =
+  | { readonly who: "NAMED"; readonly named_since_ms: number }
+  | { readonly who: "OTHER"; readonly named_since_ms: null };
+export const WHO_TOOK_IT = "HANDOVER.taken_by";
+
 /** One whole stop. It needs nothing that was sent before or after it. */
 export type ToldStop = Circumstances & {
   readonly id: string;
@@ -79,7 +88,8 @@ export const SIGNS_HASH = "position_hash";
 export interface Payloads {
   COLLECT: Movement;
   TRANSFER: Movement;
-  HANDOVER: Movement;
+  /** `taken_by` only for a server that reads `WHO_TOOK_IT`. */
+  HANDOVER: Movement & { readonly taken_by?: TakenBy };
   RETURN: Movement;
   RETURN_HANDOVER: Movement;
   PUT_BACK: Movement & { readonly item_inside: true };
@@ -146,6 +156,12 @@ const movementFields = {
 };
 
 const isMovement = hasExactly(movementFields);
+const isNamed = hasExactly({ who: isOneOf("NAMED"), named_since_ms: isWhole(0) });
+const isAnother = hasExactly({ who: isOneOf("OTHER"), named_since_ms: isOneOf(null) });
+const isTakenByAnother = hasExactly({
+  ...movementFields,
+  taken_by: (value) => isNamed(value) || isAnother(value),
+});
 
 const isReasonAlone = hasExactly({
   parcel_id: isText,
@@ -183,7 +199,7 @@ const saysWhyLeft: Check = (payload) => {
 const CHECKS: Readonly<Record<FieldEventKind, Check>> = {
   COLLECT: isMovement,
   TRANSFER: isMovement,
-  HANDOVER: isMovement,
+  HANDOVER: (payload) => isMovement(payload) || isTakenByAnother(payload),
   RETURN: isMovement,
   RETURN_HANDOVER: isMovement,
   PUT_BACK: hasExactly({ ...movementFields, item_inside: isOneOf(true) }),

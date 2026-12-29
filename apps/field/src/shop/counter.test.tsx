@@ -438,15 +438,22 @@ test("a buyer who gives no reason is not said to have changed their mind", async
   expect(event?.payload).toEqual({ parcel_id: "p-peter", reason: "NOT_SAID", visit: null });
 });
 
-test("whom the buyer named is said with the parcel, and never keeps the buyer or the code out", async () => {
+/** Peter let Mary Wanjiku collect, and this server reads who came unless it is an earlier one. */
+async function withCollector(accepts: unknown = ["HANDOVER.taken_by"]) {
   const named = { name: "Mary Wanjiku", sinceMs: at(9) };
   const list = DETAILS.map((one) => (one.parcelId === PETERS.parcelId ? { ...one, named } : one));
   const server = sampleShopServer(() => NOW);
   if (server.shop === null) throw new Error("no shop");
   const shop = { ...server.shop, parcels: async () => answered(list, NOW) };
-  const world = await shopWorld({ server: { ...server, shop } });
+  const world = await shopWorld({ accepts, server: { ...server, shop } });
   const app = onScreen(world);
   await app.settle();
+  return { world, app };
+}
+const takenBy = async (world: World) => (await made(world)).at(-1)?.payload["taken_by"];
+
+test("whom the buyer named is said with the parcel, and the record says since when, not who", async () => {
+  const { world, app } = await withCollector();
   await find(app, "31074");
   await app.press("Hand it to the customer");
   await app.see("The buyer lets Mary Wanjiku collect it");
@@ -454,11 +461,51 @@ test("whom the buyer named is said with the parcel, and never keeps the buyer or
   await app.see("Mary Wanjiku collects this");
   expect(app.text()).toContain("Write nothing down");
   expect(app.text()).not.toContain("may have changed this");
-  await app.press("They have the digits and the code");
+  await app.press("It is Mary Wanjiku, with the digits and the code");
   await app.show(PETER);
   await app.press("Peter types the digits");
   await typeProof(app);
   await app.see("Peter has it");
+  expect(await takenBy(world)).toEqual({ who: "NAMED", named_since_ms: at(9) });
+  expect(JSON.stringify(await made(world))).not.toContain("Wanjiku");
+});
+
+test("somebody else than the one who was named gets it with the code, and the record says so", async () => {
+  const { world, app } = await withCollector();
+  await app.press("Scan");
+  await app.show(PETER);
+  await app.press("Hand it to the customer");
+  await app.see("The buyer lets Mary Wanjiku collect it");
+  await app.press("Someone else collects it");
+  await app.press("Somebody else, with the digits and the code");
+  await typeProof(app);
+  await app.see("Peter has it");
+  expect(await takenBy(world)).toEqual({ who: "OTHER", named_since_ms: null });
+});
+
+test("the buyer who comes after all is asked nothing, and nothing is said about who came", async () => {
+  const { world, app } = await withCollector();
+  await app.press("Scan");
+  await app.show(PETER);
+  await app.press("Hand it to the customer");
+  await app.press("Someone else collects it");
+  await app.press("Back");
+  await app.press("Peter types the digits");
+  await typeProof(app);
+  await app.see("Peter has it");
+  expect(await takenBy(world)).toBeUndefined();
+});
+
+test("an earlier server is not sent who came, because it would set the hand-over aside", async () => {
+  const { world, app } = await withCollector(["position_hash"]);
+  await app.press("Scan");
+  await app.show(PETER);
+  await app.press("Hand it to the customer");
+  await app.press("Someone else collects it");
+  await app.press("It is Mary Wanjiku, with the digits and the code");
+  await typeProof(app);
+  await app.see("Peter has it");
+  expect(await takenBy(world)).toBeUndefined();
 });
 
 test("without network the shop is told how old a name is, and an older server is not said to know", async () => {
@@ -471,22 +518,4 @@ test("without network the shop is told how old a name is, and an older server is
   await app.press("Someone else collects it");
   await app.see("The buyer named nobody");
   await app.see("may have changed this since 14:12");
-});
-
-test("a parcel that was scanned first says whom the buyer named as well", async () => {
-  const named = { name: "Mary Wanjiku", sinceMs: at(9) };
-  const list = DETAILS.map((one) => (one.parcelId === PETERS.parcelId ? { ...one, named } : one));
-  const server = sampleShopServer(() => NOW);
-  if (server.shop === null) throw new Error("no shop");
-  const shop = { ...server.shop, parcels: async () => answered(list, NOW) };
-  const app = onScreen(await shopWorld({ server: { ...server, shop } }));
-  await app.settle();
-  await app.press("Scan");
-  await app.show(PETER);
-  await app.press("Hand it to the customer");
-  await app.see("The buyer lets Mary Wanjiku collect it");
-  await app.press("Someone else collects it");
-  await app.press("They have the digits and the code");
-  await typeProof(app);
-  await app.see("Peter has it");
 });

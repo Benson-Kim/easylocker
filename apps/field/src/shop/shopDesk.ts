@@ -1,7 +1,7 @@
 import { type DeskOptions, NOTHING_READ, type Other, WorkDesk, type WorkView } from "../app/desk";
 import type { CodeEntry } from "@easylocker/rules";
 import type { HolderRef } from "../offline/wire/holder";
-import type { Circumstances } from "../offline/wire/payloads";
+import type { Circumstances, TakenBy } from "../offline/wire/payloads";
 import type { FieldRecord, RecordableKind } from "../offline/recorder";
 import type { DeviceEvent } from "../offline/wire/deviceEvent";
 import type { ShownRecord } from "../screens/records";
@@ -224,9 +224,10 @@ export class ShopDesk extends WorkDesk<ShopView> {
     entry: CodeEntry,
     idempotencyKey: string,
     circumstances: Circumstances,
+    takenBy: TakenBy | null = null,
   ) {
     await this.sign(idempotencyKey);
-    return super.check(grantId, entry, idempotencyKey, circumstances);
+    return super.check(grantId, entry, idempotencyKey, circumstances, takenBy);
   }
 
   // Parcels that come and go

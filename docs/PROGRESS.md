@@ -88,3 +88,4 @@ One line per finished prompt.
 - Field app, a shop's phone (2026-12-29): whom the buyer lets collect is said when the parcel is fetched. The digits and the code decide, also for somebody else, and without network the page says how old the name is.
 - The field app and this server are run together on GitHub (2026-12-29, `make app-and-server`): a rider's visits and a refusal, a shop that takes a parcel in, looks for it and gives it to whom the buyer named, with the code from the SMS and the buyer's own page.
 - A buyer hears by SMS when somebody else collected their parcel (2026-12-29), by name only when it is the one they named last. The hand-over says `taken_by`, never a name. Revision 0044.
+- Field app, a shop's phone (2026-12-29): when somebody else than the buyer collects, the hand-over says whether it was the one the buyer named, by the moment of that wish and never by name. An earlier server gets the hand-over without it.
