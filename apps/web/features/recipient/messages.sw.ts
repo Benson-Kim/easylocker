@@ -927,7 +927,8 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
     "Mahali pa kulipa pataandikwa hapa wakati huo. Usimlipe yeyote anayeomba pesa kabla.",
   "pay.say": "Nimelipa",
   "pay.say.again": "Nimeangalia, na nimelipa",
-  "pay.say.when": "Bonyeza kitufe hiki baada ya M-Pesa kukutumia ujumbe wake. Kisha tunamwuliza muuzaji.",
+  "pay.say.when":
+    "Bonyeza kitufe hiki baada ya M-Pesa kukutumia ujumbe wake. Kisha tunamwuliza muuzaji.",
   "pay.say.once": "Tunamwuliza muuzaji mara moja zaidi.",
   "pay.say.enough": "Tumemwuliza muuzaji mara zote tunazoweza. Tupigie, na mtu atakusaidia.",
   "pay.asking": "Tunamwuliza muuzaji sasa, na tena saa {remind}.",
