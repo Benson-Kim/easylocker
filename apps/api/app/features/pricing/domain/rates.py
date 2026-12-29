@@ -41,6 +41,10 @@ ALLOWED_LEGS = {
 }
 
 
+WHOLE_ONLY = "KES"
+"""Sellers pay our fee by M-Pesa, so a fee with cents could not be paid at all."""
+
+
 @dataclass(frozen=True)
 class RuleTerms:
     """The price of one leg for parcels over weight_from_g and up to weight_to_g. A zone left out
@@ -120,9 +124,17 @@ class Rate:
     terms: RuleTerms
 
 
+def _has_cents(terms: RuleTerms) -> bool:
+    return terms.price.amount != terms.price.amount.to_integral_value()
+
+
 def make_rules(kind: CardKind, currency: str, terms: Sequence[RuleTerms]) -> tuple[RateRule, ...]:
     if len(terms) > MOST_RULES:
         raise ValidationFailed(f"A rate card has at most {MOST_RULES} rules.", code="too_many")
+    if kind is CardKind.PLATFORM and currency == WHOLE_ONLY and any(map(_has_cents, terms)):
+        raise ValidationFailed(
+            "Our fee is in whole shillings. M-Pesa takes no cents.", code="fee_not_whole"
+        )
     if any(rule.leg_kind not in ALLOWED_LEGS[kind] for rule in terms):
         raise ValidationFailed(
             "This kind of rate card cannot price that leg.", code="leg_not_allowed"

@@ -268,3 +268,37 @@ def test_a_developer_needs_nothing() -> None:
     names = ("payment_provider", "payment_report_secret", "public_api_url", "mpesa_passkey")
     bare = settings(environment="local", **dict.fromkeys(names))
     assert isinstance(provider_from(bare, FrozenClock()), PretendTill)
+
+
+@pytest.mark.parametrize(
+    ("ending", "verdict", "because"),
+    [
+        ("99", Verdict.PAID, None),
+        ("01", Verdict.CANCELLED, Because.CANCELLED_BY_PAYER),
+        ("02", Verdict.FAILED, Because.WRONG_PIN),
+        ("05", Verdict.UNDECIDED, None),
+    ],
+)
+def test_the_pretend_till_ends_as_the_phone_says(ending, verdict, because) -> None:
+    clock = FrozenClock(STARTS)
+    till = PretendTill(clock)
+    reply = till.request_prompt(
+        PromptRequest(UUID(int=1), "key", FEE, PaymentMethod.MPESA_STK, f"+2547120009{ending}")
+    )
+    assert isinstance(reply, PromptAccepted)
+    query = StatusQuery(
+        UUID(int=2),
+        UUID(int=1),
+        "key",
+        Direction.IN,
+        PaymentMethod.MPESA_STK,
+        reply.prompt_reference,
+        None,
+        ACCOUNT,
+        FEE,
+        STARTS,
+    )
+    assert till.query_status(query).verdict is Verdict.UNDECIDED
+    clock.advance(timedelta(seconds=9))
+    answer = till.query_status(query)
+    assert (answer.verdict, answer.because) == (verdict, because)

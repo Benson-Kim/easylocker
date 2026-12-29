@@ -7,15 +7,20 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import timedelta
 from ipaddress import ip_network
+from uuid import UUID, uuid4
 
 import pytest
 from devdb.daraja import Fate, callback, confirmation
 from devdb.fixtures import Database
 from devdb.identity import done, refusal
+from devdb.places import rule
 from devdb.till import PAYER, REPORT_SECRET, Till
 
+from app.features.payments.queries import is_fee_paid
+from app.shared.consumers import Lane
 from app.shared.network import ClientAddress
 from app.shared.rate_limits import LocalRateLimiter
+from worker.delivery import LaneWorker
 
 STATUS = "SELECT status FROM parcel ORDER BY created_at, id"
 PAYMENTS = "SELECT status, method, failed_because FROM payment ORDER BY created_at, id"
@@ -371,6 +376,7 @@ def test_what_nobody_can_answer_gets_an_owner_and_a_last_day(till, seller, book,
     till.daraja.query_is_down = till.daraja.list_is_down = False
     till.pass_time(120, step=30)
     assert query(STATUS) == [("READY",)]
+    assert query("SELECT count(*) FROM finance_case WHERE closed_at IS NULL") == [(0,)]
 
 
 def test_a_forged_success_pays_nothing(till, seller, book, query) -> None:
@@ -580,10 +586,60 @@ def test_the_database_itself_refuses_a_second_prompt_and_a_second_bill(
         " gen_random_uuid(){1})::json)).* FROM {0} t"
     )
     with database.cluster.connect_admin(database.name) as connection:
-        for table, more, rule in (
+        for table, more, index in (
             ("payment", ", 'idempotency_key', 'another'", "uq_payment_one_prompt"),
             ("fee_bill_line", "", "uq_fee_bill_line"),
         ):
-            with pytest.raises(Exception, match=rule):
+            with pytest.raises(Exception, match=index):
                 connection.execute(copy.format(table, more))
             connection.rollback()
+
+
+def test_no_fee_is_set_that_nobody_could_pay(market) -> None:
+    rules = [rule("platform_fee", "10.50")]
+    body = {"kind": "platform", "name": "Prices", "currency": "KES", "rules": rules}
+    answer = market.operations.send("POST", "/rate-cards", body)
+    assert refusal(answer) == (422, "fee_not_whole")
+
+
+@pytest.fixture
+def owing(trip):
+    trip.clock.advance(timedelta(seconds=1))
+    trip.market.publish(rule("platform_fee", "10.00"), kind="platform")
+    return trip
+
+
+def test_unpaid_nobody_can_fetch_it_and_paid_it_goes_all_the_way(owing, query) -> None:
+    till = Till(owing.market.service)
+    parcel = owing.book()
+    owing.road.work()
+    assert query("SELECT count(*) FROM access_grant") == [(0,)]
+    owing.rider.take(parcel, owing.seller_holder, "COLLECT")
+    assert owing.rider.sync()[-1][0] != "APPLIED"
+    assert owing.road.status(parcel) == "BOOKED"
+
+    done(till.ask(owing.seller, parcel))
+    till.work()
+    till.pass_time(3)
+    owing.road.work()
+    assert owing.road.status(parcel) == "READY"
+    assert owing.at_hub(parcel) == parcel
+    assert owing.road.status(parcel) == "AT_HUB"
+
+
+def test_paid_counts_before_the_parcel_has_heard_of_it(till, seller, book, query, market) -> None:
+    """Between the confirmation and the message about it, the parcel is still written as booked."""
+    parcel = book()
+    done(till.ask(seller, parcel))
+    till.work()
+    soon(till)
+    till.report(till.daraja.callback())
+    lane = LaneWorker(
+        market.service.kernel.transactions, till.consumers, market.service.clock, lane=Lane.PAYMENT
+    )
+    while lane.deliver_next():
+        pass
+    assert query(STATUS) == [("BOOKED",)]
+    with market.service.kernel.transactions.sessions() as session:
+        assert is_fee_paid(session, UUID(parcel))
+        assert not is_fee_paid(session, uuid4())

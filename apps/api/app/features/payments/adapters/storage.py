@@ -355,6 +355,21 @@ class SqlCases:
             .on_conflict_do_nothing()
         )
 
+    def close(
+        self, payment_id: UUID, reasons: Collection[FinanceCaseReason], now: datetime
+    ) -> None:
+        row = FinanceCaseRow
+        self._session.execute(
+            update(row)
+            .where(
+                row.payment_id == payment_id,
+                row.reason.in_([reason.value for reason in reasons]),
+                row.closed_at.is_(None),
+            )
+            .values(closed_at=now, updated_at=now)
+            .execution_options(synchronize_session=False)
+        )
+
 
 class TimesFromSettings:
     def __init__(self, values: SqlSettingValues) -> None:

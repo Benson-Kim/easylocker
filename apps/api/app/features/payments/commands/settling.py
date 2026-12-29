@@ -17,6 +17,9 @@ from app.shared.ports import AuditRecord, AuditTrail, Outbox, Subject
 from app.shared.request_context import RequestContext
 from app.shared.scope import Scope
 
+ANSWERED_BY_NOW = (FinanceCaseReason.UNRESOLVED, FinanceCaseReason.CONTRADICTED)
+"""Cases that end by themselves once the provider has said how it ended."""
+
 
 class HeldBill:
     """A bill under its lock with every payment for it. Whatever changes one of them goes through
@@ -86,6 +89,7 @@ class HeldBill:
         self._note("payment.needs_finance", payment, reason=reason.value)
 
     def _settled(self, payment: Payment) -> None:
+        self._cases.close(payment.id, ANSWERED_BY_NOW, self._context.now())
         self._note("payment.settled", payment, because=_name(payment.failed_because))
         if payment.status is not PaymentStatus.PAID:
             return

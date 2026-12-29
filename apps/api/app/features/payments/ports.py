@@ -173,6 +173,11 @@ class Cases(Protocol):
     def open(self, payment_id: UUID, reason: FinanceCaseReason, now: datetime) -> None:
         """For finance, with a last day. A repeat changes nothing."""
 
+    def close(
+        self, payment_id: UUID, reasons: Collection[FinanceCaseReason], now: datetime
+    ) -> None:
+        """Nobody has to look any more, because the provider answered after all."""
+
 
 @dataclass(frozen=True)
 class PaymentTimes:
