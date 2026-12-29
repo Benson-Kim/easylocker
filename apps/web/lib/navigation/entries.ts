@@ -43,6 +43,9 @@ export type PageId = keyof typeof pages;
 /** Where the seller's own till is set. It belongs to the page of the organisation. */
 export const TILL_PATH = `${pages.organisation.path}/till`;
 
+/** What our staff wrote down as somebody's own, for whoever is signed in. */
+export const WITH_ME_PATH = "/with-me";
+
 /** Where our own staff look for a parcel. What they type never goes into the address. */
 export const FIND_PATH = "/find";
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { pages } from "../../lib/navigation/entries";
+import { pages, WITH_ME_PATH } from "../../lib/navigation/entries";
 import { canOpen, isOurStaff } from "../../lib/navigation/menu";
 import { switches } from "../../lib/switches";
 import { ParcelDetail } from "../parcel-detail/ParcelDetail";
@@ -33,7 +33,7 @@ export function ParcelPage({ parcelId, approvalId = null }: ParcelPageProps) {
         canDeny={permissions.includes("parcels.return")}
         promisesRefund={switches.refundPromise}
         links={{
-          ...(canBook ? { label: labelHref(parcelId) } : {}),
+          ...(canBook ? { label: labelHref(parcelId), withMe: WITH_ME_PATH } : {}),
           ...(canBook && organisation.status === "active" ? { another: likeHref(parcelId) } : {}),
           ...(canOpen("payOnDelivery", permissions) ? { payment: pages.payOnDelivery.path } : {}),
         }}

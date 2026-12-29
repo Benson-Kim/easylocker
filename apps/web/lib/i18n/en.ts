@@ -567,6 +567,10 @@ export const en = {
   "askedBack.PLACE_CLOSES": "It comes back to you, because the place closes",
   "askedBack.NOT_DELIVERABLE": "It comes back to you, because it cannot be delivered",
   "askedBack.OUR_STAFF": "It comes back to you. Our staff decided that",
+  "byOurWord.title": "Our staff wrote down that you have this parcel back",
+  "byOurWord.body":
+    "No device recorded it. If you never got it, tell us. Somebody who had no part in it looks at that.",
+  "byOurWord.open": "I never got it",
   "deny.open": "Nobody of us asked for that",
   "deny.title": "Did nobody of your shop ask for this parcel back?",
   "deny.consequence":

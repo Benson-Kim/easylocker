@@ -9,6 +9,7 @@ export const withMeEn = {
   "withMe.parcel": "Parcel ending in {digits}",
   "withMe.RIDER": "Written down as with you",
   "withMe.LOCATION": "Written down as at your place",
+  "withMe.SELLER": "Written down as back with your shop",
   "withMe.since": "Since {when}",
   "withMe.written": "Written down {when}",
   "withMe.never": "I never had it",

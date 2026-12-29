@@ -234,6 +234,48 @@ def test_a_rider_hears_that_they_answer_for_a_parcel_and_can_object(trip, desk, 
         assert not objection_is_open(session, UUID(parcel))
 
 
+def test_whoever_objects_does_not_decide_it_and_nobody_with_a_part_takes_it(
+    trip, desk, two
+) -> None:
+    first, second = two
+    me = trip.support()
+    rides = also_rides(trip, me)
+    parcel = trip.at_point(trip.book())
+    written = done(desk.write(first, parcel, rides))
+    agreed = desk.approval(first, second, "correct_holder", written["id"])
+    done(desk.apply(first, written, agreed))
+    done(objection(me, written["id"]))
+    path = f"/custody-exceptions?parcel_id={parcel}&kind=unconfirmed"
+    [task] = done(first.get(path))["items"]
+    third = (403, "third_person_needed")
+    review = f"/custody-exceptions/{task['id']}/review"
+    for person in (first, second, me):
+        assert refusal(person.send("POST", review, {"version": task["version"]})) == third
+        assert refusal(desk.resolve(person, task, "noted")) == third
+    done(trip.support().send("POST", review, {"version": task["version"]}))
+
+
+def test_a_seller_who_never_got_it_back_hears_it_and_can_object(trip, desk) -> None:
+    parcel = trip.at_point(trip.book())
+    trip.clock.advance(timedelta(days=30))
+    trip.expire()
+    trip.road.work()
+    trip.seller = trip.market.service.sign_in_again(trip.seller)
+    trip.sign_staff_in()
+    done(trip.ask_back(parcel))
+    trip.road.work()
+    trip.shop.give(parcel, trip.rider.holder)
+    trip.shop.sync()
+    trip.rider.take(parcel, trip.shop.holder)
+    trip.rider.sync()
+    done(desk.correct(parcel, trip.seller_holder))
+    assert trip.road.status(parcel) == "RETURNED"
+    assert told(trip) == {trip.seller.phone}
+    [mine] = done(trip.seller.get("/account/corrections"))["items"]
+    assert (mine["parcel_id"], mine["to_kind"]) == (parcel, "SELLER")
+    done(objection(trip.seller, mine["id"]))
+
+
 def test_the_people_of_a_shop_hear_it_too(trip, desk, query) -> None:
     keeper = trip.market.seller("Duka la Kona")
     host = keeper.organisation_id

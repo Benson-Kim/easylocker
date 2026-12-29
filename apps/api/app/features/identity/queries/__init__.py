@@ -433,21 +433,41 @@ def sellers_and_numbers_of(
     return frozenset(sellers), frozenset(number for number in numbers if number)
 
 
+AT_A_PLACE = (Role.POINT_STAFF,)
+AT_A_SELLER = (Role.SELLER_ADMIN, Role.SELLER_STAFF)
+
+
 def staff_of_place(database: Database, organisations: Collection[UUID]) -> list[UUID]:
     """Everybody who works at the shops of these hosts."""
-    return _at_a_place(database, MemberRow.user_id, MemberRow.organisation_id.in_(organisations))
+    theirs = MemberRow.organisation_id.in_(organisations)
+    return _working(database, MemberRow.user_id, theirs, AT_A_PLACE)
+
+
+def staff_of_seller(database: Database, organisation_id: UUID) -> list[UUID]:
+    """Everybody who books for this seller."""
+    theirs = MemberRow.organisation_id == organisation_id
+    return _working(database, MemberRow.user_id, theirs, AT_A_SELLER)
 
 
 def works_at_places_of(database: Database, person_id: UUID) -> list[UUID]:
     """The hosts whose shops this person works at."""
-    return _at_a_place(database, MemberRow.organisation_id, MemberRow.user_id == person_id)
+    theirs = MemberRow.user_id == person_id
+    return _working(database, MemberRow.organisation_id, theirs, AT_A_PLACE)
 
 
-def _at_a_place(database: Database, wanted: Any, whose: ColumnElement[bool]) -> list[UUID]:
+def works_for_sellers(database: Database, person_id: UUID) -> list[UUID]:
+    """The sellers this person books for."""
+    theirs = MemberRow.user_id == person_id
+    return _working(database, MemberRow.organisation_id, theirs, AT_A_SELLER)
+
+
+def _working(
+    database: Database, wanted: Any, whose: ColumnElement[bool], roles: Collection[Role]
+) -> list[UUID]:
     works_there = and_(
         whose,
         MemberRow.status == MemberStatus.ACTIVE.value,
-        RoleRow.key == Role.POINT_STAFF.value,
+        RoleRow.key.in_([role.value for role in roles]),
     )
     statement = select(wanted).distinct().join(RoleRow, RoleRow.id == MemberRow.role_id)
     return list(database.scalars(within(statement.where(works_there), MemberRow, whose)))

@@ -20,10 +20,15 @@ import type { Workspace } from "./WorkspaceContext";
 const usePort = (api: ApiClient, permissions: readonly string[], organisationId: string) =>
   useMemo(
     () =>
-      approvalsAdapter(api, storyReader(permissions), problemsFor(api, permissions), {
-        seesStaff: permissions.includes("staff.approve"),
-        organisationId,
-      }),
+      approvalsAdapter(
+        api,
+        storyReader(permissions),
+        problemsFor(api, { id: organisationId, permissions }),
+        {
+          seesStaff: permissions.includes("staff.approve"),
+          organisationId,
+        },
+      ),
     [api, permissions, organisationId],
   );
 

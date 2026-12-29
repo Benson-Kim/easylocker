@@ -10,6 +10,7 @@ export const withMeSw: Record<keyof typeof withMeEn, string> = {
   "withMe.parcel": "Kifurushi kinachoishia {digits}",
   "withMe.RIDER": "Kimeandikwa kuwa kiko nawe",
   "withMe.LOCATION": "Kimeandikwa kuwa kiko mahali pako",
+  "withMe.SELLER": "Kimeandikwa kuwa kimerudi dukani kwako",
   "withMe.since": "Tangu {when}",
   "withMe.written": "Kiliandikwa {when}",
   "withMe.never": "Sikuwahi kuwa nacho",

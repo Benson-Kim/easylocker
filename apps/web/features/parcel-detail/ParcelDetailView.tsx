@@ -381,6 +381,15 @@ export function ParcelDetailView(workflow: ParcelDetailWorkflow) {
         screen={screen}
         onDeny={canDeny && done !== "deny" ? () => start("deny") : null}
       />
+      {screen.isBackByOurWord && links.withMe ? (
+        <Notice
+          tone="attention"
+          Icon={RollbackOutlined}
+          title={t("byOurWord.title")}
+          body={t("byOurWord.body")}
+          action={<ButtonLink href={links.withMe}>{t("byOurWord.open")}</ButtonLink>}
+        />
+      ) : null}
       <Facts screen={screen} />
       <div className={styles.columns}>
         <div className={styles.column}>

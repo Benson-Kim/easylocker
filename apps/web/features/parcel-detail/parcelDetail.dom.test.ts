@@ -446,6 +446,19 @@ describe("a parcel that comes back", () => {
     expect(screen.queryByRole("button", { name: "Nobody of us asked for that" })).toBeNull();
   });
 
+  test("a seller who has it only by our word finds where to say that they never got it", async () => {
+    const back = { ...handoff(party("RIDER"), party("SELLER")), isCorrection: true };
+    port.load.mockResolvedValue(parcel({ status: "RETURNED", handoffs: [back] }));
+    const links = { withMe: "/with-me" };
+    showPage(
+      createElement(ParcelDetail, {
+        ...{ port, parcelId: "p1", online: true, canKeepPlace: true, links },
+      }),
+    );
+    const way = await screen.findByRole("link", { name: "I never got it" });
+    expect(way.getAttribute("href")).toBe("/with-me");
+  });
+
   test("whoever may not ask for it back is not offered to deny it", async () => {
     openBack(ourWord, false);
     expect(await screen.findByText(/because your shop asked for it$/)).toBeTruthy();

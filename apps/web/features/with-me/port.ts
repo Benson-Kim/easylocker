@@ -2,7 +2,8 @@ export interface PutDown {
   /** The correction, which is what somebody objects to. */
   id: string;
   parcelEndsIn: string;
-  isAtPlace: boolean;
+  /** As whom the person has it by our word. */
+  as: "RIDER" | "LOCATION" | "SELLER";
   happenedAt: number;
   writtenAt: number;
   /** What became of "I never had it". Null while the person has not said so. */

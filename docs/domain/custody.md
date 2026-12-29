@@ -148,7 +148,7 @@ The time is not before the booking, and not before the last hand-off that both s
 
 A correction says what is true, so it can name a rider whose work phone is lost or on hold, with a warning (`taker_has_no_device`). An errand still to be done cannot: nobody could show them a code (`rider_has_no_phone`).
 
-**Who answers for it is told.** The rider, or everybody who works at the shop, hears that a parcel was put down to them, and reads which one (`GET /account/corrections`). If they never had it they object, and somebody who had no part in the correction looks at it (`unconfirmed`, detail `HOLDER_OBJECTS`). While that is open nobody is charged for the parcel: whoever decides about money asks `objection_is_open`.
+**Who answers for it is told.** The rider, or everybody who works at the shop or books for the seller, hears that a parcel was put down to them, and reads which one (`GET /account/corrections`). If they never had it they object, and somebody who had no part in the correction, and did not object, looks at it (`unconfirmed`, detail `HOLDER_OBJECTS`). Whoever had a part in it cannot take the task either, so nobody holds it back. While that is open nobody is charged for the parcel: whoever decides about money asks `objection_is_open`.
 
 **The lost record comes after all.** When the device says the same two sides as the correction, it is settled as `DUPLICATE` with the flag `AS_CORRECTED`. When it says something else, it becomes a task as any refused event, and the detail says whom the correction names differently: `CORRECTED_TO_ANOTHER` or `CORRECTED_FROM_ANOTHER`.
 

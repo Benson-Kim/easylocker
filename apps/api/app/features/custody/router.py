@@ -589,8 +589,8 @@ class ObjectionView(ReadView):
     "/account/corrections", response_model=PutDownPage, dependencies=[for_anyone_signed_in()]
 )
 def read_what_was_put_down_to_me(reads: SignedInReads, paging: Paging, partners: Partners) -> Any:
-    """For a rider, or somebody who works at a shop: the parcels that our staff wrote down as
-    theirs, newest first."""
+    """For a rider, or somebody who works at a shop or for a seller: the parcels that our staff
+    wrote down as theirs, newest first."""
     person_id = reads.context.actor.id
     if person_id is None:
         raise Unauthenticated

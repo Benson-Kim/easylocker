@@ -7,7 +7,12 @@ from sqlalchemy.orm import Session
 
 from app.features.approvals.commands import ApprovalKind
 from app.features.approvals.queries import people_who_agreed
-from app.features.identity.queries import staff_of_place, works_at_places_of
+from app.features.identity.queries import (
+    staff_of_place,
+    staff_of_seller,
+    works_at_places_of,
+    works_for_sellers,
+)
 from app.features.identity.wiring import tell_made_answerable
 from app.features.locations.queries import directory, places_of
 from app.shared.uow import UnitOfWork
@@ -22,6 +27,8 @@ class PeopleWhoAnswer:
     def of(self, holder: Holder) -> Collection[UUID]:
         if holder.kind == "RIDER":
             return [UUID(holder.id)]
+        if holder.kind == "SELLER":
+            return staff_of_seller(self._session, UUID(holder.id))
         if holder.kind != "LOCATION":
             return []
         places = directory(self._session, [UUID(holder.id)], self._uow.context.now())
@@ -35,7 +42,9 @@ class PeopleWhoAnswer:
 
 
 def holders_spoken_for(session: Session, person_id: UUID) -> Sequence[Holder]:
-    """Themselves as a rider, and every place where they work."""
+    """Themselves as a rider, and every place and seller where they work."""
     places = places_of(session, works_at_places_of(session, person_id))
     here = [Holder("LOCATION", str(place_id)) for place_id in places]
-    return [Holder("RIDER", str(person_id)), *here]
+    sellers = works_for_sellers(session, person_id)
+    sold = [Holder("SELLER", str(seller_id)) for seller_id in sellers]
+    return [Holder("RIDER", str(person_id)), *here, *sold]

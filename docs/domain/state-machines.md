@@ -131,7 +131,7 @@ A custody correction moves `WRITTEN → APPLIED`, once, with the approval of a s
 
 Two tasks of the kind `unconfirmed` name no event of a device. They say that somebody denies what our staff wrote down, end with a note, and only by a person who had no part in it:
 
-- `HOLDER_OBJECTS`: a rider or a shop never had the parcel that a correction put down to them.
+- `HOLDER_OBJECTS`: a rider, a shop or a seller never had the parcel that a correction put down to them.
 - `SELLER_DID_NOT_ASK`: our staff sent a parcel back because its seller asked, and nobody of the seller did.
 
 ## 5. Job

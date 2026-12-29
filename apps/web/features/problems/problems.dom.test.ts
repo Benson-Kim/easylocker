@@ -154,6 +154,10 @@ describe("somebody says that what we wrote down is wrong", () => {
     expect(screen.getByText(/^You had a part in this/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "See what will happen" })).toBeNull();
     cleanup();
+    await open({ ...objected, wrote: null, status: "open", reviewerId: null, personId: ME });
+    expect(screen.getAllByText(/^You had a part in this/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Take it" })).toBeNull();
+    cleanup();
     await open({ ...denied, personId: ME });
     expect(screen.getByText(/^You had a part in this/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "See what will happen" })).toBeNull();
@@ -414,7 +418,12 @@ describe("the list", () => {
     ["resolved", "newest"],
   ] as const)("asks for the %s ones with the %s first, over every page", async (status, sort) => {
     const list = vi.fn().mockResolvedValue({ as_of: "2026-12-24T07:00:00Z", items: [] });
-    const reader = { seesParcels: false, seesDevices: false, seesApprovals: false };
+    const reader = {
+      organisationId: "own",
+      seesParcels: false,
+      seesDevices: false,
+      seesApprovals: false,
+    };
     const { signal } = new AbortController();
     const adapter = problemsAdapter({ read: list } as unknown as ApiClient, reader);
     await adapter.list({ status, kind: null }, "next", signal);
@@ -512,7 +521,12 @@ describe("people who have to be called", () => {
     created_at: "2026-12-24T06:00:00Z",
   });
   const page = (items: object[]) => ({ as_of: "2026-12-24T07:00:00Z", items, next_cursor: null });
-  const reader = { seesParcels: false, seesDevices: false, seesApprovals: false };
+  const reader = {
+    organisationId: "own",
+    seesParcels: false,
+    seesDevices: false,
+    seesApprovals: false,
+  };
   const listWith = (read: (query: Record<string, unknown>) => object) => {
     const api = {
       read: (_: string, __: AbortSignal, query: Record<string, unknown>) =>
@@ -584,14 +598,24 @@ describe("reading from the server", () => {
 
   test("facts of any shape and records that cannot be read beside it do not break the page", async () => {
     read.mockClear();
-    const all = { seesParcels: true, seesDevices: true, seesApprovals: true };
+    const all = {
+      organisationId: "own",
+      seesParcels: true,
+      seesDevices: true,
+      seesApprovals: true,
+    };
     const found = await problemsAdapter(api, all).load("p", signal());
     expect(found).toMatchObject({ parcel: null, device: null, placeNames: { l: "Nakuru" } });
     expect(found.records[0]).toMatchObject({ movement: null, number: 3 });
   });
 
   test("a kind and an ending from a newer server do not pass for one that is known", async () => {
-    const all = { seesParcels: false, seesDevices: false, seesApprovals: true };
+    const all = {
+      organisationId: "own",
+      seesParcels: false,
+      seesDevices: false,
+      seesApprovals: true,
+    };
     const api = {
       read: () =>
         Promise.resolve({
@@ -623,6 +647,7 @@ describe("reading from the server", () => {
           ),
       } as unknown as ApiClient;
       const one = {
+        organisationId: "own",
         seesParcels: false,
         seesDevices: false,
 
@@ -639,6 +664,7 @@ describe("reading from the server", () => {
     read.mockClear();
     parcel.mockClear();
     const none = {
+      organisationId: "own",
       seesParcels: false,
       seesDevices: false,
 

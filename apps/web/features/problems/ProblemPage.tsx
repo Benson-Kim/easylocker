@@ -503,7 +503,7 @@ function Gap({ problem, steps }: PartProps & { steps: Steps }) {
 }
 
 /** Who is on it, and the two steps that decide nothing about the parcel. */
-function Owner({ problem, steps }: PartProps & { steps: Steps }) {
+function Owner({ problem, steps, canTake }: PartProps & { steps: Steps; canTake: boolean }) {
   const { t } = useLanguage();
   const { may, isMe, online } = useStaff();
   const { id, version, status, reviewerId } = problem;
@@ -517,7 +517,9 @@ function Owner({ problem, steps }: PartProps & { steps: Steps }) {
   }
   return (
     <Section title={t("problem.on.title")}>
-      {status === "open" ? <p>{t("problem.take.body")}</p> : null}
+      {status === "open" ? (
+        <p>{t(canTake ? "problem.take.body" : "problem.objection.part")}</p>
+      ) : null}
       {status === "in_review" && isMe(reviewerId) ? <p>{t("problem.mine")}</p> : null}
       {status === "in_review" && !isMe(reviewerId) ? (
         <Notice
@@ -536,7 +538,7 @@ function Owner({ problem, steps }: PartProps & { steps: Steps }) {
         />
       ) : null}
       <div className={styles.actions}>
-        {status === "open" ? (
+        {status === "open" && canTake ? (
           <Button type="primary" disabled={!online} onClick={take.open}>
             {t("problem.take")}
           </Button>
@@ -585,7 +587,9 @@ function Content({ port, problem, steps }: PartProps & { port: ProblemsPort; ste
     (device?.userId != null && isMe(device.userId)) ||
     isRefusedAs(steps.settle.problem, "own_device");
   const isInvolved =
-    hadAPart(problem, isMe) || isRefusedAs(steps.settle.problem, "third_person_needed");
+    hadAPart(problem, isMe) ||
+    isRefusedAs(steps.settle.problem, "third_person_needed") ||
+    isRefusedAs(steps.take.problem, "third_person_needed");
   const canDecide = isOpen && mayDecide && status !== "open" && !isGap(problem);
   const news = (["take", "passUp", "askSecond", "settle", "closeGap"] as const).map((step) => {
     const words = {
@@ -661,7 +665,9 @@ function Content({ port, problem, steps }: PartProps & { port: ProblemsPort; ste
           ) : null}
         </div>
         <div className={styles.aside}>
-          {isOpen ? <Owner problem={problem} steps={steps} /> : null}
+          {isOpen ? (
+            <Owner problem={problem} steps={steps} canTake={!isInvolved && !isOwn} />
+          ) : null}
           <About problem={problem} />
         </div>
       </div>

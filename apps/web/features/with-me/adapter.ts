@@ -4,6 +4,7 @@ import type { ApiClient } from "../../lib/api/client";
 import type { WithMePort } from "./port";
 
 const PAGE_SIZE = 20;
+const AS = ["RIDER", "LOCATION", "SELLER"] as const;
 
 export function withMeAdapter(api: ApiClient): WithMePort {
   return {
@@ -18,7 +19,7 @@ export function withMeAdapter(api: ApiClient): WithMePort {
         parcels: page.items.map((one) => ({
           id: one.id,
           parcelEndsIn: one.parcel_ends_in,
-          isAtPlace: one.to_kind === "LOCATION",
+          as: AS.find((as) => as === one.to_kind) ?? "RIDER",
           happenedAt: Date.parse(one.happened_at),
           writtenAt: Date.parse(one.applied_at),
           objection:

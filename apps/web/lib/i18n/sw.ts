@@ -564,6 +564,10 @@ const buildDrafts: Omit<Messages, DraftedByDesigners> = {
   "askedBack.PLACE_CLOSES": "Kinarudi kwako, kwa sababu mahali hapo panafungwa",
   "askedBack.NOT_DELIVERABLE": "Kinarudi kwako, kwa sababu hakiwezi kufikishwa",
   "askedBack.OUR_STAFF": "Kinarudi kwako. Wafanyakazi wetu waliamua hivyo",
+  "byOurWord.title": "Wafanyakazi wetu waliandika kwamba umerudishiwa kifurushi hiki",
+  "byOurWord.body":
+    "Hakuna kifaa kilichokirekodi. Kama hukukipata, tuambie. Mtu ambaye hakuhusika ataliangalia.",
+  "byOurWord.open": "Sikukipata",
   "deny.open": "Hakuna kati yetu aliyeomba",
   "deny.title": "Je, hakuna mtu wa duka lako aliyeomba kifurushi hiki kirudishwe?",
   "deny.consequence":

@@ -162,6 +162,8 @@ export interface ParcelScreen {
   canCancel: boolean;
   canRequestReturn: boolean;
   askedBack: AskedBack | null;
+  /** The seller has it back by the word of our staff, and by no device. */
+  isBackByOurWord: boolean;
   needsContentsCheck: boolean;
   /** The point or locker, while the seller still has the parcel and a place can run out. */
   placeToKeep: string | null;
@@ -176,6 +178,11 @@ function claimOn({ status, payOnDelivery, payOnDeliveryStatus, recipient }: Parc
     ? { name: recipient.name, amount: formatMoney(payOnDelivery) }
     : null;
 }
+
+const backByOurWord = ({ handoffs }: ParcelDetails) => {
+  const last = handoffs.at(-1);
+  return last !== undefined && last.isCorrection && last.to.kind === "SELLER";
+};
 
 const WITH_SELLER = new Set(["BOOKED", "READY"]);
 const isStillWithSeller = ({ status }: ParcelDetails) => WITH_SELLER.has(status);
@@ -219,7 +226,8 @@ export function parcelScreen(
     },
     canCancel: parcel.canCancel,
     canRequestReturn: parcel.canRequestReturn,
-    askedBack: parcel.askedBack,
+    askedBack: hasEnded(parcel.status) ? null : parcel.askedBack,
+    isBackByOurWord: backByOurWord(parcel),
     needsContentsCheck: parcel.needsContentsCheck && isStillWithSeller(parcel),
     placeToKeep: place && isStillWithSeller(parcel) ? parcel.destination.name : null,
     canPrintLabel: isStillWithSeller(parcel),

@@ -1,6 +1,7 @@
 import { manyParcels, type Wait } from "../../lib/api/failure";
 import type { ApiClient } from "../../lib/api/client";
 import { type StaffApi, staffApi } from "../../lib/api/staffApi";
+import { ridersOf } from "../holders/riders";
 import { parcelDetails } from "../parcel-detail/adapter";
 import { needsTwoPeople } from "./model";
 import {
@@ -98,6 +99,7 @@ function recordOf(event: RecordDto): DeviceRecord {
 }
 
 export interface ProblemReader {
+  organisationId: string;
   seesParcels: boolean;
   seesDevices: boolean;
   seesApprovals: boolean;
@@ -143,6 +145,15 @@ export function problemsAdapter(api: ApiClient, reader: ProblemReader): Problems
       ),
     ]);
     const request = agreed?.items.find((one) => one.subject_id === correctionId);
+    const riderIds = [
+      { kind: found.from_kind, id: found.from_id },
+      { kind: found.to_kind, id: found.to_id },
+    ].flatMap(({ kind, id }) => (kind === "RIDER" ? [id] : []));
+    const riders = await beside(
+      riderIds.length > 0,
+      () => ridersOf(api, reader.organisationId, signal),
+      signal,
+    );
     const people = [
       ...(request
         ? [
@@ -157,7 +168,15 @@ export function problemsAdapter(api: ApiClient, reader: ProblemReader): Problems
       from: { kind: found.from_kind, id: found.from_id },
       to: { kind: found.to_kind, id: found.to_id },
       names: Object.fromEntries(
-        found.holders.map(({ id, name, area }) => [id, { id, name, detail: area, phoneEnd: null }]),
+        [
+          ...found.holders.map(({ id, name, area }) => ({
+            id,
+            name,
+            detail: area,
+            phoneEnd: null,
+          })),
+          ...(riders ?? []).filter(({ id }) => riderIds.includes(id)),
+        ].map((one) => [one.id, one]),
       ),
       happenedAt: Date.parse(found.happened_at),
       evidence: found.evidence,

@@ -141,8 +141,9 @@ class SupportCommands:
             self._saved("custody_exception.resolved", alert, before)
 
     def review(self, exception_id: UUID, version: int) -> None:
-        found = self._locked(exception_id, version)
-        found.review(self._person(), self._context.now())
+        found, person = self._locked(exception_id, version), self._person()
+        self._require_uninvolved(found, person)
+        found.review(person, self._context.now())
         self._saved("custody_exception.review_started", found, version)
 
     def escalate(self, exception_id: UUID, version: int) -> None:
@@ -248,7 +249,7 @@ class SupportCommands:
         [correction_id] = found.device_event_ids
         correction = self._corrections.lock(correction_id)
         wrote = [correction.written_by, correction.applied_by] if correction else []
-        return [*wrote, *self._answering.agreed_to(correction_id)]
+        return [found.person_id, *wrote, *self._answering.agreed_to(correction_id)]
 
     def _locked(self, exception_id: UUID, version: int) -> CustodyException:
         self.permit_resolving()

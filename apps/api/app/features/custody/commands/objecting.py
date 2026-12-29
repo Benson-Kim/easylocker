@@ -40,7 +40,8 @@ class Objecting:
     def never_had_it(self, correction_id: UUID) -> None:
         """Only for whoever answers for the parcel since that correction."""
         correction = self._put_down_to_them(correction_id)
-        self._open(correction.parcel_id, correction.id, HOLDER_OBJECTS)
+        who = self._context.actor.id
+        self._open(correction.parcel_id, correction.id, HOLDER_OBJECTS, about=who)
         self._audit.record(
             AuditRecord(
                 "custody.correction_objected",

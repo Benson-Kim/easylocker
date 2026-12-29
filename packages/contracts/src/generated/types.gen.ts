@@ -5900,7 +5900,7 @@ export namespace AccessGrants {
 
 export namespace Account {
   /**
-   * @description For a rider, or somebody who works at a shop: the parcels that our staff wrote down as theirs, newest first.
+   * @description For a rider, or somebody who works at a shop or for a seller: the parcels that our staff wrote down as theirs, newest first.
    * @tags custody
    * @name ReadWhatWasPutDownToMeAccountCorrectionsGet
    * @summary Read What Was Put Down To Me

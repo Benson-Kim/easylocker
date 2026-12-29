@@ -21,6 +21,8 @@ export interface ParcelLinks {
   problem?: string;
   /** Where a payment on delivery is answered. */
   payment?: string;
+  /** Where somebody says that they never got what our staff wrote down as theirs. */
+  withMe?: string;
 }
 
 export interface ParcelDetailOptions {

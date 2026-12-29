@@ -29,10 +29,10 @@ function Card({ parcel, onNever }: { parcel: PutDown; onNever: () => void }) {
   const { t } = messages;
   const format = useTimeFormat();
   const { online } = useStaff();
-  const { parcelEndsIn: digits, isAtPlace, happenedAt, writtenAt, objection } = parcel;
+  const { parcelEndsIn: digits, as, happenedAt, writtenAt, objection } = parcel;
   return (
     <Section title={t("withMe.parcel", { digits })}>
-      <p className={styles.strong}>{t(isAtPlace ? "withMe.LOCATION" : "withMe.RIDER")}</p>
+      <p className={styles.strong}>{t(`withMe.${as}`)}</p>
       <p>
         {t("withMe.since", { when: momentWords(happenedAt, format, messages) })}
         <br />

@@ -13497,7 +13497,7 @@
     },
     "/account/corrections": {
       "get": {
-        "description": "For a rider, or somebody who works at a shop: the parcels that our staff wrote down as\ntheirs, newest first.",
+        "description": "For a rider, or somebody who works at a shop or for a seller: the parcels that our staff\nwrote down as theirs, newest first.",
         "operationId": "read_what_was_put_down_to_me_account_corrections_get",
         "parameters": [
           {

@@ -57,8 +57,9 @@ export function hadAPart(
   { objection, wrote, personId }: Pick<ProblemDetails, "objection" | "wrote" | "personId">,
   isMe: (id: string | null) => boolean,
 ): boolean {
-  if (objection === "seller") return personId !== null && isMe(personId);
-  return objection === "holder" && (wrote?.people ?? []).some(({ id }) => isMe(id));
+  if (objection === "seller") return isMe(personId);
+  if (objection !== "holder") return false;
+  return isMe(personId) || (wrote?.people ?? []).some(({ id }) => isMe(id));
 }
 export const isGap = ({ kind }: Pick<Problem, "kind">) => kind === "sequence_gap";
 
