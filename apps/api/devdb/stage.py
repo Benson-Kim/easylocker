@@ -332,7 +332,7 @@ class Stage:
 
     def _seller_sees_report(self, body: Body) -> dict[str, Any]:
         seen: dict[str, Any] = done(self._seller().get(f"/parcels/{body['parcel']}/case"))
-        return seen
+        return seen["case"] or {}
 
     def _last_text(self, body: Body) -> dict[str, Any]:
         texts = self._texts(body)["texts"]

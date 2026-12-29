@@ -1,28 +1,18 @@
-import { type MyParcel, parseProblem } from "@easylocker/contracts";
+import { type Answers, parseProblem, type Questions } from "@easylocker/contracts";
 
 import { clientAddress } from "../../lib/bff/clientAddress";
 import type { ProxySettings } from "../../lib/bff/settings";
 import {
-  type ChosenAnswer,
-  type CodeAnswer,
   codeFrom,
   collectionFrom,
-  type CollectorAnswer,
   KIND_SENT,
-  type KnownReportAnswer,
-  type MyReportAnswer,
   myReportFrom,
-  type ParcelAnswer,
-  type MoreTimeAnswer,
   moreTimeFrom,
   parcelFrom,
   preferencesFrom,
-  type PaymentAnswer,
   paymentFrom,
   refusalFrom,
   reportingFrom,
-  type SentReport,
-  type SentAnswer,
   sentFrom,
   someoneFrom,
   stoppedBy,
@@ -38,12 +28,22 @@ const KEPT_FOR_SECONDS = 30 * 24 * 60 * 60;
 const TOKEN = /^[\w-]{20,100}$/;
 const SECOND = 1000;
 
-type Entered = MyParcel.OpenMyParcelMyParcelOpenPost.ResponseBody;
-type Standing = MyParcel.HowFarThisBrowserIsMyParcelGet.ResponseBody;
-type Asked = MyParcel.AskForTheWayInPastALockMyParcelPhoneChecksLockedNumberPost.ResponseBody;
-type KeptPhoto = MyParcel.SendAPhotoMyParcelPhotosPost.ResponseBody;
-type Became = MyParcel.WhatBecameOfMySendingMyParcelSendingsPost.ResponseBody;
-type Glimpse = MyParcel.GlimpseMyParcelGlimpseGet.ResponseBody;
+/** What the contract has under these addresses. A wrong address, or a word that the server never
+ * says, does not compile. */
+type Mine<Method extends string> = Extract<keyof Answers, `${Method} /my-parcel${string}`>;
+type PathOf<Address extends string> = Address extends `${string} /my-parcel${infer Path}`
+  ? Path
+  : never;
+type Read = PathOf<Mine<"GET">>;
+type Write = PathOf<Mine<"POST">>;
+type Said<Path extends Read> = Answers[`GET /my-parcel${Path}`];
+type Done<Path extends Write> = Answers[`POST /my-parcel${Path}`];
+type Entrance = {
+  [Path in Write]: Done<Path> extends Done<"/open"> ? Path : never;
+}[Write];
+type Sent<Path extends Write> = `POST /my-parcel${Path}` extends keyof Questions
+  ? Questions[`POST /my-parcel${Path}`]
+  : Record<string, never>;
 
 export interface ServerTools {
   request: Request;
@@ -160,6 +160,15 @@ export function serverPort(tools: ServerTools) {
     }
   }
 
+  const ask = <Path extends Read>(path: Path) => call<Said<Path>>("GET", path);
+
+  const tell = <Path extends Write>(
+    path: Path,
+    body: Sent<Path>,
+    key = newKey(),
+    mayRepeat = false,
+  ) => call<Done<Path>>("POST", path, body, key, mayRepeat);
+
   /** A refusal that no page has words for is said as a failure, with its reference. */
   async function unlessRefused<Body, Known = never>(
     asked: Promise<Body>,
@@ -176,8 +185,12 @@ export function serverPort(tools: ServerTools) {
   }
 
   /** Under the key of the press, so that pressing again after no answer does nothing twice. */
-  async function press(path: string, key: string, body: object = {}): Promise<void> {
-    await unlessRefused(call("POST", path, body, key, true), ({ code, status }) => {
+  async function press<Path extends Write>(
+    path: Path,
+    key: string,
+    body: Sent<Path>,
+  ): Promise<void> {
+    await unlessRefused(tell(path, body, key, true), ({ code, status }) => {
       if (CHANGED.includes(code)) throw new RecipientFailure("changed");
       // Whatever is not possible any more is told by the page that is read next.
       return status === 409 || code === "asked_too_often" ? "seen" : null;
@@ -185,8 +198,8 @@ export function serverPort(tools: ServerTools) {
   }
 
   /** What is not open here any more is looked for again. */
-  const read = <Body>(path: string) =>
-    unlessRefused<Body>(call<Body>("GET", path), ({ code }) => {
+  const read = <Path extends Read>(path: Path) =>
+    unlessRefused<Said<Path>, never>(ask(path), ({ code }) => {
       if (code === "open_your_parcel_first" || code === "nothing_to_pay") {
         throw new RecipientFailure("changed");
       }
@@ -199,7 +212,7 @@ export function serverPort(tools: ServerTools) {
     for (const photo of photos) {
       const content = Buffer.from(await photo.arrayBuffer()).toString("base64");
       const answer = await unlessRefused(
-        call<KeptPhoto>("POST", "/photos", { photo: content }),
+        tell("/photos", { photo: content }),
         ({ code, status }) => {
           if (CHANGED.includes(code)) throw new RecipientFailure("changed");
           const why = PHOTO_TROUBLES[code] ?? (status === 413 ? "large" : null);
@@ -213,15 +226,20 @@ export function serverPort(tools: ServerTools) {
   }
 
   /** Nothing is taken for done here but what the server says is done. */
-  async function writeReport(path: string, key: string, body: object): Promise<void> {
-    await unlessRefused(call("POST", path, body, key, true), ({ code }) => {
+  async function writeReport<Path extends Write>(
+    path: Path,
+    key: string,
+    body: Sent<Path>,
+  ): Promise<void> {
+    await unlessRefused(tell(path, body, key, true), ({ code }) => {
       if (REPORT_CHANGED.includes(code)) throw new RecipientFailure("changed");
       return null;
     });
   }
 
-  async function matching(path: string, body: object): Promise<Match> {
-    const answer = await unlessRefused(call<Entered>("POST", path, body), (refused) => {
+  /** Each of these says whether what was typed is right. */
+  async function matching<Path extends Entrance>(path: Path, body: Sent<Path>): Promise<Match> {
+    const answer = await unlessRefused(tell(path, body), (refused) => {
       if (refused.code === "too_many_tries") {
         return { kind: "locked", until: now + refused.waitMs } as const;
       }
@@ -240,7 +258,7 @@ export function serverPort(tools: ServerTools) {
     ...notBuiltPort,
     standing: async () => {
       if (!token) return "nobody";
-      const answer = await unlessRefused(call<Standing>("GET", ""));
+      const answer = await unlessRefused(ask(""));
       const { standing, holds_the_phone } = answer;
       if (standing === "nobody") token = null;
       return standing === "owner" && holds_the_phone ? "holder" : standing;
@@ -248,7 +266,7 @@ export function serverPort(tools: ServerTools) {
     openLink: async (key) => {
       if (!linkToken) return false;
       const answer = await unlessRefused(
-        call<Entered>("POST", "/link", { link_token: linkToken }, key),
+        tell("/link", { link_token: linkToken }, key),
         ({ code }) => (code in linkAnswers ? linkAnswers[code as keyof typeof linkAnswers] : null),
       );
       if (typeof answer === "boolean") return answer;
@@ -258,27 +276,25 @@ export function serverPort(tools: ServerTools) {
     findParcel: ({ number, lastDigits }) => matching("/open", { number, digits: lastDigits }),
     proveItIsMe: ({ lastDigits }) => matching("/digits", { digits: lastDigits }),
     glimpse: async () => {
-      const { as_of, progress } = await unlessRefused(call<Glimpse>("GET", "/glimpse"));
+      const { as_of, progress } = await unlessRefused(ask("/glimpse"));
       return { asOf: Date.parse(as_of), progress };
     },
     askForProof: ({ wish, language }, key) =>
       press("/phone-checks", key, { wish: WISHES[wish], language }),
     proveThePhone: ({ code }) => matching("/phone-checks/answer", { code }),
     askToOpen: async (asked) => {
-      const path = "/phone-checks/locked-number";
-      const { check_token } = await unlessRefused(call<Asked>("POST", path, asked));
+      const { check_token } = await unlessRefused(tell("/phone-checks/locked-number", asked));
       return check_token;
     },
     openWithProof: ({ asked, code }) =>
       matching("/phone-checks/locked-number/answer", { check_token: asked, code }),
-    refusal: async () => refusalFrom(await read<ParcelAnswer>("/parcel")),
+    refusal: async () => refusalFrom(await read("/parcel")),
     refuseParcel: (why, key) =>
       press("/refuse", key, { reason: why === "notOrdered" ? "NOT_ORDERED" : "CHANGED_MIND" }),
-    someoneElse: async () =>
-      someoneFrom(await read<ParcelAnswer>("/parcel"), await read<CollectorAnswer>("/collector")),
+    someoneElse: async () => someoneFrom(await read("/parcel"), await read("/collector")),
     allowSomeone: async (name, key) => {
       const answer = await unlessRefused(
-        call("POST", "/collector", { name }, key, true).then(() => "saved" as const),
+        tell("/collector", { name }, key, true).then(() => "saved" as const),
         ({ code, status }) => {
           if (code === "invalid_name") return "notAName" as const;
           if (status === 429) return "tooOften" as const;
@@ -288,33 +304,30 @@ export function serverPort(tools: ServerTools) {
       );
       return answer;
     },
-    removeSomeone: (key) => press("/collector/remove", key),
-    moreTime: async () =>
-      moreTimeFrom(await read<ParcelAnswer>("/parcel"), await read<MoreTimeAnswer>("/more-time")),
+    removeSomeone: (key) => press("/collector/remove", key, {}),
+    moreTime: async () => moreTimeFrom(await read("/parcel"), await read("/more-time")),
     askForTime: (seen, key) =>
       unlessRefused(
-        call("POST", "/more-time", { last_day: seen }, key, true).then(() => "given" as const),
+        tell("/more-time", { last_day: seen }, key, true).then(() => "given" as const),
         ({ code, status }) => {
           if (CHANGED.includes(code)) throw new RecipientFailure("changed");
           return status === 409 || status === 422 ? "changed" : null;
         },
       ),
-    sellerPayment: async () =>
-      paymentFrom(await read<ParcelAnswer>("/parcel"), await read<PaymentAnswer>("/payment")),
-    sayPaid: (key) => press("/payment/said-paid", key),
-    preferences: async () => preferencesFrom(await read<ChosenAnswer>("/preferences")),
+    sellerPayment: async () => paymentFrom(await read("/parcel"), await read("/payment")),
+    sayPaid: (key) => press("/payment/said-paid", key, {}),
+    preferences: async () => preferencesFrom(await read("/preferences")),
     savePreferences: ({ language, wanted }, key) =>
       press("/preferences", key, { language, stopped: stoppedBy(wanted) }),
     sentMessages: async () => {
       if (!token) return null;
-      const { standing } = await unlessRefused(call<Standing>("GET", ""));
+      const { standing } = await unlessRefused(ask(""));
       if (standing === "nobody" || standing === "link") return null;
-      return sentFrom(await read<ParcelAnswer>("/parcel"), await read<SentAnswer>("/messages"));
+      return sentFrom(await read("/parcel"), await read("/messages"));
     },
-    reporting: async () =>
-      reportingFrom(await read<ParcelAnswer>("/parcel"), await read<KnownReportAnswer>("/reports")),
+    reporting: async () => reportingFrom(await read("/parcel"), await read("/reports")),
     whatBecameOf: async (key) => {
-      const { became } = await unlessRefused(call<Became>("POST", "/sendings", { key }));
+      const { became } = await unlessRefused(tell("/sendings", { key }));
       if (became !== "done" && became !== "never") throw new RecipientFailure("noAnswer");
       return became;
     },
@@ -328,17 +341,17 @@ export function serverPort(tools: ServerTools) {
         mpesa_number: report.mpesaNumber,
         photo_ids: photos,
         seller_may_see: report.maySellerSee,
-      } satisfies SentReport);
+      });
       return null;
     },
     myReport: async () => {
-      const answer = await unlessRefused(call<MyReportAnswer>("GET", "/report"), ({ code }) => {
+      const answer = await unlessRefused(ask("/report"), ({ code }) => {
         if (code === "phone_check_needed") return "needsPhone" as const;
         if (REPORT_CHANGED.includes(code)) throw new RecipientFailure("changed");
         return null;
       });
       if (answer === "needsPhone") return null;
-      return myReportFrom(await read<ParcelAnswer>("/parcel"), answer);
+      return myReportFrom(await read("/parcel"), answer);
     },
     addToReport: async ({ words, photos }, key) => {
       const kept = await sendPhotos(photos);
@@ -349,12 +362,12 @@ export function serverPort(tools: ServerTools) {
     answerReport: (isSettled, key) =>
       writeReport(isSettled ? "/report/settle" : "/report/disagree", key, {}),
     letSellerSee: (maySee, key) => writeReport("/report/seller-may-see", key, { may_see: maySee }),
-    parcel: async () => parcelFrom(await read<ParcelAnswer>("/parcel")),
-    collection: async () => collectionFrom(await read<ParcelAnswer>("/parcel")),
-    acceptParcel: (key) => press("/accept", key),
-    denyRefusal: (key) => press("/not-refused", key),
-    code: async () => codeFrom(await read<CodeAnswer>("/code")),
-    sendCode: (key) => press("/code", key),
+    parcel: async () => parcelFrom(await read("/parcel")),
+    collection: async () => collectionFrom(await read("/parcel")),
+    acceptParcel: (key) => press("/accept", key, {}),
+    denyRefusal: (key) => press("/not-refused", key, {}),
+    code: async () => codeFrom(await read("/code")),
+    sendCode: (key) => press("/code", key, {}),
   };
 
   /** What the browser has to keep or forget after this visit. Null when nothing changed. */

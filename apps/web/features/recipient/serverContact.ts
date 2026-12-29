@@ -1,10 +1,10 @@
-import type { Recipient } from "@easylocker/contracts";
+import type { Answers } from "@easylocker/contracts";
 
 import type { ProxySettings } from "../../lib/bff/settings";
 import { formatPhone } from "../../lib/format/phone";
 import { type Contact, noContact } from "./contact";
 
-type Answer = Recipient.ShowContactRecipientContactGet.ResponseBody;
+type Answer = Answers["GET /recipient/contact"];
 
 const KEPT_MS = 60_000;
 /** A page does not wait long for the line below it. */

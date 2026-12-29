@@ -1,4 +1,4 @@
-import type { MyParcel } from "@easylocker/contracts";
+import type { Answers } from "@easylocker/contracts";
 import { describe, expect, test, vi } from "vitest";
 
 import { proxySettings } from "../../lib/bff/settings";
@@ -26,12 +26,12 @@ const settings = proxySettings({
   WEB_ORIGIN: "https://example.test",
   WEB_TRUSTED_PROXIES: "1",
 });
-type Entered = MyParcel.OpenMyParcelMyParcelOpenPost.ResponseBody;
-type Standing = MyParcel.HowFarThisBrowserIsMyParcelGet.ResponseBody;
-type Asked = MyParcel.AskForTheWayInPastALockMyParcelPhoneChecksLockedNumberPost.ResponseBody;
-type Kept = MyParcel.SendAPhotoMyParcelPhotosPost.ResponseBody;
-type Became = MyParcel.WhatBecameOfMySendingMyParcelSendingsPost.ResponseBody;
-type Glimpse = MyParcel.GlimpseMyParcelGlimpseGet.ResponseBody;
+type Entered = Answers["POST /my-parcel/open"];
+type Standing = Answers["GET /my-parcel"];
+type Asked = Answers["POST /my-parcel/phone-checks/locked-number"];
+type Kept = Answers["POST /my-parcel/photos"];
+type Became = Answers["POST /my-parcel/sendings"];
+type Glimpse = Answers["GET /my-parcel/glimpse"];
 const AS_OF = "2025-12-31T11:06:00Z";
 
 /** What the server says, held to the contract. A word it never sends does not compile. */

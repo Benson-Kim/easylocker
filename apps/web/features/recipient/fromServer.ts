@@ -1,4 +1,4 @@
-import type { MyParcel } from "@easylocker/contracts";
+import type { Answers } from "@easylocker/contracts";
 
 import { moneyFromApi } from "../../lib/format/amount";
 import {
@@ -28,16 +28,15 @@ import {
 } from "./port";
 import { noonOf } from "./words";
 
-export type ParcelAnswer = MyParcel.SeeMyParcelMyParcelParcelGet.ResponseBody;
-export type CodeAnswer = MyParcel.WhatBecameOfMyCodeMyParcelCodeGet.ResponseBody;
-export type CollectorAnswer = MyParcel.WhoElseMayCollectMyParcelCollectorGet.ResponseBody;
-export type MoreTimeAnswer = MyParcel.WhetherThereIsMoreTimeMyParcelMoreTimeGet.ResponseBody;
-export type PaymentAnswer = MyParcel.WhatIPayTheSellerMyParcelPaymentGet.ResponseBody;
-export type SentAnswer = MyParcel.WhatWeSentMyParcelMessagesGet.ResponseBody;
-export type ChosenAnswer = MyParcel.WhichMessagesIWantMyParcelPreferencesGet.ResponseBody;
-export type KnownReportAnswer = MyParcel.WhetherThereIsAReportMyParcelReportsGet.ResponseBody;
-export type MyReportAnswer = MyParcel.ReadMyReportMyParcelReportGet.ResponseBody;
-export type SentReport = MyParcel.SayWhatIsWrongMyParcelReportsPost.RequestBody;
+export type ParcelAnswer = Answers["GET /my-parcel/parcel"];
+export type CodeAnswer = Answers["GET /my-parcel/code"];
+export type CollectorAnswer = Answers["GET /my-parcel/collector"];
+export type MoreTimeAnswer = Answers["GET /my-parcel/more-time"];
+export type PaymentAnswer = Answers["GET /my-parcel/payment"];
+export type SentAnswer = Answers["GET /my-parcel/messages"];
+export type ChosenAnswer = Answers["GET /my-parcel/preferences"];
+export type KnownReportAnswer = Answers["GET /my-parcel/reports"];
+export type MyReportAnswer = Answers["GET /my-parcel/report"];
 type Place = NonNullable<ParcelAnswer["place"]>;
 
 const moment = (at: string | null | undefined) => (at ? Date.parse(at) : null);
