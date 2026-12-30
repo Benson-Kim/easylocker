@@ -6099,6 +6099,11 @@
             "description": "When a person at the platform last wrote down that the parcel is with someone else than the devices had said.",
             "title": "Corrected At Ms"
           },
+          "left_while_stopped": {
+            "description": "We had stopped the parcel when this was recorded, which a phone without network cannot know. The record stands. Whoever gave it out calls us, until a person settled it. It is never said why a parcel was stopped.",
+            "title": "Left While Stopped",
+            "type": "boolean"
+          },
           "outcome": {
             "enum": [
               "RECEIVED",
@@ -6171,7 +6176,8 @@
           "reason",
           "awaits_other_side",
           "corrected_at_ms",
-          "with_you"
+          "with_you",
+          "left_while_stopped"
         ],
         "title": "LaterEventResult",
         "type": "object"

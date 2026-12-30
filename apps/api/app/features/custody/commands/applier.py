@@ -8,7 +8,12 @@ from uuid import UUID
 from app.features.custody.commands.intake import links_to
 from app.features.custody.commands.movements import Movements
 from app.features.custody.domain.chain import AccessRecord
-from app.features.custody.domain.exception import CustodyException, ExceptionKind
+from app.features.custody.domain.exception import (
+    AFTER_THE_HOLD,
+    BEFORE_THE_HOLD,
+    CustodyException,
+    ExceptionKind,
+)
 from app.features.custody.domain.log import Held, StoredEvent, from_ms, to_ms
 from app.features.custody.domain.outcome import AppliedState, EventOutcome, ServerFlag
 from app.features.custody.domain.payloads import (
@@ -218,11 +223,10 @@ class Applier:
         if applied and after_cancel:
             self._give_to_support(ExceptionKind.COLLECTED_AFTER_CANCEL, stored, waiting, now)
         elif applied and held_since is not None:
-            when = (
-                "AFTER" if waiting.effective_at and waiting.effective_at >= held_since else "BEFORE"
-            )
+            was_after = waiting.effective_at and waiting.effective_at >= held_since
+            detail = AFTER_THE_HOLD if was_after else BEFORE_THE_HOLD
             kind = ExceptionKind.RELEASED_ON_HOLD
-            self._give_to_support(kind, stored, waiting, now, detail=f"{when}_THE_HOLD")
+            self._give_to_support(kind, stored, waiting, now, detail=detail)
         elif applied and decision.movement == "PUT_BACK":
             self._give_to_support(ExceptionKind.PUT_BACK, stored, waiting, now)
         elif applied and self._left_a_faulty_place(report, waiting):

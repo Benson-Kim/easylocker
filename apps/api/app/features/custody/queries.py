@@ -5,11 +5,12 @@ from enum import Enum
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import and_, func, or_, select, true
+from sqlalchemy import and_, any_, func, or_, select, true
 from sqlalchemy.dialects.postgresql import array
 from sqlalchemy.orm import Session, aliased
 
 from app.features.custody.domain.exception import (
+    AFTER_THE_HOLD,
     CODE_WAS_RIGHT,
     HOLDER_OBJECTS,
     ExceptionKind,
@@ -272,7 +273,8 @@ class AskedAgain:
 
 @dataclass(frozen=True)
 class LaterResult:
-    """with_device is None as long as nothing moved the parcel, or when it is about no parcel."""
+    """with_device is None as long as nothing moved the parcel, or when it is about no parcel.
+    left_while_stopped until a person settled it."""
 
     sequence: int
     outcome: Became
@@ -280,6 +282,7 @@ class LaterResult:
     awaits_other_side: bool
     corrected_at: datetime | None
     with_device: bool | None
+    left_while_stopped: bool
 
 
 class SyncQueries:
@@ -335,6 +338,17 @@ class SyncQueries:
             decision,
             EVERYWHERE,
         )
+        left_while_stopped = within(
+            select(decision.id).where(
+                decision.device_id == device_id,
+                decision.kind == ExceptionKind.RELEASED_ON_HOLD.value,
+                decision.detail == AFTER_THE_HOLD,
+                decision.status != ExceptionStatus.RESOLVED.value,
+                event.id == any_(decision.device_event_ids),
+            ),
+            decision,
+            EVERYWHERE,
+        ).exists()
         statement = (
             select(
                 event.sequence,
@@ -343,6 +357,7 @@ class SyncQueries:
                 outcome.awaiting_confirmation,
                 corrected_at.label("corrected_at"),
                 with_device.label("with_device"),
+                left_while_stopped.label("left_while_stopped"),
             )
             .join(outcome, outcome.device_event_id == event.id)
             .where(
@@ -367,6 +382,7 @@ class SyncQueries:
                 row.awaiting_confirmation,
                 row.corrected_at,
                 row.with_device,
+                row.left_while_stopped,
             )
             for row in self._session.execute(scoped)
         ]

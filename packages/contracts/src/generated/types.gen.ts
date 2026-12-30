@@ -3185,6 +3185,11 @@ export interface LaterEventResult {
    * When a person at the platform last wrote down that the parcel is with someone else than the devices had said.
    */
   corrected_at_ms: number | null;
+  /**
+   * Left While Stopped
+   * We had stopped the parcel when this was recorded, which a phone without network cannot know. The record stands. Whoever gave it out calls us, until a person settled it. It is never said why a parcel was stopped.
+   */
+  left_while_stopped: boolean;
   /** Outcome */
   outcome:
     | "RECEIVED"

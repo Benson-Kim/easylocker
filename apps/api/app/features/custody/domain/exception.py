@@ -64,6 +64,9 @@ CODE_WAS_RIGHT = frozenset(
 """The rule looks at the code before it looks for any of these."""
 
 
+AFTER_THE_HOLD = "AFTER_THE_HOLD"
+BEFORE_THE_HOLD = "BEFORE_THE_HOLD"
+"""The detail of a parcel that left us during a hold: whether that was after it had begun."""
 HOLDER_OBJECTS = "HOLDER_OBJECTS"
 SELLER_DID_NOT_ASK = "SELLER_DID_NOT_ASK"
 """The detail of a task about something that our staff wrote down and the other side denies."""

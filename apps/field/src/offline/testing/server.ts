@@ -60,6 +60,7 @@ export class FakeServer implements SyncTransport {
       awaits_other_side: false,
       corrected_at_ms: null,
       with_you: null,
+      left_while_stopped: false,
       ...change,
     });
   }

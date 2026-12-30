@@ -164,6 +164,7 @@ The answer to a batch is only the first word about it. An event can wait and be 
 
 - An event the server had already is answered with `DUPLICATE` in a batch, whatever became of it the first time. Until the device has asked, that settles nothing.
 - `with_you` says whether the parcel is on record with the holder this device speaks for. It names no parcel and nobody, and goes only to the device that signed the event, or to the phone that took its place once a second person agreed to that.
+- `left_while_stopped` says that this record let a parcel go after people had put it on hold. The phone could not know, so the record stands and nobody is blamed. It says "call us", never why, and ends when a person settled `released_on_hold`.
 - A phone on hold, revoked or replaced is answered as well. The records say what its holder answers for.
 - Changes are told again for two minutes, because one request can write while another one reads. A phone may ask 120 times in an hour.
 

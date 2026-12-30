@@ -25,6 +25,7 @@ const became = (sequence: number, change: Partial<LaterEventResult> = {}): Later
   awaits_other_side: false,
   corrected_at_ms: null,
   with_you: true,
+  left_while_stopped: false,
   ...change,
 });
 

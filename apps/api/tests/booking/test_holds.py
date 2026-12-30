@@ -1,5 +1,6 @@
 """A parcel that people stopped does not move, whatever a clock says, until two people end it."""
 
+import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from uuid import uuid4
@@ -15,6 +16,7 @@ from app.jobs import JOBS
 from app.partners import PARCEL_PARTNERS
 from app.shared.consumers import Consumers, Lane
 from device_sim.payloads import HolderRef
+from device_sim.requests import request_message
 from worker.delivery import LaneWorker
 
 SECOND = (403, "second_person_needed")
@@ -218,6 +220,31 @@ def test_what_an_offline_phone_gave_out_stands_and_somebody_goes_after_it(trip, 
     assert set(trip.shop.sync()) == {("APPLIED", None)}
     assert trip.road.status(late) == trip.road.status(early) == "DELIVERED"
     assert sorted(holds.tasks()) == sorted([(late, "AFTER_THE_HOLD"), (early, "BEFORE_THE_HOLD")])
+    assert what_the_phone_hears(trip) == [False, True]
+
+    [task] = [
+        item
+        for item in done(holds.support.get("/custody-exceptions?kind=released_on_hold"))["items"]
+        if item["parcel_id"] == late
+    ]
+    said = {"version": task["version"], "ruling": "noted", "resolution": "They have it"}
+    path = f"/custody-exceptions/{task['id']}/resolve"
+    done(holds.support.send("POST", path, said))
+    assert what_the_phone_hears(trip) == [False, False]
+
+
+def what_the_phone_hears(trip) -> list[bool]:
+    """Of the last two parcels that the shop gave out, whether they had been stopped."""
+    phone = trip.shop
+    asked = {"device_id": phone.id, "log_of": phone.id, "changed_since_ms": None, "after": 0}
+    body = json.dumps(asked).encode()
+    headers = {
+        "Content-Type": "application/json",
+        "Device-Signature": phone.device.signing_key.sign(request_message("outcomes", body)),
+    }
+    answer = trip.market.service.client.post("/device-outcomes", content=body, headers=headers)
+    assert "hold" not in answer.text
+    return [one["left_while_stopped"] for one in done(answer)["results"]][-2:]
 
 
 def test_support_does_not_write_a_parcel_on_hold_off(trip, holds, desk) -> None:

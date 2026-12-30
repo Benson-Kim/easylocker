@@ -268,6 +268,11 @@ class LaterEventResult(BaseModel):
         description="Whether the parcel is on record with the holder this device speaks for, now."
         " Null for an event about no parcel, and while nothing has moved it."
     )
+    left_while_stopped: bool = Field(
+        description="We had stopped the parcel when this was recorded, which a phone without"
+        " network cannot know. The record stands. Whoever gave it out calls us, until a person"
+        " settled it. It is never said why a parcel was stopped."
+    )
 
 
 class LaterResults(ReadView):
@@ -334,6 +339,7 @@ def tell_what_became(
                     "awaits_other_side": one.awaits_other_side,
                     "corrected_at_ms": to_ms(one.corrected_at) if one.corrected_at else None,
                     "with_you": one.with_device,
+                    "left_while_stopped": one.left_while_stopped,
                 }
                 for one in told.results
             ],
