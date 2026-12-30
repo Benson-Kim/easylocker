@@ -8,7 +8,12 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.features.parcels.domain.facts import CancelReason, PayOnDeliveryStatus, RefusalReason
+from app.features.parcels.domain.facts import (
+    CancelReason,
+    PayOnDeliveryStatus,
+    RefusalReason,
+    StaffReason,
+)
 from app.features.parcels.domain.parcel import Parcel
 from app.features.parcels.domain.quote import Service
 from app.features.parcels.domain.record import BookedVia
@@ -208,6 +213,13 @@ class ParcelView(ReadView):
     has_earlier_handoffs: bool
     can_cancel: bool
     can_request_return: bool
+    return_asked_by: Literal["SELLER", "OUR_STAFF"] | None = Field(
+        description="Who asked for the way back. Empty when nobody did, as after a refusal."
+    )
+    return_staff_reason: StaffReason | None = Field(
+        description="Why our own staff sent it back. After `SELLER_ASKED` a seller who did not ask"
+        " says so with `POST /parcels/{parcel_id}/return/not-asked`."
+    )
 
 
 class RecipientContact(ReadView):
@@ -302,6 +314,10 @@ def parcel_answer(detail: ParcelDetail) -> dict[str, Any]:
         "can_cancel": detail.can_cancel,
         "can_request_return": detail.can_request_return,
         "buyer_may_object_until": detail.buyer_may_object_until,
+        "return_asked_by": detail.planned_return.asked_by if detail.planned_return else None,
+        "return_staff_reason": detail.planned_return.staff_reason
+        if detail.planned_return
+        else None,
     }
 
 

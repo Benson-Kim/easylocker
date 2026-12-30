@@ -19,6 +19,8 @@ from app.features.custody.wiring import (
     CustodyPartners,
     correcting,
     exception_queries,
+    objecting,
+    put_down_to_me,
     support_commands,
     sync,
     what_became,
@@ -28,7 +30,7 @@ from app.features.devices.commands import Purpose
 from app.features.devices.queries import DeviceSignatures
 from app.shared.access import Permission
 from app.shared.errors import Unauthenticated, ValidationFailed
-from app.shared.http.access import requires, signed_by_a_device
+from app.shared.http.access import for_anyone_signed_in, requires, signed_by_a_device
 from app.shared.http.dependencies import CurrentKernel, Paging, RawBody, RequestModel
 from app.shared.http.kernel import Kernel
 from app.shared.http.reads import SignedInReads
@@ -598,6 +600,11 @@ class NewCorrection(RequestModel):
         default=False,
         description="Needed when the recipient has it: you asked them, and they said yes.",
     )
+    corrects_last_handoff: bool = Field(
+        default=False,
+        description="Send true when the newest hand-off on record is itself wrong. Only then may"
+        " `happened_at` be before it.",
+    )
 
 
 class CorrectionApplied(RequestModel):
@@ -623,6 +630,10 @@ class CorrectionView(ReadView):
     applied_at: datetime | None
     applied_by: UUID | None
     holders: list[NamedHolderView]
+    taker_has_no_device: bool = Field(
+        description="A warning: this rider has no work phone in use now, so they can neither show"
+        " a code nor record what they do with the parcel."
+    )
 
 
 @router.post(
@@ -639,6 +650,7 @@ def write_correction(sent: NewCorrection, writes: SignedInWrites, partners: Part
         sent.happened_at,
         sent.evidence,
         sent.recipient_agrees,
+        sent.corrects_last_handoff,
     )
     return writes.run(
         lambda uow: exception_queries(uow.session, partners, uow.context.now()).correction(
@@ -712,4 +724,68 @@ def read_whom_to_call(exception_id: UUID, reads: SignedInReads, partners: Partne
     The person they named is for this and nothing else. Who read it is written down."""
     return reads.run_recorded(
         lambda uow: {"calls": whom_to_call(uow, partners, exception_id)}, view=CallsView
+    )
+
+
+class PutDownView(BaseModel):
+    """`objection` is empty while nobody said that this is wrong. `resolved` means that somebody
+    who had no part in it has looked at it."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    parcel_id: UUID
+    to_kind: str
+    to_id: UUID
+    happened_at: datetime
+    applied_at: datetime
+    objection: ExceptionStatus | None
+
+
+class PutDownPage(ReadView):
+    model_config = ConfigDict(from_attributes=True)
+
+    items: list[PutDownView]
+    next_cursor: str | None
+
+
+class ObjectionView(ReadView):
+    correction_id: UUID
+    objection: ExceptionStatus
+
+
+@router.get(
+    "/account/corrections", response_model=PutDownPage, dependencies=[for_anyone_signed_in()]
+)
+def read_what_was_put_down_to_me(reads: SignedInReads, paging: Paging, partners: Partners) -> Any:
+    """For a rider, or somebody who works at a shop: the parcels that our staff wrote down as
+    theirs, newest first."""
+    person_id = reads.context.actor.id
+    if person_id is None:
+        raise Unauthenticated
+    return reads.run(
+        lambda session: put_down_to_me(session, partners, person_id, paging), view=PutDownPage
+    )
+
+
+@router.post(
+    "/custody-corrections/{correction_id}/objection",
+    response_model=ObjectionView,
+    dependencies=[for_anyone_signed_in()],
+)
+def say_it_was_never_with_me(
+    correction_id: UUID, writes: SignedInWrites, partners: Partners
+) -> Any:
+    """For whoever is written down as having the parcel. Somebody who had no part in the
+    correction looks at it, and until then nobody is charged for the parcel. Refused with
+    `already_said` the second time."""
+
+    def work(uow: UnitOfWork) -> Any:
+        objecting(uow, partners).never_had_it(correction_id)
+        return {"correction_id": correction_id, "objection": ExceptionStatus.OPEN}
+
+    return writes.run(
+        work,
+        permit=lambda uow: objecting(uow, partners).permit(correction_id),
+        view=ObjectionView,
     )

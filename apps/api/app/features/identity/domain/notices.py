@@ -15,3 +15,4 @@ class Notice(str, Enum):
     NEW_APPROVER = "new_approver"
     WAY_IN_SEARCHED = "way_in_searched"
     MANY_PHONE_CHECKS = "many_phone_checks"
+    MADE_ANSWERABLE = "made_answerable"

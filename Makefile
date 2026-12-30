@@ -75,7 +75,7 @@ check-code: ## Format, lint, types and import rules of the Python code
 	$(BIN)/mypy $(PY_SOURCES)
 	$(BIN)/lint-imports
 
-tests: ## Run the Python tests; PART=2/4 runs the second of four parts
+tests: ## Run the Python tests; PART=2/6 runs the second of six parts
 	$(if $(PART),PYTHONPATH=.github/scripts) $(BIN)/pytest $(if $(PART),-p part_of_tests --durations=20 --part $(PART) --part-times .github/test-times.json --part-report $(PART_REPORT))
 
 count-tests: ## Print how many Python tests there are

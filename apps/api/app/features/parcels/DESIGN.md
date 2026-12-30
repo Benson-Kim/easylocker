@@ -83,12 +83,17 @@ Before judging, the applier asks `leg_kind(leg_id)` and `needs_arrival(event)`. 
 | `CancelParcel` | `answer_payment_first`, `pay_back_first`, `not_possible_in_this_state`, `stale_version` |
 | `RequestReturn` | `return_not_possible`, `buyer_may_object` (with `until`), `refusal_in_doubt`, `return_already_planned`, `return_not_priced`, `answer_payment_first`, `pay_back_first`, `reason_required` and `answer_awaited` (our staff), `stale_version` |
 | `CollectHere` | `not_at_a_point`, `location_unavailable`, `not_possible_in_this_state`, `stale_version` |
-| `GiveToRider` | `rider_not_found`, `no_leg_to_give`, `not_possible_in_this_state`, `stale_version` |
+| `SellerDidNotAsk` | `only_the_seller`, `nobody_said_so`, `already_said` |
+| `GiveToRider` | `rider_not_found`, `rider_has_no_phone`, `no_leg_to_give`, `not_possible_in_this_state`, `stale_version` |
 | `SaveRecipient`, `EditRecipient` | `recipient_already_saved`, `phone_not_confirmed`, `stale_version` |
 | `AddAddress` | |
 | `SetCollectionAddress` | `address_not_found`, `address_without_area`, `unknown_area`, `stale_version` |
 | `SecurePlace` | `no_capacity`, `location_unavailable`, `no_place_to_keep`, `not_possible_in_this_state` |
 | `ChangeSellerLimits` | `stale_version` |
+
+Our own staff also hear `own_parcel` for a parcel that is for them or from a seller they work for, and for naming themselves as the rider.
+
+The seller reads who asked for a way back (`return_asked_by`) and, when it was our staff, why (`return_staff_reason`), but not who. Both come from the `ReturnPlanned` entry of the history. Entries from before this was written down say nothing.
 
 - Only an `active` organisation can book. A repeated booking key still returns its first answer after a suspension.
 - Booking reserves space after the parcel is stored, in the same transaction. A refusal undoes everything.

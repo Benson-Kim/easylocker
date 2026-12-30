@@ -17,6 +17,7 @@ ServerFlag = (
         "VISIT_NOT_COUNTED",
         "REFUSAL_NOT_COUNTED",
         "AFTER_CANCEL",
+        "AS_CORRECTED",
     ]
 )
 WhyNotDone = Reason | Literal["UNKNOWN_PARCEL", "WAITING_FOR_HOLDER", "GAP_CLOSED", "TOO_FAR_AHEAD"]

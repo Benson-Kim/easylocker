@@ -61,6 +61,7 @@ class Kind(str, Enum):
     EMERGENCY_ADMIN = "emergency_admin"
     MANY_PARCELS = "many_parcels"
     NEW_APPROVER = "new_approver"
+    MADE_ANSWERABLE = "made_answerable"
     WAY_IN_SEARCHED = "way_in_searched"
     MANY_PHONE_CHECKS = "many_phone_checks"
 

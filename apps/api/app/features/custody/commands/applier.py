@@ -23,6 +23,7 @@ from app.features.custody.domain.payloads import (
 from app.features.custody.ports import (
     ApplyFaultError,
     Chain,
+    Corrections,
     CustodyRules,
     EventLog,
     Exceptions,
@@ -49,6 +50,9 @@ from easylocker_rules.custody import TERMINAL_STATES
 
 KnownDevices = Callable[[UUID], Device]
 REFUSED = "REFUSED"
+AS_CORRECTED: ServerFlag = "AS_CORRECTED"
+OUT_OF_TURN = ("NOT_HOLDER", "AFTER_TERMINAL", "WRONG_STATE")
+"""The code was right, and only the parcel was not where the device says."""
 NOT_COUNTED: Mapping[str, ServerFlag] = MappingProxyType(
     {
         PAYMENT_CLAIMED: "CLAIM_NOT_COUNTED",
@@ -71,6 +75,7 @@ class Tools:
     exceptions: Exceptions
     faults: Faults
     movements: Movements
+    corrections: Corrections
     rules: RulesInForce
     savepoint: Callable[[], AbstractContextManager[object]]
     report_fault: Callable[[UUID, ApplyFaultError], None]
@@ -181,7 +186,10 @@ class Applier:
         parcel: LockedParcel | None,
     ) -> bool:
         """Whether the parcel moved."""
-        now, detail = self._context.now(), None
+        now = self._context.now()
+        decision, detail = self._beside_a_correction(report, waiting, decision)
+        if decision.outcome == "DUPLICATE" and detail:
+            waiting = replace(waiting, own_flags=(*waiting.own_flags, AS_CORRECTED))
         after_cancel = (
             parcel is not None
             and decision.reason == "AFTER_TERMINAL"
@@ -211,6 +219,22 @@ class Applier:
         elif applied and self._left_a_faulty_place(report, waiting):
             self._give_to_support(ExceptionKind.RELEASED_IN_FAULT, stored, waiting, now)
         return applied
+
+    def _beside_a_correction(
+        self, report: CustodyReport, waiting: EventOutcome, decision: Decision
+    ) -> tuple[Decision, str | None]:
+        """Two people may have written down what this device says only now. When it says the same,
+        nobody has to look. When it does not, the task says in what."""
+        late = decision.outcome == "PENDING" or decision.reason in OUT_OF_TURN
+        if not late or waiting.effective_at is None:
+            return decision, None
+        made = self._tools.corrections.last_made(UUID(report.event.parcel_id))
+        if made is None or made.applied_at is None or waiting.effective_at > made.applied_at:
+            return decision, None
+        if made.agrees_with(report.event):
+            return replace(decision, outcome="DUPLICATE", reason=None), AS_CORRECTED
+        same_giver = report.event.from_holder == made.from_holder
+        return decision, "CORRECTED_TO_ANOTHER" if same_giver else "CORRECTED_FROM_ANOTHER"
 
     def _left_a_faulty_place(self, report: CustodyReport, waiting: EventOutcome) -> bool:
         """The record says where the parcel is, so it stands. The place should have given nothing
@@ -325,6 +349,7 @@ class Applier:
         now = self._context.now()
         decision = rejudge_pending_event(report.event, receipt, context, to_ms(now))
         if outcome.state is AppliedState.CONFLICT:
+            decision, _ = self._beside_a_correction(report, outcome, decision)
             if decision.outcome not in ("APPLY", "DUPLICATE"):
                 return None
             self._tools.movements.settle_open(stored.id, now)

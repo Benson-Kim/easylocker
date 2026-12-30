@@ -152,6 +152,7 @@ class _KeyedWrites:
     ) -> None:
         self._kernel = kernel
         self.names_of = kernel.names_of
+        self.is_own = kernel.is_own
         self.context = context
         self._request = request
         self._replay = replay

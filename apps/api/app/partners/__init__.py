@@ -15,17 +15,19 @@ from app.features.buyers.wiring import BuyerPartners
 from app.features.capacity.wiring import capacity_commands
 from app.features.cases.wiring import CasePartners
 from app.features.counter.wiring import CounterPeers
-from app.features.custody.wiring import CustodyPartners
+from app.features.custody.wiring import CustodyPartners, objecting
 from app.features.devices.wiring import DeviceRegistry
 from app.features.identity.ports import Codes
 from app.features.identity.wiring import sign_in_codes, tell_staff_of_many_phone_checks
 from app.features.messages.ports import PhoneChecks
 from app.features.messages.wiring import MessagePartners
+from app.features.parcels.ports import Objections
 from app.features.parcels.wiring import ParcelPartners
 from app.features.pay_on_delivery.wiring import CounterPartners, PayeePartners, claiming
 from app.features.settings.queries import SqlSettingValues
 from app.features.settings.wiring import setting_commands
 from app.features.visits.wiring import VisitPartners
+from app.partners.answering import PeopleWhoAnswer, holders_spoken_for
 from app.partners.booking import BookableQuotes
 from app.partners.buyers import (
     CodesForBuyers,
@@ -67,6 +69,7 @@ from app.partners.organisations import (
     RegisteredSellers,
     RidersAndPlaces,
 )
+from app.partners.own_parcels import is_own_parcel
 from app.partners.payments import (
     AdministratorsOfSellers,
     AnswerersOfSellers,
@@ -91,6 +94,11 @@ from app.shared.keys import KeyRing
 from app.shared.settings import CodeSettings
 from app.shared.uow import UnitOfWork
 
+
+def _objections(uow: UnitOfWork) -> Objections:
+    return objecting(uow, CUSTODY_PARTNERS)
+
+
 PARCEL_PARTNERS = ParcelPartners(
     quotes=BookableQuotes,
     capacity=lambda uow: HeldPlaces(capacity_commands(uow)),
@@ -113,6 +121,8 @@ PARCEL_PARTNERS = ParcelPartners(
     refusals=AnswersOfRecipients,
     doubts=DoubtsAboutRefusals,
     more_time=MoreTimeAtPlaces,
+    is_own=is_own_parcel,
+    objections=_objections,
 )
 PAYEE_PARTNERS = PayeePartners(administrators=AdministratorsOfSellers)
 COUNTER_PARTNERS = CounterPartners(sender=asks_what_is_paid, holder=speaks_for)
@@ -142,6 +152,9 @@ def custody_partners(tools: Callable[[], AccessGrantTools]) -> CustodyPartners:
         names=NamesOfHolders,
         watched=WatchedParcels,
         people=WatchedRiders,
+        is_own=is_own_parcel,
+        answering=PeopleWhoAnswer,
+        spoken_for=holders_spoken_for,
     )
 
 
