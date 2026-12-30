@@ -10,7 +10,7 @@ Most of what goes wrong is noticed while it happens (ADR 0023, 0025). What is le
 
 - **A day is matched once**, by the clock of Nairobi, as soon as a reading of the list that is three hours younger than the day has come. When the list could not be read for two days the day is matched all the same and marked as not whole.
 - **Receipts are compared, not sums.** Two sums differ every day because of midnight, and then nobody looks at them any more.
-- **Four kinds of difference**, in the order in which to look:
+- **Four kinds of difference**, in the order in which to look, and two more from the portal's file:
   1. `refund_by_hand`: every return that a person wrote down. The list cannot show it, so somebody else than the one who wrote it down looks for its receipt in the portal.
   2. `only_ours`: we counted money that the list does not have.
   3. `other_amount`: both have it and differ.
@@ -20,9 +20,17 @@ Most of what goes wrong is noticed while it happens (ADR 0023, 0025). What is le
 - **The statement** has each month of a seller: what was paid with the parts of each price, what came and paid nothing, and what went back. A payment is dated by when M-Pesa first confirmed it and a return by when it was made, so a past month stays as it was. It is closed when its last day was matched.
 - **It is no invoice**, and it does not say whose money the part of a carrier or a shop is, nor who gets it. ADR 0024 leaves that open.
 
-## What it cannot see
+## The file from M-Pesa's portal
 
-A reversal that one of our staff agrees to in M-Pesa's portal without writing it down. The list does not have it. Only the portal's own statement does. Until a file of that can be read in, finance looks through the money that went out in the portal once a week.
+The list never has a reversal that one of our staff agrees to in the portal and does not write down. The portal's own statement does. So finance exports it as CSV and hands it in (2026-12-30).
+
+- **The file is untrusted.** A person can have changed it. It never makes, places or returns money. It only adds things to look at.
+- **All of it or nothing.** Another month, another PayBill, a row that cannot be read, one receipt that says two things, or a row that differs from an earlier file refuses the whole file and names the rows. Rows that are there twice count once. The same file again changes nothing.
+- **Names, phones and details are not kept**, only receipt, time, amount, direction, kind, and another receipt that the row names. No cell reaches a page or another file as it was, so no formula does.
+- **What went out and is not known here** becomes `gone_without_us`: a reversal, a transfer to our bank, anything. Only what M-Pesa itself calls a charge, and is at most KES 300, is left out. What our staff typed in the details never makes a withdrawal look harmless. What came in and was never in the list becomes `came_without_us`.
+- **A return written down by hand is closed by the file** when the file has it with the same amount, each balance in it follows from the one before, and somebody else than the one who wrote it down handed the file in. When a file covers that day and does not have it, `in_portal` is false, and that is serious.
+
+The form of the file is known only from developers' pages. Headings, dates and separators are read in several ways. One real export has to confirm it.
 
 ## What would make us revisit
 

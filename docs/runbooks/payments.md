@@ -9,7 +9,7 @@ Design: ADR 0023, ADR 0024 and `app/features/payments/DESIGN.md`. Nothing here i
 3. M-Pesa refuses callback addresses with words such as `mpesa` or `query`. The worker says so when it starts.
 4. Register the address for payments by hand at Safaricom: `https://<host>/payment-reports/<PAYMENT_REPORT_SECRET>/transfer`, with `ResponseType` `Completed`. The one for prompts, `…/prompt`, goes out with each prompt.
 5. Ask Safaricom to switch on Pull Transactions for the PayBill, and register it once with their "Register Pull" call (short code, `Pull`, a number of ours, a callback address). Without it nobody can check a payment by hand. The list has only money that came in, and reaches back 48 hours.
-6. The proxy must not log paths under `/payment-reports/`.
+6. The proxy must not log paths under `/payment-reports/`, nor what follows the `?` in any address.
 
 Without a provider the web server starts, logs `payments.nobody_can_pay` and answers `no_provider`. The worker does not start outside development.
 
@@ -33,7 +33,11 @@ In development the pretend till takes no money. The last two digits of the phone
 
 `GET /finance/differences/summary` says what differs between M-Pesa's list and our records, in the order in which to look. Start with `refund_by_hand`: look for the receipt in the portal, with the amount and the payer. If it is there, `explained`. If not, `wrong`, and call the owner the same day: somebody wrote down a return that was never made. `only_ours` is as serious: we carried a parcel for money that M-Pesa does not have. A day with `is_whole` false has to be compared with the portal by hand.
 
-Once a week look through the money that went out in the portal. A reversal that somebody agreed to there, and did not write down here, shows nowhere else.
+Once a week export the statement of the PayBill in the portal as CSV, for the month so far, and hand it in (`POST /finance/portal-statements`). Take turns: a file closes a colleague's return and never your own. Then look at `gone_without_us` first: money left, and nobody wrote it down. A transfer to our bank is `explained`. A reversal is not, until its refund is written down with that receipt, which closes it. A return with `in_portal` false was written down and never made: call the owner the same day.
+
+`is_unbroken` false means that a row is missing or was changed, or that the export has no balances. Export it again yourself.
+
+A receipt that somebody shows you: `GET /finance/receipts?receipt=…` says everything that is known about it. For the accountant: `GET /finance/ledger/{month}` is a CSV file of every movement. What went out is below zero. It has no phone numbers, is no invoice, and does not say whose money a part is.
 
 A case `unresolved` can be asked about again (`…/ask-again`). A case `paid_after_closing` for the right amount can pay its bill after all (`…/accept`).
 
