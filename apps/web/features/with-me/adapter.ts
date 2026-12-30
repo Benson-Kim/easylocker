@@ -4,6 +4,13 @@ import type { ApiClient } from "../../lib/api/client";
 import type { WithMePort } from "./port";
 
 const PAGE_SIZE = 20;
+const ANSWERS = [
+  "record_found",
+  "seen_there",
+  "found_elsewhere",
+  "our_mistake",
+  "not_found",
+] as const;
 const AS = ["RIDER", "LOCATION", "SELLER"] as const;
 
 export function withMeAdapter(api: ApiClient): WithMePort {
@@ -24,6 +31,7 @@ export function withMeAdapter(api: ApiClient): WithMePort {
           writtenAt: Date.parse(one.applied_at),
           objection:
             one.objection === null ? null : one.objection === "resolved" ? "looked" : "waiting",
+          answer: ANSWERS.find((known) => known === one.answer) ?? null,
         })),
         nextCursor: page.next_cursor,
       };

@@ -2,7 +2,7 @@ import type { ApiClient } from "../../lib/api/client";
 import { ApiFailure } from "../../lib/api/failure";
 import { type StaffApi, staffApi } from "../../lib/api/staffApi";
 import { parcelDetails } from "../parcel-detail/adapter";
-import { problemOf } from "../problems/adapter";
+import { ourWordOf, problemOf } from "../problems/adapter";
 import type { CodeRecord, ParcelStory, StaffParcelPort } from "./port";
 
 const CODES_SHOWN = 50;
@@ -56,6 +56,11 @@ export async function parcelStory(
       ? staff.problems({ parcel_id: parcelId, limit: PROBLEMS_SHOWN }, signal).catch(missing)
       : null,
   ]);
+  const isWithRecipient = parcel.handoffs.at(-1)?.to_party.kind === "RECIPIENT";
+  const word =
+    reader.seesProblems && isWithRecipient
+      ? await staff.ourWord(parcelId, signal).catch(missing)
+      : null;
   return {
     asOf: Date.parse(parcel.as_of),
     version: parcel.version,
@@ -67,6 +72,7 @@ export async function parcelStory(
     },
     codes: codes && { items: codeRecords(codes.items), hasMore: codes.next_cursor !== null },
     problems: problems && problems.items.map(problemOf),
+    ourWord: word && ourWordOf(word),
   };
 }
 
@@ -94,6 +100,7 @@ export function staffParcelAdapter(api: ApiClient, reader: StoryReader): StaffPa
         .catch(needingTwo),
     sendBack: ({ parcelId, version, reason }, key) =>
       staff.sendBack(parcelId, { version, staff_reason: reason }, key),
+    neverGotIt: ({ parcelId, note }, key) => staff.neverGotIt(parcelId, { note }, key),
     askSecond: async ({ kind, subjectId, reason }, key) => ({
       approvalId: (await staff.askApproval({ kind, subject_id: subjectId, reason }, key)).id,
     }),

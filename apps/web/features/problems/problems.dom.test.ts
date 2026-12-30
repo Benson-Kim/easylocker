@@ -289,15 +289,13 @@ describe("a problem goes from one person to another", () => {
 });
 
 test.each([
-  ["message_not_delivered", "Do they know what they have to know?", false],
-  ["number_change_asked", "Is the new number really the recipient’s?", true],
-  ["number_change_objected", "Who is the real recipient?", true],
-  ["given_to_earlier_number", "Who has the parcel now?", true],
-] as const)("%s says what to find out and where", async (kind, question, isAboutNumber) => {
+  ["message_not_delivered", "Do they know what they have to know?"],
+  ["number_change_asked", "Is the new number really the recipient’s?"],
+  ["number_change_objected", "Who is the real recipient?"],
+  ["given_to_earlier_number", "Who has the parcel now?"],
+] as const)("%s says what to find out", async (kind, question) => {
   await open({ ...problem, kind });
   expect(screen.getByText(question)).toBeTruthy();
-  const link = screen.queryByRole("link", { name: "Open the change of the number" });
-  expect(link?.getAttribute("href") ?? null).toBe(isAboutNumber ? "/parcels/parcel/number" : null);
   expect(waysToEnd({ kind })).toEqual(["noted"]);
 });
 

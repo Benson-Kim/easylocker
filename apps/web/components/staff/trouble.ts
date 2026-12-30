@@ -4,6 +4,7 @@ import type { correctionsEn } from "../../lib/i18n/corrections.en";
 import type { handOnEn } from "../../lib/i18n/handOn.en";
 import type { holdersEn } from "../../lib/i18n/holders.en";
 import type { objectionEn } from "../../lib/i18n/objection.en";
+import type { ourWordEn } from "../../lib/i18n/ourWord.en";
 import type { peopleEn } from "../../lib/i18n/people.en";
 import type { staffEn } from "../../lib/i18n/staff.en";
 import type { withMeEn } from "../../lib/i18n/withMe.en";
@@ -18,6 +19,7 @@ export type KnownRefusal = RefusedCode<
   | keyof typeof withMeEn
   | keyof typeof objectionEn
   | keyof typeof handOnEn
+  | keyof typeof ourWordEn
 >;
 
 export type Trouble =

@@ -9,7 +9,7 @@ import type { ApiClient } from "../../lib/api/client";
 import { createTranslator } from "../../lib/i18n/translate";
 import { button, field, lost, press, refused, setScreen, type } from "../../lib/testing/page";
 import { ME, staffElement, type StaffTesting } from "../../lib/testing/staff";
-import { disagreeing, parcel, story } from "../demo/staff/story";
+import { byOurWord, disagreeing, parcel, story } from "../demo/staff/story";
 import { holdersAdapter } from "./adapter";
 import { CorrectHolder } from "./CorrectHolder";
 import { GiveToRider } from "./GiveToRider";
@@ -359,4 +359,44 @@ test("a place that carries the name of its area is not named twice", () => {
   const place = { ...choice("n", "Nakuru Bus Park"), detail: "Nakuru" };
   expect(choiceWords(place, [], { t })).toBe("Nakuru Bus Park");
   expect(choiceWords({ ...place, detail: "Nyeri" }, [], { t })).toBe("Nakuru Bus Park, Nyeri");
+});
+
+describe("the recipient never got what we wrote that they have", () => {
+  const giver = { kind: "LOCATION", id: "park" };
+  const denied: Partial<HolderFacts> = {
+    story: {
+      ...facts.story,
+      parcel: { ...parcel, status: "DELIVERED" },
+      ourWord: { ...byOurWord, giver, said: "on_the_page", saidAt: 1 },
+    },
+  };
+
+  test("it can only be written down as still where it was, and a colleague agrees", async () => {
+    await open(denied);
+    expect(screen.getByRole("heading", { name: "It is still with Bus Park, Mwendo" })).toBeTruthy();
+    expect(screen.queryByLabelText(/^A rider/)).toBeNull();
+    await press(button("See what will happen"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByLabelText("I have seen a photo of the label"));
+    type(EVIDENCE, "It is on the shelf");
+    const dialog = await review();
+    expect(dialog.getByText(/They get a new code and enough time/)).toBeTruthy();
+    port.write.mockResolvedValue({ approvalId: "a" });
+    await press(dialog.getByRole("button", { name: "Ask a colleague" }));
+    expect(port.write.mock.calls[0]?.[0]).toMatchObject({
+      ...{ to: giver, happenedAt: facts.asOf, hasAskedBuyer: false },
+    });
+    expect(onAsked).toHaveBeenCalledWith("a");
+  });
+
+  test("nothing is offered while nobody denies it, or once it was put right", async () => {
+    for (const change of [{ said: null }, { isUndone: true, said: "by_calling" as const }]) {
+      const word = { ...byOurWord, giver, ...change };
+      await open({
+        story: { ...facts.story, parcel: { ...parcel, status: "DELIVERED" }, ourWord: word },
+      });
+      expect(screen.queryByRole("button", { name: "See what will happen" })).toBeNull();
+      cleanup();
+    }
+  });
 });

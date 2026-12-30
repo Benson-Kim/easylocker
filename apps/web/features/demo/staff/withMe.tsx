@@ -19,6 +19,7 @@ const mine: PutDown = {
   happenedAt: DEMO_NOW - 26 * HOUR,
   writtenAt: DEMO_NOW - 2 * HOUR,
   objection: null,
+  answer: null,
 };
 const all: readonly PutDown[] = [
   mine,
@@ -39,6 +40,7 @@ const all: readonly PutDown[] = [
     happenedAt: DEMO_NOW - 12 * DAY,
     writtenAt: DEMO_NOW - 11 * DAY,
     objection: "looked",
+    answer: "not_found",
   },
 ];
 

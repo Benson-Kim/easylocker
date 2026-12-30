@@ -9,7 +9,7 @@ import type {
 import type { ReadContact } from "../../components/staff/AskedPhone";
 
 import type { ParcelDetails } from "../parcel-detail/port";
-import type { Problem } from "../problems/port";
+import type { OurWord, Problem } from "../problems/port";
 
 export type { ReplaceReason, ResendReason };
 export const RESEND_REASONS = [
@@ -58,6 +58,8 @@ export interface ParcelStory {
   /** Newest first. Null when this person may not see them, or they could not be read. */
   codes: { items: readonly CodeRecord[]; hasMore: boolean } | null;
   problems: readonly Problem[] | null;
+  /** Set when the recipient has it only because our staff wrote so. */
+  ourWord: OurWord | null;
 }
 
 /** Every call rejects with ApiFailure. */
@@ -79,6 +81,8 @@ export interface StaffParcelPort {
     request: { parcelId: string; version: number; reason: SendBackReason },
     key: string,
   ) => Promise<unknown>;
+  /** The recipient called: they never got what we wrote that they have. */
+  neverGotIt: (request: { parcelId: string; note: string }, key: string) => Promise<unknown>;
   /** The first of two people asks. Answers with the id of the request. */
   askSecond: (
     request: { kind: "extra_code" | "take_custody"; subjectId: string; reason: string },

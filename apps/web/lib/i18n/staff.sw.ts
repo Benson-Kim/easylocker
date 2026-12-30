@@ -693,6 +693,19 @@ export const staffSw: Record<keyof typeof staffEn, string> = {
   "dashboard.placesSuspended": "Sehemu zilizositishwa",
   "dashboard.placesClosing": "Sehemu zinazofungwa",
   "dashboard.notHere": "Malipo na jinsi tunavyotimiza ahadi zetu bado havihesabiwi.",
+  "dashboard.tooFew.support": "Usaidizi una watu {people} kati ya {needed}",
+  "dashboard.tooFew.support.pair":
+    "Kwa watu wawili, hakuna anayeweza kuondoa zuio hili: wote wawili wakiandika aliye na kifurushi na mtu akasema si sahihi, wa tatu lazima aamue.",
+  "dashboard.tooFew.support.alone":
+    "Chini ya watu wawili, hakuna anayeweza kuandika aliye na kifurushi wala kubadilisha nambari ya mpokeaji.",
+  "dashboard.tooFew.operations": "Uendeshaji una watu {people} kati ya {needed}",
+  "dashboard.tooFew.operations.pair":
+    "Kwa watu wawili, ombi linalomhusu mmoja wao linasubiri, kwa sababu hakuna aliyebaki wa kukubali.",
+  "dashboard.tooFew.operations.alone":
+    "Chini ya watu wawili, hakuna anayeweza kukubali mwenzako mpya, mahali papya wala mpangilio uliobadilishwa.",
+  "dashboard.tooFew.start": "Usianze na vifurushi halisi kabla ya hapo.",
+  "dashboard.tooFew.add": "Fungua watu na majukumu",
+  "dashboard.tooFew.unread": "Hatukuweza kusoma kama kila timu ina watu wa kutosha.",
   "place.missing.contract": "mkataba uliosainiwa",
   "place.missing.compliance": "leseni na vibali halali",
   "place.missing.hours": "saa za kufungua",

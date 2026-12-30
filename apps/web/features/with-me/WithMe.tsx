@@ -29,7 +29,7 @@ function Card({ parcel, onNever }: { parcel: PutDown; onNever: () => void }) {
   const { t } = messages;
   const format = useTimeFormat();
   const { online } = useStaff();
-  const { parcelEndsIn: digits, as, happenedAt, writtenAt, objection } = parcel;
+  const { parcelEndsIn: digits, as, happenedAt, writtenAt, objection, answer } = parcel;
   return (
     <Section title={t("withMe.parcel", { digits })}>
       <p className={styles.strong}>{t(`withMe.${as}`)}</p>
@@ -47,7 +47,13 @@ function Card({ parcel, onNever }: { parcel: PutDown; onNever: () => void }) {
           </Button>
         </div>
       ) : (
-        <OffWhy>{t(objection === "looked" ? "withMe.looked" : "withMe.said")}</OffWhy>
+        <OffWhy>
+          {objection === "waiting"
+            ? t("withMe.said")
+            : answer
+              ? `${t("withMe.found")} ${t(`withMe.answer.${answer}`)}`
+              : t("withMe.looked")}
+        </OffWhy>
       )}
     </Section>
   );

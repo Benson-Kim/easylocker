@@ -40,13 +40,6 @@ const TO_ITS_END = new Set(["HANDOVER", "RETURN_HANDOVER"]);
 
 export const isAboutMovement = ({ kind }: Pick<Problem, "kind">) => REFUSED_MOVEMENTS.has(kind);
 
-const ABOUT_NUMBERS: ReadonlySet<ProblemKind> = new Set([
-  "number_change_asked",
-  "number_change_objected",
-  "given_to_earlier_number",
-]);
-export const isAboutNumber = ({ kind }: Pick<Problem, "kind">) => ABOUT_NUMBERS.has(kind);
-
 /** How this kind can end. None for a kind that this page does not know. */
 export function waysToEnd(problem: Pick<Problem, "kind">): readonly Ruling[] {
   if (isAboutMovement(problem)) return ["accepted", "rejected"];

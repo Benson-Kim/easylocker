@@ -1,6 +1,7 @@
 "use client";
 
 import { CalendarOutlined, TeamOutlined, WarningOutlined } from "@ant-design/icons";
+import dynamic from "next/dynamic";
 import { useCallback, useMemo, useState } from "react";
 
 import { ButtonLink } from "../../components/ButtonLink";
@@ -33,6 +34,9 @@ import { holderNow, isUnsettled, sellerName, storyEvents } from "./model";
 import type { CodeRecord, ParcelStory, StaffParcelPort } from "./port";
 import { Story } from "./Story";
 import { SendBackDialog, SendBackNews, WhatYouCan } from "./WhatYouCan";
+
+/** Kept out of the first download, because few deliveries rest on our word. */
+const OurWord = dynamic(() => import("./OurWord").then((one) => one.OurWord));
 
 export interface StaffParcelProps {
   port: StaffParcelPort;
@@ -218,6 +222,12 @@ export function StaffParcel({ port, parcelId, approvalId }: StaffParcelProps) {
     write: port.sendBack,
     record,
   });
+  const never = useDecision({
+    step: `parcel:${parcelId}:never`,
+    write: port.neverGotIt,
+    record,
+    version: story?.ourWord ? Number(story.ourWord.said !== null) : null,
+  });
   const decisions: CodeDecisions = {
     chosen,
     choose: setChosen,
@@ -280,6 +290,9 @@ export function StaffParcel({ port, parcelId, approvalId }: StaffParcelProps) {
                   <ButtonLink href={problemHref(open[0].id)}>{t("story.open.open")}</ButtonLink>
                 }
               />
+            ) : null}
+            {current.ourWord ? (
+              <OurWord parcelId={parcel.id} word={current.ourWord} never={never} />
             ) : null}
             {isLastUnconfirmed ? (
               <Notice

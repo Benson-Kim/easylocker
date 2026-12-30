@@ -1,4 +1,5 @@
 import type { ParcelDetails } from "../../parcel-detail/port";
+import type { OurWord } from "../../problems/port";
 import type { CodeRecord, ParcelStory } from "../../staff-parcel/port";
 import { DEMO_NOW } from "../sampleData";
 import { booked } from "../sampleParcels";
@@ -106,6 +107,22 @@ export const story: ParcelStory = {
     hasMore: false,
   },
   problems: [],
+  ourWord: null,
+};
+
+export const byOurWord: OurWord = {
+  giver: { kind: "LOCATION", id: demoId("7e0f3a11") },
+  people: [
+    { id: COLLEAGUE, name: "Paul Gitonga" },
+    { id: demoId("b1000005"), name: "Ruth Wambui" },
+  ],
+  writtenAt: DEMO_NOW - 5 * HOUR,
+  objectUntil: DEMO_NOW + 19 * HOUR,
+  said: null,
+  saidAt: null,
+  isUndone: false,
+  answer: null,
+  mayStillChange: true,
 };
 
 export const disagreeing: ParcelStory = {

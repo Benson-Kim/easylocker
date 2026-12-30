@@ -101,7 +101,7 @@ describe("a second person looks at a correction", () => {
     await open({ to: { kind: "RECIPIENT", id: "p" }, hasAskedBuyer: true });
     await press(button("Approve"));
     const dialog = within(await screen.findByRole("dialog"));
-    expect(dialog.getByText(/^The parcel ends as delivered/)).toBeTruthy();
+    expect(dialog.getByText(/^The parcel counts as delivered/)).toBeTruthy();
   });
 
   test.each(["from", "to"] as const)("whoever is the side %s cannot answer", async (side) => {

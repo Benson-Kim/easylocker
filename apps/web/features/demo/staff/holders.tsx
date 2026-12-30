@@ -11,7 +11,16 @@ import { answerFor, noAnswer, refusal } from "../outcomes";
 import { DEMO_NOW } from "../sampleData";
 import { demoScreen, type DemoScreenProps } from "../screens/types";
 import { decisionIn, type DemoAct, ME, StaffDemo, useActs } from "./StaffDemo";
-import { demoId, disagreeing, HOUR, parcel, PARCEL_ID, readContact, story } from "./story";
+import {
+  byOurWord,
+  demoId,
+  disagreeing,
+  HOUR,
+  parcel,
+  PARCEL_ID,
+  readContact,
+  story,
+} from "./story";
 
 const place = (id: string, name: string, detail = name): Choice => ({
   id: demoId(id),
@@ -65,6 +74,7 @@ const correctStates = {
   holderUnread: { label: "demo.staff.partUnread" },
   holderEnded: { label: "demo.staff.delivered" },
   holderCare: { label: "demo.staff.holderCare" },
+  stillThere: { label: "demo.staff.stillThere" },
   answerLost: { label: "demo.staff.answerLost" },
   readOnly: { label: "demo.staff.readOnly" },
   notThere: { label: "demo.staff.notThere" },
@@ -152,6 +162,15 @@ function correctFacts(state: CorrectState): HolderFacts {
       return { ...base, riders: null, waiting: null };
     case "holderEnded":
       return { ...base, story: { ...story, parcel: { ...parcel, status: "DELIVERED" } } };
+    case "stillThere":
+      return {
+        ...base,
+        story: {
+          ...story,
+          parcel: { ...parcel, status: "DELIVERED" },
+          ourWord: { ...byOurWord, said: "by_calling", saidAt: DEMO_NOW - HOUR },
+        },
+      };
     case "holderCare":
       return {
         ...base,

@@ -69,3 +69,30 @@ test("a list that could not be read is not known, never none, and a full page is
   expect(screen.queryByText("Nothing waits for a person")).toBeNull();
   expect(screen.queryByText(/^Oldest/)).toBeNull();
 });
+
+test("too few people in a team are said before the first real parcel, and an unread answer is not enough people", async () => {
+  const team = (name: string, people: number) => ({
+    ...{ team: name, people, needed: 3, is_enough: people >= 3 },
+  });
+  let teams: object | null = { as_of, items: [team("support", 2), team("operations", 3)] };
+  const { api } = reading((path) => {
+    if (path !== "/staff-teams") return none;
+    if (teams === null) throw refused(503, "unavailable");
+    return teams;
+  });
+  const reader = { personId: ME, permissions: ["staff.approve"] };
+  const show = () =>
+    render(
+      staffElement(createElement(Dashboard, { port: dashboardAdapter(api, reader) }), {
+        role: "operations",
+      }),
+    );
+  show();
+  expect(await screen.findByText("Support has 2 of 3 people")).toBeTruthy();
+  expect(screen.getByText(/^With two people, nobody can lift this hold/)).toBeTruthy();
+  expect(screen.queryByText(/^Operations has/)).toBeNull();
+  cleanup();
+  teams = null;
+  show();
+  expect(await screen.findByText(/^We could not read whether every team/)).toBeTruthy();
+});

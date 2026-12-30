@@ -45,7 +45,7 @@ export const callsEn = {
   "problem.kind.number_change_asked.title": "Another number was asked for",
   "problem.kind.number_change_asked.question": "Is the new number really the recipient’s?",
   "problem.kind.number_change_asked.help":
-    "Whoever has the number gets the parcel. Open the change, find out why it was asked for, and let a colleague agree. This ends by itself when somebody took it up.",
+    "Whoever has the number gets the parcel. Find out why it was asked for. There is no page yet to agree to it. This ends by itself when somebody took it up.",
   "problem.kind.number_change_objected.title": "Somebody says that a new number is wrong",
   "problem.kind.number_change_objected.question": "Who is the real recipient?",
   "problem.kind.number_change_objected.help":
@@ -65,7 +65,6 @@ export const callsEn = {
   "problems.overdue.one": "{count} should have been decided by now.",
   "problems.overdue.other": "{count} should have been decided by now.",
   "problem.colleague.named": "{name} is checking this",
-  "problem.number.open": "Open the change of the number",
   "problem.objection.part": "You had a part in this, so somebody else has to look at it.",
   "problem.unlike.to": "A correction names somebody else as the one who got it",
   "problem.unlike.from": "A correction says that somebody else had it",

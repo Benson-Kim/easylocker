@@ -15,6 +15,7 @@ const states = {
   quiet: { label: "demo.staff.quiet" },
   partCounted: { label: "demo.staff.partCounted" },
   veryMany: { label: "demo.staff.veryMany" },
+  tooFew: { label: "demo.staff.tooFew" },
   loading: { label: "demo.state.loading" },
   error: { label: "demo.state.error" },
   noPermission: { label: "demo.state.noPermission" },
@@ -57,6 +58,15 @@ function Screen(props: DemoScreenProps<State>) {
           asOf: state === "stale" ? DEMO_NOW - 3 * HOUR : DEMO_NOW,
           version: 1,
           counts: COUNTED.map((of) => countOf(of, state)),
+          tooFew:
+            state === "tooFew"
+              ? [
+                  { team: "support", people: 2, needed: 3 },
+                  { team: "operations", people: 1, needed: 3 },
+                ]
+              : state === "partCounted"
+                ? null
+                : [],
         }),
     }),
     [state],

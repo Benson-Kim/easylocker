@@ -1,3 +1,5 @@
+import type { Answer } from "@easylocker/contracts";
+
 export interface PutDown {
   /** The correction, which is what somebody objects to. */
   id: string;
@@ -8,6 +10,8 @@ export interface PutDown {
   writtenAt: number;
   /** What became of "I never had it". Null while the person has not said so. */
   objection: "waiting" | "looked" | null;
+  /** What came out, in one of a few sentences. */
+  answer: Exclude<Answer, "taker_described" | "your_shop_asked" | "nobody_asked"> | null;
 }
 
 export interface PutDownPage {

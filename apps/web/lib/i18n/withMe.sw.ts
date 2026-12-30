@@ -28,6 +28,14 @@ export const withMeSw: Record<keyof typeof withMeEn, string> = {
   "withMe.said": "Ulisema hukuwahi kuwa nacho. Mtu ambaye hakuhusika analiangalia hili.",
   "withMe.looked":
     "Ulisema hukuwahi kuwa nacho, na mtu ameliangalia. Tupigie simu ukitaka kujua alichogundua.",
+  "withMe.found": "Ulisema hukuwa nacho kamwe, na mtu ameliangalia.",
+  "withMe.answer.record_found":
+    "Rekodi ya simu au duka lako inaonyesha ulikichukua. Tupigie kama hilo haliwezekani.",
+  "withMe.answer.seen_there":
+    "Kilionekana kwako baada ya kutuambia. Tupigie kama hilo haliwezekani.",
+  "withMe.answer.found_elsewhere": "Ulikuwa sahihi, kilikuwa mahali pengine.",
+  "withMe.answer.our_mistake": "Ulikuwa sahihi, kosa lilikuwa letu.",
+  "withMe.answer.not_found": "Hakuna anayejua kiko wapi. Tunakitafuta, na hulipi chochote.",
   "withMe.places": "Nenda kwenye {page}",
   "staff.refused.already_said.title": "Umeshatuambia",
   "staff.refused.already_said.body": "Mtu analiangalia. Hakuna kingine kinachohitajika.",

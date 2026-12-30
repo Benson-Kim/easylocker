@@ -13,6 +13,7 @@ import { DEMO_NOW } from "../sampleData";
 import { demoScreen, type DemoScreenProps } from "../screens/types";
 import { decisionIn, type DemoAct, StaffDemo, useActs } from "./StaffDemo";
 import {
+  byOurWord,
   code,
   DAY,
   demoId,
@@ -115,6 +116,9 @@ const parcelStates = {
   noHandoffs: { label: "demo.staff.noHandoffs" },
   longStory: { label: "demo.staff.longStory" },
   delivered: { label: "demo.staff.delivered" },
+  ourWord: { label: "demo.staff.ourWord" },
+  ourWordAsk: { label: "demo.staff.ourWordAsk" },
+  ourWordDenied: { label: "demo.staff.recipientDenies" },
   locked: { label: "demo.staff.locked" },
   partUnread: { label: "demo.staff.partUnread" },
   againAsk: { label: "demo.staff.againAsk" },
@@ -168,6 +172,7 @@ const sendBack: readonly DemoAct[] = [
 const sentBack: readonly DemoAct[] = [...sendBack, { press: "sendBack.confirm" }];
 
 const acts: Partial<Record<ParcelState, readonly DemoAct[]>> = {
+  ourWordAsk: [{ press: "ourWord.never" }],
   numberShown: [{ press: "phone.show" }],
   numberTooMany: [{ press: "phone.show" }],
   againAsk: again,
@@ -239,6 +244,18 @@ function shown(state: ParcelState): ParcelStory {
         ...story,
         parcel: { ...parcel, status: "DELIVERED", pickupDeadline: null },
         codes: { items: [{ ...code, status: "consumed" }], hasMore: false },
+      };
+    case "ourWord":
+    case "ourWordAsk":
+    case "ourWordDenied":
+      return {
+        ...story,
+        parcel: { ...parcel, status: "DELIVERED", pickupDeadline: null },
+        codes: { items: [], hasMore: false },
+        ourWord:
+          state === "ourWordDenied"
+            ? { ...byOurWord, said: "on_the_page", saidAt: DEMO_NOW - HOUR }
+            : byOurWord,
       };
     case "locked":
       return {
@@ -316,6 +333,13 @@ function parcelPort(state: ParcelState): StaffParcelPort {
         parcel: { ...parcel, status: "RETURNING", pickupDeadline: null },
       };
       return null;
+    },
+    neverGotIt: () => {
+      now = {
+        ...now,
+        ourWord: { ...byOurWord, said: "by_calling", saidAt: DEMO_NOW },
+      };
+      return Promise.resolve(null);
     },
     askSecond: () => Promise.resolve({ approvalId: demoId("a9900001") }),
   };

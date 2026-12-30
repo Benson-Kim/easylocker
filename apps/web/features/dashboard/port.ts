@@ -28,10 +28,19 @@ export interface Count {
   oldestAt: number | null;
 }
 
+/** Whether a team has enough people to decide about what two of them did. */
+export interface Team {
+  team: "support" | "operations";
+  people: number;
+  needed: number;
+}
+
 export interface Overview {
   asOf: number;
   version: number;
   counts: readonly Count[];
+  /** Those with too few. Null when it could not be read, and undefined for whoever may not. */
+  tooFew?: readonly Team[] | null;
 }
 
 export interface DashboardPort {

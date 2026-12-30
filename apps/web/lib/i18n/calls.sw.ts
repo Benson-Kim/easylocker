@@ -47,7 +47,7 @@ export const callsSw: Record<keyof typeof callsEn, string> = {
   "problem.kind.number_change_asked.title": "Nambari nyingine imeombwa",
   "problem.kind.number_change_asked.question": "Je, nambari mpya ni ya mpokeaji kweli?",
   "problem.kind.number_change_asked.help":
-    "Aliye na nambari ndiye anayepata kifurushi. Fungua badiliko, jua kwa nini liliombwa, na mwenzako akubali. Hili linaisha lenyewe mtu akilishughulikia.",
+    "Aliye na nambari ndiye anayepata kifurushi. Jua kwa nini liliombwa. Bado hakuna ukurasa wa kuikubali. Hili linaisha lenyewe mtu akilishughulikia.",
   "problem.kind.number_change_objected.title": "Mtu anasema nambari mpya si sahihi",
   "problem.kind.number_change_objected.question": "Mpokeaji halisi ni nani?",
   "problem.kind.number_change_objected.help":
@@ -67,7 +67,6 @@ export const callsSw: Record<keyof typeof callsEn, string> = {
   "problems.overdue.one": "{count} lilipaswa kuwa limeamuliwa.",
   "problems.overdue.other": "{count} yalipaswa kuwa yameamuliwa.",
   "problem.colleague.named": "{name} anaangalia hili",
-  "problem.number.open": "Fungua badiliko la nambari",
   "problem.objection.part": "Ulihusika na hili, kwa hiyo mtu mwingine lazima aliangalie.",
   "problem.unlike.to": "Marekebisho yanamtaja mwingine kuwa ndiye aliyekipokea",
   "problem.unlike.from": "Marekebisho yanasema mwingine ndiye aliyekuwa nacho",

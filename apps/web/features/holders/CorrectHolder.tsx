@@ -36,11 +36,24 @@ import { HolderNow } from "../staff-parcel/StaffParcel";
 import { holderNow, isUnsettled } from "../staff-parcel/model";
 import { ChoiceField } from "./ChoiceField";
 import { describeParty } from "../parcel-detail/model";
-import { choiceWords, correctableTo, lastCertain, momentOf, notBefore } from "./model";
-import type { HolderFacts, HolderKind, HoldersPort, WrittenCorrection } from "./port";
+import {
+  choiceWords,
+  correctableTo,
+  isDeniedAndStands,
+  lastCertain,
+  momentOf,
+  notBefore,
+} from "./model";
+import { StillThere } from "./StillThere";
+import {
+  type HolderFacts,
+  type HolderKind,
+  type HoldersPort,
+  WAYS_TO_KNOW,
+  type WayToKnow,
+  type WrittenCorrection,
+} from "./port";
 
-const WAYS_TO_KNOW = ["CALLED", "COUNTED", "PHOTO", "PAPER"] as const;
-type WayToKnow = (typeof WAYS_TO_KNOW)[number];
 /** The server takes 1000 letters, and how it is known stands in front. */
 const LONGEST_NOTE = 900;
 const SETTLED_PAYMENT = new Set(["CONFIRMED", "WAIVED"]);
@@ -362,13 +375,14 @@ export function CorrectHolder({ port, parcelId, onAsked }: CorrectHolderProps) {
         const kinds = (may("custody_exceptions.resolve") ? correctableTo(story.parcel) : []).filter(
           (one) => one !== "SELLER" || facts.sellerId !== null,
         );
+        const canPutBack = may("custody_exceptions.resolve") && isDeniedAndStands(story.ourWord);
         const [first] = waiting ?? [];
         const problem = (story.problems ?? []).find(isUnsettled);
         return (
           <>
             <p>{t("holder.intro")}</p>
             <HolderNow story={story} />
-            {kinds.length === 0 ? (
+            {kinds.length === 0 && !canPutBack ? (
               <WhyNot facts={facts} />
             ) : first ? (
               <Notice
@@ -382,6 +396,11 @@ export function CorrectHolder({ port, parcelId, onAsked }: CorrectHolderProps) {
                   </ButtonLink>
                 }
               />
+            ) : canPutBack ? (
+              <>
+                <OwnParcelNote />
+                <StillThere facts={facts} port={port} onAsked={onAsked} />
+              </>
             ) : (
               <>
                 {problem ? (

@@ -3,6 +3,7 @@ import { DEFAULT_TIME_ZONE } from "../../lib/format/defaults";
 import { startOfDay } from "../../lib/format/days";
 import { hasEnded } from "../../lib/status/parcelStates";
 import type { Handoff, ParcelDetails } from "../parcel-detail/port";
+import type { OurWord } from "../problems/port";
 import type { Choice, Holder, HolderKind } from "./port";
 
 const MINUTE = 60_000;
@@ -21,6 +22,10 @@ export const holderKind = ({ handoffs }: ParcelDetails) => handoffs.at(-1)?.to.k
 export function correctableTo(parcel: ParcelDetails): readonly HolderKind[] {
   return hasEnded(parcel.status) ? [] : (CORRECTED_BETWEEN[holderKind(parcel)] ?? []);
 }
+
+/** Our staff wrote that the recipient has it, the recipient says no, and it is still on record. */
+export const isDeniedAndStands = (word: OurWord | null) =>
+  word !== null && word.said !== null && !word.isUndone;
 
 /** The states in which the way of a parcel can be given to somebody. */
 const CARRIED = new Set([

@@ -9,7 +9,7 @@ import { createTimeFormat } from "../../lib/format/values";
 import { createTranslator } from "../../lib/i18n/translate";
 import { button, lost, press, refused, setScreen, type } from "../../lib/testing/page";
 import { staffElement, type StaffTesting } from "../../lib/testing/staff";
-import { code, disagreeing, parcel, story } from "../demo/staff/story";
+import { byOurWord, code, disagreeing, parcel, story } from "../demo/staff/story";
 import { Find } from "../find/Find";
 import { whatWasTyped } from "../find/model";
 import type { ParcelListPort } from "../parcels/port";
@@ -31,6 +31,7 @@ const port = {
   sendBack: vi.fn<StaffParcelPort["sendBack"]>(),
   askSecond: vi.fn<StaffParcelPort["askSecond"]>(),
   contact: vi.fn<StaffParcelPort["contact"]>(),
+  neverGotIt: vi.fn<StaffParcelPort["neverGotIt"]>(),
 };
 
 async function open(
@@ -360,4 +361,49 @@ test.each([
   ["E7K4 MQ29", "other"],
 ])("%s is taken for %s", (text, wanted) => {
   expect(whatWasTyped(text)).toBe(wanted);
+});
+
+describe("a delivery that only our staff wrote down", () => {
+  const word = { ...byOurWord, objectUntil: Date.now() + 3_600_000 };
+  const delivered = { ...story, parcel: { ...parcel, status: "DELIVERED" as const } };
+
+  test("says so, and support writes down that the recipient called and never got it", async () => {
+    await open({ ...delivered, ourWord: word });
+    expect(await screen.findByText("Delivered by our word")).toBeTruthy();
+    expect(screen.getByText(/by Paul Gitonga, Ruth Wambui\. .*Until then nothing/)).toBeTruthy();
+    await press(button("The recipient says they never got it"));
+    const asked = await dialog();
+    await press(asked.getByRole("button", { name: "They never got it" }));
+    expect(port.neverGotIt).not.toHaveBeenCalled();
+    type("What did they say?", "Was at work that day.");
+    port.neverGotIt.mockResolvedValue(null);
+    port.load.mockResolvedValue({
+      ...delivered,
+      ourWord: { ...word, said: "by_calling", saidAt: 1 },
+    });
+    await press(asked.getByRole("button", { name: "They never got it" }));
+    expect(port.neverGotIt).toHaveBeenCalledExactlyOnceWith(
+      { parcelId: parcel.id, note: "Was at work that day." },
+      expect.any(String),
+    );
+    expect(await screen.findByText("It is written down that they never got it")).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "The recipient says they never got it" }),
+    ).toBeNull();
+  });
+
+  test.each([
+    [{ objectUntil: 1, mayStillChange: false }, /The recipient can still call/],
+    [{ objectUntil: 1 }, /but it is not final/],
+    [{ said: "on_the_page" as const }, /Somebody who had no part in it decides/],
+    [{ isUndone: true, said: "on_the_page" as const }, /as where it was before/],
+  ])("%j is said in words", async (change, words) => {
+    await open({ ...delivered, ourWord: { ...word, ...change } });
+    expect(await screen.findByText(words)).toBeTruthy();
+  });
+
+  test("a delivery with a code says nothing of the kind", async () => {
+    await open(delivered);
+    expect(screen.queryByText("Delivered by our word")).toBeNull();
+  });
 });

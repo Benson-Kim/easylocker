@@ -27,6 +27,14 @@ export const withMeEn = {
   "withMe.said": "You said that you never had it. Somebody who had no part in it looks at this.",
   "withMe.looked":
     "You said that you never had it, and somebody has looked at it. Call us if you want to know what they found.",
+  "withMe.found": "You said that you never had it, and somebody has looked at it.",
+  "withMe.answer.record_found":
+    "A record of your phone or shop shows that you took it. Call us if that cannot be.",
+  "withMe.answer.seen_there": "It was seen with you after you told us. Call us if that cannot be.",
+  "withMe.answer.found_elsewhere": "You were right, it was somewhere else.",
+  "withMe.answer.our_mistake": "You were right, it was our mistake.",
+  "withMe.answer.not_found":
+    "Nobody knows where it is. We look for it, and you pay nothing for it.",
   "withMe.places": "Go to {page}",
   "staff.refused.already_said.title": "You told us already",
   "staff.refused.already_said.body": "Somebody looks at it. Nothing else is needed.",

@@ -29,6 +29,7 @@ import { openingHoursLines } from "../../lib/format/openingHours";
 import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
 import { placeLine } from "../../lib/format/place";
 import { formatTrackingNumber } from "../../lib/format/values";
+import "../../lib/i18n/ourWord";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { parcelHref, placeHref, settingHref } from "../../lib/navigation/staffPaths";
 import { canAgree } from "../people/model";
@@ -267,8 +268,11 @@ export function ApprovalPage({ port, group, requestId }: ApprovalPageProps) {
               ? (`approval.off.${off}` as const)
               : null;
         const end = correction?.to.kind;
-        const finalWords =
-          end === "RECIPIENT" || end === "SELLER" ? [t(`approval.correct.final.${end}`)] : [];
+        const goesOn = correction?.from.kind === "RECIPIENT";
+        const finalWords = [
+          ...(end === "RECIPIENT" || end === "SELLER" ? [t(`approval.correct.final.${end}`)] : []),
+          ...(goesOn ? [t("approval.correct.goesOn")] : []),
+        ];
         const isAboutParcel =
           evidence.kind === "parcel" ||
           evidence.kind === "problem" ||

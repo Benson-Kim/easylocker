@@ -5,6 +5,9 @@ import type { ParcelStory } from "../staff-parcel/port";
 export const HOLDER_KINDS = ["LOCATION", "RIDER", "SELLER", "RECIPIENT"] as const;
 export type HolderKind = (typeof HOLDER_KINDS)[number];
 
+export const WAYS_TO_KNOW = ["CALLED", "COUNTED", "PHOTO", "PAPER"] as const;
+export type WayToKnow = (typeof WAYS_TO_KNOW)[number];
+
 export interface Holder {
   kind: string;
   id: string;

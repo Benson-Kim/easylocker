@@ -114,7 +114,16 @@ export function dashboardAdapter(api: ApiClient, reader: OverviewReader): Dashbo
       const asked = (Object.keys(lists) as Counted[]).filter((of) =>
         permissions.includes(lists[of].needs),
       );
-      const found = await Promise.allSettled(asked.map((of) => lists[of].ask(signal)));
+      const mayAdd = permissions.includes("staff.approve");
+      const [found, teams] = await Promise.all([
+        Promise.allSettled(asked.map((of) => lists[of].ask(signal))),
+        mayAdd
+          ? staff.staffTeams(signal).then(
+              ({ items }) => items.filter((one) => !one.is_enough),
+              () => null,
+            )
+          : undefined,
+      ]);
       signal.throwIfAborted();
       const failed = found.find((one) => one.status === "rejected");
       const read = found.flatMap((one) => (one.status === "fulfilled" ? [one.value] : []));
@@ -138,6 +147,7 @@ export function dashboardAdapter(api: ApiClient, reader: OverviewReader): Dashbo
         asOf: Math.min(...read.map(({ as_of }) => Date.parse(as_of))),
         version: 1,
         counts,
+        ...(teams === undefined ? {} : { tooFew: teams }),
       };
     },
   };

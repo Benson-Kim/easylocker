@@ -37,7 +37,7 @@ import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
 import { formatTrackingNumber } from "../../lib/format/values";
 import { useWaitWords } from "../../components/useWaitWords";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
-import { approvalHref, deviceHref, numberHref } from "../../lib/navigation/staffPaths";
+import { approvalHref, deviceHref } from "../../lib/navigation/staffPaths";
 import "../../lib/i18n/calls";
 import { DeviceTag } from "../devices/DeviceTag";
 import { TheirParcels, WhomToCall } from "./CallThem";
@@ -47,7 +47,6 @@ import {
   hadAPart,
   holderName,
   isAboutMovement,
-  isAboutNumber,
   isGap,
   needsTwoPeople,
   problemTitle,
@@ -706,13 +705,6 @@ function Content({ port, problem, steps }: PartProps & { port: ProblemsPort; ste
           ) : null}
           {isOpen && personId && !objection && may("parcels.read") ? (
             <TheirParcels port={port} personId={personId} />
-          ) : null}
-          {isAboutNumber(problem) && parcelId && may("recipient_phones.change") ? (
-            <div>
-              <ButtonLink type="primary" href={numberHref(parcelId)}>
-                {t("problem.number.open")}
-              </ButtonLink>
-            </div>
           ) : null}
           <Settled problem={problem} />
           {problem.notes.length > 0 ? <Notes notes={problem.notes} /> : null}

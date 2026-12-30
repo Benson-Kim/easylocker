@@ -31,7 +31,8 @@ export const correctionsEn = {
   "approval.approve.title.correct_holder": "Put this on the record?",
   "approval.approve.change.correct_holder":
     "The record changes at once. {to} answers for the parcel from then on.",
-  "approval.correct.final.RECIPIENT": "The parcel ends as delivered. Nobody can undo that here.",
+  "approval.correct.final.RECIPIENT":
+    "The parcel counts as delivered. The recipient is told, and can say for a while that it is not so.",
   "approval.correct.final.SELLER": "The parcel ends as returned. Nobody can undo that here.",
   "approval.approve.stay.correct_holder":
     "What stood there before stays in the story. This is marked as corrected.",

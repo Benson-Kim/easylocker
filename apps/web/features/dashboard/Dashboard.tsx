@@ -1,8 +1,14 @@
 "use client";
 
-import { CheckCircleOutlined, QuestionCircleOutlined, RightOutlined } from "@ant-design/icons";
+import {
+  CheckCircleOutlined,
+  QuestionCircleOutlined,
+  RightOutlined,
+  TeamOutlined,
+} from "@ant-design/icons";
 import { useCallback } from "react";
 
+import { ButtonLink } from "../../components/ButtonLink";
 import { Notice } from "../../components/Notice";
 import { RouteLink } from "../../components/RouteLink";
 import { Section } from "../../components/Section";
@@ -16,7 +22,7 @@ import { useNow } from "../../lib/clock/ClockProvider";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
 import { NOTICES_PATH } from "../../lib/navigation/staffPaths";
 import styles from "./Dashboard.module.css";
-import type { Count, Counted, DashboardPort } from "./port";
+import type { Count, Counted, DashboardPort, Team } from "./port";
 
 const lists: Record<Counted, string> = {
   calls: "/problems",
@@ -68,6 +74,21 @@ function CountRow({ count: { of, count, hasMore, oldestAt } }: { count: Count })
   );
 }
 
+/** Said before the first real parcel, because later it is a parcel that nobody can decide about. */
+function TooFew({ teams }: { teams: readonly Team[] }) {
+  const { t } = useLanguage();
+  return teams.map(({ team, people, needed }) => (
+    <Notice
+      key={team}
+      tone="attention"
+      Icon={TeamOutlined}
+      title={t(`dashboard.tooFew.${team}`, { people, needed })}
+      body={`${t(`dashboard.tooFew.${team}.${people < 2 ? "alone" : "pair"}`)} ${t("dashboard.tooFew.start")}`}
+      action={<ButtonLink href="/users">{t("dashboard.tooFew.add")}</ButtonLink>}
+    />
+  ));
+}
+
 /** What needs a person now. Every number leads to the list behind it, and nothing else is shown. */
 export function Dashboard({ port }: { port: DashboardPort }) {
   const { t } = useLanguage();
@@ -80,11 +101,13 @@ export function Dashboard({ port }: { port: DashboardPort }) {
       name={t("nav.dashboard")}
       head={() => ({ title: t("nav.dashboard") })}
     >
-      {({ counts }) => {
+      {({ counts, tooFew }) => {
         const waiting = counts.filter(({ count }) => count !== 0);
         const none = counts.filter(({ count }) => count === 0);
         return (
           <>
+            {tooFew ? <TooFew teams={tooFew} /> : null}
+            {tooFew === null ? <OffWhy>{t("dashboard.tooFew.unread")}</OffWhy> : null}
             {waiting.length === 0 ? (
               <Notice
                 tone="done"

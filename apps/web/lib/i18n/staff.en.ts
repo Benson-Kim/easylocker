@@ -688,6 +688,19 @@ export const staffEn = {
   "dashboard.placesSuspended": "Places that were stopped",
   "dashboard.placesClosing": "Places closing down",
   "dashboard.notHere": "Payments and how well we keep our promises are not counted yet.",
+  "dashboard.tooFew.support": "Support has {people} of {needed} people",
+  "dashboard.tooFew.support.pair":
+    "With two people, nobody can lift this hold: when both wrote down who has a parcel and somebody says that it is wrong, a third has to decide.",
+  "dashboard.tooFew.support.alone":
+    "With fewer than two people nobody can write down who has a parcel or change a recipient’s number.",
+  "dashboard.tooFew.operations": "Operations has {people} of {needed} people",
+  "dashboard.tooFew.operations.pair":
+    "With two people, a request that concerns one of them waits, because nobody is left to agree.",
+  "dashboard.tooFew.operations.alone":
+    "With fewer than two people nobody can agree to a new colleague, a new place or a changed setting.",
+  "dashboard.tooFew.start": "Do not start with real parcels before that.",
+  "dashboard.tooFew.add": "Open people and roles",
+  "dashboard.tooFew.unread": "We could not read whether every team has enough people.",
   "place.missing.contract": "a signed contract",
   "place.missing.compliance": "valid licences and permits",
   "place.missing.hours": "opening hours",

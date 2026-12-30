@@ -36,7 +36,7 @@ export const correctionsSw: Record<keyof typeof correctionsEn, string> = {
   "approval.approve.change.correct_holder":
     "Rekodi inabadilika mara moja. {to} anawajibika kwa kifurushi kuanzia hapo.",
   "approval.correct.final.RECIPIENT":
-    "Kifurushi kinaisha kama kilichofikishwa. Hakuna anayeweza kutengua hilo hapa.",
+    "Kifurushi kinahesabiwa kuwa kimefikishwa. Mpokeaji anaambiwa, na kwa muda anaweza kusema si kweli.",
   "approval.correct.final.SELLER":
     "Kifurushi kinaisha kama kilichorudishwa. Hakuna anayeweza kutengua hilo hapa.",
   "approval.approve.stay.correct_holder":
