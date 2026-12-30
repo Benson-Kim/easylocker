@@ -19,6 +19,7 @@ import { recipientsAdapter } from "../recipients/adapter";
 import type { RecipientDone } from "../recipients/useRecipientList";
 import { labelAdapter } from "../label/adapter";
 import { buyerLinkAdapter } from "../buyer-link/adapter";
+import { buyerReportAdapter } from "../buyer-report/adapter";
 import { organisationAdapter } from "../organisation/adapter";
 import { payOnDeliveryAdapter } from "../pay-on-delivery/adapter";
 import { registrationAdapter } from "../registration/adapter";
@@ -85,6 +86,7 @@ export function Workspace(props: WorkspaceProps) {
   const returns = useMemo(() => returnsAdapter(api), [api]);
   const label = useMemo(() => labelAdapter(api), [api]);
   const buyerLink = useMemo(() => buyerLinkAdapter(api), [api]);
+  const buyerReport = useMemo(() => buyerReportAdapter(api), [api]);
   const registration = useMemo(() => registrationAdapter(api), [api]);
   const team = useMemo(() => teamAdapter(api, organisationId), [api, organisationId]);
   const account = useMemo(() => accountAdapter(api), [api]);
@@ -126,6 +128,7 @@ export function Workspace(props: WorkspaceProps) {
     tillHref: seesTill ? TILL_PATH : null,
     label,
     buyerLink,
+    buyerReport,
     registration,
     outbox,
     online,

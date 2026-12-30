@@ -18,7 +18,7 @@ import {
   SwapOutlined,
 } from "@ant-design/icons";
 import { Button, Skeleton } from "antd";
-import { useRef } from "react";
+import { type ReactNode, useRef } from "react";
 
 import { AsOf } from "../../components/AsOf";
 import { ButtonLink } from "../../components/ButtonLink";
@@ -279,7 +279,10 @@ function PlaceSection({ place, name }: { place: ParcelDetailWorkflow["place"]; n
   );
 }
 
-export function ParcelDetailView(workflow: ParcelDetailWorkflow) {
+export function ParcelDetailView({
+  extra,
+  ...workflow
+}: ParcelDetailWorkflow & { extra?: ReactNode }) {
   const { state, screen, reload, online, staleAfter, done, place, dialog, links } = workflow;
   const { t } = useLanguage();
   const opener = useRef<HTMLElement | null>(null);
@@ -368,6 +371,7 @@ export function ParcelDetailView(workflow: ParcelDetailWorkflow) {
           </Section>
         </div>
         <div className={styles.column}>
+          {extra}
           <RecipientSection screen={screen} warnsOfPictures={links.buyer !== undefined} />
           {screen.placeToKeep && place.isOffered ? (
             <PlaceSection place={place} name={screen.placeToKeep} />

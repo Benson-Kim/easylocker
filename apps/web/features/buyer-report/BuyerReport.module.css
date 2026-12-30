@@ -1,0 +1,26 @@
+.quiet {
+  color: var(--el-color-text-secondary);
+}
+
+.strong {
+  font-weight: var(--el-font-bold);
+}
+
+.words {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.entries {
+  display: grid;
+  gap: var(--el-space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.photo {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}

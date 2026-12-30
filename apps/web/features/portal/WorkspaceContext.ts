@@ -11,6 +11,7 @@ import type { ParcelFilters, ParcelListPort } from "../parcels/port";
 import type { RecipientsPort } from "../recipients/port";
 import type { RecipientDone } from "../recipients/useRecipientList";
 import type { BuyerLinkPort } from "../buyer-link/port";
+import type { BuyerReportPort } from "../buyer-report/port";
 import type { LabelPort } from "../label/port";
 import type { RegistrationPort } from "../registration/port";
 import type { OrganisationPort } from "../organisation/port";
@@ -47,6 +48,7 @@ export interface Workspace {
   tillHref: string | null;
   label: LabelPort;
   buyerLink: BuyerLinkPort;
+  buyerReport: BuyerReportPort;
   registration: RegistrationPort;
   outbox: Outbox;
   online: boolean;

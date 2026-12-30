@@ -3,6 +3,7 @@
 import { pages } from "../../lib/navigation/entries";
 import { canOpen } from "../../lib/navigation/menu";
 import { switches } from "../../lib/switches";
+import { BuyerReport } from "../buyer-report/BuyerReport";
 import { ParcelDetail } from "../parcel-detail/ParcelDetail";
 import { buyerLinkHref, labelHref, likeHref } from "./model";
 import { Permitted } from "./Permitted";
@@ -15,7 +16,7 @@ export function ParcelPage({
   parcelId: string;
   hasBuyerPages: boolean;
 }) {
-  const { parcelDetail, online, organisation } = useWorkspace();
+  const { parcelDetail, buyerReport, online, organisation } = useWorkspace();
   const { permissions } = organisation;
   const canBook = permissions.includes("parcels.book");
   return (
@@ -33,6 +34,11 @@ export function ParcelPage({
           ...(canBook && organisation.status === "active" ? { another: likeHref(parcelId) } : {}),
           ...(canOpen("payOnDelivery", permissions) ? { payment: pages.payOnDelivery.path } : {}),
         }}
+        extra={
+          hasBuyerPages ? (
+            <BuyerReport key={parcelId} port={buyerReport} parcelId={parcelId} />
+          ) : null
+        }
       />
     </Permitted>
   );

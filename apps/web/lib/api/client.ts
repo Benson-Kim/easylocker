@@ -1,6 +1,7 @@
 import type {
   Account,
   Addresses,
+  Answers,
   Areas,
   CollectionAddress,
   Destinations,
@@ -201,6 +202,13 @@ export function createApiClient({ fetch: send, clock, shown }: ClientTools) {
         "POST",
         `/parcels/${id(parcelId)}/buyer-links`,
         key,
+      ),
+    buyersReport: (parcelId: string, signal: AbortSignal) =>
+      read<Answers["GET /parcels/{parcelId}/case"]>(`/parcels/${id(parcelId)}/case`, signal),
+    buyersPhoto: (parcelId: string, photoId: string) =>
+      call<Answers["GET /parcels/{parcelId}/case/photos/{photoId}"]>(
+        `/parcels/${id(parcelId)}/case/photos/${id(photoId)}`,
+        { method: "GET" },
       ),
     keepPlace: (parcelId: string, key: string) =>
       write<Parcels.KeepPlaceParcelsParcelIdPlacePost.ResponseBody>(

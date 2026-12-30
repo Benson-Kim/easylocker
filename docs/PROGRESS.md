@@ -111,3 +111,4 @@ One line per finished prompt.
 - A seller makes a link for the buyer and sends it themselves (2026-12-29), on a page that shows neither the parcel's number nor the phone, so a picture of it opens nothing. The parcel's own page warns of pictures, and prints without the phone. Both only where the buyer's pages are open.
 - Buyers say on their page that they did not refuse a parcel, and read what came of it (2026-12-29). The page says that the shop sees the name of whoever they let collect. `make app-and-server` runs the buyers' pages against the server as well.
 - The pages where buyers report a problem and read the answer work against the server (2026-12-29), also from the payment page. Links to pages that the server cannot answer yet are not shown.
+- A seller sees on the parcel's page that its buyer reported a problem (2026-12-30), and what they wrote and photographed once the buyer allows it. Each photo is loaded on a press.
