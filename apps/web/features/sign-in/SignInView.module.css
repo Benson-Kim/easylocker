@@ -1,0 +1,17 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--el-space-md);
+}
+
+.other {
+  display: flex;
+  flex-direction: column;
+  gap: var(--el-space-xs);
+  padding-top: var(--el-space-md);
+  border-top: var(--el-measure-edge) solid var(--el-color-divider);
+}
+
+.quiet {
+  color: var(--el-color-text-secondary);
+}

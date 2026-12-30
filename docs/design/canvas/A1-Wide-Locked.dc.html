@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A1 6. Too many tries</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#0B57A4}a:hover{color:#08417B}
+button,input,select{cursor:pointer}
+button:disabled,input:disabled{cursor:not-allowed}
+::placeholder{color:#5C667A;opacity:1}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #0B57A4;outline-offset:2px}
+header button:focus-visible{outline-color:#FFC629}
+.t{border-collapse:separate;border-spacing:0;overflow:clip}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0!important}
+</style>
+</helmet>
+<div lang="en" style="position: relative; width: 100%; min-height: 800px; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; background: #F3F5F8; color: #17203A; font-family: 'Atkinson Hyperlegible', system-ui, -apple-system, Roboto, sans-serif">
+<header style="flex: none; min-height: 64px; box-sizing: border-box; padding: 8px 24px; background: #17203A; color: #FFFFFF; display: flex; align-items: center; justify-content: space-between; gap: 8px"><span style="font-size: 18px; line-height: 26px; font-weight: 700">[Service name]</span><button type="button" lang="sw" style="flex: none; box-sizing: border-box; min-height: 44px; padding: 0 8px; border: 0; background: transparent; color: #FFFFFF; font-family: inherit; font-size: 16px; line-height: 24px; font-weight: 400; text-decoration: underline">Kiswahili</button></header>
+
+<main style="flex: 1 1 auto; min-height: 0; overflow: hidden; box-sizing: border-box; padding: 48px 24px; display: flex; flex-direction: column; align-items: center; gap: 16px"><div style="box-sizing: border-box; width: 100%; max-width: 480px; padding: 32px; background: #FFFFFF; border: 1px solid #D5DAE3; border-radius: 12px; display: flex; flex-direction: column; gap: 16px"><svg aria-hidden="true" viewBox="64 64 896 896" width="48" height="48" fill="#17203A" style="flex: none; display: block"><path d="M832 464h-68V240c0-70.7-57.3-128-128-128H388c-70.7 0-128 57.3-128 128v224h-68c-17.7 0-32 14.3-32 32v384c0 17.7 14.3 32 32 32h640c17.7 0 32-14.3 32-32V496c0-17.7-14.3-32-32-32zM332 240c0-30.9 25.1-56 56-56h248c30.9 0 56 25.1 56 56v224H332V240zm460 600H232V536h560v304zM484 701v53c0 4.4 3.6 8 8 8h40c4.4 0 8-3.6 8-8v-53a48.01 48.01 0 10-56 0z"></path></svg><h1 style="margin: 0; font-size: 28px; line-height: 36px; font-weight: 700; ">Wait until 14:42 to try again</h1><p style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 400; ">There were too many wrong tries. This keeps the account safe.</p><p style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 400; ">If you forgot your password, you can set a new one now.</p><a href="A1-Wide-Reset.dc.html" style="text-decoration: none; box-sizing: border-box; min-height: 48px; padding: 10px 20px; border-radius: 8px; font-family: inherit; font-size: 16px; line-height: 24px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: #17203A; color: #FFFFFF; border: 1px solid #17203A; "><span>Set a new password</span></a><a href="A1-Wide-Ready.dc.html" style="color: #0B57A4; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; font-size: 16px; line-height: 24px; font-weight: 400"><span style="min-width: 0; overflow-wrap: anywhere">Back to sign in</span></a></div></main></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

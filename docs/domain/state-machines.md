@@ -1,0 +1,227 @@
+# State machines
+
+Every status in the system changes only through the commands listed here. Each command is a method on its aggregate, called by one command handler. "Who" names the role or mechanism allowed to issue it; the policy object of the feature enforces it.
+
+Events in the last column are domain events written to the outbox in the same transaction.
+
+## 1. Parcel
+
+Terminal: `DELIVERED`, `RETURNED`, `CANCELLED`, `LOST`, `DAMAGED`, `DISPOSED`.
+
+| From | Command | Guard | To | Who | Events |
+|---|---|---|---|---|---|
+| — | `book` | Quote valid and from the area of the seller's collection address; fits the chosen option; contents and value declared; none of the refused goods; prohibited-items accepted; recipient phone confirmed; within the seller's limits; the first parcels pass a staffed point | `BOOKED` | Seller, carrier desk (walk-in) | `ParcelBooked` |
+| `BOOKED` | `confirm_fee` | Platform fee `PAID`, or seller's fee balance covers it | `READY` | Payment applier | `ParcelReady` |
+| `BOOKED`, `READY` | `cancel` | No custody event applied yet | `CANCELLED` | Seller, operations | `ParcelCancelled` |
+| `BOOKED`, `READY` | `recipient_refuse` | Before first custody event | `CANCELLED` | Recipient (link, USSD) | `ParcelRefusedBeforeDispatch` |
+| `BOOKED`, `READY`, on the way (`IN_TRANSIT`, `AT_HUB`) | `correct_recipient_phone` | New number confirmed; final leg not started | same | Seller, support | `RecipientPhoneCorrected` |
+| `READY`, or `BOOKED` once the fee is settled | apply `COLLECT` | Custody checks pass; platform fee settled; one of a seller's first parcels with a drop-off goes to that shop or the destination point | `IN_TRANSIT`; `AT_POINT` if dropped off at the destination point | Custody applier | `ParcelCollected`; `ParcelReady` first if it was `BOOKED` |
+| `IN_TRANSIT` | apply `TRANSFER` to hub or desk that is not the destination | Custody checks | `AT_HUB` | Custody applier | `ParcelAtHub` |
+| `AT_HUB` | apply `TRANSFER` out | Custody checks | `IN_TRANSIT` | Custody applier | `ParcelInTransit` |
+| `IN_TRANSIT` | `start_final_leg` (door) | Rider holds the parcel and accepted the delivery job. After a failed attempt with reason `REFUSED`: only once the parcel is redirected or `accept_redelivery` is recorded | `OUT_FOR_DELIVERY` | Rider | `ParcelOutForDelivery` |
+| `IN_TRANSIT` | apply `TRANSFER` to destination point | Capacity hold exists at that location | `AT_POINT` | Custody applier | `ParcelAtPoint`, sets `pickup_deadline` |
+| `IN_TRANSIT` | apply `DEPOSIT` | Reserved compartment; door events present | `IN_LOCKER` | Custody applier | `ParcelInLocker`, sets `pickup_deadline` |
+| `OUT_FOR_DELIVERY` | `record_failed_attempt` | Reason from the closed list | `IN_TRANSIT` | Rider | `DeliveryAttemptFailed` |
+| `IN_TRANSIT`, `AT_HUB` | `accept_redelivery` | The last attempt was refused; recipient consent recorded at or after the refusal | same | Recipient, support with consent | `RedeliveryAccepted` |
+| `IN_TRANSIT` | `redirect` | Recipient consent recorded; new destination has capacity; no return leg open; a first parcel nobody has seen goes to a point | `IN_TRANSIT` (final leg replaced), or `AT_POINT` at once if that point already holds the parcel | Recipient, support with consent | `ParcelRedirected`; `ParcelAtPoint` on arrival |
+| `OUT_FOR_DELIVERY`, `AT_POINT`, `IN_LOCKER`; `IN_TRANSIT`, `AT_HUB`, `EXPIRED` when the server lags behind an offline handover | apply `HANDOVER` | Custody checks; the recipient is this parcel's; if a fee or pay-on-delivery is due, it is confirmed; one of a seller's first parcels passed its staffed point | `DELIVERED` | Custody applier | `ParcelDelivered` |
+| `DELIVERED` | apply `PUT_BACK` | Inside dispute window; same device | `DISPUTED` | Custody applier | `ParcelDisputed` |
+| `AT_POINT`, `IN_LOCKER`, `OUT_FOR_DELIVERY` | `open_dispute` | Case opened at handover ("wrong, empty, damaged") | `DISPUTED` | Recipient via device, support | `ParcelDisputed` |
+| `DISPUTED` | `attach_case` | The dispute has no case yet (it began with a `PUT_BACK`) | `DISPUTED` | Support | `DisputeCaseAttached` |
+| `DISPUTED` | `resolve_dispute` | The attached case is decided. Resuming on the way needs an open leg or a new final leg | the state that matches where the parcel now is, or `RETURNING` with a new return leg | Support | `DisputeResolved`; `ParcelAtPoint` if it arrived during the dispute |
+| `AT_POINT`, `IN_LOCKER` | `expire` | `pickup_deadline` passed, net of paused time; no handover attempt in its grace period | `EXPIRED` | Expiry job | `ParcelExpired` |
+| `AT_POINT`, `IN_LOCKER` | `extend_deadline` | Location has space; within the extension limit | same | Recipient (USSD), support | `DeadlineExtended` |
+| `AT_POINT`, `IN_LOCKER`, `DISPUTED` | `pause_deadline` | The recipient waits for the seller's answer about a payment; not paused yet | same; `expire` is refused | Worker | `DeadlinePaused` |
+| any with a paused deadline | `resume_deadline` | — | same; `pickup_deadline` moves by the time it was paused | The seller's answer | `DeadlineResumed` |
+| `IN_TRANSIT`, `AT_HUB` | `plan_return` | Attempts exhausted, the destination point or locker is unavailable, or the recipient refuses | same (return leg added) | Support, return job | `ReturnPlanned` |
+| `EXPIRED`, `RETURNING`, `IN_CUSTODY` | `plan_return` | Unclaimed; replanned; reclaimed by the seller (one reason per state) | same (return leg added) | Support, return job | `ReturnPlanned` |
+| any non-terminal state after collection | apply `RETURN` | A return leg is open. The event may name an earlier return leg that was replaced while the rider was offline; the open one moves | `RETURNING` | Custody applier | `ParcelReturning`; `DisputeOvertakenByReturn` from `DISPUTED` |
+| `RETURNING`; `IN_TRANSIT`, `AT_HUB`, `AT_POINT`, `EXPIRED` | apply `RETURN_HANDOVER` | Custody checks; a return leg is open; the parcel's own seller | `RETURNED` | Custody applier | `ParcelReturned` |
+| `RETURNING`, `EXPIRED` | apply `TAKE_CUSTODY` | Return failed or seller unreachable; an approval of two people (section 19), used once | `IN_CUSTODY` | Operations | `ParcelInCustody` |
+| `IN_CUSTODY` | `dispose` | Storage period for the country elapsed; approval; rule configured | `DISPOSED` | Operations, second approver | `ParcelDisposed` |
+| `OUT_FOR_DELIVERY`, `AT_POINT` | apply `TRANSFER` | Custody checks | `IN_TRANSIT` (rider), `AT_HUB` (other location) or `AT_POINT` (destination); the pickup deadline is cleared on leaving | Custody applier | as for the new state |
+| `EXPIRED`, `DISPUTED`, `RETURNING` | apply `TRANSFER` | Custody checks | same; only the holder moves | Custody applier | `CustodyChanged` |
+| `READY`, `IN_TRANSIT`, `AT_HUB`, `EXPIRED`, `RETURNING`, `IN_CUSTODY` | `assign_leg`, `reassign_leg`, `fail_leg` | See section 2 | same | Job handler, dispatcher | `LegAssigned`, `LegReplaced` |
+| any non-terminal | `decide_claim` | Claim approved as lost or damaged | `LOST` or `DAMAGED` | Claim approvers | `ParcelLost`, `ParcelDamaged` |
+
+Notes:
+- A reservation runs out only while the seller still has the parcel. It changes nothing on the parcel, and the seller is told. The seller can take a place again, or hears `no_capacity` or `location_unavailable`. A drop-off or a collection takes one again as well; without room the parcel goes on and the seller is told. From then on the place is kept until the parcel arrives.
+- `pickup_deadline` is set from the location kind's window in settings, in the location's time zone, and leaves the recipient at least `pickup.minimum_notice_hours` (24) of opening time from the moment the server hears of the arrival. A device clock can never shorten that. Time while the location is closed, `OFFLINE` or in `FAULT` does not count.
+- A handover attempt that has started (code accepted) holds off `expire` for the grace period (C15).
+- Nothing sets `DELIVERED` except an applied `HANDOVER` custody event. Resolving a dispute never does.
+- Resolving a dispute moves the pickup deadline by the time the parcel waited there in dispute: from the later of the dispute opening and its arrival, less any pause that already counts.
+- A pause and a dispute both stop the deadline. Time that falls into both counts once. The pause ends when the parcel leaves the place, and a parcel that arrives while the answer is overdue starts paused.
+- Every applied custody event also emits `CustodyChanged`. Leg changes emit `LegStarted`, `LegCompleted`, `LegClosed` and `LegRiderChanged`.
+- Events carry ids and reason codes from closed lists. Typed notes stay on the parcel or the case.
+- Every amount on a parcel is in the currency of its quote.
+
+## 2. Parcel leg
+
+| From | Command | Guard | To | Who |
+|---|---|---|---|---|
+| — | `plan` | Created with the booking, or by `redirect` or return | `PLANNED` | Parcel aggregate |
+| `PLANNED` | `assign` | Job accepted, or carrier manifest opened | `ASSIGNED` | Job handler |
+| `ASSIGNED` | `start` | Custody event puts the parcel with this leg's carrier | `IN_PROGRESS` | Custody applier |
+| `IN_PROGRESS` | `complete` | Custody event to this leg's destination | `DONE` | Custody applier |
+| `PLANNED`, `ASSIGNED`, `IN_PROGRESS` | `fail` | Reason | `FAILED` | Rider, dispatcher |
+| `PLANNED`, `ASSIGNED` | `replace` | Redirect, return, or the parcel ended | `SUPERSEDED` | Parcel aggregate |
+| `ASSIGNED` | `reassign` | New carrier or rider given; who changed it is recorded. A new leg takes its place | `SUPERSEDED` | Dispatcher |
+
+## 3. Custody event (server side)
+
+| From | Trigger | To |
+|---|---|---|
+| — | Batch received and stored | `RECEIVED` |
+| `RECEIVED` | Checks 1 or 2 fail (custody.md section 5) | `QUARANTINED` |
+| `RECEIVED` | Check 3 finds a resend, or check 8 a repeat | `DUPLICATE` |
+| `RECEIVED` | Check 3 finds the same sequence with another hash | `QUARANTINED` |
+| `RECEIVED` | Checks 4 to 6, 9 to 11 or 13 fail | `CONFLICT` |
+| `RECEIVED` | Check 7 or 12 fails | `PENDING` |
+| `RECEIVED`, `PENDING` | All checks pass | `APPLIED` |
+| `PENDING` | Pending window elapsed | `CONFLICT` |
+| `CONFLICT`, `QUARANTINED` | Corrective event written by support | `RESOLVED` |
+
+## 4. Custody exception
+
+`OPEN → IN_REVIEW → RESOLVED`; `OPEN → IN_REVIEW → ESCALATED → RESOLVED`. Opened by the applier. Resolved only by a support user with the exception permission, who is not a party to either event.
+
+## 5. Job
+
+| From | Command | Guard | To | Who |
+|---|---|---|---|---|
+| — | `offer` | Leg planned; pay computed from rate card and shown | `OFFERED` | Dispatcher, automatic |
+| `OFFERED` | `accept` | Rider active, compliant; conditional update | `ACCEPTED` | Rider |
+| `OFFERED` | `decline`, timeout | — | `OFFERED` to next, or `UNFILLED` | Rider, job timer |
+| `ACCEPTED` | `start` | Custody of the parcel | `IN_PROGRESS` | Custody applier |
+| `IN_PROGRESS` | `complete` | Leg done | `DONE` | Custody applier |
+| `ACCEPTED`, `IN_PROGRESS` | `release` | Reason; parcel handed to a location or another rider if held | `OFFERED` | Rider, dispatcher |
+| any open | `cancel` | Parcel cancelled or redirected | `CANCELLED` | Parcel aggregate |
+
+Employed riders (ADR 0010) are assigned jobs within a shift; `accept` is implicit and `decline` needs a reason.
+
+## 6. Manifest
+
+`OPEN → CLOSED_BY_SENDER → RECEIVING → RECEIVED`; `RECEIVING → DISCREPANCY → RECEIVED` once every missing, extra or damaged line is resolved or escalated to a case. A manifest cannot reach `RECEIVED` with an open discrepancy (C44).
+
+## 7. Access grant
+
+| From | Command | Guard | To | Who |
+|---|---|---|---|---|
+| — | `issue` | Leg and purpose valid; expiry within the cap for its delivery mode | `ISSUED` | Parcel or job handler |
+| `ISSUED` | `push` | Included in a signed grant batch | `PUSHED` | Sync |
+| `PUSHED` | `acknowledge` | Device acknowledged the batch | `ARMED` | Sync |
+| `ISSUED`, `PUSHED`, `ARMED` | `consume` | Conditional update where unconsumed; attempts under limit | `CONSUMED` | Custody applier, online validation |
+| `ISSUED`, `PUSHED`, `ARMED` | `revoke` | Regenerated, parcel cancelled or redirected | `REVOKED` (every device holding it is told in its next batch) | Seller, support, aggregate |
+| `ISSUED`, `PUSHED`, `ARMED` | time passes | `expires_at` reached | `EXPIRED` | Clock |
+| `ISSUED`, `PUSHED`, `ARMED` | `lock` | Failed attempts reached the limit | `LOCKED` | Device or server |
+| `ISSUED`, `PUSHED`, `ARMED` | `stop` | The phone was corrected and no code may follow by itself | `LOCKED` | Aggregate |
+| `LOCKED`, `EXPIRED` | `replace` | Fewer than `grants.max_codes` codes had a wrong try, or this one had none; else a person was checked, and two people agreed above `grants.second_person_above_value` | stays, names its replacement, which starts `ISSUED` | Support, operations; the worker for `EXPIRED` |
+
+The parcel's state decides which codes exist: collect while `READY`; return while a return leg is open; hand-over from the start of the final leg; deposit once the final leg to a locker has a rider. Codes it no longer needs are revoked. A locked code is never replaced without a person.
+
+A locker parcel is not dispatched until its deposit and pickup grants are `ARMED` on that locker.
+
+## 8. Payment (platform fee and refunds)
+
+| From | Trigger | To |
+|---|---|---|
+| — | Intent created with idempotency key | `PENDING` |
+| `PENDING` | Status query: success, with amount and currency matching the intent | `PAID` |
+| `PENDING` | Provider: failed, wrong PIN, insufficient funds | `FAILED` |
+| `PENDING` | Provider: cancelled by user | `CANCELLED` |
+| `PENDING` | Provider: prompt timed out | `EXPIRED` |
+| `PENDING` | No callback within `payment.callback_wait_seconds` | `UNKNOWN` |
+| `PENDING` | The provider did not answer our request | `UNKNOWN` |
+| `UNKNOWN` | Status query answers | `PAID`, `FAILED`, `CANCELLED` or `EXPIRED` |
+| `UNKNOWN` | Unresolved at `payment.unknown_deadline_hours` | stays `UNKNOWN`, opens a finance case |
+| `UNKNOWN` | Finance returned the held money | `FAILED` |
+| `FAILED`, `CANCELLED`, `EXPIRED` | Finance accepts money the provider confirmed late | `PAID` |
+| `PAID` | Refund payment(s) reach `PAID` | `PARTIALLY_REFUNDED`, `REFUNDED` |
+
+A provider callback never settles a payment by itself. It is stored as evidence (amount, currency, provider receipt) and triggers an immediate status query; only the query's answer moves the state, and a query that disagrees with the callback's amount leaves the payment `UNKNOWN` with a finance case. Queries run within a budget per payment and per provider. No client or device call moves a payment. A late provider event for a settled payment is recorded and ignored.
+
+## 9. Pay-on-delivery record
+
+| From | Command | Guard | To | Who |
+|---|---|---|---|---|
+| — | created with the parcel | `cod_expected > 0`; payee till on file | `EXPECTED` | Booking |
+| `EXPECTED` | `claim_paid` | The device speaks for the holder of the parcel | `CLAIMED_PAID` | Recipient (tells the rider or point; the device records `PAYMENT_CLAIMED`) |
+| `EXPECTED`, `CLAIMED_PAID` | `confirm` | From the seller's authenticated session or USSD, or from an authorised till notification | `CONFIRMED` | Seller, integration |
+| `CLAIMED_PAID` | `dispute` | Seller says not received | `DISPUTED` | Seller |
+| `EXPECTED`, `CLAIMED_PAID`, `DISPUTED` | `waive` | Seller releases without payment; reason | `WAIVED` | Seller |
+
+`HANDOVER` of a pay-on-delivery parcel requires `CONFIRMED` or `WAIVED`. No field device can issue `confirm`.
+
+While a claim has no answer the seller is reminded after `pay_on_delivery.remind_seller_minutes` (5). After `pay_on_delivery.wait_or_leave_minutes` (15) the recipient is told to wait or leave, and the pickup deadline is paused until the seller answers. After `pay_on_delivery.support_after_hours` (24) it is work for support, who ask the seller and cannot answer for them. The status stays `CLAIMED_PAID` throughout. All times count from the server's receipt of the claim.
+
+Changing the seller's till needs one of the seller's administrators, signed in within the last 15 minutes. Every administrator is told. Records keep the till they were booked with.
+
+## 10. Location
+
+| From | Command | Guard | To | Who |
+|---|---|---|---|---|
+| — | `register` | — | `PLANNED` | Operations, carrier admin |
+| `PLANNED`, `INACTIVE` | `activate` | Active contract; compliance records current; for lockers, device `ACTIVE` | `ACTIVE` | Operations |
+| `PLANNED`, `INACTIVE` | approve an activation request | Setting `locations.interim_activation` on; a different person asked, with a reason; the location is unchanged since; opening hours and terms exist | `ACTIVE` | Operations, second person |
+| `ACTIVE` | missed heartbeats, or device reports no uplink | — | `OFFLINE` | Health monitor |
+| `OFFLINE` | contact restored and events synced | — | `ACTIVE` | Health monitor |
+| `ACTIVE`, `OFFLINE` | `report_fault` | Hardware fault, tamper, power lost beyond battery | `FAULT` | Device, maintenance |
+| `FAULT` | `clear_fault` | Ticket closed | `ACTIVE` | Maintenance |
+| `ACTIVE`, `OFFLINE` | `drain` | — | `DRAINING` | Operations, contract termination |
+| `DRAINING` | last parcel leaves | Nothing is held there, reserved there or passing through | `INACTIVE` | Automatic |
+| `ACTIVE` | compliance record lapses | — | `SUSPENDED` (no new parcels) | Daily job |
+
+An activation request moves `OPEN → APPROVED`, `DECLINED` or `LAPSED`. It lapses when someone asks again after the location changed. Only operations hold `locations.activate`, so whoever drains a point cannot reopen it.
+
+`ACTIVE` accepts new parcels. `OFFLINE` and `DRAINING` release and return parcels but accept none. `FAULT` does neither and pauses deadlines.
+
+## 11. Compartment (physical state only)
+
+`IN_SERVICE ⇄ OUT_OF_SERVICE` (maintenance, jam); `IN_SERVICE → DOOR_FAULT → IN_SERVICE`. Occupancy is not a compartment state: it is the active `capacity_hold`.
+
+## 12. Unlock command
+
+| From | Trigger | To |
+|---|---|---|
+| — | Outbox sends a signed command | `REQUESTED → SENT` |
+| `SENT` | Device acknowledges | `ACKED` |
+| `ACKED` | Door-opened event | `DOOR_OPENED` |
+| `DOOR_OPENED` | Door-closed event | `DOOR_CLOSED` |
+| `SENT`, `ACKED` | Device reports lock did not move | `FAILED` |
+| `SENT`, `ACKED` | No answer in time | `OUTCOME_UNKNOWN` |
+| `OUTCOME_UNKNOWN` | Door-state query answers | `DOOR_OPENED`, `FAILED` or `TIMED_OUT` |
+
+Offline keypad pickups produce device events without a server command; the command machine applies only to server-initiated opens.
+
+## 13. Device
+
+`REGISTERED → ACTIVE` (pairing completed) `→ SUSPENDED → ACTIVE`; `ACTIVE | SUSPENDED → REVOKED` (terminal; records the last sequence seen as the revocation point).
+
+## 14. Contract
+
+`DRAFT → PENDING_SIGNATURE → ACTIVE → TERMINATION_SCHEDULED → TERMINATED`; `DRAFT → VOID`. `TERMINATED` requires every linked location to be `INACTIVE`.
+
+## 15. Organisation and rider
+
+Organisation: `PENDING → ACTIVE ⇄ SUSPENDED → CLOSED`; `PENDING → CLOSED` when a seller is rejected, which frees its tax number. A seller becomes `ACTIVE` when operations approves it. That, and reinstating it, is refused while another active seller has its tax number. Suspending frees the number. Each decision carries a reason and is kept in `organisation_decision`. A suspended seller cannot book, and its parcels continue. Limits that rise with KYC review do not exist yet.
+
+Rider: `APPLIED → VETTED → ACTIVE ⇄ SUSPENDED → LEFT`. Freelance and employed riders reach `ACTIVE` only while the platform's courier licence record is current (ADR 0014).
+
+## 16. Case and claim
+
+Case: `OPEN → IN_PROGRESS → WAITING_ON_CUSTOMER ⇄ IN_PROGRESS → RESOLVED → CLOSED`.
+
+Claim: `SUBMITTED → UNDER_REVIEW → APPROVED | REJECTED → PAID` (if approved). Approval above the threshold needs two different users, neither the submitter.
+
+## 17. Notification
+
+`QUEUED → SENT → DELIVERED`; `SENT → FAILED`; `SENT → UNCONFIRMED` (no delivery report by the deadline) `→ QUEUED` on the second provider. `DELIVERED` comes only from a provider's delivery report.
+
+## 18. Invoice and settlement statement
+
+Invoice: `DRAFT → ISSUED → PAID | OVERDUE → PAID`; `ISSUED → VOID`.
+Statement: `OPEN → CLOSED` at period end; unique on `(organisation, period)`.
+
+## 19. Approval
+
+`OPEN → APPROVED → USED`; `OPEN → DECLINED`; `OPEN → LAPSED` when nobody decided in time. The person who asks is the first of the two; a different one approves, in their own session. It is for one step on one record and is used once.

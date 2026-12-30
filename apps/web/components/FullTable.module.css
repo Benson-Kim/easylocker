@@ -1,0 +1,33 @@
+.frame {
+  background: var(--el-color-surface);
+  border-radius: var(--el-radius-card);
+}
+
+.frame table {
+  width: 100%;
+  border-spacing: 0;
+}
+
+.frame th,
+.frame td {
+  padding: var(--el-space-sm) var(--el-space-md);
+  border-bottom: var(--el-measure-edge) solid var(--el-color-divider);
+  text-align: start;
+}
+
+.frame th {
+  background: var(--el-color-surface-sunk);
+  font-weight: var(--el-font-bold);
+}
+
+.frame thead th:first-child {
+  border-start-start-radius: var(--el-radius-card);
+}
+
+.frame thead th:last-child {
+  border-start-end-radius: var(--el-radius-card);
+}
+
+.frame tbody tr:hover {
+  background: var(--el-color-page);
+}
