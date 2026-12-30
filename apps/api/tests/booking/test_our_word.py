@@ -118,6 +118,21 @@ def test_they_deny_it_on_their_page_once(trip, desk, given, buyer, ask) -> None:
     assert is_open(trip, ask, given)
 
 
+def test_our_staff_read_who_wrote_it_and_until_when_it_can_change(trip, desk, given, buyer) -> None:
+    path = f"/parcels/{given}/our-word"
+    read = done(desk.person().get(path))
+    word = read["word"]
+    assert read["may_still_change"]
+    assert (word["giver_kind"], word["giver_id"]) == ("LOCATION", trip.shop.holder.id)
+    assert word["correction_id"]
+    assert len({one["id"] for one in word["people"]}) == 2
+    assert all(one["name"] for one in word["people"])
+    done(buyer(given).send("POST", DENIED, {}))
+    assert done(desk.person().get(path))["word"]["objected"] == "on_the_page"
+    other = trip.at_point(trip.book())
+    assert done(desk.person().get(f"/parcels/{other}/our-word"))["word"] is None
+
+
 def test_somebody_who_calls_is_written_down(trip, desk, given) -> None:
     first = desk.person()
     path = f"/parcels/{given}/not-received"

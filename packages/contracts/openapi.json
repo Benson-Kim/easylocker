@@ -6289,7 +6289,7 @@
           "our_word": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/OurWordView"
+                "$ref": "#/components/schemas/app__features__buyers__router__OurWordView"
               },
               {
                 "type": "null"
@@ -7572,6 +7572,11 @@
       "NumberChangeItem": {
         "description": "It never holds a number. A seller gets no names or notes of our people.",
         "properties": {
+          "alone": {
+            "description": "The seller corrected it before the parcel left, as we knew.",
+            "title": "Alone",
+            "type": "boolean"
+          },
           "because": {
             "$ref": "#/components/schemas/Because"
           },
@@ -7657,6 +7662,19 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "late_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When a record came that the parcel had left before that. No code opens it until two of our staff agree, or somebody stops the change.",
+            "title": "Late At"
           },
           "note": {
             "anyOf": [
@@ -7798,6 +7816,8 @@
           "decided_by_name",
           "note",
           "ended_at",
+          "alone",
+          "late_at",
           "besides"
         ],
         "title": "NumberChangeItem",
@@ -8275,58 +8295,36 @@
         "title": "OrganisationView",
         "type": "object"
       },
-      "OurWordView": {
+      "OurWordOnParcelView": {
         "properties": {
-          "denied_at": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "may_still_change": {
+            "description": "True until nobody can deny it any more. No claim ends and no money counts as settled before that.",
+            "title": "May Still Change",
+            "type": "boolean"
+          },
+          "word": {
             "anyOf": [
               {
-                "format": "date-time",
-                "type": "string"
+                "$ref": "#/components/schemas/app__features__custody__router__OurWordView"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Denied At"
-          },
-          "found": {
-            "anyOf": [
-              {
-                "enum": [
-                  "record_found",
-                  "taker_described",
-                  "found_elsewhere",
-                  "our_mistake",
-                  "not_found"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "What came out, once somebody has looked at it.",
-            "title": "Found"
-          },
-          "object_until": {
-            "description": "By when they can say that they never got it.",
-            "format": "date-time",
-            "title": "Object Until",
-            "type": "string"
-          },
-          "written_at": {
-            "format": "date-time",
-            "title": "Written At",
-            "type": "string"
+            "description": "Null when a code or a device stands for it."
           }
         },
         "required": [
-          "written_at",
-          "object_until",
-          "denied_at",
-          "found"
+          "as_of",
+          "word",
+          "may_still_change"
         ],
-        "title": "OurWordView",
+        "title": "OurWordOnParcelView",
         "type": "object"
       },
       "Pairing": {
@@ -12505,6 +12503,16 @@
         "title": "Ruling",
         "type": "string"
       },
+      "Said": {
+        "description": "Where the recipient told us that they never got it.",
+        "enum": [
+          "on_the_page",
+          "by_calling",
+          "by_ussd"
+        ],
+        "title": "Said",
+        "type": "string"
+      },
       "SavedBy": {
         "description": "Who saved a record, without a name: the reader may work for another organisation.",
         "properties": {
@@ -15622,6 +15630,63 @@
         "title": "TaxNumber",
         "type": "object"
       },
+      "Team": {
+        "enum": [
+          "support",
+          "operations"
+        ],
+        "title": "Team",
+        "type": "string"
+      },
+      "TeamView": {
+        "properties": {
+          "is_enough": {
+            "title": "Is Enough",
+            "type": "boolean"
+          },
+          "needed": {
+            "title": "Needed",
+            "type": "integer"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "team": {
+            "$ref": "#/components/schemas/Team"
+          }
+        },
+        "required": [
+          "team",
+          "people",
+          "needed",
+          "is_enough"
+        ],
+        "title": "TeamView",
+        "type": "object"
+      },
+      "TeamsView": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TeamView"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "as_of",
+          "items"
+        ],
+        "title": "TeamsView",
+        "type": "object"
+      },
       "TermsReplacement": {
         "additionalProperties": false,
         "description": "version is 0 when the location has no terms yet.",
@@ -15962,6 +16027,32 @@
         "title": "WeekdayHoursModel",
         "type": "object"
       },
+      "WriterView": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "WriterView",
+        "type": "object"
+      },
       "app__features__buyers__router__NumberChangeView": {
         "properties": {
           "is_stopped": {
@@ -15979,6 +16070,172 @@
           "is_stopped"
         ],
         "title": "NumberChangeView",
+        "type": "object"
+      },
+      "app__features__buyers__router__OurWordView": {
+        "properties": {
+          "denied_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Denied At"
+          },
+          "found": {
+            "anyOf": [
+              {
+                "enum": [
+                  "record_found",
+                  "taker_described",
+                  "found_elsewhere",
+                  "our_mistake",
+                  "not_found"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What came out, once somebody has looked at it.",
+            "title": "Found"
+          },
+          "object_until": {
+            "description": "By when they can say that they never got it.",
+            "format": "date-time",
+            "title": "Object Until",
+            "type": "string"
+          },
+          "written_at": {
+            "format": "date-time",
+            "title": "Written At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "written_at",
+          "object_until",
+          "denied_at",
+          "found"
+        ],
+        "title": "OurWordView",
+        "type": "object"
+      },
+      "app__features__custody__router__OurWordView": {
+        "description": "A delivery that no code and no device stands for.",
+        "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Answer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "correction_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when a refused hand-over was accepted.",
+            "title": "Correction Id"
+          },
+          "giver_id": {
+            "description": "Who had it before. It can only go back there.",
+            "format": "uuid",
+            "title": "Giver Id",
+            "type": "string"
+          },
+          "giver_kind": {
+            "enum": [
+              "SELLER",
+              "RIDER",
+              "LOCATION",
+              "COMPARTMENT",
+              "RECIPIENT",
+              "OPERATOR"
+            ],
+            "title": "Giver Kind",
+            "type": "string"
+          },
+          "object_until": {
+            "format": "date-time",
+            "title": "Object Until",
+            "type": "string"
+          },
+          "objected": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Said"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "objected_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Objected At"
+          },
+          "people": {
+            "description": "Who wrote it and agreed. They do not decide.",
+            "items": {
+              "$ref": "#/components/schemas/WriterView"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "undone_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undone At"
+          },
+          "written_at": {
+            "format": "date-time",
+            "title": "Written At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "correction_id",
+          "giver_kind",
+          "giver_id",
+          "people",
+          "written_at",
+          "object_until",
+          "objected",
+          "objected_at",
+          "undone_at",
+          "answer"
+        ],
+        "title": "OurWordView",
         "type": "object"
       },
       "app__features__locations__router__LocationView": {
@@ -16134,6 +16391,11 @@
       },
       "app__features__number_changes__router__NumberChangeView": {
         "properties": {
+          "alone": {
+            "description": "The seller corrected it before the parcel left, as we knew.",
+            "title": "Alone",
+            "type": "boolean"
+          },
           "as_of": {
             "format": "date-time",
             "title": "As Of",
@@ -16224,6 +16486,19 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "late_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When a record came that the parcel had left before that. No code opens it until two of our staff agree, or somebody stops the change.",
+            "title": "Late At"
           },
           "note": {
             "anyOf": [
@@ -16366,6 +16641,8 @@
           "decided_by_name",
           "note",
           "ended_at",
+          "alone",
+          "late_at",
           "besides"
         ],
         "title": "NumberChangeView",
@@ -27543,6 +27820,94 @@
         ]
       }
     },
+    "/parcels/{parcel_id}/our-word": {
+      "get": {
+        "description": "Whether the recipient has this parcel only because our staff wrote so.",
+        "operationId": "read_our_word_parcels__parcel_id__our_word_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "parcel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Parcel Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OurWordOnParcelView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Read Our Word",
+        "tags": [
+          "custody"
+        ]
+      }
+    },
     "/parcels/{parcel_id}/place": {
       "post": {
         "description": "Takes the place at the pickup point or locker again after its reservation ran out.\nHarmless while it is still kept. Refused with `no_capacity` when the place is full.",
@@ -35318,6 +35683,84 @@
           }
         ],
         "summary": "Decline Staff",
+        "tags": [
+          "members"
+        ]
+      }
+    },
+    "/staff-teams": {
+      "get": {
+        "description": "Whether each team has enough people to start with real parcels. With fewer, what two of them\nstopped or wrote down can wait for somebody who does not exist.",
+        "operationId": "how_many_people_there_are_staff_teams_get",
+        "parameters": [
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "How Many People There Are",
         "tags": [
           "members"
         ]

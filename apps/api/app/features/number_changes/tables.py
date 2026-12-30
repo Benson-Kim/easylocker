@@ -22,10 +22,11 @@ class NumberChangeRow(Identified, Versioned, OrganisationOwned, Updated, Base):
         one_of("because", *(because.value for because in Because), name="because"),
         one_of("status", *(status.value for status in ChangeStatus), name="status"),
         one_of("objected_by", *(side.value for side in Side), name="objected_by"),
-        CheckConstraint("from_phone <> to_phone AND evidence <> ''", name="filled"),
+        CheckConstraint("from_phone <> to_phone AND (alone OR evidence <> '')", name="filled"),
         CheckConstraint(
             "num_nulls(first_person, second_person, started_at, takes_effect_at) IN (0, 4)"
-            " AND (started_at IS NOT NULL OR status IN ('written', 'withdrawn', 'overtaken'))",
+            " AND (started_at IS NOT NULL OR status IN ('written', 'withdrawn', 'overtaken')"
+            " OR (alone AND status = 'done'))",
             name="started",
         ),
         CheckConstraint(
@@ -44,6 +45,8 @@ class NumberChangeRow(Identified, Versioned, OrganisationOwned, Updated, Base):
             " AND (status <> 'objected' OR objected_at IS NOT NULL)",
             name="ended",
         ),
+        CheckConstraint("late_at IS NULL OR alone", name="late"),
+        CheckConstraint("NOT alone OR by_seller", name="alone"),
         Index(
             "uq_recipient_phone_change_open",
             "parcel_id",
@@ -78,3 +81,5 @@ class NumberChangeRow(Identified, Versioned, OrganisationOwned, Updated, Base):
     decided_at: Mapped[datetime | None]
     note: Mapped[str | None] = mapped_column(Text)
     ended_at: Mapped[datetime | None]
+    alone: Mapped[bool]
+    late_at: Mapped[datetime | None]

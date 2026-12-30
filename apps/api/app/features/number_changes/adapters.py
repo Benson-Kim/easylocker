@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -37,6 +38,8 @@ SAME_NAME = (
     "decided_at",
     "note",
     "ended_at",
+    "alone",
+    "late_at",
     "created_at",
     "updated_at",
 )
@@ -72,6 +75,18 @@ class SqlNumberChanges:
     def lock_open(self, parcel_id: UUID) -> NumberChange | None:
         is_open = NumberChangeRow.status.in_([status.value for status in OPEN])
         return self._one(and_(NumberChangeRow.parcel_id == parcel_id, is_open), held=True)
+
+    def corrected_alone_since(self, parcel_id: UUID, moment: datetime) -> list[NumberChange]:
+        row = NumberChangeRow
+        statement = within(select(row), row, EVERYWHERE).where(
+            row.parcel_id == parcel_id,
+            row.alone,
+            row.status == ChangeStatus.DONE.value,
+            row.started_at.is_(None),
+            row.created_at >= moment,
+        )
+        held = statement.order_by(row.created_at, row.id).with_for_update()
+        return [_change(one) for one in self._session.scalars(held)]
 
     def save(self, change: NumberChange, expected_version: int) -> None:
         update_versioned(

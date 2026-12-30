@@ -8,7 +8,7 @@ from enum import Enum
 from typing import Any, Generic, TypeVar
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, Select, and_, not_, or_, select
+from sqlalchemy import ColumnElement, Select, and_, func, not_, or_, select, true
 from sqlalchemy.orm import Session as Database
 
 from app.features.identity.domain.membership import MemberStatus
@@ -16,6 +16,7 @@ from app.features.identity.domain.organisation import OrganisationStatus
 from app.features.identity.domain.roles import ADMINISTRATORS, OrganisationKind, Role, in_order
 from app.features.identity.domain.staff import KEPT_APART, STAFF_ROLES
 from app.features.identity.domain.staff_request import StaffRequestStatus
+from app.features.identity.domain.teams import ROLE_OF, TeamSize
 from app.features.identity.policy import IdentityPolicy
 from app.features.identity.queries.invitations import Invitations
 from app.features.identity.tables import (
@@ -228,6 +229,17 @@ class StaffQueries:
         rows = self._rows_of([person.id for person in found.items])
         people = [_person(person, rows[person.id]) for person in found.items]
         return Listing(people, found.next_cursor)
+
+    def teams(self, actor: Actor) -> list[TeamSize]:
+        """Whoever accepted and works here now. A person with two roles counts in both teams."""
+        self._policy.approve_staff(actor)
+        return [TeamSize(team, self._count_with(role)) for team, role in ROLE_OF.items()]
+
+    def _count_with(self, role: Role) -> int:
+        members = _memberships(_is_staff_role(role), MemberRow.status == ACTIVE).distinct()
+        everywhere = within(members, MemberRow, true())
+        counted = select(func.count()).select_from(everywhere.subquery())
+        return self._database.scalar(counted) or 0
 
     def one(self, actor: Actor, user_id: UUID) -> StaffPerson:
         self._policy.approve_staff(actor)

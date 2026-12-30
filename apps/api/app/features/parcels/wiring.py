@@ -55,6 +55,7 @@ from app.features.parcels.ports import (
     Arrivals,
     Capacity,
     CodeStandings,
+    KeepsNumbers,
     LimitChanges,
     Locations,
     MoreTimeRules,
@@ -131,6 +132,7 @@ class ParcelPartners:
     more_time: Callable[[UnitOfWork], MoreTimeRules]
     is_own: IsOwn
     objections: Callable[[UnitOfWork], Objections]
+    numbers: Callable[[UnitOfWork], KeepsNumbers]
 
 
 def _tracking_numbers() -> TrackingNumbers:
@@ -278,9 +280,10 @@ def cancel_parcel(uow: UnitOfWork, partners: ParcelPartners) -> CancelParcelHand
     )
 
 
-def correct_phone(uow: UnitOfWork) -> CorrectPhoneHandler:
+def correct_phone(uow: UnitOfWork, partners: ParcelPartners) -> CorrectPhoneHandler:
+    numbers = partners.numbers(uow)
     return CorrectPhoneHandler(
-        uow.context, ParcelPolicy(), parcels(uow), journal(uow), country=COUNTRY
+        uow.context, ParcelPolicy(), parcels(uow), journal(uow), numbers, country=COUNTRY
     )
 
 

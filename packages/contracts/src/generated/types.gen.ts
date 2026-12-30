@@ -11,6 +11,9 @@ export type WaiveReason =
  */
 export type Unsent = "not_needed" | "stopped" | "nobody_to_tell";
 
+/** Team */
+export type Team = "support" | "operations";
+
 /**
  * SuspensionReason
  * Why a device is on hold. LEFT is what the server writes when its person's work ended.
@@ -78,6 +81,12 @@ export type Service = "same_day" | "next_day" | "standard";
 
 /** SentTo */
 export type SentTo = "recipient" | "earlier_recipient" | "seller" | "person";
+
+/**
+ * Said
+ * Where the recipient told us that they never got it.
+ */
+export type Said = "on_the_page" | "by_calling" | "by_ussd";
 
 /** Ruling */
 export type Ruling =
@@ -3049,7 +3058,7 @@ export interface MyParcelView {
   /** We were asked to send the code to another phone. Until it is settled no code works. `is_stopped` once somebody said that it is not right. */
   number_change: AppFeaturesBuyersRouterNumberChangeView | null;
   /** Our staff wrote down that the recipient has it, and no device recorded that. If it is not so they say it with `POST /my-parcel/not-received`. */
-  our_word: OurWordView | null;
+  our_word: AppFeaturesBuyersRouterOurWordView | null;
   /** Where it is collected. */
   place: WaitingPlaceView | null;
   /** It is not wanted, by what they or whoever holds it said. It says more than `status`. Their code works until the parcel leaves. */
@@ -3653,6 +3662,11 @@ export interface NumberAndDigits {
  * It never holds a number. A seller gets no names or notes of our people.
  */
 export interface NumberChangeItem {
+  /**
+   * Alone
+   * The seller corrected it before the parcel left, as we knew.
+   */
+  alone: boolean;
   because: Because;
   /** Only for one, and only for our own staff. */
   besides: BesidesView | null;
@@ -3681,6 +3695,11 @@ export interface NumberChangeItem {
    * @format uuid
    */
   id: string;
+  /**
+   * Late At
+   * When a record came that the parcel had left before that. No code opens it until two of our staff agree, or somebody stops the change.
+   */
+  late_at: string | null;
   /** Note */
   note: string | null;
   /** Objected At */
@@ -3915,32 +3934,20 @@ export interface OrganisationView {
   version: number;
 }
 
-/** OurWordView */
-export interface OurWordView {
-  /** Denied At */
-  denied_at: string | null;
+/** OurWordOnParcelView */
+export interface OurWordOnParcelView {
   /**
-   * Found
-   * What came out, once somebody has looked at it.
-   */
-  found:
-    | "record_found"
-    | "taker_described"
-    | "found_elsewhere"
-    | "our_mistake"
-    | "not_found"
-    | null;
-  /**
-   * Object Until
-   * By when they can say that they never got it.
+   * As Of
    * @format date-time
    */
-  object_until: string;
+  as_of: string;
   /**
-   * Written At
-   * @format date-time
+   * May Still Change
+   * True until nobody can deny it any more. No claim ends and no money counts as settled before that.
    */
-  written_at: string;
+  may_still_change: boolean;
+  /** Null when a code or a device stands for it. */
+  word: AppFeaturesCustodyRouterOurWordView | null;
 }
 
 /** Pairing */
@@ -6977,6 +6984,28 @@ export interface TaxNumber {
   value: string;
 }
 
+/** TeamView */
+export interface TeamView {
+  /** Is Enough */
+  is_enough: boolean;
+  /** Needed */
+  needed: number;
+  /** People */
+  people: number;
+  team: Team;
+}
+
+/** TeamsView */
+export interface TeamsView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: TeamView[];
+}
+
 /**
  * TermsReplacement
  * version is 0 when the location has no terms yet.
@@ -7140,6 +7169,17 @@ export interface WeekdayHoursModel {
   weekday: number;
 }
 
+/** WriterView */
+export interface WriterView {
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Name */
+  name: string | null;
+}
+
 /** NumberChangeView */
 export interface AppFeaturesBuyersRouterNumberChangeView {
   /** Is Stopped */
@@ -7149,6 +7189,81 @@ export interface AppFeaturesBuyersRouterNumberChangeView {
    * @format date-time
    */
   takes_effect_at: string;
+}
+
+/** OurWordView */
+export interface AppFeaturesBuyersRouterOurWordView {
+  /** Denied At */
+  denied_at: string | null;
+  /**
+   * Found
+   * What came out, once somebody has looked at it.
+   */
+  found:
+    | "record_found"
+    | "taker_described"
+    | "found_elsewhere"
+    | "our_mistake"
+    | "not_found"
+    | null;
+  /**
+   * Object Until
+   * By when they can say that they never got it.
+   * @format date-time
+   */
+  object_until: string;
+  /**
+   * Written At
+   * @format date-time
+   */
+  written_at: string;
+}
+
+/**
+ * OurWordView
+ * A delivery that no code and no device stands for.
+ */
+export interface AppFeaturesCustodyRouterOurWordView {
+  answer: Answer | null;
+  /**
+   * Correction Id
+   * Null when a refused hand-over was accepted.
+   */
+  correction_id: string | null;
+  /**
+   * Giver Id
+   * Who had it before. It can only go back there.
+   * @format uuid
+   */
+  giver_id: string;
+  /** Giver Kind */
+  giver_kind:
+    | "SELLER"
+    | "RIDER"
+    | "LOCATION"
+    | "COMPARTMENT"
+    | "RECIPIENT"
+    | "OPERATOR";
+  /**
+   * Object Until
+   * @format date-time
+   */
+  object_until: string;
+  objected: Said | null;
+  /** Objected At */
+  objected_at: string | null;
+  /**
+   * People
+   * Who wrote it and agreed. They do not decide.
+   */
+  people: WriterView[];
+  /** Undone At */
+  undone_at: string | null;
+  /**
+   * Written At
+   * @format date-time
+   */
+  written_at: string;
 }
 
 /** LocationView */
@@ -7210,6 +7325,11 @@ export interface AppFeaturesLocationsRouterLocationView {
 /** NumberChangeView */
 export interface AppFeaturesNumberChangesRouterNumberChangeView {
   /**
+   * Alone
+   * The seller corrected it before the parcel left, as we knew.
+   */
+  alone: boolean;
+  /**
    * As Of
    * @format date-time
    */
@@ -7242,6 +7362,11 @@ export interface AppFeaturesNumberChangesRouterNumberChangeView {
    * @format uuid
    */
   id: string;
+  /**
+   * Late At
+   * When a record came that the parcel had left before that. No code opens it until two of our staff agree, or somebody stops the change.
+   */
+  late_at: string | null;
   /** Note */
   note: string | null;
   /** Objected At */
@@ -10760,6 +10885,34 @@ export namespace Parcels {
   }
 
   /**
+   * @description Whether the recipient has this parcel only because our staff wrote so.
+   * @tags custody
+   * @name ReadOurWordParcelsParcelIdOurWordGet
+   * @summary Read Our Word
+   * @request GET:/parcels/{parcel_id}/our-word
+   * @secure
+   */
+  export namespace ReadOurWordParcelsParcelIdOurWordGet {
+    export type RequestParams = {
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcelId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = OurWordOnParcelView;
+  }
+
+  /**
    * @description Takes the place at the pickup point or locker again after its reservation ran out. Harmless while it is still kept. Refused with `no_capacity` when the place is full.
    * @tags parcels
    * @name KeepPlaceParcelsParcelIdPlacePost
@@ -13244,5 +13397,29 @@ export namespace StaffRequests {
       "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = StaffRequestView;
+  }
+}
+
+export namespace StaffTeams {
+  /**
+   * @description Whether each team has enough people to start with real parcels. With fewer, what two of them stopped or wrote down can wait for somebody who does not exist.
+   * @tags members
+   * @name HowManyPeopleThereAreStaffTeamsGet
+   * @summary How Many People There Are
+   * @request GET:/staff-teams
+   * @secure
+   */
+  export namespace HowManyPeopleThereAreStaffTeamsGet {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = TeamsView;
   }
 }

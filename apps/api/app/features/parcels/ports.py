@@ -446,6 +446,13 @@ class Objections(Protocol):
         already_said the second time."""
 
 
+class KeepsNumbers(Protocol):
+    def corrected_alone(
+        self, parcel_id: UUID, seller_id: UUID, from_phone: str, to_phone: str
+    ) -> None:
+        """Kept, because a record that comes late can say that the parcel had left before."""
+
+
 class ParcelPayments(Protocol):
     def facts_for(self, parcel_id: str) -> PaymentFacts:
         """Read once per event: the rule and the aggregate must see the same answer."""

@@ -363,8 +363,8 @@ def correct_the_phone(
     `/parcels/{id}/recipient-phone-changes`."""
     command = CorrectPhone(parcel_id, sent.version, sent.phone.entry())
     return writes.run(
-        lambda uow: _standing(uow, partners, correct_phone(uow).handle(command)),
-        permit=lambda uow: correct_phone(uow).permit(parcel_id),
+        lambda uow: _standing(uow, partners, correct_phone(uow, partners).handle(command)),
+        permit=lambda uow: correct_phone(uow, partners).permit(parcel_id),
         view=ParcelStanding,
         latest=_latest(writes, partners, parcel_id),
     )

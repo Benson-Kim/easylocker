@@ -16,6 +16,7 @@ from app.features.custody.domain.objection import (
     SELLER_DID_NOT_ASK,
     Answer,
 )
+from app.features.custody.domain.our_word import Said
 from app.features.custody.domain.outcome import UNKNOWN_PARCEL
 from app.features.custody.policy import CustodyPolicy
 from app.features.custody.ports import HolderNames, KnownHolders, NamedHolder
@@ -173,6 +174,34 @@ class Colleague:
     tasks: int
 
 
+@dataclass(frozen=True)
+class NamedPerson:
+    id: UUID
+    name: str | None
+
+
+@dataclass(frozen=True)
+class NamedOurWord:
+    """A delivery that stands on our word, for our own staff."""
+
+    correction_id: UUID | None
+    giver_kind: str
+    giver_id: UUID
+    people: Sequence[NamedPerson]
+    written_at: datetime
+    object_until: datetime
+    objected: Said | None
+    objected_at: datetime | None
+    undone_at: datetime | None
+    answer: Answer | None
+
+
+@dataclass(frozen=True)
+class OurWordOnParcel:
+    word: NamedOurWord | None
+    may_still_change: bool
+
+
 class ExceptionQueries:
     def __init__(
         self,
@@ -314,6 +343,28 @@ class ExceptionQueries:
         ]
         no_phone = not self._holders.has_a_phone(sides[1])
         return CorrectionDetail(found, self._names.of(sides), no_phone)
+
+    def our_word(self, actor: Actor, parcel_id: UUID, now: datetime) -> OurWordOnParcel:
+        self._policy.read_exceptions(actor)
+        may_change = may_still_change(self._session, parcel_id, now)
+        found = our_word_on(self._session, parcel_id)
+        if found is None:
+            return OurWordOnParcel(None, may_change)
+        names = self._names_of(self._session, list(found.people))
+        is_correction = parcel_of_correction(self._session, found.cause_id) is not None
+        word = NamedOurWord(
+            correction_id=found.cause_id if is_correction else None,
+            giver_kind=found.giver_kind,
+            giver_id=found.giver_id,
+            people=[NamedPerson(one, names.get(one)) for one in found.people],
+            written_at=found.written_at,
+            object_until=found.object_until,
+            objected=found.objected,
+            objected_at=found.objected_at,
+            undone_at=found.undone_at,
+            answer=found.answer,
+        )
+        return OurWordOnParcel(word, may_change)
 
     def _events(self, exception: CustodyExceptionRow) -> list[ReportedEvent]:
         event, outcome = DeviceEventRow, DeviceEventOutcomeRow
@@ -596,8 +647,13 @@ class OurWordOn:
     """A delivery that stands on our word, for its recipient and for whoever writes to them."""
 
     id: UUID
+    cause_id: UUID
+    giver_kind: str
+    giver_id: UUID
+    people: Collection[UUID]
     written_at: datetime
     object_until: datetime
+    objected: Said | None
     objected_at: datetime | None
     undone_at: datetime | None
     answer: Answer | None
@@ -620,8 +676,13 @@ def our_word_on(session: Session, parcel_id: UUID) -> OurWordOn | None:
     answer = session.scalar(within(theirs, task, EVERYWHERE))
     return OurWordOn(
         word.id,
+        word.cause_id,
+        word.giver_kind,
+        word.giver_id,
+        word.people,
         word.written_at,
         word.object_until,
+        Said(word.objected) if word.objected else None,
         word.objected_at,
         word.undone_at,
         Answer(answer) if answer else None,

@@ -16,6 +16,7 @@ from app.features.identity.domain.staff_request import (
     PresentRole,
     StaffRequestStatus,
 )
+from app.features.identity.domain.teams import Team
 from app.features.identity.queries.staff import StaffSearch, StaffState
 from app.features.identity.router.shared import (
     CurrentIdentity,
@@ -39,6 +40,21 @@ router = APIRouter(tags=["members"])
 
 ASKS = [requires(Permission.STAFF_MANAGE)]
 AGREES = [requires(Permission.STAFF_APPROVE)]
+
+
+class TeamView(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    team: Team
+    people: int
+    needed: int
+    is_enough: bool
+
+
+class TeamsView(ReadView):
+    model_config = ConfigDict(from_attributes=True)
+
+    items: list[TeamView]
 
 
 class StaffRoleItem(BaseModel):
@@ -400,6 +416,16 @@ class StaffNoticePageView(ReadView):
     waiting: int = Field(description="How many nobody has seen yet, up to 100, for a home page.")
     items: list[StaffNoticeItem]
     next_cursor: str | None
+
+
+@router.get("/staff-teams", response_model=TeamsView, dependencies=AGREES)
+def how_many_people_there_are(reads: SignedInReads, identity: CurrentIdentity) -> Any:
+    """Whether each team has enough people to start with real parcels. With fewer, what two of them
+    stopped or wrote down can wait for somebody who does not exist."""
+    actor, now = reads.context.actor, reads.context.now()
+    return reads.run(
+        lambda db: {"items": identity.staff_queries(db, now).teams(actor)}, view=TeamsView
+    )
 
 
 @router.get("/staff-notices", response_model=StaffNoticePageView, dependencies=AGREES)

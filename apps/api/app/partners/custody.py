@@ -27,6 +27,7 @@ from app.features.parcels.domain.money import Money
 from app.features.parcels.domain.parcel import Parcel
 from app.features.parcels.domain.quote import LegPlan
 from app.features.parcels.domain.record import ParcelRecord
+from app.features.parcels.domain.values import ConfirmedPhone
 from app.features.parcels.ports import (
     ParcelRepository,
     ReturnLegs,
@@ -96,6 +97,11 @@ class Approvals(Protocol):
         both did and may still decide that for the operator."""
 
 
+class NumbersCorrected(Protocol):
+    def had_left(self, parcel_id: UUID, left_at: datetime) -> str | None:
+        """The number the parcel had when it left, if its seller changed it alone afterwards."""
+
+
 @dataclass(frozen=True)
 class ParcelFacts:
     payments: Callable[[Session], Payments]
@@ -105,6 +111,7 @@ class ParcelFacts:
     approvals: Callable[[UnitOfWork], Approvals]
     visits: Callable[[Session, datetime], VisitRulesInForce]
     return_legs: Callable[[Session, datetime], ReturnLegs]
+    numbers: Callable[[UnitOfWork], NumbersCorrected]
 
 
 class ParcelsForCustody:
@@ -183,9 +190,17 @@ class ParcelInHand:
             _give_up(error)
         if arrival is None:
             self._settle_places(places, accepted)
+        if decision.movement == "COLLECT":
+            self._keep_number_of(effective_at)
         self._record("parcel.custody_changed", cause_id)
         still = {item.handover_id for item in self._parcel.record.unconfirmed}
         return tuple(UUID(handover_id) for handover_id in sorted(waiting - still))
+
+    def _keep_number_of(self, left_at: datetime) -> None:
+        """What the seller did alone after it had left was not theirs alone to do."""
+        phone = self._facts.numbers(self._uow).had_left(UUID(self._parcel.id), left_at)
+        if phone is not None:
+            self._parcel.change_recipient_phone(ConfirmedPhone(phone), self._uow.context.now())
 
     def collected_after_cancel(self, movement: str | None) -> bool:
         return self._parcel.status == "CANCELLED" and movement == "COLLECT"

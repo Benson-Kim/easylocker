@@ -64,6 +64,8 @@ class NumberChange:
     decided_at: datetime | None = None
     note: str | None = field(default=None, repr=False)
     ended_at: datetime | None = None
+    alone: bool = False
+    late_at: datetime | None = None
 
     @classmethod
     def write(
@@ -98,6 +100,40 @@ class NumberChange:
         if by_seller:
             change.seller_agreed_by, change.seller_agreed_at = by, now
         return change
+
+    @classmethod
+    def corrected_alone(
+        cls,
+        parcel_id: UUID,
+        seller_id: UUID,
+        from_phone: str,
+        to_phone: str,
+        by: UUID,
+        now: datetime,
+    ) -> "NumberChange":
+        """The seller has the parcel and typed the number wrong, so it is done at once. It is kept
+        because a record of a rider without network can still say that the parcel had left."""
+        reason = Because.MISTYPED
+        change = cls.write(
+            parcel_id, seller_id, from_phone, to_phone, reason, "", by, now, by_seller=True
+        )
+        change.alone, change.status, change.ended_at = True, ChangeStatus.DONE, now
+        return change
+
+    def was_late(self, from_phone: str, now: datetime) -> None:
+        """The parcel had left its seller by then. It becomes a change like any other, and no code
+        opens the parcel until our staff have looked."""
+        if not self.alone or self.status is not ChangeStatus.DONE or self.started_at is not None:
+            raise Conflict("The seller did not do this alone.", code="change_moved_on")
+        self.from_phone, self.late_at = from_phone, now
+        self.status, self.ended_at = ChangeStatus.WRITTEN, None
+        self._touch(now)
+
+    @property
+    def stops_codes(self) -> bool:
+        return self.status in NO_CODE_MEANWHILE or (
+            self.status is ChangeStatus.WRITTEN and self.late_at is not None
+        )
 
     @property
     def is_open(self) -> bool:

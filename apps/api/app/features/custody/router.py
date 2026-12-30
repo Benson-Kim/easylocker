@@ -785,6 +785,52 @@ class DeniedView(ReadView):
     objected_at: datetime
 
 
+class WriterView(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    name: str | None
+
+
+class OurWordView(BaseModel):
+    """A delivery that no code and no device stands for."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    correction_id: UUID | None = Field(description="Null when a refused hand-over was accepted.")
+    giver_kind: HolderKind
+    giver_id: UUID = Field(description="Who had it before. It can only go back there.")
+    people: list[WriterView] = Field(description="Who wrote it and agreed. They do not decide.")
+    written_at: datetime
+    object_until: datetime
+    objected: Said | None
+    objected_at: datetime | None
+    undone_at: datetime | None
+    answer: Answer | None
+
+
+class OurWordOnParcelView(ReadView):
+    model_config = ConfigDict(from_attributes=True)
+
+    word: OurWordView | None = Field(description="Null when a code or a device stands for it.")
+    may_still_change: bool = Field(
+        description="True until nobody can deny it any more. No claim ends and no money counts as"
+        " settled before that."
+    )
+
+
+@router.get("/parcels/{parcel_id}/our-word", response_model=OurWordOnParcelView, dependencies=READS)
+def read_our_word(parcel_id: UUID, reads: SignedInReads, partners: Partners) -> Any:
+    """Whether the recipient has this parcel only because our staff wrote so."""
+    actor, now = reads.context.actor, reads.context.now()
+    return reads.run(
+        lambda db: exception_queries(db, partners, now, reads.names_of).our_word(
+            actor, parcel_id, now
+        ),
+        view=OurWordOnParcelView,
+    )
+
+
 @router.post("/parcels/{parcel_id}/not-received", response_model=DeniedView, dependencies=RESOLVES)
 def recipient_calls_and_never_got_it(
     parcel_id: UUID, sent: DenialByCall, writes: SignedInWrites, partners: Partners

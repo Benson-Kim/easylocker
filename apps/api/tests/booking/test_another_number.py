@@ -552,3 +552,103 @@ def test_the_earlier_number_hears_it_too_when_we_write_that_they_have_it(
     )
     whose = {row["attempts"][0]["sent_to"] for row in rows}
     assert whose == {"recipient", "earlier_recipient"}
+
+
+# The seller corrects it while a rider without network has the parcel already
+
+
+def corrected_by_the_seller(trip, numbers, parcel, number=NEW_NUMBER):
+    phone = {"number": number, "confirmation": number}
+    version = trip.road.parcel(parcel)["version"]
+    path = f"/parcels/{parcel}/recipient-phone"
+    return done(numbers.seller.send("POST", path, {"version": version, "phone": phone}))
+
+
+def taken_without_network(trip, parcel) -> None:
+    trip.road.assign(parcel, trip.rider)
+    trip.rider.fetch()
+    code = trip.road.code(parcel, "collect")
+    assert trip.rider.enter(parcel, code).outcome == "ACCEPTED"
+
+
+def goes_on(trip, numbers, parcel) -> None:
+    trip.hub_desk.take(parcel, trip.rider.holder)
+    trip.hub_desk.sync()
+    trip.rider.take(parcel, trip.hub_desk.holder)
+    trip.rider.sync()
+    trip.shop.take(parcel, trip.rider.holder)
+    trip.shop.sync()
+    numbers.post.work()
+
+
+def test_a_correction_after_it_left_waits_for_our_staff(trip, numbers) -> None:
+    parcel = trip.book()
+    taken_without_network(trip, parcel)
+    trip.clock.advance(timedelta(minutes=20))
+    corrected_by_the_seller(trip, numbers, parcel)
+    trip.clock.advance(timedelta(minutes=20))
+    assert trip.rider.sync()[-1] == ("APPLIED", None)
+    goes_on(trip, numbers, parcel)
+    assert trip.road.status(parcel) == "AT_POINT"
+    for digits in (OLD, NEW):
+        assert not any("code" in text for text in numbers.post.to(digits))
+
+    first, second = numbers.person(), trip.support()
+    task = f"/custody-exceptions?parcel_id={parcel}&status=open"
+    assert [one["kind"] for one in done(first.get(task))["items"]] == ["number_change_asked"]
+    [change] = done(first.get(f"/parcels/{parcel}/recipient-phone-changes"))["items"]
+    assert (change["status"], change["alone"]) == ("written", True)
+    assert change["late_at"]
+    shown = done(first.get(f"/parcels/{parcel}/recipient-phone-changes/{change['id']}/numbers"))
+    assert (shown["now"][-4:], shown["asked_for"][-4:]) == (OLD, NEW)
+
+    agreed = numbers.approval(first, second, change)
+    done(numbers.step(first, change, "start", approval_id=agreed))
+    numbers.post.work()
+    numbers.post.arrive()
+    numbers.post.after(minutes=121)
+    assert numbers.post.let_numbers_go_on() == 1
+    assert numbers.code(parcel) in numbers.post.to(NEW)[-1]
+
+
+def test_a_late_correction_that_is_not_right_ends_with_the_number_it_left_with(
+    trip, numbers
+) -> None:
+    parcel = trip.book()
+    taken_without_network(trip, parcel)
+    trip.clock.advance(timedelta(minutes=20))
+    corrected_by_the_seller(trip, numbers, parcel, "0733001111")
+    trip.clock.advance(timedelta(minutes=1))
+    corrected_by_the_seller(trip, numbers, parcel)
+    trip.rider.sync()
+    goes_on(trip, numbers, parcel)
+    person = numbers.person()
+    changes = done(person.get(f"/parcels/{parcel}/recipient-phone-changes"))["items"]
+    [change] = [one for one in changes if one["status"] == "written"]
+    done(numbers.step(person, change, "stop", note="The buyer called from the old one"))
+    numbers.post.work()
+    assert numbers.code(parcel) in numbers.post.to(OLD)[-1]
+    assert numbers.post.to(NEW) == []
+    assert not any("code" in text for text in numbers.post.to("1111"))
+
+
+def test_a_correction_while_the_rider_stands_there_is_the_sellers_alone(trip, numbers) -> None:
+    parcel = trip.book()
+    taken_without_network(trip, parcel)
+    trip.clock.advance(timedelta(minutes=4))
+    corrected_by_the_seller(trip, numbers, parcel)
+    trip.rider.sync()
+    goes_on(trip, numbers, parcel)
+    assert numbers.code(parcel) in numbers.post.to(NEW)[-1]
+
+
+def test_a_number_that_was_put_back_needs_nobody(trip, numbers) -> None:
+    parcel = trip.book()
+    taken_without_network(trip, parcel)
+    trip.clock.advance(timedelta(minutes=20))
+    corrected_by_the_seller(trip, numbers, parcel)
+    trip.clock.advance(timedelta(minutes=1))
+    corrected_by_the_seller(trip, numbers, parcel, "0712345678")
+    trip.rider.sync()
+    goes_on(trip, numbers, parcel)
+    assert numbers.code(parcel) in numbers.post.to(OLD)[-1]

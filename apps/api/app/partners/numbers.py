@@ -1,6 +1,6 @@
 """What a change of a recipient's number asks of parcels, codes, people and messages."""
 
-from collections.abc import Collection
+from collections.abc import Callable, Collection
 from datetime import datetime
 from uuid import UUID
 
@@ -74,11 +74,12 @@ class ApprovedNumbers:
 
 
 class CodesOfNumbers:
-    def __init__(self, uow: UnitOfWork, tools: AccessGrantTools) -> None:
-        self._issuing = issuing(uow, tools)
+    def __init__(self, uow: UnitOfWork, tools: Callable[[], AccessGrantTools]) -> None:
+        self._uow = uow
+        self._tools = tools
 
     def follow(self, parcel_id: UUID) -> None:
-        self._issuing.follow(parcel_id)
+        issuing(self._uow, self._tools()).follow(parcel_id)
 
 
 class ToldPhones:

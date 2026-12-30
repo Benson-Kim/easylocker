@@ -132,6 +132,11 @@ class NumberChangeItem(BaseModel):
     decided_by_name: str | None
     note: str | None
     ended_at: datetime | None
+    alone: bool = Field(description="The seller corrected it before the parcel left, as we knew.")
+    late_at: datetime | None = Field(
+        description="When a record came that the parcel had left before that. No code opens it"
+        " until two of our staff agree, or somebody stops the change."
+    )
     besides: BesidesView | None = Field(description="Only for one, and only for our own staff.")
 
 

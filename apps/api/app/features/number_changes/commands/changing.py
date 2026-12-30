@@ -1,6 +1,6 @@
 from collections.abc import Collection
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from app.features.number_changes.commands import refusals
@@ -30,6 +30,9 @@ from app.shared.typed_words import refuse_numbers_in
 
 LONGEST_FOR_THE_MESSAGE = timedelta(hours=24)
 """A phone that is off hears of it later, and the change waits that long for it."""
+CLOCKS_DIFFER_BY = timedelta(minutes=5)
+"""A seller who corrects the number while the rider stands there has done nothing wrong, and the
+clock of the rider's phone is not ours. Before it left the seller could change it anyway."""
 
 
 @dataclass(frozen=True)
@@ -113,6 +116,30 @@ class ChangingNumbers:
         self._announce(CHANGE_WRITTEN, change, by_seller=change.by_seller)
         return change.id
 
+    def corrected_alone(
+        self, parcel_id: UUID, seller_id: UUID, from_phone: str, to_phone: str
+    ) -> None:
+        """The parcel is held, and its seller has just corrected the number."""
+        who, now = self._person(), self._context.now()
+        change = NumberChange.corrected_alone(parcel_id, seller_id, from_phone, to_phone, who, now)
+        self._tools.changes.add(change)
+        self._record("recipient_phone.corrected_alone", change)
+
+    def had_left(self, parcel_id: UUID, left_at: datetime) -> str | None:
+        """The parcel is held, and a record that comes late says when it left its seller. Returns
+        the number it had then, when the seller changed it alone afterwards."""
+        too_late = self._tools.changes.corrected_alone_since(parcel_id, left_at + CLOCKS_DIFFER_BY)
+        if not too_late:
+            return None
+        first, last = too_late[0], too_late[-1]
+        if first.from_phone == last.to_phone:
+            return None
+        before = last.version
+        last.was_late(first.from_phone, self._context.now())
+        self._save(last, before, "recipient_phone.correction_was_late")
+        self._announce(CHANGE_WRITTEN, last, by_seller=True)
+        return last.from_phone
+
     def seller_answers(self, change_id: UUID, version: int, *, agrees: bool) -> None:
         scope = self._tools.policy.answer_for_seller(self._context.actor)
         change, _ = self._opened(scope, change_id, version)
@@ -175,7 +202,7 @@ class ChangingNumbers:
             return False
         before, now = change.version, self._context.now()
         if parcel.is_over:
-            had_no_code = change.started_at is not None
+            had_no_code = change.stops_codes
             change.overtake(now)
             self._save(change, before, "recipient_phone.change_overtaken")
             if had_no_code and parcel.was_delivered:
@@ -198,9 +225,11 @@ class ChangingNumbers:
         return self._tools.earlier.heard(change.id) == "on_its_way"
 
     def _stop(self, change: NumberChange, side: Side, note: str | None) -> None:
-        before = change.version
+        before, had_no_code = change.version, change.stops_codes
         change.object(side, note, self._context.now())
         self._save(change, before, "recipient_phone.change_objected")
+        if had_no_code and not change.is_open:
+            self._tools.codes.follow(change.parcel_id)
         if change.is_open:
             self._announce(CHANGE_OBJECTED, change)
 

@@ -19,7 +19,8 @@ from app.features.identity.ports import Codes
 from app.features.identity.wiring import sign_in_codes, tell_staff_of_many_phone_checks
 from app.features.messages.ports import PhoneChecks
 from app.features.messages.wiring import MessagePartners
-from app.features.number_changes.wiring import NumberChangePartners
+from app.features.number_changes.commands.changing import ChangingNumbers
+from app.features.number_changes.wiring import NumberChangePartners, changing
 from app.features.parcels.ports import Objections
 from app.features.parcels.queries import number_ends
 from app.features.parcels.wiring import ParcelPartners
@@ -105,6 +106,10 @@ def _objections(uow: UnitOfWork) -> Objections:
     return objecting(uow, CUSTODY_PARTNERS)
 
 
+def _numbers(uow: UnitOfWork) -> ChangingNumbers:
+    return changing(uow, NUMBER_CHANGE_PARTNERS)
+
+
 PARCEL_PARTNERS = ParcelPartners(
     quotes=BookableQuotes,
     capacity=lambda uow: HeldPlaces(capacity_commands(uow)),
@@ -127,6 +132,7 @@ PARCEL_PARTNERS = ParcelPartners(
     more_time=MoreTimeAtPlaces,
     is_own=is_own_parcel,
     objections=_objections,
+    numbers=_numbers,
 )
 PAYEE_PARTNERS = PayeePartners(administrators=AdministratorsOfSellers)
 COUNTER_PARTNERS = CounterPartners(sender=asks_what_is_paid, holder=speaks_for)
@@ -139,6 +145,7 @@ PARCEL_FACTS = ParcelFacts(
     approvals=ApprovedCustody,
     visits=VisitsFromSettings,
     return_legs=PricedReturns,
+    numbers=_numbers,
 )
 
 
@@ -178,7 +185,7 @@ def number_change_partners(tools: Callable[[], AccessGrantTools]) -> NumberChang
         parcels=NumbersOfParcels,
         people=PeopleWithPhones,
         two_people=ApprovedNumbers,
-        codes=lambda uow: CodesOfNumbers(uow, tools()),
+        codes=lambda uow: CodesOfNumbers(uow, tools),
         earlier=ToldPhones,
         waits=WaitOfNumbers,
     )

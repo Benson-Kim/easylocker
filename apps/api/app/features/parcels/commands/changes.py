@@ -14,6 +14,7 @@ from app.features.parcels.domain.transitions import ALLOWED_STATES
 from app.features.parcels.domain.values import ConfirmedPhone
 from app.features.parcels.policy import ParcelPolicy
 from app.features.parcels.ports import (
+    KeepsNumbers,
     Locations,
     ParcelRepository,
     PaymentStandings,
@@ -97,6 +98,7 @@ class CorrectPhoneHandler:
         policy: ParcelPolicy,
         parcels: ParcelRepository,
         journal: ParcelJournal,
+        numbers: KeepsNumbers,
         *,
         country: str,
     ) -> None:
@@ -104,6 +106,7 @@ class CorrectPhoneHandler:
         self._policy = policy
         self._parcels = parcels
         self._journal = journal
+        self._numbers = numbers
         self._country = country
 
     def permit(self, parcel_id: UUID) -> None:
@@ -119,11 +122,14 @@ class CorrectPhoneHandler:
             phone = ConfirmedPhone.from_entries(
                 command.phone.number, command.phone.confirmation, self._country
             )
-            if phone == parcel.record.recipient.phone:
+            before = parcel.record.recipient.phone
+            if phone == before:
                 return parcel
             parcel.correct_recipient_phone(phone, self._context.now())
         self._parcels.save(parcel)
         self._journal.record("parcel.recipient_phone_corrected", parcel)
+        seller_id = UUID(parcel.record.seller_organisation_id)
+        self._numbers.corrected_alone(command.parcel_id, seller_id, before.e164, phone.e164)
         return parcel
 
 

@@ -1,4 +1,4 @@
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Literal, Protocol
@@ -18,6 +18,9 @@ class NumberChanges(Protocol):
     def lock(self, change_id: UUID) -> NumberChange | None: ...
 
     def lock_open(self, parcel_id: UUID) -> NumberChange | None: ...
+
+    def corrected_alone_since(self, parcel_id: UUID, moment: datetime) -> Sequence[NumberChange]:
+        """What the seller corrected without anybody from then on, the oldest first."""
 
     def save(self, change: NumberChange, expected_version: int) -> None: ...
 

@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, and_, func, select
+from sqlalchemy import ColumnElement, and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.features.number_changes.domain.change import NO_CODE_MEANWHILE, OPEN, ChangeStatus
@@ -55,6 +55,8 @@ class ChangeCard:
     decided_by_name: str | None
     note: str | None = field(repr=False)
     ended_at: datetime | None
+    alone: bool
+    late_at: datetime | None
     besides: CountsBesides | None
 
 
@@ -171,6 +173,8 @@ def _card(
         decided_by_name=name(row.decided_by),
         note=row.note if for_staff else None,
         ended_at=row.ended_at,
+        alone=row.alone,
+        late_at=row.late_at,
         besides=besides,
     )
 
@@ -189,9 +193,11 @@ def changes_to_look_at(session: Session, after: UUID | None, limit: int) -> list
 def without_a_code_since(session: Session, parcel_ids: Collection[UUID]) -> dict[UUID, datetime]:
     """The parcels whose number is in doubt, and from when on. None of them has a code."""
     row = NumberChangeRow
-    statement = within(select(row.parcel_id, row.started_at), row, EVERYWHERE).where(
-        row.parcel_id.in_(parcel_ids),
-        row.status.in_([status.value for status in NO_CODE_MEANWHILE]),
+    since = func.coalesce(row.started_at, row.late_at)
+    was_late = and_(row.status == ChangeStatus.WRITTEN.value, row.late_at.is_not(None))
+    in_doubt = or_(row.status.in_([status.value for status in NO_CODE_MEANWHILE]), was_late)
+    statement = within(select(row.parcel_id, since), row, EVERYWHERE).where(
+        row.parcel_id.in_(parcel_ids), in_doubt
     )
     return {parcel_id: at for parcel_id, at in session.execute(statement) if at is not None}
 
@@ -219,7 +225,9 @@ def number_changed_at(session: Session, parcel_ids: Collection[UUID]) -> dict[UU
     does not have any more."""
     row = NumberChangeRow
     statement = within(select(row.parcel_id, func.max(row.ended_at)), row, EVERYWHERE).where(
-        row.parcel_id.in_(parcel_ids), row.status == ChangeStatus.DONE.value
+        row.parcel_id.in_(parcel_ids),
+        row.status == ChangeStatus.DONE.value,
+        row.started_at.is_not(None),
     )
     found = session.execute(statement.group_by(row.parcel_id))
     return {parcel_id: at for parcel_id, at in found if at is not None}
@@ -259,11 +267,16 @@ def seller_to_ask(session: Session, change_id: UUID) -> tuple[UUID, UUID] | None
 
 
 def last_change_of(session: Session, parcel_id: UUID) -> UUID | None:
-    """The newest one that gave the parcel another number."""
+    """The newest one that gave the parcel another number once it had left. What its seller put
+    right before is nobody's but theirs: whoever has a mistyped number never had a parcel."""
     row = NumberChangeRow
     newest = (
         select(row.id)
-        .where(row.parcel_id == parcel_id, row.status == ChangeStatus.DONE.value)
+        .where(
+            row.parcel_id == parcel_id,
+            row.status == ChangeStatus.DONE.value,
+            row.started_at.is_not(None),
+        )
         .order_by(row.ended_at.desc())
         .limit(1)
     )
