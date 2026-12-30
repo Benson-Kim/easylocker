@@ -1,0 +1,56 @@
+.page,
+.form,
+.stack,
+.facts {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.page {
+  gap: var(--el-shell-page-gap);
+  max-width: var(--el-measure-form-width);
+}
+
+.form {
+  gap: var(--el-space-md);
+}
+
+.stack,
+.facts {
+  gap: var(--el-space-xs);
+}
+
+.facts {
+  margin: 0;
+  padding-left: var(--el-space-lg);
+}
+
+.actions {
+  display: flex;
+  flex-direction: var(--el-shell-row);
+  flex-wrap: wrap;
+  gap: var(--el-space-xs);
+}
+
+.number {
+  overflow-wrap: anywhere;
+  font-size: var(--el-font-title-size);
+  line-height: var(--el-font-title-line);
+  font-weight: var(--el-font-bold);
+}
+
+.unchecked {
+  display: flex;
+  align-items: baseline;
+  gap: var(--el-space-xs);
+  color: var(--el-tone-attention-text);
+}
+
+.quiet {
+  color: var(--el-color-text-secondary);
+}
+
+.news:focus {
+  outline: none;
+}

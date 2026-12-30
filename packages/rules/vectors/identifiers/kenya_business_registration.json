@@ -1,0 +1,296 @@
+{
+  "format_version": 1,
+  "description": "Known shapes are recognised. Any other printable text up to thirty characters is stored with recognised false: warn, never refuse.",
+  "rule": "normalise_identifier",
+  "runtimes": ["python", "typescript"],
+  "confidence": "unverified",
+  "cases": [
+    {
+      "name": "private company, eight characters",
+      "input": {
+        "country": "KE",
+        "party_type": "business",
+        "kind": "BUSINESS_REGISTRATION",
+        "value": "PVT-AB12CDEF"
+      },
+      "expected": {
+        "value": "PVT-AB12CDEF",
+        "recognised": true
+      }
+    },
+    {
+      "name": "private company, seven characters",
+      "input": {
+        "country": "KE",
+        "party_type": "business",
+        "kind": "BUSINESS_REGISTRATION",
+        "value": "PVT-AB12CDE"
+      },
+      "expected": {
+        "value": "PVT-AB12CDE",
+        "recognised": true
+      }
+    },
+    {
+      "name": "business name, eight characters",
+      "input": {
+        "country": "KE",
+        "party_type": "business",
+        "kind": "BUSINESS_REGISTRATION",
+        "value": "BN-7XYZ1234"
+      },
+      "expected": {
+        "value": "BN-7XYZ1234",
+        "recognised": true
+      }
+    },
+    {
+      "name": "six characters",
+      "input": {
+        "country": "KE",
+        "party_type": "business",
+        "kind": "BUSINESS_REGISTRATION",
+        "value": "llp-ab12cd"
+      },
+      "expected": {
+        "value": "LLP-AB12CD",
+        "recognised": true
+      }
+    },
+    {
+      "name": "older company number",
+      "input": {
+        "country": "KE",
+        "party_type": "business",
+        "kind": "BUSINESS_REGISTRATION",
+        "value": "CPR/2010/12345"
+      },
+      "expected": {
+        "value": "CPR/2010/12345",
+        "recognised": true
+      }
+    },
+    {
+      "name": "older business name",
+      "input": {
+        "country": "KE",
+        "party_type": "business",
+        "kind": "BUSINESS_REGISTRATION",
+        "value": "BN/2015/1234567"
+      },
+      "expected": {
+        "value": "BN/2015/1234567",
+        "recognised": true
+      }
+    },
+    {
+      "name": "older partnership",
+      "input": {
+        "country": "KE",
+        "party_type": "business",
+        "kind": "BUSINESS_REGISTRATION",
+        "value": "LLP/2015/12"
+      },
+      "expected": {
+        "value": "LLP/2015/12",
+        "recognised": true
+      }
+    },
+    {
+      "name": "oldest company number",
+      "input": {
+        "country": "KE",
+        "party_type": "business",
+        "kind": "BUSINESS_REGISTRATION",
+        "value": "C.12345"
+      },
+      "expected": {
+        "value": "C.12345",
+        "recognised": true
+      }
+    },
+    {
+      "name": "oldest company number, seven digits",
+      "input": {
+        "country": "KE",
+        "party_type": "business",
+        "kind": "BUSINESS_REGISTRATION",
+        "value": "C.1234567"
+      },
+      "expected": {
+        "value": "C.1234567",
+        "recognised": true
+      }
+    },
+    {
+      "name": "typographic dash",
+      "input": {
+        "country": "KE",
+        "party_type": "business",
+        "kind": "BUSINESS_REGISTRATION",
+        "value": "PVT\u2011AB12CDEF"
+      },
+      "expected": {
+        "value": "PVT-AB12CDEF",
+        "recognised": true
+      }
+    },
+    {
+      "name": "sole trader registered as an individual",
+      "input": {
+        "country": "KE",
+        "party_type": "individual",
+        "kind": "BUSINESS_REGISTRATION",
+        "value": "BN-7XYZ1234"
+      },
+      "expected": {
+        "value": "BN-7XYZ1234",
+        "recognised": true
+      }
+    },
+    {
+      "name": "nine characters",
+      "input": {
+        "country": "KE",
+        "party_type": "business",
+        "kind": "BUSINESS_REGISTRATION",
+        "value": "PVT-AB12CDEFG"
+      },
+      "expected": {
+        "value": "PVT-AB12CDEFG",
+        "recognised": false
+      }
+    },
+    {
+      "name": "five characters",
+      "input": {
+        "country": "KE",
+        "party_type": "business",
+        "kind": "BUSINESS_REGISTRATION",
+        "value": "PVT-AB12C"
+      },
+      "expected": {
+        "value": "PVT-AB12C",
+        "recognised": false
+      }
+    },
+    {
+      "name": "eight-digit serial",
+      "input": {
+        "country": "KE",
+        "party_type": "business",
+        "kind": "BUSINESS_REGISTRATION",
+        "value": "BN/2015/12345678"
+      },
+      "expected": {
+        "value": "BN/2015/12345678",
+        "recognised": false
+      }
+    },
+    {
+      "name": "oldest number, eight digits",
+      "input": {
+        "country": "KE",
+        "party_type": "business",
+        "kind": "BUSINESS_REGISTRATION",
+        "value": "C.12345678"
+      },
+      "expected": {
+        "value": "C.12345678",
+        "recognised": false
+      }
+    },
+    {
+      "name": "unknown prefix",
+      "input": {
+        "country": "KE",
+        "party_type": "business",
+        "kind": "BUSINESS_REGISTRATION",
+        "value": "xyz-ab12cde"
+      },
+      "expected": {
+        "value": "XYZ-AB12CDE",
+        "recognised": false
+      }
+    },
+    {
+      "name": "inner spaces are kept single",
+      "input": {
+        "country": "KE",
+        "party_type": "business",
+        "kind": "BUSINESS_REGISTRATION",
+        "value": "  reg   no 77 "
+      },
+      "expected": {
+        "value": "REG NO 77",
+        "recognised": false
+      }
+    },
+    {
+      "name": "thirty characters",
+      "input": {
+        "country": "KE",
+        "party_type": "business",
+        "kind": "BUSINESS_REGISTRATION",
+        "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "expected": {
+        "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "recognised": false
+      }
+    },
+    {
+      "name": "thirty-one characters",
+      "input": {
+        "country": "KE",
+        "party_type": "business",
+        "kind": "BUSINESS_REGISTRATION",
+        "value": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "expected": null
+    },
+    {
+      "name": "empty",
+      "input": {
+        "country": "KE",
+        "party_type": "business",
+        "kind": "BUSINESS_REGISTRATION",
+        "value": ""
+      },
+      "expected": null
+    },
+    {
+      "name": "missing value",
+      "layer": "parse",
+      "input": {
+        "country": "KE",
+        "party_type": "business",
+        "kind": "BUSINESS_REGISTRATION",
+        "value": null
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "only spaces",
+      "input": {
+        "country": "KE",
+        "party_type": "business",
+        "kind": "BUSINESS_REGISTRATION",
+        "value": "   "
+      },
+      "expected": null
+    },
+    {
+      "name": "control character",
+      "input": {
+        "country": "KE",
+        "party_type": "business",
+        "kind": "BUSINESS_REGISTRATION",
+        "value": "AB\n12"
+      },
+      "expected": null
+    }
+  ]
+}

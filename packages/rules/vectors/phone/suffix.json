@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "description": "The last four digits of an E.164 number.",
+  "rule": "phone_suffix",
+  "runtimes": ["python", "typescript"],
+  "cases": [
+    {
+      "name": "kenyan",
+      "input": {
+        "e164": "+254712345678"
+      },
+      "expected": "5678"
+    },
+    {
+      "name": "leading zeros kept",
+      "input": {
+        "e164": "+254712340007"
+      },
+      "expected": "0007"
+    },
+    {
+      "name": "fifteen digits",
+      "input": {
+        "e164": "+254712345678901"
+      },
+      "expected": "8901"
+    },
+    {
+      "name": "sixteen digits",
+      "input": {
+        "e164": "+2547123456789012"
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "country code starting with zero",
+      "input": {
+        "e164": "+0254712345678"
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "missing number",
+      "layer": "parse",
+      "input": {
+        "e164": null
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "not normalised",
+      "input": {
+        "e164": "0712345678"
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    }
+  ]
+}

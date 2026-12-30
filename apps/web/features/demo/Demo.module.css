@@ -1,0 +1,133 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--el-space-xl);
+  padding: var(--el-shell-page-block) var(--el-shell-page-inline);
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--el-space-xs);
+}
+
+.title {
+  font-size: var(--el-shell-title-size);
+  line-height: var(--el-shell-title-line);
+}
+
+.sections {
+  display: flex;
+  gap: var(--el-space-xs);
+  margin-top: var(--el-space-xs);
+}
+
+.section {
+  display: flex;
+  align-items: center;
+  min-height: var(--el-size-touch);
+  padding: 0 var(--el-space-md);
+  border-radius: var(--el-radius-control);
+  color: var(--el-color-text);
+}
+
+.section[aria-current] {
+  background: var(--el-color-brand);
+  color: var(--el-color-text);
+  font-weight: var(--el-font-bold);
+  text-decoration: none;
+}
+
+.gallery {
+  display: flex;
+  flex-direction: var(--el-shell-row);
+  gap: var(--el-space-xl);
+}
+
+.controls {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--el-space-md);
+  width: var(--el-shell-controls-width);
+}
+
+.control {
+  display: flex;
+  flex-direction: column;
+  gap: var(--el-space-xxs);
+}
+
+.control label {
+  font-weight: var(--el-font-bold);
+}
+
+.alone {
+  display: flex;
+  align-items: center;
+  min-height: var(--el-size-touch);
+}
+
+.stage {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.frame {
+  display: block;
+  height: var(--el-measure-phone-height);
+  border: var(--el-measure-edge) solid var(--el-color-control-border);
+  border-radius: var(--el-radius-card);
+  background: var(--el-color-page);
+}
+
+.phone {
+  width: calc(var(--el-measure-phone-width) + 2 * var(--el-measure-edge));
+}
+
+.tablet {
+  width: calc(var(--el-measure-tablet-width) + 2 * var(--el-measure-edge));
+}
+
+.wide {
+  width: calc(var(--el-measure-desktop-width) + 2 * var(--el-measure-edge));
+}
+
+.domain {
+  display: flex;
+  flex-direction: column;
+  gap: var(--el-space-sm);
+}
+
+.domainTitle {
+  font-size: var(--el-font-title-size);
+  line-height: var(--el-font-title-line);
+}
+
+.statusScroll {
+  overflow-x: auto;
+}
+
+.statuses {
+  width: 100%;
+  border: var(--el-measure-edge) solid var(--el-color-divider);
+  border-radius: var(--el-radius-card);
+  border-spacing: 0;
+  background: var(--el-color-surface);
+}
+
+.statuses th,
+.statuses td {
+  width: 25%;
+  padding: var(--el-space-sm) var(--el-space-md);
+  text-align: left;
+}
+
+.statuses th {
+  background: var(--el-color-surface-sunk);
+}
+
+.statuses td {
+  border-top: var(--el-measure-edge) solid var(--el-color-divider);
+}
