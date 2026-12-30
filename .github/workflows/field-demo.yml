@@ -2,7 +2,7 @@ name: field-demo
 
 on:
   push:
-    branches: [feat/rider-app]
+    branches: [feat/rider-app, feat/field-records]
     paths:
       - apps/field/**
       - packages/**

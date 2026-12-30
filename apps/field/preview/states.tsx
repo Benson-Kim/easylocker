@@ -4,6 +4,7 @@ import type { FieldStatus } from "../src/offline/statusFeed";
 import type { DeviceEvent } from "../src/offline/wire/deviceEvent";
 import * as collect from "../src/screens/collect";
 import * as door from "../src/screens/handover";
+import { Changed } from "../src/screens/changed";
 import * as home from "../src/screens/home";
 import * as jobs from "../src/screens/jobs";
 import * as me from "../src/screens/me";
@@ -499,6 +500,30 @@ export const states: Readonly<Record<string, State>> = {
     />
   )),
   "a2-stale": s("A2-States", () => <home.Today {...today} isStale />, { status: old }),
+  "a2-gone": s("E4-States", () => (
+    <home.Today
+      {...today}
+      changes={
+        <Changed
+          change={{ parcelId: "p-1", isWithMe: false, correctedAtMs: at(9, 12), isByPerson: true }}
+          number="4820552831074"
+          onRead={no}
+        />
+      }
+    />
+  )),
+  "a2-back": s("E4-States", () => (
+    <home.Today
+      {...today}
+      changes={
+        <Changed
+          change={{ parcelId: "p-1", isWithMe: true, correctedAtMs: null, isByPerson: true }}
+          number="4820552831074"
+          onRead={no}
+        />
+      }
+    />
+  )),
   "a2-paused": s("E4-States", () => <home.Today {...today} isPaused />),
   "a2-error": s("A2-States", () => (
     <home.Today {...today} work={{ state: "FAILED", reference: "EX77 VMMF" }} />
@@ -1340,7 +1365,7 @@ export const states: Readonly<Record<string, State>> = {
   "s7-refused-unknown": s("new", () => (
     <records.OneRecord
       {...oneRecord}
-      line={line(3, "HANDOVER", "REFUSED", { reason: "SOMETHING_NEW" })}
+      line={line(3, "HANDOVER", "REFUSED", { reason: "SOMETHING_NEW" as never })}
     />
   )),
   "s7-one": s("new", () => <records.OneRecord {...oneRecord} line={line(1, "COLLECT", "SENT")} />),

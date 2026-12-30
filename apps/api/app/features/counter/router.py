@@ -65,6 +65,10 @@ class OwedView(BaseModel):
 
     amount: Decimal
     currency: str
+    said_paid_at: datetime | None = Field(
+        description="When the buyer said that they paid, here or on their own page. Set while the"
+        " seller has not answered. It lets nothing out: only the seller's answer brings the code."
+    )
 
     @field_serializer("amount")
     def _as_text(self, amount: Decimal) -> str:

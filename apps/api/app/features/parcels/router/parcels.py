@@ -138,6 +138,12 @@ class NewBooking(RequestModel):
         description="Only for goods that nobody can use once they were opened. The recipient is"
         " told now that they cannot look inside before they pay. Everybody else can.",
     )
+    is_discreet: Annotated[bool, Field(strict=True)] = Field(
+        default=False,
+        description="Do not name the goods. Our messages and the recipient's page then name neither"
+        " them nor you until the recipient has shown that they hold the phone. Support still sees"
+        " both, and a counter names the payee to whoever pays there.",
+    )
 
     def command(self) -> BookParcel:
         return BookParcel(
@@ -159,6 +165,7 @@ class NewBooking(RequestModel):
             ),
             drop_off_location_id=self.drop_off_location_id,
             sealed_goods=self.sealed_goods,
+            is_discreet=self.is_discreet,
         )
 
 

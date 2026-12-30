@@ -363,3 +363,12 @@ class Road:
 def another_code(code: str) -> str:
     """Six digits that are not the right ones."""
     return f"{(int(code) + 1) % 10**6:06d}"
+
+
+def pay_to(phone: Phone, parcel_id: str, sign_as: str = "pay-to") -> Any:
+    """The phone of whoever has the parcel asks where its buyer pays."""
+    body = json.dumps({"device_id": phone.id, "parcel_id": parcel_id}).encode()
+    signature = phone.device.signing_key.sign(request_message(sign_as, body))  # type: ignore[arg-type]
+    headers = {"Content-Type": "application/json", "Device-Signature": signature}
+    client = phone.road.service.client
+    return client.post("/pay-on-delivery/pay-to", content=body, headers=headers)

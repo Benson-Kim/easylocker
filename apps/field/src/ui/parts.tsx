@@ -107,7 +107,17 @@ export function WhatItMeans(props: {
   readonly saved: PlainKey;
 }) {
   const { t } = useText();
-  if (props.answer === "REFUSED") return <CallSupport />;
-  if (props.answer === "CONFIRMED") return <Words>{t(props.done)}</Words>;
-  return <Words>{t(props.answer === "WAITING" ? props.saved : "answer.heard")}</Words>;
+  switch (props.answer) {
+    case "REFUSED":
+      return <CallSupport />;
+    case "CONFIRMED":
+      return <Words>{t(props.done)}</Words>;
+    case "WAITING":
+      return <Words>{t(props.saved)}</Words>;
+    case "DECIDED":
+      return <Words>{t("state.DECIDED")}</Words>;
+    case "SENT":
+    case "UNCONFIRMED":
+      return <Words>{t("answer.heard")}</Words>;
+  }
 }

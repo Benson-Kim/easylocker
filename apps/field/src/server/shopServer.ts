@@ -1,45 +1,17 @@
+import type { Answers, CounterParcelItem, ReportRequest } from "@easylocker/contracts";
+
 import type { Clock, Signer } from "../offline/ports";
 import { SIGNATURE_HEADER, signRequest } from "../offline/wire/deviceRequest";
 import { type Answer, answered, NOT_AVAILABLE } from "../work/answer";
-import type { PayToSeller } from "../work/ports";
-import type { GoesTo, Leaving, ParcelDetail, ShopPort, ShopProblem } from "../work/shopPorts";
-import { type ApiClient, type ApiRequest, bytesOf } from "./apiClient";
+import type { Leaving, ParcelDetail, ShopPort, ShopProblem, WhomToPay } from "../work/shopPorts";
+import {
+  type Address,
+  type ApiClient,
+  type ApiRequest,
+  isNoSuchAddress,
+  question,
+} from "./apiClient";
 import { answerOf } from "./places";
-
-interface CounterParcelItem {
-  readonly parcel_id: string;
-  readonly tracking_number: string;
-  readonly first_name: string;
-  readonly buyer_key: string;
-  readonly contents: string | null;
-  readonly place: "HERE" | "EXPECTED";
-  readonly shelf: string | null;
-  readonly last_day: string | null;
-  readonly is_evidence: boolean;
-  readonly is_sealed: boolean;
-  readonly pay_on_delivery: { readonly amount: string; readonly currency: string } | null;
-  readonly goes_to: GoesTo | null;
-  readonly collector?: { readonly name: string; readonly since: string } | null;
-  readonly leaves_with: {
-    readonly rider: { readonly id: string; readonly first_name: string } | null;
-    readonly carrier: string | null;
-  } | null;
-}
-
-interface CounterParcelPage {
-  readonly items: readonly CounterParcelItem[];
-  readonly next_cursor: string | null;
-}
-
-interface PaymentHere {
-  readonly amount: string;
-  readonly currency: string;
-  readonly payee: {
-    readonly kind: PayToSeller["kind"];
-    readonly number: string;
-    readonly registered_name: string | null;
-  } | null;
-}
 
 const PAGE = 100;
 /** More than any shop has room for. A server that never stops must not keep the phone busy. */
@@ -64,6 +36,9 @@ const moneyText = (amount: string, currency: string) => {
   return `${currency} ${grouped}${/^0*$/.test(cents) ? "" : `.${cents}`}`;
 };
 
+/** An earlier server leaves out what it does not know yet. */
+const momentOf = (text: string | null | undefined) => (text ? Date.parse(text) : null);
+
 const collectorOf = (collector: CounterParcelItem["collector"]) =>
   collector ? { name: collector.name, sinceMs: Date.parse(collector.since) } : null;
 
@@ -79,6 +54,7 @@ function detailOf(item: CounterParcelItem): ParcelDetail {
     shelf: item.shelf,
     lastDayMs: lastDay === null ? null : Date.parse(lastDay),
     owes: owed === null ? null : moneyText(owed.amount, owed.currency),
+    saidPaidAtMs: owed === null ? null : momentOf(owed.said_paid_at),
     isFeeDue: false,
     isKeptAsEvidence: item.is_evidence,
     isSealed: item.is_sealed,
@@ -124,7 +100,9 @@ export class ShopServer implements ShopPort {
   }
 
   shelve(parcelId: string, shelf: string | null, key: string): Promise<Answer<true>> {
-    return this.write("PUT", `/parcels/${parcelId}/shelf`, { shelf }, key, () => true as const);
+    const asked = question("PUT /locations/{locationId}/parcels/{parcelId}/shelf", { shelf });
+    const parts = { locationId: this.options.placeId, parcelId };
+    return this.ask({ ...asked, parts, idempotencyKey: key }, () => true as const);
   }
 
   notFound(parcelId: string, key: string): Promise<Answer<string>> {
@@ -132,7 +110,9 @@ export class ShopServer implements ShopPort {
   }
 
   found(parcelId: string, key: string): Promise<Answer<true>> {
-    return this.write("POST", `/parcels/${parcelId}/found`, {}, key, () => true as const);
+    const asked = question("POST /locations/{locationId}/parcels/{parcelId}/found", {});
+    const parts = { locationId: this.options.placeId, parcelId };
+    return this.ask({ ...asked, parts, idempotencyKey: key }, () => true as const);
   }
 
   problem(
@@ -149,27 +129,38 @@ export class ShopServer implements ShopPort {
     return NOT_AVAILABLE;
   }
 
-  async payTo(parcelId: string): Promise<Answer<PayToSeller | null>> {
+  async payTo(parcelId: string): Promise<Answer<WhomToPay>> {
     const { deviceId, signer } = this.options;
-    const body = bytesOf({ device_id: deviceId, parcel_id: parcelId });
-    const headers = { [SIGNATURE_HEADER]: await signRequest("pay-to", body, signer) };
-    const path = "/pay-on-delivery/pay-to";
-    const request = { method: "POST", path, body, headers, isAnonymous: true } as const;
-    return this.ask(request, (said) => {
-      const { amount, currency, payee } = said as PaymentHere;
-      if (payee === null) return null;
-      return {
+    const asked = question("POST /pay-on-delivery/pay-to", {
+      device_id: deviceId,
+      parcel_id: parcelId,
+    });
+    const headers = { [SIGNATURE_HEADER]: await signRequest("pay-to", asked.body, signer) };
+    return this.ask({ ...asked, headers, isAnonymous: true }, (said) => {
+      const { amount, currency, payee, said_paid_at } = said;
+      const pay = payee && {
         amount: moneyText(amount, currency),
         kind: payee.kind,
         number: payee.number,
         name: payee.registered_name ?? "",
       };
+      return { pay, saidPaidAtMs: momentOf(said_paid_at) };
     });
   }
 
-  private report(parcelId: string, what: string, words: string, key: string) {
-    const body = { parcel_id: parcelId, what, words: words.trim() === "" ? null : words };
-    return this.write("POST", "/reports", body, key, (said) => (said as { number: string }).number);
+  private report(
+    parcelId: string,
+    what: ReportRequest["what"],
+    words: string,
+    idempotencyKey: string,
+  ): Promise<Answer<string>> {
+    const asked = question("POST /locations/{locationId}/reports", {
+      parcel_id: parcelId,
+      what,
+      words: words.trim() === "" ? null : words,
+    });
+    const parts = { locationId: this.options.placeId };
+    return this.ask({ ...asked, parts, idempotencyKey }, ({ number }) => number);
   }
 
   private list(): Promise<Answer<Listed>> {
@@ -187,44 +178,32 @@ export class ShopServer implements ShopPort {
     return answered({ parcels, leaving: leavingOf(here.value) }, here.asOfMs);
   }
 
-  private async pages(place: "HERE" | "EXPECTED"): Promise<Answer<readonly CounterParcelItem[]>> {
+  private async pages(
+    place: CounterParcelItem["place"],
+  ): Promise<Answer<readonly CounterParcelItem[]>> {
     const found: CounterParcelItem[] = [];
-    let after = "";
+    const parts = { locationId: this.options.placeId };
+    let after: { readonly cursor?: string } = {};
     for (let page = 0; page < MOST_PAGES; page += 1) {
-      const path = `/locations/${this.options.placeId}/parcels?place=${place}&limit=${PAGE}${after}`;
-      const answer = await this.ask({ method: "GET", path }, (body) => body as CounterParcelPage);
+      const query = { place, limit: PAGE, ...after };
+      const address = "GET /locations/{locationId}/parcels";
+      const answer = await this.ask({ address, parts, query }, (list) => list);
       if (answer.state !== "OK") return answer;
       found.push(...answer.value.items);
       const { next_cursor: next } = answer.value;
       if (next === null) return answered(found, answer.asOfMs);
-      after = `&cursor=${encodeURIComponent(next)}`;
+      after = { cursor: next };
     }
     return { state: "FAILED", reference: null };
   }
 
-  private write<Value>(
-    method: "PUT" | "POST",
-    path: string,
-    body: object,
-    idempotencyKey: string,
-    read: (body: unknown) => Value,
-  ): Promise<Answer<Value>> {
-    const at = `/locations/${this.options.placeId}${path}`;
-    return this.ask({ method, path: at, body: bytesOf(body), idempotencyKey }, read);
-  }
-
-  /** An older server has no such address, and says so in the words of its router. */
-  private async ask<Value>(
-    request: ApiRequest,
-    read: (body: unknown) => Value,
+  private async ask<At extends Address, Value>(
+    request: ApiRequest<At>,
+    read: (body: Answers[At]) => Value,
   ): Promise<Answer<Value>> {
     const { api, clock } = this.options;
     const result = await api.send(request);
-    if (result.state === "PROBLEM") {
-      const { status, message } = result.problem;
-      const isNoRoute = status === 404 && message === "Not Found";
-      if (isNoRoute || status === 405) return NOT_AVAILABLE;
-    }
+    if (result.state === "PROBLEM" && isNoSuchAddress(result.problem)) return NOT_AVAILABLE;
     return answerOf(result, clock.nowMs(), read);
   }
 }

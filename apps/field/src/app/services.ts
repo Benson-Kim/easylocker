@@ -6,6 +6,7 @@ import type { DurableStore } from "../offline/ports";
 import { type FieldStart, startField } from "../offline/startField";
 import { signRequest } from "../offline/wire/deviceRequest";
 import { ApiClient } from "../server/apiClient";
+import { askAgain } from "../server/askAgain";
 import { fetchCodes } from "../server/fetchCodes";
 import { handInLeft } from "../server/handInLeft";
 import { RiderServer } from "../server/riderServer";
@@ -82,6 +83,8 @@ export function servicesFor(environment: Environment, address: string) {
         shopServer: (placeId) => new ShopServer({ api, placeId, deviceId, signer, clock }),
         visitServer: new RiderServer({ api, clock }),
         fetchCodes: () => fetchCodes({ api, deviceId, signer, grants: core.grants, records: kept }),
+        askAgain: (asking, isWanted) =>
+          askAgain({ api, deviceId, signer, records: kept, clock, asking, isWanted }),
         handInLeft: () => handInLeft({ api, deviceId, signer, left: core.left, clock, random }),
       };
     },

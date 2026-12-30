@@ -233,11 +233,12 @@ With the Keystore module as well:
 
 The server takes pairing and sync requests only when the device has signed them. `src/offline/wire/deviceRequest.ts` signs them and `adapters/httpSyncTransport.ts` sends the same bytes. `deviceRequest.test.ts` proves it against every `request_signature` in `fixtures/`.
 
-| Request               | Purpose  | Key                                        | Also needed                                   |
-| --------------------- | -------- | ------------------------------------------ | --------------------------------------------- |
-| `POST /devices`       | `pair`   | The new key, the one named in the body     | The person's session and an `Idempotency-Key` |
-| `POST /device-events` | `sync`   | The key of the device named in `device_id` | Nothing. Send no session                      |
-| `POST /device-grants` | `grants` | The key of the device named in `device_id` | Nothing. Send no session                      |
+| Request                 | Purpose    | Key                                        | Also needed                                   |
+| ----------------------- | ---------- | ------------------------------------------ | --------------------------------------------- |
+| `POST /devices`         | `pair`     | The new key, the one named in the body     | The person's session and an `Idempotency-Key` |
+| `POST /device-events`   | `sync`     | The key of the device named in `device_id` | Nothing. Send no session                      |
+| `POST /device-grants`   | `grants`   | The key of the device named in `device_id` | Nothing. Send no session                      |
+| `POST /device-outcomes` | `outcomes` | The key of the device named in `device_id` | Nothing. Send no session                      |
 
 **The header** is `Device-Signature`: 128 characters of lower-case hexadecimal, made as for an event. Ed25519, or P-256 as `r` then low `s`, never DER.
 
@@ -292,6 +293,16 @@ A rider reads their own visits from `GET /visits` and what is asked at a door fr
 4. Keep `parcels`: it has the tracking number of each parcel in those messages, to find the code after a scan.
 
 Ask after every sync, when the app opens, when the network comes back, and every half minute while a buyer waits for the seller to confirm a payment. The recipient's code comes only after that confirmation. A 409 `unknown_batch` means that the store belongs to another pairing: stop and pair again. With a `device_status` other than `ACTIVE` there are no messages.
+
+## Asking what became of a record
+
+`POST /device-outcomes` with `{"device_id": "...", "log_of": "...", "changed_since_ms": null, "after": 0}`, signed with the purpose `outcomes`. `src/server/askAgain.ts` does it.
+
+- `log_of` is this phone, or a phone whose place it took after the key was lost.
+- `after` is the number below the oldest record still kept, and then `next_after` of the page before, until that is null. Only then does `through_ms` become the next `changed_since_ms`. A list that was broken off goes on where it stopped.
+- The phone asks after sending. While something is open it waits two minutes between two questions, and half an hour when nothing is. An answer to a repeated batch, `DUPLICATE`, is asked about at once.
+- What the app shows comes from the answer and from nothing else: `src/work/recordState.ts`. A word it does not know, and no answer yet, are both "not settled yet".
+- When the record says that a parcel is no longer with this phone's holder, or is with them after all, a notice says so until somebody has read it.
 
 ## What the server does
 

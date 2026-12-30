@@ -64,6 +64,8 @@ class ParcelsOnTheList:
             payment = paid.get(item.id)
             is_paid = payment is not None and payment.status.value in RECEIVED
             is_owed = item.cod_expected > 0 and not is_paid
+            said_at = payment.said_paid_at if payment else None
+            owed = Owed(item.cod_expected, item.currency, said_at)
             looks_inside = is_expected and item.contents_check_required
             return KnownParcel(
                 id=item.id,
@@ -75,7 +77,7 @@ class ParcelsOnTheList:
                 last_day=item.last_day if item.destination_location_id == location_id else None,
                 is_evidence=item.status == "DISPUTED",
                 is_sealed=item.is_sealed,
-                pay_on_delivery=Owed(item.cod_expected, item.currency) if is_owed else None,
+                pay_on_delivery=owed if is_owed else None,
                 goes_to=_goes_to(item, location_id, names, places),
                 leaves_with=None if is_expected else _leaves_with(item, names, riders),
                 collector=collectors.get(item.id),

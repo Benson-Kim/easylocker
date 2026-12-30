@@ -252,6 +252,9 @@ export const shopStates: Readonly<Record<string, ShopState>> = {
       hours={{ state: "CLOSED_TODAY", at: null }}
     />
   )),
+  "pa2-fault": s("PA3-Closed", () => (
+    <counter.ShopToday {...today} place={answered({ ...PLACE_STATE, status: "fault" }, NOW)} />
+  )),
   pa5: s("PA5-List", () => <counter.ShopList {...list} />),
   "pa5-own": s("PA5-States", () => (
     <counter.ShopList {...list} parcels={[own]} asOfMs={null} lost={new Set()} />

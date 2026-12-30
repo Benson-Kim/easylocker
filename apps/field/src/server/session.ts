@@ -1,8 +1,8 @@
-import type { SessionView, SignInView } from "@easylocker/contracts";
+import type { SessionView } from "@easylocker/contracts";
 import { normalisePhone } from "@easylocker/rules";
 
 import type { Clock, SecureKeyStore } from "../offline/ports";
-import { type ApiClient, bytesOf } from "./apiClient";
+import { type ApiClient, type ApiResult, question } from "./apiClient";
 
 export interface Person {
   readonly id: string;
@@ -31,7 +31,8 @@ export type SignInAnswer = "DONE" | SignInProblem;
 
 const PERSON = "person";
 const tokenOf = (personId: string) => `session.${personId}`;
-const COUNTER_ROLE = "point_staff";
+const COUNTER_ROLE: Role = "point_staff";
+type Role = SessionView["organisations"][number]["roles"][number];
 const COUNTRY = "KE";
 const DEFAULT_WAIT_MS = 5 * 60_000;
 
@@ -66,23 +67,21 @@ export class Session {
   async requestCode(phone: string, key: string): Promise<SignInAnswer> {
     const number = normalisePhone(phone, COUNTRY);
     if (number === null) return { kind: "BAD_PHONE" };
-    const body = bytesOf({ phone: number });
-    const path = "/sign-in/code-requests";
-    return this.problemOf(await this.api.send({ method: "POST", path, body, idempotencyKey: key }));
+    const asked = question("POST /sign-in/code-requests", { phone: number });
+    return this.problemOf(await this.api.send({ ...asked, idempotencyKey: key }));
   }
 
   async signIn(phone: string, code: string, key: string): Promise<SignInAnswer> {
     const number = normalisePhone(phone, COUNTRY);
     if (number === null) return { kind: "BAD_PHONE" };
-    const body = bytesOf({ phone: number, code });
-    const request = { method: "POST", path: "/sign-in/code", body, idempotencyKey: key } as const;
-    const result = await this.api.send(request);
+    const asked = question("POST /sign-in/code", { phone: number, code });
+    const result = await this.api.send({ ...asked, idempotencyKey: key });
     if (result.state !== "OK") return this.problemOf(result);
-    const { token, expires_at } = result.body as SignInView;
+    const { token, expires_at } = result.body;
     const session: StoredSession = { token, expiresAtMs: Date.parse(expires_at) };
-    const who = await this.api.send({ method: "GET", path: "/session", token });
+    const who = await this.api.send({ address: "GET /session", token });
     if (who.state !== "OK") return this.problemOf(who);
-    const person = personIn(who.body as SessionView, number.slice(-3));
+    const person = personIn(who.body, number.slice(-3));
     await this.keys.write(tokenOf(person.id), JSON.stringify(session));
     await this.become(person);
     return "DONE";
@@ -90,13 +89,13 @@ export class Session {
 
   /** The phone forgets the session even when the server cannot be told. */
   async signOut(key: string): Promise<void> {
-    await this.api.send({ method: "POST", path: "/session/sign-out", idempotencyKey: key });
+    await this.api.send({ address: "POST /session/sign-out", idempotencyKey: key });
     const person = await this.person();
     if (person !== null) await this.keys.remove(tokenOf(person.id));
     await this.keys.remove(PERSON);
   }
 
-  private problemOf(result: Awaited<ReturnType<ApiClient["send"]>>): SignInAnswer {
+  private problemOf(result: ApiResult): SignInAnswer {
     if (result.state === "OK") return "DONE";
     if (result.state === "NO_ANSWER") return { kind: "NO_NETWORK" };
     const { problem, retryAfterMs } = result;

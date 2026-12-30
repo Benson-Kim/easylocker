@@ -1176,7 +1176,7 @@ export interface AskedWish {
   /** Language */
   language?: "en" | "sw" | null;
   /** Wish */
-  wish: "other_collector" | "other_place" | "refuse";
+  wish: "other_collector" | "other_place" | "refuse" | "see";
 }
 
 /** AttemptItem */
@@ -1231,7 +1231,14 @@ export interface BatchAnswer {
    * Accepts
    * Newer forms this server can read. A device sends one only after it was told so here, and until then the older form.
    */
-  accepts: string[];
+  accepts: (
+    | "ATTEMPT_FAILED.visit"
+    | "HANDOVER.taken_by"
+    | "HANDOVER.id_seen"
+    | "RECIPIENT_REFUSED"
+    | "RECIPIENT_REFUSED.visit"
+    | "position_hash"
+  )[];
   /**
    * Acknowledged Through
    * Every number up to it is held. Only these may be deleted from the device.
@@ -1255,7 +1262,7 @@ export interface BatchAnswer {
    */
   device_id: string;
   /** Device Status */
-  device_status: string;
+  device_status: "REGISTERED" | "ACTIVE" | "SUSPENDED" | "REVOKED";
   /** Results */
   results: SentEventResult[];
   /** Server Time Ms */
@@ -1676,7 +1683,7 @@ export interface CodesForDevice {
    * Device Status
    * Only an ACTIVE device is given codes.
    */
-  device_status: string;
+  device_status: "REGISTERED" | "ACTIVE" | "SUSPENDED" | "REVOKED";
   /**
    * Parcels
    * What is written on the parcels that these messages arm a code for.
@@ -3166,6 +3173,85 @@ export interface LastDayOnThePage {
   last_day: string;
 }
 
+/** LaterEventResult */
+export interface LaterEventResult {
+  /**
+   * Awaits Other Side
+   * It counts, and the one who gave stays liable until the other side says so too.
+   */
+  awaits_other_side: boolean;
+  /**
+   * Corrected At Ms
+   * When a person at the platform last wrote down that the parcel is with someone else than the devices had said.
+   */
+  corrected_at_ms: number | null;
+  /** Outcome */
+  outcome:
+    | "RECEIVED"
+    | "APPLIED"
+    | "DUPLICATE"
+    | "PENDING"
+    | "CONFLICT"
+    | "QUARANTINED"
+    | "RESOLVED";
+  /**
+   * Reason
+   * With RESOLVED it still says what the problem was.
+   */
+  reason:
+    | "MALFORMED"
+    | "BAD_SIGNATURE"
+    | "BROKEN_CHAIN"
+    | "SEQUENCE_REUSED"
+    | "REVOKED_DEVICE"
+    | "DEVICE_NOT_ACTIVE"
+    | "WRONG_DEVICE"
+    | "BAD_TIME"
+    | "BAD_GRANT"
+    | "GRANT_REUSED"
+    | "AFTER_TERMINAL"
+    | "WRONG_STATE"
+    | "NOT_HOLDER"
+    | "UNKNOWN_PARCEL"
+    | "WAITING_FOR_HOLDER"
+    | "GAP_CLOSED"
+    | "TOO_FAR_AHEAD"
+    | null;
+  /** Sequence */
+  sequence: number;
+  /**
+   * With You
+   * Whether the parcel is on record with the holder this device speaks for, now. Null for an event about no parcel, and while nothing has moved it.
+   */
+  with_you: boolean | null;
+}
+
+/** LaterResults */
+export interface LaterResults {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Log Of
+   * @format uuid
+   */
+  log_of: string;
+  /**
+   * Next After
+   * Null when there is no more.
+   */
+  next_after: number | null;
+  /** Results */
+  results: LaterEventResult[];
+  /**
+   * Through Ms
+   * Send it as `changed_since_ms` next time.
+   */
+  through_ms: number;
+}
+
 /** LeavesWithView */
 export interface LeavesWithView {
   /** Carrier */
@@ -3580,7 +3666,7 @@ export interface MyParcelView {
    */
   as_of: string;
   /** Contents */
-  contents: string;
+  contents: string | null;
   /** Where it is brought. */
   door: DoorView | null;
   /** Expected On */
@@ -3601,9 +3687,19 @@ export interface MyParcelView {
   is_in_doubt: boolean;
   /** Is Late */
   is_late: boolean;
+  /**
+   * Is Sealed
+   * Stays shut until the seller was paid.
+   */
+  is_sealed: boolean;
   missed: MissedView | null;
   /** What the recipient pays the seller. */
   money: MoneyView | null;
+  /**
+   * Names Withheld
+   * The seller asked for it. `seller`, `contents` and `sealed_goods` are empty until the phone was checked, for which the wish is `see`.
+   */
+  names_withheld: boolean;
   /** Number */
   number: string;
   /**
@@ -3627,11 +3723,11 @@ export interface MyParcelView {
   refused_early_at: string | null;
   /**
    * Sealed Goods
-   * Stays shut until the code was given.
+   * Why it is sealed.
    */
   sealed_goods: string | null;
   /** Seller */
-  seller: string;
+  seller: string | null;
   /** Status */
   status:
     | "BOOKED"
@@ -3766,6 +3862,12 @@ export interface NewBooking {
    * A staffed point where you hand the parcel over yourself.
    */
   drop_off_location_id?: string | null;
+  /**
+   * Is Discreet
+   * Do not name the goods. Our messages and the recipient's page then name neither them nor you until the recipient has shown that they hold the phone. Support still sees both, and a counter names the payee to whoever pays there.
+   * @default false
+   */
+  is_discreet?: boolean;
   /**
    * Option Id
    * @minLength 1
@@ -4377,8 +4479,7 @@ export interface OccupancyView {
   occupied: number;
   /** Reserved */
   reserved: number;
-  /** Status */
-  status: string;
+  status: LocationStatus;
   /** Version */
   version: number;
 }
@@ -4537,6 +4638,11 @@ export interface OwedView {
   amount: string;
   /** Currency */
   currency: string;
+  /**
+   * Said Paid At
+   * When the buyer said that they paid, here or on their own page. Set while the seller has not answered. It lets nothing out: only the seller's answer brings the code.
+   */
+  said_paid_at: string | null;
 }
 
 /** OwnClaim */
@@ -5080,6 +5186,11 @@ export interface ParcelView {
    * @format uuid
    */
   id: string;
+  /**
+   * Is Discreet
+   * The recipient reads who sent it and what it is only with the phone in hand.
+   */
+  is_discreet: boolean;
   /** As the quote said. Null on a parcel booked before this was kept. */
   liability_cap: AppFeaturesParcelsRouterViewsLiabilityCap | null;
   /**
@@ -5333,6 +5444,11 @@ export interface PaymentHere {
   parcel_id: string;
   /** Null once somebody said that it was paid, so that nobody pays twice, and on a parcel that was booked before payees were kept. */
   payee: PayeeInFull | null;
+  /**
+   * Said Paid At
+   * When the buyer said that they paid, at the counter or on their own page. Set while the seller has not answered.
+   */
+  said_paid_at: string | null;
   /**
    * Sealed Goods
    * Null: let the buyer look inside before they pay. Else say why they cannot, and that they may refuse it unopened.
@@ -6838,10 +6954,38 @@ export interface SentCode {
 
 /** SentEventResult */
 export interface SentEventResult {
-  /** Outcome */
-  outcome: string;
+  /**
+   * Outcome
+   * DUPLICATE for an event the server had already: `POST /device-outcomes` says what became of it.
+   */
+  outcome:
+    | "RECEIVED"
+    | "APPLIED"
+    | "DUPLICATE"
+    | "PENDING"
+    | "CONFLICT"
+    | "QUARANTINED"
+    | "RESOLVED";
   /** Reason */
-  reason: string | null;
+  reason:
+    | "MALFORMED"
+    | "BAD_SIGNATURE"
+    | "BROKEN_CHAIN"
+    | "SEQUENCE_REUSED"
+    | "REVOKED_DEVICE"
+    | "DEVICE_NOT_ACTIVE"
+    | "WRONG_DEVICE"
+    | "BAD_TIME"
+    | "BAD_GRANT"
+    | "GRANT_REUSED"
+    | "AFTER_TERMINAL"
+    | "WRONG_STATE"
+    | "NOT_HOLDER"
+    | "UNKNOWN_PARCEL"
+    | "WAITING_FOR_HOLDER"
+    | "GAP_CLOSED"
+    | "TOO_FAR_AHEAD"
+    | null;
   /** Sequence */
   sequence: number | null;
 }
@@ -8594,6 +8738,11 @@ export interface AppFeaturesBuyersRouterPaymentView {
   may_say_paid: boolean;
   /** The parcel never came to them, and the seller may have the money. */
   money_back: MoneyBackView | null;
+  /**
+   * Name Withheld
+   * `pay_to` would name a seller who asked for no names. It comes once the phone was checked, and the counter shows it to whoever pays.
+   */
+  name_withheld: boolean;
   /** Only `now`, and not once they said they paid. */
   pay_to: PayToView | null;
   /** Status */
@@ -11043,6 +11192,49 @@ export namespace DeviceHandOns {
       "device-signature"?: string | null;
     };
     export type ResponseBody = ColleagueAsked;
+  }
+}
+
+export namespace DeviceOutcomes {
+  /**
+   * @description What became of records the server has already, for those where something changed: one that waited was settled, the other side confirmed it, a person decided, or the parcel moved on. In the order of the device's log. The same record may be told twice. A phone on hold and one that was replaced or revoked are answered too: the records still say what they answer for.
+   * @tags custody
+   * @name TellWhatBecameDeviceOutcomesPost
+   * @summary Tell What Became
+   * @request POST:/device-outcomes
+   */
+  export namespace TellWhatBecameDeviceOutcomesPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = {
+      /**
+       * After
+       * @min 0
+       * @max 9007199254740991
+       */
+      after: number;
+      /** Changed Since Ms */
+      changed_since_ms: number | null;
+      /**
+       * Device Id
+       * @format uuid
+       */
+      device_id: string;
+      /**
+       * Log Of
+       * Whose records: its own, or those of a phone whose place it took.
+       * @format uuid
+       */
+      log_of: string;
+    };
+    export type RequestHeaders = {
+      /**
+       * Device-Signature
+       * Over 'easylocker/device-request/v1', a new line, 'outcomes', a new line and the body as it is sent, with the device's key, in lower-case hexadecimal.
+       */
+      "device-signature"?: string | null;
+    };
+    export type ResponseBody = LaterResults;
   }
 }
 
@@ -16556,4 +16748,463 @@ export namespace Visits {
     };
     export type ResponseBody = VisitView;
   }
+}
+
+export interface Answers {
+  "GET /account/corrections": PutDownPage;
+  "GET /account/emergency-contact": EmergencyContactView;
+  "GET /activation-requests": ActivationRequestPage;
+  "GET /activation-requests/{requestId}": ActivationRequestView;
+  "GET /approvals": ApprovalPage;
+  "GET /approvals/{approvalId}": ApprovalView;
+  "GET /areas": AreaList;
+  "GET /claims": ClaimPage;
+  "GET /claims/{claimId}": AppFeaturesClaimsRouterClaimView;
+  "GET /collection-address": CollectionAddressView;
+  "GET /compliance-needs/{subjectKind}/{subjectId}": NeedsView;
+  "GET /compliance-papers": PaperPage;
+  "GET /compliance-papers/{paperId}": PaperView;
+  "GET /counter-reports": CounterReportPage;
+  "GET /custody-corrections/{correctionId}": CorrectionView;
+  "GET /custody-exceptions": ExceptionPageView;
+  "GET /custody-exceptions/{exceptionId}": ExceptionView;
+  "GET /custody-exceptions/{exceptionId}/calls": CallsView;
+  "GET /destinations": DestinationList;
+  "GET /devices": DevicePageView;
+  "GET /devices/{deviceId}": DeviceView;
+  "GET /health/live": Record<string,string>;
+  "GET /health/ready": Record<string,string>;
+  "GET /holds": AppFeaturesHoldsRouterHoldPage;
+  "GET /holds/{holdId}": HoldView;
+  "GET /locations": LocationPage;
+  "GET /locations/{locationId}": AppFeaturesLocationsRouterLocationView;
+  "GET /locations/{locationId}/holds": AppFeaturesCapacityRouterHoldPage;
+  "GET /locations/{locationId}/occupancy": OccupancyView;
+  "GET /locations/{locationId}/opening-hours": ScheduleView;
+  "GET /locations/{locationId}/parcels": CounterParcelPage;
+  "GET /locations/{locationId}/terms": PointTermsView;
+  "GET /messages": MessagePage;
+  "GET /messages/summary": SummaryView;
+  "GET /my-parcel": AppFeaturesBuyersRouterStandingView;
+  "GET /my-parcel/code": CodeStateView;
+  "GET /my-parcel/collector": AppFeaturesBuyersRouterCollectorView;
+  "GET /my-parcel/glimpse": GlimpseView;
+  "GET /my-parcel/messages": SentView;
+  "GET /my-parcel/more-time": MoreTimeView;
+  "GET /my-parcel/parcel": MyParcelView;
+  "GET /my-parcel/payment": AppFeaturesBuyersRouterPaymentView;
+  "GET /my-parcel/preferences": PreferencesView;
+  "GET /organisations/{organisationId}": OrganisationView;
+  "GET /organisations/{organisationId}/members": MemberPageView;
+  "GET /own-claims": OwnClaimPage;
+  "GET /parcels": ParcelPage;
+  "GET /parcels/{parcelId}": ParcelView;
+  "GET /parcels/{parcelId}/access-grants": GrantPage;
+  "GET /parcels/{parcelId}/messages": MessagePage;
+  "GET /parcels/{parcelId}/receipt": ReceiptView;
+  "GET /parcels/{parcelId}/recipient-contact": RecipientContact;
+  "GET /pay-on-delivery": PaymentPage;
+  "GET /pay-on-delivery/till": TillView;
+  "GET /pay-on-delivery/{parcelId}": AppFeaturesPayOnDeliveryRouterPaymentView;
+  "GET /quotes": QuoteView;
+  "GET /rate-cards": RateCardPage;
+  "GET /rate-cards/published": PublishedRateCardPage;
+  "GET /rate-cards/published/{cardId}": PublishedRateCardView;
+  "GET /rate-cards/{cardId}": RateCardView;
+  "GET /recipient/contact": ContactView;
+  "GET /recipients": RecipientPage;
+  "GET /recipients/{recipientId}": RecipientView;
+  "GET /refused-goods": RefusedGoodsView;
+  "GET /seller-limits/{sellerId}": SellerLimitsView;
+  "GET /sellers": SellerPage;
+  "GET /sellers/{organisationId}": SellerView;
+  "GET /session": SessionView;
+  "GET /setting-requests": SettingRequestPage;
+  "GET /setting-requests/{requestId}": SettingRequestView;
+  "GET /settings": SettingList;
+  "GET /settings/{name}": SettingView;
+  "GET /settings/{name}/history": SettingChangePage;
+  "GET /staff": StaffPageView;
+  "GET /staff-conflicts": StaffConflictPageView;
+  "GET /staff-notices": StaffNoticePageView;
+  "GET /staff-requests": StaffRequestPageView;
+  "GET /staff-requests/{requestId}": StaffRequestView;
+  "GET /staff/{personId}": StaffPersonView;
+  "GET /staff/{personId}/history": StaffHistoryView;
+  "GET /terms": TermsPage;
+  "GET /terms/acceptances": AcceptancePage;
+  "GET /terms/coming": TermsShownView;
+  "GET /terms/in-force": TermsShownView;
+  "GET /terms/published/{termsId}": TermsShownView;
+  "GET /terms/standing": AppFeaturesTermsRouterStandingView;
+  "GET /terms/{termsId}": TermsView;
+  "GET /visit-terms": VisitTermsView;
+  "GET /visits": VisitPage;
+  "GET /visits/{visitId}": VisitView;
+  "PATCH /locations/{locationId}": AppFeaturesLocationsRouterLocationView;
+  "PATCH /organisations/{organisationId}": OrganisationView;
+  "PATCH /recipients/{recipientId}": RecipientView;
+  "POST /access-grants/{grantId}/replace": GrantItem;
+  "POST /access-grants/{grantId}/resend": GrantItem;
+  "POST /activation-requests/{requestId}/approve": ActivationRequestView;
+  "POST /activation-requests/{requestId}/decline": ActivationRequestView;
+  "POST /addresses": AddressView;
+  "POST /approvals": ApprovalView;
+  "POST /approvals/{approvalId}/approve": ApprovalView;
+  "POST /approvals/{approvalId}/decline": ApprovalView;
+  "POST /claims": AppFeaturesClaimsRouterClaimView;
+  "POST /claims/incident": IncidentView;
+  "POST /claims/{claimId}/close": AppFeaturesClaimsRouterClaimView;
+  "POST /claims/{claimId}/decide": AppFeaturesClaimsRouterClaimView;
+  "POST /claims/{claimId}/looked": AppFeaturesClaimsRouterClaimView;
+  "POST /claims/{claimId}/objection": AppFeaturesClaimsRouterClaimView;
+  "POST /claims/{claimId}/paid": AppFeaturesClaimsRouterClaimView;
+  "POST /claims/{claimId}/papers": AppFeaturesClaimsRouterClaimView;
+  "POST /claims/{claimId}/prepare": AppFeaturesClaimsRouterClaimView;
+  "POST /claims/{claimId}/send-back": AppFeaturesClaimsRouterClaimView;
+  "POST /compliance-papers": PaperView;
+  "POST /compliance-papers/{paperId}/check": PaperView;
+  "POST /compliance-papers/{paperId}/confirm": PaperView;
+  "POST /compliance-papers/{paperId}/refuse": PaperView;
+  "POST /compliance-papers/{paperId}/withdraw": PaperView;
+  "POST /custody-corrections": CorrectionView;
+  "POST /custody-corrections/{correctionId}/apply": CorrectionView;
+  "POST /custody-corrections/{correctionId}/objection": ObjectionView;
+  "POST /custody-exceptions/{exceptionId}/escalate": ExceptionView;
+  "POST /custody-exceptions/{exceptionId}/resolve": ExceptionView;
+  "POST /custody-exceptions/{exceptionId}/review": ExceptionView;
+  "POST /device-events": BatchAnswer;
+  "POST /device-grants": CodesForDevice;
+  "POST /device-hand-ons": ColleagueAsked;
+  "POST /device-outcomes": LaterResults;
+  "POST /devices": Registration;
+  "POST /devices/{deviceId}/approve": DeviceView;
+  "POST /devices/{deviceId}/close-gap": GapClosed;
+  "POST /devices/{deviceId}/reactivate": DeviceView;
+  "POST /devices/{deviceId}/revoke": DeviceView;
+  "POST /devices/{deviceId}/suspend": DeviceView;
+  "POST /holds": HoldView;
+  "POST /holds/{holdId}/agree": HoldView;
+  "POST /holds/{holdId}/agree-way-out": HoldView;
+  "POST /holds/{holdId}/ask-to-hand-over": HoldView;
+  "POST /holds/{holdId}/ask-to-lift": HoldView;
+  "POST /holds/{holdId}/decline": HoldView;
+  "POST /holds/{holdId}/review": HoldView;
+  "POST /holds/{holdId}/take-back": HoldView;
+  "POST /holds/{holdId}/tell": HoldView;
+  "POST /invitations/{invitationId}/accept": MemberView;
+  "POST /invitations/{invitationId}/decline": MemberView;
+  "POST /locations": AppFeaturesLocationsRouterLocationView;
+  "POST /locations/{locationId}/activate": AppFeaturesLocationsRouterLocationView;
+  "POST /locations/{locationId}/activation-requests": ActivationRequestView;
+  "POST /locations/{locationId}/clear-fault": AppFeaturesLocationsRouterLocationView;
+  "POST /locations/{locationId}/drain": OccupancyView;
+  "POST /locations/{locationId}/parcels/{parcelId}/found": FoundView;
+  "POST /locations/{locationId}/report-fault": AppFeaturesLocationsRouterLocationView;
+  "POST /locations/{locationId}/reports": ReportNumberView;
+  "POST /locations/{locationId}/terms/approve": PointTermsView;
+  "POST /locations/{locationId}/terms/withdraw": PointTermsView;
+  "POST /my-parcel/accept": DoneView;
+  "POST /my-parcel/code": DoneView;
+  "POST /my-parcel/collector": DoneView;
+  "POST /my-parcel/collector/remove": DoneView;
+  "POST /my-parcel/digits": EnteredView;
+  "POST /my-parcel/leave": LeftView;
+  "POST /my-parcel/link": EnteredView;
+  "POST /my-parcel/more-time": DoneView;
+  "POST /my-parcel/not-refused": DoneView;
+  "POST /my-parcel/open": EnteredView;
+  "POST /my-parcel/payment/said-paid": DoneView;
+  "POST /my-parcel/phone-checks": DoneView;
+  "POST /my-parcel/phone-checks/answer": EnteredView;
+  "POST /my-parcel/phone-checks/locked-number": CheckAskedView;
+  "POST /my-parcel/phone-checks/locked-number/answer": EnteredView;
+  "POST /my-parcel/preferences": DoneView;
+  "POST /my-parcel/refuse": DoneView;
+  "POST /organisations": OrganisationView;
+  "POST /organisations/{organisationId}/members": MemberView;
+  "POST /organisations/{organisationId}/members/{memberId}/remove": MemberView;
+  "POST /own-claims": OwnClaimView;
+  "POST /own-claims/{claimId}/objection": OwnClaimView;
+  "POST /parcels": BookingReceipt;
+  "POST /parcels/{parcelId}/buyer-links": BuyerLinkView;
+  "POST /parcels/{parcelId}/cancel": ParcelStanding;
+  "POST /parcels/{parcelId}/collect-code/resend": SentToSeller;
+  "POST /parcels/{parcelId}/collect-here": ParcelStanding;
+  "POST /parcels/{parcelId}/place": PlaceView;
+  "POST /parcels/{parcelId}/refusal-denied": ExceptionView;
+  "POST /parcels/{parcelId}/return": ParcelStanding;
+  "POST /parcels/{parcelId}/return/not-asked": NotAsked;
+  "POST /parcels/{parcelId}/rider": ParcelStanding;
+  "POST /pay-on-delivery/pay-to": PaymentHere;
+  "POST /pay-on-delivery/{parcelId}/confirm": PaymentAnswered;
+  "POST /pay-on-delivery/{parcelId}/dispute": PaymentAnswered;
+  "POST /pay-on-delivery/{parcelId}/repaid": PaymentAnswered;
+  "POST /pay-on-delivery/{parcelId}/settle": PaymentAnswered;
+  "POST /pay-on-delivery/{parcelId}/waive": PaymentAnswered;
+  "POST /rate-cards": RateCardView;
+  "POST /rate-cards/{cardId}/publish": RateCardView;
+  "POST /rate-cards/{cardId}/retire": RateCardView;
+  "POST /recipients": RecipientView;
+  "POST /sellers/{organisationId}/approve": SellerView;
+  "POST /sellers/{organisationId}/documents/{documentId}/accept": DocumentView;
+  "POST /sellers/{organisationId}/documents/{documentId}/reject": DocumentView;
+  "POST /sellers/{organisationId}/reinstate": SellerView;
+  "POST /sellers/{organisationId}/reject": SellerView;
+  "POST /sellers/{organisationId}/suspend": SellerView;
+  "POST /session/sign-out": SignInsEnded;
+  "POST /session/sign-out-everywhere": SignInsEnded;
+  "POST /setting-requests": SettingRequestView;
+  "POST /setting-requests/{requestId}/approve": SettingRequestView;
+  "POST /setting-requests/{requestId}/decline": SettingRequestView;
+  "POST /sign-in/code": SignInView;
+  "POST /sign-in/code-requests": CodeRequestView;
+  "POST /sign-in/password": SignInView;
+  "POST /staff-notices/{noticeId}/seen": StaffNoticeView;
+  "POST /staff-requests": StaffRequestView;
+  "POST /staff-requests/{requestId}/approve": StaffRequestView;
+  "POST /staff-requests/{requestId}/decline": StaffRequestView;
+  "POST /terms": TermsView;
+  "POST /terms/{termsId}/agree": AgreedView;
+  "POST /terms/{termsId}/publish": TermsView;
+  "POST /terms/{termsId}/withdraw": TermsView;
+  "POST /visits/{visitId}/decide": VisitView;
+  "PUT /account/emergency-contact": EmergencyContactView;
+  "PUT /account/password-sign-in": SignInsEnded;
+  "PUT /collection-address": CollectionAddressView;
+  "PUT /compliance-papers/{paperId}/owner": PaperView;
+  "PUT /locations/{locationId}/opening-hours": ScheduleView;
+  "PUT /locations/{locationId}/parcels/{parcelId}/shelf": ShelfView;
+  "PUT /locations/{locationId}/terms": PointTermsView;
+  "PUT /organisations/{organisationId}/members/{memberId}/role": MemberView;
+  "PUT /pay-on-delivery/till": TillView;
+  "PUT /rate-cards/{cardId}": RateCardView;
+  "PUT /seller-limits/{sellerId}": SellerLimitsView;
+  "PUT /session/organisation": SessionView;
+  "PUT /settings/{name}": SettingView;
+}
+
+export interface Questions {
+  "PATCH /locations/{locationId}": LocationChanges;
+  "PATCH /organisations/{organisationId}": OrganisationChanges;
+  "PATCH /recipients/{recipientId}": RecipientChanges;
+  "POST /access-grants/{grantId}/replace": ReplaceRequest;
+  "POST /access-grants/{grantId}/resend": ResendRequest;
+  "POST /activation-requests/{requestId}/approve": LocationVersion;
+  "POST /activation-requests/{requestId}/decline": LocationVersion;
+  "POST /addresses": NewAddress;
+  "POST /approvals": NewApproval;
+  "POST /approvals/{approvalId}/approve": ApprovalVersion;
+  "POST /approvals/{approvalId}/decline": ApprovalVersion;
+  "POST /claims": ToldClaim;
+  "POST /claims/incident": Incident;
+  "POST /claims/{claimId}/close": Step;
+  "POST /claims/{claimId}/decide": Step;
+  "POST /claims/{claimId}/looked": Step;
+  "POST /claims/{claimId}/objection": ToldObjection;
+  "POST /claims/{claimId}/paid": HandPayment;
+  "POST /claims/{claimId}/papers": Step;
+  "POST /claims/{claimId}/prepare": Proposal;
+  "POST /claims/{claimId}/send-back": Step;
+  "POST /compliance-papers": NewPaper;
+  "POST /compliance-papers/{paperId}/check": Looked;
+  "POST /compliance-papers/{paperId}/confirm": Looked;
+  "POST /compliance-papers/{paperId}/refuse": Ended;
+  "POST /compliance-papers/{paperId}/withdraw": Ended;
+  "POST /custody-corrections": NewCorrection;
+  "POST /custody-corrections/{correctionId}/apply": CorrectionApplied;
+  "POST /custody-exceptions/{exceptionId}/escalate": ExceptionStep;
+  "POST /custody-exceptions/{exceptionId}/resolve": Resolution;
+  "POST /custody-exceptions/{exceptionId}/review": ExceptionStep;
+  "POST /device-events": {
+  /**
+   * Batch Id
+   * @minLength 1
+   * @maxLength 200
+   * @pattern ^[\x20-\x7e]+$
+   */
+    batch_id: string,
+  /**
+   * Device Id
+   * @pattern ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$
+   */
+    device_id: string,
+  /**
+   * Events
+   * Signed device events, as packages/rules/vectors/signed_event fixes them.
+   * @maxItems 100
+   */
+    events: (any)[],
+  /**
+   * Positions
+   * Where the device was at events that hold a `position_hash`: `lat_e7`, `lon_e7`, `accuracy_m` and `salt`, as packages/rules/vectors/position fixes them. Kept apart from the events, and deleted after `custody.position_days`. Only for a server that names `position_hash` in `accepts`.
+   * @maxItems 100
+   */
+    positions?: (any)[],
+  /**
+   * Sent At Ms
+   * @min 0
+   * @max 9007199254740991
+   */
+    sent_at_ms: number,
+
+};
+  "POST /device-grants": {
+  /**
+   * Device Id
+   * @format uuid
+   */
+    device_id: string,
+  /**
+   * Held Through
+   * @min 0
+   * @max 9007199254740991
+   */
+    held_through: number,
+
+};
+  "POST /device-hand-ons": {
+  /**
+   * Colleague Phone
+   * @minLength 1
+   * @maxLength 30
+   */
+    colleague_phone: string,
+  /**
+   * Device Id
+   * @format uuid
+   */
+    device_id: string,
+  /**
+   * Parcel Ids
+   * @maxItems 50
+   * @minItems 1
+   */
+    parcel_ids: (string)[],
+
+};
+  "POST /device-outcomes": {
+  /**
+   * After
+   * @min 0
+   * @max 9007199254740991
+   */
+    after: number,
+  /** Changed Since Ms */
+    changed_since_ms: (number | null),
+  /**
+   * Device Id
+   * @format uuid
+   */
+    device_id: string,
+  /**
+   * Log Of
+   * Whose records: its own, or those of a phone whose place it took.
+   * @format uuid
+   */
+    log_of: string,
+
+};
+  "POST /devices": Pairing;
+  "POST /devices/{deviceId}/approve": DeviceStep;
+  "POST /devices/{deviceId}/close-gap": CloseGapRequest;
+  "POST /devices/{deviceId}/reactivate": DeviceStep;
+  "POST /devices/{deviceId}/revoke": RevokeDevice;
+  "POST /devices/{deviceId}/suspend": SuspendDevice;
+  "POST /holds": NewHold;
+  "POST /holds/{holdId}/agree": DecisionInput;
+  "POST /holds/{holdId}/agree-way-out": DecisionInput;
+  "POST /holds/{holdId}/ask-to-hand-over": HandOverRequest;
+  "POST /holds/{holdId}/ask-to-lift": DecisionInput;
+  "POST /holds/{holdId}/decline": DecisionInput;
+  "POST /holds/{holdId}/review": DecisionInput;
+  "POST /holds/{holdId}/take-back": DecisionInput;
+  "POST /holds/{holdId}/tell": DecisionInput;
+  "POST /locations": NewLocation;
+  "POST /locations/{locationId}/activate": LocationVersion;
+  "POST /locations/{locationId}/activation-requests": ActivationReason;
+  "POST /locations/{locationId}/clear-fault": LocationVersion;
+  "POST /locations/{locationId}/drain": LocationVersion;
+  "POST /locations/{locationId}/parcels/{parcelId}/found": FoundRequest;
+  "POST /locations/{locationId}/report-fault": LocationVersion;
+  "POST /locations/{locationId}/reports": ReportRequest;
+  "POST /locations/{locationId}/terms/approve": TermsVersion;
+  "POST /locations/{locationId}/terms/withdraw": TermsVersion;
+  "POST /my-parcel/collector": CollectorName;
+  "POST /my-parcel/digits": OnlyDigits;
+  "POST /my-parcel/link": SentLink;
+  "POST /my-parcel/more-time": LastDayOnThePage;
+  "POST /my-parcel/open": NumberAndDigits;
+  "POST /my-parcel/phone-checks": AskedWish;
+  "POST /my-parcel/phone-checks/answer": CheckAnswer;
+  "POST /my-parcel/phone-checks/locked-number": LockedNumber;
+  "POST /my-parcel/phone-checks/locked-number/answer": LockedNumberAnswer;
+  "POST /my-parcel/preferences": ChosenMessages;
+  "POST /my-parcel/refuse": RefusedBecause;
+  "POST /organisations": NewSeller;
+  "POST /organisations/{organisationId}/members": NewMember;
+  "POST /organisations/{organisationId}/members/{memberId}/remove": Removal;
+  "POST /own-claims": OwnClaim;
+  "POST /own-claims/{claimId}/objection": Objection;
+  "POST /parcels": NewBooking;
+  "POST /parcels/{parcelId}/cancel": Cancellation;
+  "POST /parcels/{parcelId}/collect-here": CollectionHere;
+  "POST /parcels/{parcelId}/return": ReturnRequest;
+  "POST /parcels/{parcelId}/rider": RiderChoice;
+  "POST /pay-on-delivery/pay-to": {
+  /**
+   * Device Id
+   * @format uuid
+   */
+    device_id: string,
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+    parcel_id: string,
+
+};
+  "POST /pay-on-delivery/{parcelId}/confirm": AnswerRequest;
+  "POST /pay-on-delivery/{parcelId}/dispute": AnswerRequest;
+  "POST /pay-on-delivery/{parcelId}/repaid": AnswerRequest;
+  "POST /pay-on-delivery/{parcelId}/settle": SettlementRequest;
+  "POST /pay-on-delivery/{parcelId}/waive": WaiverRequest;
+  "POST /rate-cards": NewRateCard;
+  "POST /rate-cards/{cardId}/publish": Publication;
+  "POST /rate-cards/{cardId}/retire": RateCardVersion;
+  "POST /recipients": NewRecipient;
+  "POST /sellers/{organisationId}/approve": DecisionRequest;
+  "POST /sellers/{organisationId}/documents/{documentId}/accept": DocumentReview;
+  "POST /sellers/{organisationId}/documents/{documentId}/reject": DocumentReview;
+  "POST /sellers/{organisationId}/reinstate": DecisionRequest;
+  "POST /sellers/{organisationId}/reject": DecisionRequest;
+  "POST /sellers/{organisationId}/suspend": DecisionRequest;
+  "POST /setting-requests": NewSettingRequest;
+  "POST /setting-requests/{requestId}/approve": RequestVersion;
+  "POST /setting-requests/{requestId}/decline": RequestVersion;
+  "POST /sign-in/code": SentCode;
+  "POST /sign-in/code-requests": SentPhone;
+  "POST /sign-in/password": SentPassword;
+  "POST /staff-notices/{noticeId}/seen": StaffDecisionBody;
+  "POST /staff-requests": NewStaffRequest;
+  "POST /staff-requests/{requestId}/approve": StaffDecisionBody;
+  "POST /staff-requests/{requestId}/decline": StaffDecisionBody;
+  "POST /terms": NewTerms;
+  "POST /terms/{termsId}/agree": Agreement;
+  "POST /terms/{termsId}/publish": TermsVersion;
+  "POST /terms/{termsId}/withdraw": TermsVersion;
+  "POST /visits/{visitId}/decide": VisitDecision;
+  "PUT /account/emergency-contact": EmergencyContactChange;
+  "PUT /account/password-sign-in": NewPasswordSignIn;
+  "PUT /collection-address": NewCollectionAddress;
+  "PUT /compliance-papers/{paperId}/owner": NewOwner;
+  "PUT /locations/{locationId}/opening-hours": ScheduleReplacement;
+  "PUT /locations/{locationId}/parcels/{parcelId}/shelf": ShelfRequest;
+  "PUT /locations/{locationId}/terms": TermsReplacement;
+  "PUT /organisations/{organisationId}/members/{memberId}/role": RoleChange;
+  "PUT /pay-on-delivery/till": NewTill;
+  "PUT /rate-cards/{cardId}": RateCardReplacement;
+  "PUT /seller-limits/{sellerId}": SellerLimitsChange;
+  "PUT /session/organisation": OrganisationChoice;
+  "PUT /settings/{name}": SettingUpdate;
 }

@@ -1257,6 +1257,7 @@ class ParcelToTellAbout:
     pay_on_delivery: Decimal
     currency: str
     is_sealed: bool
+    is_discreet: bool
     was_refused: bool
 
     @property
@@ -1305,6 +1306,7 @@ def parcels_to_tell_about(
         row.cod_expected,
         row.currency,
         row.sealed_goods,
+        row.is_discreet,
         row.refusal_reason,
     ).where(row.id.in_(parcel_ids))
     return {
@@ -1322,6 +1324,7 @@ def parcels_to_tell_about(
             pay_on_delivery=found.cod_expected,
             currency=found.currency,
             is_sealed=found.sealed_goods is not None,
+            is_discreet=found.is_discreet,
             was_refused=found.refusal_reason is not None,
         )
         for found in session.execute(within(statement, row, EVERY_PARCEL))
@@ -1436,6 +1439,7 @@ class RecipientParcel:
     pay_on_delivery: Decimal
     currency: str
     sealed_goods: str | None
+    is_discreet: bool
     pickup_deadline: datetime | None
     time_stands_still_since: datetime | None
     times_extended: int
@@ -1464,6 +1468,7 @@ def parcel_for_its_recipient(session: Session, parcel_id: UUID) -> RecipientParc
         pay_on_delivery=row.cod_expected,
         currency=row.currency,
         sealed_goods=row.sealed_goods,
+        is_discreet=row.is_discreet,
         pickup_deadline=row.pickup_deadline,
         time_stands_still_since=row.deadline_paused_since,
         times_extended=row.deadline_extensions,

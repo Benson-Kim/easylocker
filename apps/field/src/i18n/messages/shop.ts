@@ -89,6 +89,14 @@ export const shop = {
   "counter.evening": m("End the day", "Maliza siku"),
   "counter.evening.line": m("Only the shelves that changed today", "Rafu zilizobadilika leo pekee"),
   "counter.closedAt": m("The day was closed {time}", "Siku ilifungwa {time}"),
+  "counter.fault": m(
+    "This shop is stopped because of a fault",
+    "Duka hili limesimamishwa kwa sababu ya hitilafu",
+  ),
+  "counter.fault.line": m(
+    "This phone checks no codes until the fault is cleared. Keep what is here and call support.",
+    "Simu hii haikagui misimbo hadi hitilafu itatuliwe. Tunza vilivyo hapa na upige simu ya huduma.",
+  ),
   "counter.stopping": m("No new parcels here for now", "Hakuna vifurushi vipya hapa kwa sasa"),
   "counter.stopping.line": m(
     "You can still hand over what is here. Call support if you did not expect this.",
@@ -131,6 +139,10 @@ export const shop = {
   "list.lastDay": m("Last day today", "Siku ya mwisho leo"),
   "list.late": m("Past their time", "Muda umepita"),
   "list.pays": m("Pays the seller first", "Alipe muuzaji kwanza"),
+  "list.saysPaid": m(
+    "Says they paid. The seller has not confirmed",
+    "Anasema amelipa. Muuzaji hajathibitisha",
+  ),
   "list.back": m("Goes back to the seller", "Kinarudi kwa muuzaji"),
   "list.evidence": m("Kept as evidence", "Kimehifadhiwa kama ushahidi"),
   "list.lost": m("Not found on its shelf", "Hakikupatikana kwenye rafu"),

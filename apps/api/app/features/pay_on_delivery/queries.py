@@ -92,13 +92,15 @@ class PayeeCard:
 
 @dataclass(frozen=True)
 class PaymentStanding:
-    """waits_for_answer ends with the seller's answer, or when nobody could reach the seller."""
+    """waits_for_answer ends with the seller's answer, or when nobody could reach the seller.
+    said_paid_at is there while the recipient's word has no answer."""
 
     status: CodStatus
     waits_for_answer: bool
     answer_overdue: bool
     was_received: bool
     claimed_before: bool
+    said_paid_at: datetime | None = None
 
 
 class PayOnDeliveryQueries:
@@ -232,7 +234,12 @@ def _standing(item: Row[Any]) -> PaymentStanding:
         answer_overdue=waits and item.recipient_told_at is not None,
         was_received=item.status == CodStatus.CONFIRMED.value or elsewhere,
         claimed_before=item.claimed_at is not None,
+        said_paid_at=_said_paid_at(item.status, item.claimed_at),
     )
+
+
+def _said_paid_at(status: str, claimed_at: datetime | None) -> datetime | None:
+    return claimed_at if status == CodStatus.CLAIMED_PAID.value else None
 
 
 @dataclass(frozen=True)
@@ -242,6 +249,7 @@ class CounterCard:
     amount: Decimal
     currency: str
     payee: Payee | None = field(repr=False)
+    said_paid_at: datetime | None
     sealed_goods: str | None
 
 
@@ -311,6 +319,7 @@ def counter_card(session: Session, parcel_id: UUID) -> CounterCard:
         row.expected,
         row.currency,
         payee if unpaid else None,
+        _said_paid_at(row.status, row.claimed_at),
         sealed_goods_of(session, [parcel_id]).get(parcel_id),
     )
 

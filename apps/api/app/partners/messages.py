@@ -89,6 +89,13 @@ OUT_OF_ORDER = ("OFFLINE", "FAULT", "SUSPENDED")
 """No time runs out at a place in one of these states."""
 LAST_DAY_IS_NEAR = timedelta(hours=36)
 SOMEBODY = {"en": "your seller", "sw": "muuzaji wako"}
+NOBODY_NAMED: Mapping[str, Any] = {
+    "shop": "EasyLocker",
+    "ordered": {"en": "you ordered", "sw": "ulichoagiza"},
+    "goods": None,
+}
+"""For a parcel whose seller asked us to name neither them nor the goods. A made-up seller would
+teach people to trust names that nobody has."""
 NOTHING: Mapping[str, Any] = MappingProxyType({})
 A_SHOP = {"en": "the pickup shop", "sw": "duka la kuchukua"}
 
@@ -145,11 +152,12 @@ class WhatIsTrue:
         fields = {"help": contact_now(self._session, self._now).phone, **extra}
         if message.is_for_the_recipient and parcel is not None:
             numbers = self._numbers(parcels, to_recipient=True)
-            fields = {"shop": self._shop(parcel), **fields}
+            is_discreet = any(one.is_discreet for one in parcels)
+            named = NOBODY_NAMED if is_discreet else {"shop": self._shop(parcel)}
             return Standing(
                 parcel.phone,
                 code,
-                fields,
+                {**fields, **named},
                 reads_now_in=reads_now_in,
                 numbers=numbers,
                 names=names,

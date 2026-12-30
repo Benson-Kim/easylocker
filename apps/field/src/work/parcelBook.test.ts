@@ -13,7 +13,7 @@ import {
 import { beginPairing, completePairing } from "../offline/pairing";
 import { FakeServer } from "../offline/testing/server";
 import { AppRecords } from "./appRecords";
-import { keepingOutcomes } from "./outcomes";
+import { keepingOutcomes, keepOutcome, type Outcome } from "./outcomes";
 import { ParcelBook, recordLines } from "./parcelBook";
 
 vi.mock("@noble/curves/ed25519.js", () => import("../offline/testing/nativeEd25519"));
@@ -38,7 +38,7 @@ const give = (parcelId: string, to: typeof SHOP | typeof OTHER_RIDER = SHOP): Tr
 
 /** Says about each event what the test decides, as the real server does in `results`. */
 class JudgingServer extends FakeServer {
-  readonly says = new Map<number, readonly [string, string | null]>();
+  readonly says = new Map<number, readonly [Outcome["outcome"], Outcome["reason"]]>();
 
   override async exchange(...args: Parameters<FakeServer["exchange"]>) {
     const answer = await super.exchange(...args);
@@ -73,7 +73,7 @@ test("a parcel is with the rider from the record that took it to the one that ga
 });
 
 test("a hand-in stays the rider's until the other side has recorded it", async () => {
-  const { core, book, server } = await riderPhone();
+  const { core, book, server, records } = await riderPhone();
   await core.record(take("a"));
   await core.record(give("a"));
   await core.sync();
@@ -82,7 +82,120 @@ test("a hand-in stays the rider's until the other side has recorded it", async (
   await core.record(take("b"));
   await core.record(give("b"));
   await core.sync();
+  expect(ids((await book.read()).unconfirmed)).toEqual(["a", "b"]);
+  await hears(records, 4, { outcome: "DUPLICATE", withYou: false });
   expect(ids((await book.read()).unconfirmed)).toEqual(["a"]);
+});
+
+/** What the server answers when the phone asks what became of a record. */
+const hears = (
+  records: AppRecords,
+  sequence: number,
+  {
+    outcome = "APPLIED",
+    reason = null,
+    ...later
+  }: Partial<Outcome & NonNullable<Outcome["later"]>>,
+) =>
+  records.within((tx) =>
+    keepOutcome(tx, {
+      sequence,
+      outcome,
+      reason,
+      later: { awaitsOtherSide: false, correctedAtMs: null, withYou: null, ...later },
+    }),
+  );
+
+test("that the server had a record already settles nothing, because it may have refused it", async () => {
+  const { core, book, server, records } = await riderPhone();
+  await core.record(take("a"));
+  await core.record(give("a"));
+  server.says.set(2, ["DUPLICATE", null]);
+  await core.sync();
+  const before = await book.read();
+  expect(before.answers.get("a")).toBe("SENT");
+  expect(before.asking.inDoubt).not.toBeNull();
+  await hears(records, 2, { outcome: "CONFLICT", reason: "NOT_HOLDER", withYou: true });
+  const after = await book.read();
+  expect([ids(after.refused), ids(after.changes)]).toEqual([["a"], []]);
+  expect(after.asking.inDoubt).toBeNull();
+});
+
+test("a word of a later server is not settled, and never done", async () => {
+  const { core, book, server, records } = await riderPhone();
+  server.says.set(1, ["HALF_APPLIED" as Outcome["outcome"], null]);
+  await core.record(take("a"));
+  await core.sync();
+  expect((await book.read()).answers.get("a")).toBe("SENT");
+  await hears(records, 1, { outcome: "applied" as Outcome["outcome"], withYou: false });
+  const { answers, held, changes } = await book.read();
+  expect([answers.get("a"), ids(held), changes]).toEqual(["SENT", ["a"], []]);
+});
+
+test("a confirmed parcel that staff put with somebody else leaves the list, and the rider reads it once", async () => {
+  const { core, book, records } = await riderPhone();
+  await core.record(take("a"));
+  await core.sync();
+  await hears(records, 1, { withYou: true });
+  expect(ids((await book.read()).held)).toEqual(["a"]);
+
+  await hears(records, 1, { withYou: false, correctedAtMs: 5 });
+  const after = await book.read();
+  expect(ids(after.held)).toEqual([]);
+  expect(after.changes).toMatchObject([
+    { parcelId: "a", isWithMe: false, correctedAtMs: 5, isByPerson: true },
+  ]);
+
+  await book.readChange("a");
+  expect((await book.read()).changes).toEqual([]);
+  await hears(records, 1, { withYou: false, correctedAtMs: 5 });
+  expect((await book.read()).changes).toEqual([]);
+  await hears(records, 1, { withYou: true, correctedAtMs: 9 });
+  expect(ids((await book.read()).held)).toEqual(["a"]);
+});
+
+test("a hand-in that staff undo is with the rider again", async () => {
+  const { core, book, records } = await riderPhone();
+  await core.record(take("a"));
+  await core.record(give("a"));
+  await core.sync();
+  await hears(records, 2, { outcome: "RESOLVED", reason: "NOT_HOLDER", withYou: true });
+  const { held, changes, unconfirmed } = await book.read();
+  expect([ids(held), ids(unconfirmed)]).toEqual([["a"], []]);
+  expect(held[0]?.release).toBeNull();
+  expect(changes).toMatchObject([{ isWithMe: true, isByPerson: true }]);
+});
+
+test("a refused hand-in that staff accept is over, without a word of alarm", async () => {
+  const { core, book, records } = await riderPhone();
+  await core.record(take("a"));
+  await core.record(give("a"));
+  await core.sync();
+  await hears(records, 2, { outcome: "RESOLVED", reason: "NOT_HOLDER", withYou: false });
+  const { held, unconfirmed, refused, changes, answers } = await book.read();
+  expect([held, unconfirmed, refused, changes]).toEqual([[], [], [], []]);
+  expect(answers.get("a")).toBe("DECIDED");
+});
+
+test("a parcel the shop took and the rider forgot to give is said to have left", async () => {
+  const { core, book, records } = await riderPhone();
+  await core.record(take("a"));
+  await core.sync();
+  await hears(records, 1, { withYou: false });
+  const { held, changes } = await book.read();
+  expect([ids(held), changes[0]?.isByPerson]).toEqual([[], false]);
+});
+
+test("what is newer on this phone is not undone by an older answer", async () => {
+  const { core, book, records } = await riderPhone();
+  await core.record(take("a"));
+  await core.record(give("a"));
+  await core.sync();
+  await hears(records, 1, { withYou: false });
+  await hears(records, 2, { withYou: false });
+  await core.record({ ...take("a"), idempotencyKey: "took it back" });
+  const { held, changes } = await book.read();
+  expect([ids(held), changes]).toEqual([["a"], []]);
 });
 
 test("a hand-in that was not accepted comes back to the rider's list, with the reason", async () => {

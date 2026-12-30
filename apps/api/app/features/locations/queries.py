@@ -62,6 +62,7 @@ __all__ = [
     "LocationFilter",
     "LocationKind",
     "LocationQueries",
+    "LocationStatus",
     "Near",
     "OfferableLocations",
     "Schedule",

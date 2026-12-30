@@ -1,8 +1,10 @@
+import type { CounterParcelItem, GoesToView, ReportRequest } from "@easylocker/contracts";
+
 import type { Answer } from "./answer";
 import type { PayToSeller } from "./ports";
 
 export interface GoesTo {
-  readonly kind: "POINT" | "LOCKER" | "DOOR" | "SELLER";
+  readonly kind: GoesToView["kind"];
   /** Of a door only its area. */
   readonly name: string | null;
 }
@@ -21,13 +23,15 @@ export interface ParcelDetail {
   /** The same for every parcel of one phone number. It says nothing about the number. */
   readonly personKey: string;
   readonly contents: string | null;
-  readonly place: "EXPECTED" | "HERE";
+  readonly place: CounterParcelItem["place"];
   /** The other phone of the shop can have put it on a shelf. */
   readonly shelf: string | null;
   readonly lastDayMs: number | null;
   /** What the buyer still has to pay the seller before the code. Whom to pay is asked when it is
    * shown, and never kept. */
   readonly owes: string | null;
+  /** The buyer said that they paid, and the seller has not answered. Nothing goes out for that. */
+  readonly saidPaidAtMs: number | null;
   readonly isFeeDue: boolean;
   readonly isKeptAsEvidence: boolean;
   readonly isSealed: boolean;
@@ -46,8 +50,14 @@ export interface Leaving {
   readonly parcelIds: readonly string[];
 }
 
-export type ShopProblem = "NOT_ORDERED" | "EMPTY" | "DAMAGED";
+export type ShopProblem = Exclude<ReportRequest["what"], "NOT_FOUND">;
 export type NotWanted = "ordered" | "never" | "mind" | "cost" | "damaged" | "none";
+
+export interface WhomToPay {
+  /** Null once somebody said that it was paid, so that nobody pays twice. */
+  readonly pay: PayToSeller | null;
+  readonly saidPaidAtMs: number | null;
+}
 
 /** What a shop needs from the server. An older one cannot do it, and then the app says so. */
 export interface ShopPort {
@@ -57,8 +67,7 @@ export interface ShopPort {
   shelve(parcelId: string, shelf: string | null, key: string): Promise<Answer<true>>;
   notFound(parcelId: string, key: string): Promise<Answer<string>>;
   found(parcelId: string, key: string): Promise<Answer<true>>;
-  /** Null once somebody said that it was paid, so that nobody pays twice. */
-  payTo(parcelId: string): Promise<Answer<PayToSeller | null>>;
+  payTo(parcelId: string): Promise<Answer<WhomToPay>>;
   /** Opens a case. The answer is its number. */
   problem(parcelId: string, what: ShopProblem, words: string, key: string): Promise<Answer<string>>;
   notWanted(parcelId: string, why: NotWanted, words: string, key: string): Promise<Answer<true>>;

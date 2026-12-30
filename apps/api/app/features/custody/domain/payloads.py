@@ -281,14 +281,15 @@ EARLIER_OBSERVATION_FIELDS: Mapping[str, tuple[Fields, ...]] = MappingProxyType(
 can tell from it whether the rider waited. The earlier refusal has no visit, which is enough from a
 place."""
 
-ACCEPTS = (
+NewerForm = Literal[
     "ATTEMPT_FAILED.visit",
     "HANDOVER.taken_by",
     "HANDOVER.id_seen",
     "RECIPIENT_REFUSED",
     "RECIPIENT_REFUSED.visit",
     "position_hash",
-)
+]
+ACCEPTS: tuple[NewerForm, ...] = get_args(NewerForm)
 """What a device may send although an earlier release of this server would set it aside. A device
 that was never told so keeps to the older form."""
 

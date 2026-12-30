@@ -147,9 +147,14 @@ def upgrade() -> None:
     allow_insert_update("buyer_phone_check")
     allow_delete("buyer_phone_check")
     _kinds_of_messages(KINDS_NOW)
+    op.add_column(
+        "parcel",
+        sa.Column("is_discreet", sa.Boolean(), server_default=sa.text("false"), nullable=False),
+    )
 
 
 def downgrade() -> None:
+    op.drop_column("parcel", "is_discreet")
     _kinds_of_messages(KINDS)
     op.drop_table("buyer_phone_check")
     op.drop_table("buyer_parcel")

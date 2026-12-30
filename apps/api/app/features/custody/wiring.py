@@ -47,7 +47,9 @@ from app.features.custody.ports import (
     WatchedPeople,
 )
 from app.features.custody.queries import (
+    AskedAgain,
     ExceptionQueries,
+    LaterResult,
     PutDowns,
     SyncQueries,
     open_tasks_about_parcels,
@@ -63,6 +65,7 @@ from app.features.settings.queries import CUSTODY_POSITION_DAYS, SqlSettingValue
 from app.shared.clock import Clock
 from app.shared.errors import NotFound
 from app.shared.jobs import Job, job_context
+from app.shared.limits import Limit, RateLimiter, count_attempt
 from app.shared.logs import log_event
 from app.shared.pagination import PageRequest
 from app.shared.ports import AuditRecord, Subject
@@ -76,6 +79,10 @@ logger = logging.getLogger(__name__)
 JUDGED_AT_ONCE = 500
 DUE_AT_ONCE = 100
 FORGOTTEN_AT_ONCE = 1_000
+TOLD_AT_ONCE = 100
+TOLD_WITHOUT_A_TIME = timedelta(days=30)
+OVERLAP = timedelta(minutes=2)
+ASKS_PER_DEVICE = Limit("custody.outcomes.device", 120, timedelta(hours=1))
 
 InOneTransaction = Callable[[Callable[[UnitOfWork], Any]], Any]
 
@@ -315,6 +322,42 @@ def sync(
     placed: list[Placed] = in_one(lambda uow: receive_batch(uow).run(device_id, entries))
     judge_waiting(in_one, partners, device_id)
     return in_one(lambda uow: _answer(uow, device_id, placed))  # type: ignore[no-any-return]
+
+
+@dataclass(frozen=True)
+class LaterAnswer:
+    through: datetime
+    results: Sequence[LaterResult]
+    next_after: int | None
+
+
+def what_became(
+    uow: UnitOfWork,
+    limiter: RateLimiter,
+    device_id: UUID,
+    log_of: UUID,
+    since: datetime | None,
+    after: int,
+) -> LaterAnswer:
+    """The answer reaches back a little before `since`, because what one request wrote may show up
+    after another one has already read a later time."""
+    count_attempt(limiter, ASKS_PER_DEVICE, str(device_id))
+    known, now = KnownDevices(uow.session), uow.context.now()
+    if log_of != device_id and not known.took_the_place_of(device_id, log_of):
+        raise NotFound("This phone did not take the place of that one.", code="not_your_log")
+    device = known.find([log_of])[log_of]
+    asked = AskedAgain((since or now - TOLD_WITHOUT_A_TIME) - OVERLAP, after, TOLD_AT_ONCE + 1)
+    found = SyncQueries(uow.session).changed(log_of, _holder(device), asked)
+    page = found[:TOLD_AT_ONCE]
+    more = len(found) > TOLD_AT_ONCE
+    return LaterAnswer(now, page, page[-1].sequence if more else None)
+
+
+def _holder(device: Device) -> Holder:
+    owner = device.owner
+    if owner.user_id is not None:
+        return Holder("RIDER", str(owner.user_id))
+    return Holder("LOCATION", str(owner.location_id))
 
 
 def _answer(uow: UnitOfWork, device_id: UUID, placed: Sequence[Placed]) -> SyncAnswer:

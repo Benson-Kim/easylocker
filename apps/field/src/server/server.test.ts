@@ -5,6 +5,7 @@ import { beginPairing, completePairing } from "../offline/pairing";
 import { FakeClock, InstantTimer, MemoryKeyStore } from "../offline/testing/fakes";
 import { DEVICE_ID, REGISTRATION, TestPhone, transfer } from "../offline/testing/phone";
 import { isRequestSignedBy } from "../offline/wire/deviceRequest";
+import { says } from "../offline/testing/says";
 import { AppRecords } from "../work/appRecords";
 import { serverAddress } from "./address";
 import { ApiClient } from "./apiClient";
@@ -40,8 +41,12 @@ const problem = (status: number, code: string, headers = {}) =>
 
 const signedIn: Handler = (url) =>
   url.endsWith("/sign-in/code")
-    ? Response.json({ sign_in_id: "s", token: "secret", expires_at: "2027-02-01T00:00:00Z" })
-    : Response.json({
+    ? says("POST /sign-in/code", {
+        sign_in_id: "s",
+        token: "secret",
+        expires_at: "2027-02-01T00:00:00Z",
+      })
+    : says("GET /session", {
         person: { id: "rider-1", full_name: "Kevin Otieno", phone: "+254700000471" },
         active_organisation_id: "o",
         organisations: [{ id: "o", name: "Mwendo Carriers", roles: ["rider"] }],
@@ -123,12 +128,12 @@ test.each([
   ["00:00", 1_440],
   ["20:00", 1_200],
 ])("a shop that closes at %s is open until then", async (closes, minute) => {
-  const occupancy = { status: "active", max_parcels: null, occupied: 0, reserved: 0, evidence: 0 };
+  const counts = { max_parcels: null, occupied: 0, reserved: 0, evidence: 0 };
   const weekly = [{ weekday: 0, hours: { opens: "08:00", closes } }];
   const { api } = setUp((url) =>
-    Response.json(
-      url.endsWith("/occupancy") ? occupancy : { schedule: { weekly, exceptions: [] } },
-    ),
+    url.endsWith("/occupancy")
+      ? says("GET /locations/{locationId}/occupancy", { status: "active", ...counts })
+      : says("GET /locations/{locationId}/opening-hours", { schedule: { weekly, exceptions: [] } }),
   );
   const place = await readPlace(api, "shop-1", 0);
   if (place.state !== "OK") throw new Error(place.state);
@@ -140,7 +145,7 @@ const FACTS = { appVersion: "1.0.0", model: "Tecno" };
 
 test("pairing is signed by the new key over the bytes that are sent", async () => {
   const phone = new TestPhone();
-  const { api, calls } = setUp(() => Response.json(REGISTRATION, { status: 201 }));
+  const { api, calls } = setUp(() => says("POST /devices", REGISTRATION, { status: 201 }));
   expect(await pairPhone(phone.parts, api, FACTS, "k")).toEqual({ state: "PAIRED" });
   const { body, headers } = calls[0]?.init ?? {};
   const bytes = body as unknown as Uint8Array;
@@ -154,7 +159,7 @@ test("pairing is signed by the new key over the bytes that are sent", async () =
 
 test("a lost answer to pairing is asked again with the same key and body", async () => {
   const phone = new TestPhone();
-  const answers = [new TypeError("network"), Response.json(REGISTRATION)];
+  const answers = [new TypeError("network"), says("POST /devices", REGISTRATION)];
   const { api, calls } = setUp(() => {
     const next = answers.shift();
     if (next instanceof Response) return next;
@@ -169,7 +174,7 @@ test("a lost answer to pairing is asked again with the same key and body", async
 test("a full phone is never told that it is paired", async () => {
   const phone = new TestPhone();
   phone.disk.capacity = 10;
-  const { api } = setUp(() => Response.json(REGISTRATION));
+  const { api } = setUp(() => says("POST /devices", REGISTRATION));
   expect(await pairPhone(phone.parts, api, FACTS, "k")).toEqual({ state: "NOT_SAVED" });
 });
 
@@ -192,12 +197,12 @@ async function codesFrom(answer: (heldThrough: number) => Response) {
 }
 
 test("codes are fetched until nothing comes, and each message is confirmed by its number", async () => {
-  const batches: object[] = [];
+  const batches: Record<string, unknown>[] = [];
   const parcels = [{ parcel_id: "parcel-1", tracking_number: "4821664055237" }];
   const { phone, core, calls, asked, records, fetch } = await codesFrom((held) =>
-    Response.json(held === 0 ? { batches, parcels } : { batches: [], parcels: [] }),
+    says("POST /device-grants", held === 0 ? { batches, parcels } : { batches: [], parcels: [] }),
   );
-  batches.push(await phone.grantBatch([await phone.grant()]));
+  batches.push({ ...(await phone.grantBatch([await phone.grant()])) });
   expect(await fetch()).toBe("UP_TO_DATE");
   expect(asked).toEqual([0, 1]);
   expect(calls[0]?.init.headers).not.toHaveProperty("Authorization");
@@ -214,9 +219,11 @@ test("a server that cannot send codes yet is a state of its own", async () => {
 });
 
 test("a server that sends the same message for ever is asked once more and then left", async () => {
-  const batches: object[] = [];
-  const { phone, fetch, asked } = await codesFrom(() => Response.json({ batches, parcels: [] }));
-  batches.push(await phone.grantBatch([]));
+  const batches: Record<string, unknown>[] = [];
+  const { phone, fetch, asked } = await codesFrom(() =>
+    says("POST /device-grants", { batches, parcels: [] }),
+  );
+  batches.push({ ...(await phone.grantBatch([])) });
   expect(await fetch()).toBe("REFUSED");
   expect(asked).toEqual([0, 1]);
 });

@@ -1,5 +1,6 @@
 import type { Place, PlaceState } from "../../src/server/places";
 import type { Person } from "../../src/server/session";
+import { says } from "../../src/offline/testing/says";
 import { answered } from "../../src/work/answer";
 import type { ServerWork } from "../../src/work/ports";
 import type { ParcelDetail, ShopPort } from "../../src/work/shopPorts";
@@ -43,6 +44,7 @@ const detail = (parcelId: string, trackingNumber: string, person: string): Parce
   shelf: null,
   lastDayMs: at(20) + 4 * 86_400_000,
   owes: null,
+  saidPaidAtMs: null,
   isFeeDue: false,
   isKeptAsEvidence: false,
   isSealed: false,
@@ -81,7 +83,7 @@ export function sampleShopServer(nowMs: () => number, more: Partial<ShopPort> = 
         ),
       shelve: async () => answered(true, nowMs()),
       found: async () => answered(true, nowMs()),
-      payTo: async () => answered(brian.payToSeller, nowMs()),
+      payTo: async () => answered({ pay: brian.payToSeller, saidPaidAtMs: null }, nowMs()),
       notFound: async () => answered("7V3W CT43", nowMs()),
       problem: async () => answered("C7WT 34NP", nowMs()),
       notWanted: async () => answered(true, nowMs()),
@@ -109,17 +111,18 @@ export const squareOf = (ticket: Partial<Ticket> = {}) =>
 /** What the real server says about a place, for a phone that asks for it. */
 export async function placeServer(address: string): Promise<Response> {
   const path = new URL(address).pathname;
-  const item = { ...SHOP, status: "active", max_parcels: 60 };
-  if (path === "/locations") return Response.json({ items: [item], next_cursor: null });
-  if (path === `/locations/${SHOP.id}`) return Response.json(item);
+  const item = { ...SHOP, status: "active" } as const;
+  if (path === "/locations") return says("GET /locations", { items: [item], next_cursor: null });
+  if (path === `/locations/${SHOP.id}`) return says("GET /locations/{locationId}", item);
   if (path.endsWith("/occupancy")) {
     const counts = { max_parcels: 60, occupied: 4, reserved: 6, evidence: 1 };
-    return Response.json({ status: "active", ...counts });
+    return says("GET /locations/{locationId}/occupancy", { status: "active", ...counts });
   }
   if (path.endsWith("/opening-hours")) {
     const hours = { opens: "08:00", closes: "20:00" };
     const weekly = [0, 1, 2, 3, 4, 5].map((weekday) => ({ weekday, hours }));
-    return Response.json({ schedule: { weekly, exceptions: [] } });
+    const schedule = { weekly, exceptions: [] };
+    return says("GET /locations/{locationId}/opening-hours", { schedule });
   }
   return new Response("{}", { status: 404 });
 }

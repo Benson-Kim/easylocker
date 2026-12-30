@@ -1,5 +1,8 @@
 import { sha256Hex } from "../src/offline/crypto";
 import type { Clock, TextFile } from "../src/offline/ports";
+import type { Answers, Questions } from "@easylocker/contracts";
+
+import { says } from "../src/offline/testing/says";
 import { FakeServer } from "../src/offline/testing/server";
 import type { EventBatch } from "../src/offline/wire/batch";
 import { type GrantRecord, signGrantBatch } from "../src/offline/wire/grantBatch";
@@ -85,15 +88,16 @@ export class DemoServer {
     switch (path) {
       case "/sign-in/code-requests":
       case "/session/sign-out":
-        return this.say({});
+        return this.say("POST /session/sign-out", {});
       case "/sign-in/code":
-        if (sent?.["code"] !== SIGN_IN_CODE) return this.say({ code: "sign_in_failed" }, 401);
-        return this.say({
+        if (sent?.["code"] !== SIGN_IN_CODE) return new Response("{}", { status: 401 });
+        return this.say("POST /sign-in/code", {
           token: String(sent["phone"]).slice(-3),
           expires_at: new Date(this.clock.nowMs() + 30 * DAY).toISOString(),
         });
       case "/session":
         return this.say(
+          "GET /session",
           sessionOf(who) ?? {
             person: { id: RIDER.id, full_name: "Kevin Otieno" },
             organisations: [{ id: "demo-carrier", name: "Mwendo Carriers", roles: ["rider"] }],
@@ -104,7 +108,7 @@ export class DemoServer {
         const { publicKey } = sent?.["key"] as { readonly publicKey: string };
         await this.keep({ isShop: sent?.["locationId"] !== undefined });
         const { alg, publicKey: platform } = PLATFORM;
-        return this.say({
+        return this.say("POST /devices", {
           deviceId: idFrom(publicKey),
           platformKey: { alg, publicKey: platform },
           verifierKey: VERIFIER_KEY,
@@ -114,8 +118,10 @@ export class DemoServer {
         return this.takeIn(sent as unknown as EventBatch);
       case "/device-grants":
         return this.arm(String(sent?.["device_id"]), Number(sent?.["held_through"]));
+      case "/device-outcomes":
+        return this.tell(sent as unknown as Questions["POST /device-outcomes"]);
       default:
-        return this.say({ code: "not_found" }, 404);
+        return new Response("{}", { status: 404 });
     }
   }
 
@@ -134,12 +140,22 @@ export class DemoServer {
     }
     const next = { claimedAtMs: claims, collected: [...taken], ended: [...done] };
     await this.keep(next);
-    const results = batch.events.map(({ sequence }) => ({
-      sequence,
-      outcome: "applied",
-      reason: null,
-    }));
-    return this.say({ ...(body as object), server_time_ms: this.clock.nowMs(), results });
+    for (const { sequence } of batch.events) log.settle(sequence);
+    const results = batch.events.map(
+      ({ sequence }) => ({ sequence, outcome: "APPLIED", reason: null }) as const,
+    );
+    const answer = body as Partial<Answers["POST /device-events"]>;
+    return this.say("POST /device-events", {
+      ...answer,
+      server_time_ms: this.clock.nowMs(),
+      results,
+    });
+  }
+
+  /** Everyone on the other side of a hand-off has recorded it too, in the sample day. */
+  private tell(asked: Questions["POST /device-outcomes"]): Response {
+    const log = this.logs.get(asked.log_of) ?? new FakeServer();
+    return this.say("POST /device-outcomes", log.tells(asked, this.clock.nowMs()));
   }
 
   private async keep(change: Partial<Remembered>): Promise<void> {
@@ -154,7 +170,12 @@ export class DemoServer {
     this.armed.set(deviceId, sent);
     const due = (await this.wanted()).filter(({ number }) => !sent.has(number));
     if (due.length === 0) {
-      return this.say({ device_id: deviceId, device_status: "ACTIVE", batches: [], parcels: [] });
+      return this.say("POST /device-grants", {
+        device_id: deviceId,
+        device_status: "ACTIVE",
+        batches: [],
+        parcels: [],
+      });
     }
     const me = (await this.kept).isShop ? COUNTER : RIDER;
     const arm: GrantRecord[] = [];
@@ -165,10 +186,10 @@ export class DemoServer {
       sent.add(wanted.number);
     }
     const batch = { device_id: deviceId, batch_sequence: heldThrough + 1, arm, revoke: [] };
-    return this.say({
+    return this.say("POST /device-grants", {
       device_id: deviceId,
       device_status: "ACTIVE",
-      batches: [await signGrantBatch(batch, PLATFORM)],
+      batches: [{ ...(await signGrantBatch(batch, PLATFORM)) }],
       parcels: LABELS.map(({ parcelId, trackingNumber }) => ({
         parcel_id: parcelId,
         tracking_number: trackingNumber,
@@ -190,12 +211,8 @@ export class DemoServer {
     });
   }
 
-  private say(body: object, status = 200): Response {
-    const headers = {
-      "Content-Type": "application/json",
-      Date: new Date(this.clock.nowMs()).toUTCString(),
-    };
-    return new Response(JSON.stringify(body), { status, headers });
+  private say<At extends keyof Answers>(address: At, body: Parameters<typeof says<At>>[1]) {
+    return says(address, body, { headers: { Date: new Date(this.clock.nowMs()).toUTCString() } });
   }
 
   /** The operations that the real server does not have yet, answered from the sample day. */
@@ -232,7 +249,7 @@ export class DemoServer {
   })();
 }
 
-function sessionOf(ending: string) {
+function sessionOf(ending: string): Parameters<typeof says<"GET /session">>[1] | null {
   const person = atShop(ending);
   if (person === null) return null;
   return {
