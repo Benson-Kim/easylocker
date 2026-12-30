@@ -25,3 +25,4 @@
 | [0024](0024-the-seller-pays-the-whole-price.md) | The seller pays the whole price before a parcel travels, and whose money it is stays open |
 | [0025](0025-giving-money-back.md) | Money goes back the way it came, once, and by two people above a limit |
 | [0026](0026-the-daily-match-and-the-statement.md) | Every day M-Pesa's list is held against our records, and every month the seller reads the same |
+| [0027](0027-paying-what-a-claim-decides.md) | A claim is paid by somebody who decided nothing, to a number that was there before |

@@ -48,6 +48,16 @@ A case `unresolved` can be asked about again (`…/ask-again`). A case `paid_aft
 
 `MPESA_INITIATOR` and `MPESA_SECURITY_CREDENTIAL` let M-Pesa return whole payments by itself. The initiator needs the role for reversals and nothing more. Without them everything is returned by hand. Before you switch it on, reverse one small payment of your own, and look at what the result says.
 
+## Paying a claim
+
+`POST /finance/claims/{id}/payouts` with `goods` or `price`, right after signing in, by somebody who had no part in the claim. `price` is then among the refunds.
+
+- `waits_for_second`: the seller's number is newer than the claim. Call an administrator of the seller on a number that you knew before, never on the new one. Ask whether they changed it. If not, decline, and tell the owner: the account may be in other hands.
+- By hand: `GET /finance/payouts/{id}/payee` shows the number and the name. Compare the name with what M-Pesa shows before you send. When it differs, stop and call the seller. Write the receipt down at once.
+- `payout_number_too_new`: nothing can be done before that day. Do not send it another way.
+
+`MPESA_PAYOUT_SHORTCODE` lets M-Pesa send by itself, with the initiator of the refunds. Without it everything goes by hand.
+
 ## In the log
 
-`payment.prompted` (reply and why), `payment.asked_about` (verdict), `payments.matched` (day, whether it is whole, how many differences), `payment.refund_sent` (reply), `payments.swept` (how many lines, how many new), `payments.list_unavailable`, `payments.nobody_can_pay`. None has a phone, a receipt or a key.
+`payment.prompted` (reply and why), `payment.asked_about` (verdict), `payments.matched` (day, whether it is whole, how many differences), `payment.payout_sent` (reply), `payment.refund_sent` (reply), `payments.swept` (how many lines, how many new), `payments.list_unavailable`, `payments.nobody_can_pay`. None has a phone, a receipt or a key.

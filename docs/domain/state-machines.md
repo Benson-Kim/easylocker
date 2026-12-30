@@ -324,3 +324,7 @@ Who wanted money to go back and who agreed (`refund_order`, ADR 0025). The refun
 ## 21. Difference of a daily match
 
 `OPEN → CLOSED` when somebody of finance explains it, when the other side comes, or when money without an owner got one or went back. A finding `wrong` keeps it `OPEN`. A return by hand is looked at by somebody else than the one who wrote it down.
+
+## 22. Payout for a claim
+
+`payout_order`, ADR 0027. `DUE` when the seller's number is older than the claim, else `WAITS_FOR_SECOND` until another person of finance has called the seller. `DUE → DONE` with M-Pesa's result or a receipt written down by hand. `DUE → FAILED` when M-Pesa refuses, or when the claim is not owed any more; the claim can then be paid anew. `WAITS_FOR_SECOND → DECLINED`, also from `DUE` by hand while nobody has sent it.
