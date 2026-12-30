@@ -1,0 +1,604 @@
+{
+  "format_version": 1,
+  "description": "A missing, fractional, negative or oversized number is refused, never compared.",
+  "rule": "verify_handover_code",
+  "runtimes": ["python", "typescript", "firmware"],
+  "cases": [
+    {
+      "name": "missing expiry",
+      "layer": "parse",
+      "input": {
+        "device_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "grant": {
+          "terms": {
+            "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": null,
+            "attempt_limit": 5
+          },
+          "verifier": "91d442b4fa93f71f4a9f0200289c1e91b98cc7b8eeb5e60ee6df1e57dd7f792f"
+        },
+        "code": "482915",
+        "phone_suffix": "5678",
+        "state": {
+          "last_seen_ms": 0,
+          "keypad_misses": 0,
+          "keypad_locked_until_ms": 0,
+          "uses": {}
+        },
+        "now_ms": 1798074000000
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "missing start",
+      "layer": "parse",
+      "input": {
+        "device_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "grant": {
+          "terms": {
+            "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
+            "not_before_ms": null,
+            "expires_at_ms": 1798156800000,
+            "attempt_limit": 5
+          },
+          "verifier": "91d442b4fa93f71f4a9f0200289c1e91b98cc7b8eeb5e60ee6df1e57dd7f792f"
+        },
+        "code": "482915",
+        "phone_suffix": "5678",
+        "state": {
+          "last_seen_ms": 0,
+          "keypad_misses": 0,
+          "keypad_locked_until_ms": 0,
+          "uses": {}
+        },
+        "now_ms": 1798074000000
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "missing attempt limit",
+      "layer": "parse",
+      "input": {
+        "device_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "grant": {
+          "terms": {
+            "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "attempt_limit": null
+          },
+          "verifier": "91d442b4fa93f71f4a9f0200289c1e91b98cc7b8eeb5e60ee6df1e57dd7f792f"
+        },
+        "code": "482915",
+        "phone_suffix": "5678",
+        "state": {
+          "last_seen_ms": 0,
+          "keypad_misses": 0,
+          "keypad_locked_until_ms": 0,
+          "uses": {}
+        },
+        "now_ms": 1798074000000
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "missing time",
+      "layer": "parse",
+      "input": {
+        "device_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "grant": {
+          "terms": {
+            "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "attempt_limit": 5
+          },
+          "verifier": "91d442b4fa93f71f4a9f0200289c1e91b98cc7b8eeb5e60ee6df1e57dd7f792f"
+        },
+        "code": "482915",
+        "phone_suffix": "5678",
+        "state": {
+          "last_seen_ms": 0,
+          "keypad_misses": 0,
+          "keypad_locked_until_ms": 0,
+          "uses": {}
+        },
+        "now_ms": null
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "time as text",
+      "layer": "parse",
+      "input": {
+        "device_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "grant": {
+          "terms": {
+            "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "attempt_limit": 5
+          },
+          "verifier": "91d442b4fa93f71f4a9f0200289c1e91b98cc7b8eeb5e60ee6df1e57dd7f792f"
+        },
+        "code": "482915",
+        "phone_suffix": "5678",
+        "state": {
+          "last_seen_ms": 0,
+          "keypad_misses": 0,
+          "keypad_locked_until_ms": 0,
+          "uses": {}
+        },
+        "now_ms": "1798074000000"
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "fractional time",
+      "layer": "parse",
+      "input": {
+        "device_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "grant": {
+          "terms": {
+            "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "attempt_limit": 5
+          },
+          "verifier": "91d442b4fa93f71f4a9f0200289c1e91b98cc7b8eeb5e60ee6df1e57dd7f792f"
+        },
+        "code": "482915",
+        "phone_suffix": "5678",
+        "state": {
+          "last_seen_ms": 0,
+          "keypad_misses": 0,
+          "keypad_locked_until_ms": 0,
+          "uses": {}
+        },
+        "now_ms": 1798074000000.5
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "negative time",
+      "input": {
+        "device_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "grant": {
+          "terms": {
+            "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "attempt_limit": 5
+          },
+          "verifier": "91d442b4fa93f71f4a9f0200289c1e91b98cc7b8eeb5e60ee6df1e57dd7f792f"
+        },
+        "code": "482915",
+        "phone_suffix": "5678",
+        "state": {
+          "last_seen_ms": 0,
+          "keypad_misses": 0,
+          "keypad_locked_until_ms": 0,
+          "uses": {}
+        },
+        "now_ms": -1
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "time beyond the safe integer range",
+      "layer": "parse",
+      "input": {
+        "device_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "grant": {
+          "terms": {
+            "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "attempt_limit": 5
+          },
+          "verifier": "91d442b4fa93f71f4a9f0200289c1e91b98cc7b8eeb5e60ee6df1e57dd7f792f"
+        },
+        "code": "482915",
+        "phone_suffix": "5678",
+        "state": {
+          "last_seen_ms": 0,
+          "keypad_misses": 0,
+          "keypad_locked_until_ms": 0,
+          "uses": {}
+        },
+        "now_ms": 9007199254740992
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "missing failure count",
+      "layer": "parse",
+      "input": {
+        "device_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "grant": {
+          "terms": {
+            "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "attempt_limit": 5
+          },
+          "verifier": "91d442b4fa93f71f4a9f0200289c1e91b98cc7b8eeb5e60ee6df1e57dd7f792f"
+        },
+        "code": "482915",
+        "phone_suffix": "5678",
+        "state": {
+          "last_seen_ms": 0,
+          "keypad_misses": 0,
+          "keypad_locked_until_ms": 0,
+          "uses": {
+            "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b": {
+              "failed_attempts": null,
+              "used": false
+            }
+          }
+        },
+        "now_ms": 1798074000000
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "missing used mark",
+      "layer": "parse",
+      "input": {
+        "device_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "grant": {
+          "terms": {
+            "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "attempt_limit": 5
+          },
+          "verifier": "91d442b4fa93f71f4a9f0200289c1e91b98cc7b8eeb5e60ee6df1e57dd7f792f"
+        },
+        "code": "482915",
+        "phone_suffix": "5678",
+        "state": {
+          "last_seen_ms": 0,
+          "keypad_misses": 0,
+          "keypad_locked_until_ms": 0,
+          "uses": {
+            "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b": {
+              "failed_attempts": 0,
+              "used": null
+            }
+          }
+        },
+        "now_ms": 1798074000000
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "negative failure count",
+      "input": {
+        "device_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "grant": {
+          "terms": {
+            "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "attempt_limit": 5
+          },
+          "verifier": "91d442b4fa93f71f4a9f0200289c1e91b98cc7b8eeb5e60ee6df1e57dd7f792f"
+        },
+        "code": "482915",
+        "phone_suffix": "5678",
+        "state": {
+          "last_seen_ms": 0,
+          "keypad_misses": 0,
+          "keypad_locked_until_ms": 0,
+          "uses": {
+            "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b": {
+              "failed_attempts": -1,
+              "used": false
+            }
+          }
+        },
+        "now_ms": 1798074000000
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "missing last seen time",
+      "layer": "parse",
+      "input": {
+        "device_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "grant": {
+          "terms": {
+            "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "attempt_limit": 5
+          },
+          "verifier": "91d442b4fa93f71f4a9f0200289c1e91b98cc7b8eeb5e60ee6df1e57dd7f792f"
+        },
+        "code": "482915",
+        "phone_suffix": "5678",
+        "state": {
+          "last_seen_ms": null,
+          "keypad_misses": 0,
+          "keypad_locked_until_ms": 0,
+          "uses": {}
+        },
+        "now_ms": 1798074000000
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "attempt limit of zero",
+      "input": {
+        "device_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "grant": {
+          "terms": {
+            "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "attempt_limit": 0
+          },
+          "verifier": "91d442b4fa93f71f4a9f0200289c1e91b98cc7b8eeb5e60ee6df1e57dd7f792f"
+        },
+        "code": "482915",
+        "phone_suffix": "5678",
+        "state": {
+          "last_seen_ms": 0,
+          "keypad_misses": 0,
+          "keypad_locked_until_ms": 0,
+          "uses": {}
+        },
+        "now_ms": 1798074000000
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "attempt limit of eleven",
+      "input": {
+        "device_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "grant": {
+          "terms": {
+            "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "attempt_limit": 11
+          },
+          "verifier": "91d442b4fa93f71f4a9f0200289c1e91b98cc7b8eeb5e60ee6df1e57dd7f792f"
+        },
+        "code": "482915",
+        "phone_suffix": "5678",
+        "state": {
+          "last_seen_ms": 0,
+          "keypad_misses": 0,
+          "keypad_locked_until_ms": 0,
+          "uses": {}
+        },
+        "now_ms": 1798074000000
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "start equal to expiry",
+      "input": {
+        "device_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "grant": {
+          "terms": {
+            "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798070400000,
+            "attempt_limit": 5
+          },
+          "verifier": "91d442b4fa93f71f4a9f0200289c1e91b98cc7b8eeb5e60ee6df1e57dd7f792f"
+        },
+        "code": "482915",
+        "phone_suffix": "5678",
+        "state": {
+          "last_seen_ms": 0,
+          "keypad_misses": 0,
+          "keypad_locked_until_ms": 0,
+          "uses": {}
+        },
+        "now_ms": 1798074000000
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "missing code",
+      "layer": "parse",
+      "input": {
+        "device_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "grant": {
+          "terms": {
+            "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "attempt_limit": 5
+          },
+          "verifier": "91d442b4fa93f71f4a9f0200289c1e91b98cc7b8eeb5e60ee6df1e57dd7f792f"
+        },
+        "code": null,
+        "phone_suffix": "5678",
+        "state": {
+          "last_seen_ms": 0,
+          "keypad_misses": 0,
+          "keypad_locked_until_ms": 0,
+          "uses": {}
+        },
+        "now_ms": 1798074000000
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "code given as a number",
+      "layer": "parse",
+      "input": {
+        "device_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "grant": {
+          "terms": {
+            "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "attempt_limit": 5
+          },
+          "verifier": "91d442b4fa93f71f4a9f0200289c1e91b98cc7b8eeb5e60ee6df1e57dd7f792f"
+        },
+        "code": 482915,
+        "phone_suffix": "5678",
+        "state": {
+          "last_seen_ms": 0,
+          "keypad_misses": 0,
+          "keypad_locked_until_ms": 0,
+          "uses": {}
+        },
+        "now_ms": 1798074000000
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "missing verifier",
+      "layer": "parse",
+      "input": {
+        "device_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "grant": {
+          "terms": {
+            "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "attempt_limit": 5
+          },
+          "verifier": null
+        },
+        "code": "482915",
+        "phone_suffix": "5678",
+        "state": {
+          "last_seen_ms": 0,
+          "keypad_misses": 0,
+          "keypad_locked_until_ms": 0,
+          "uses": {}
+        },
+        "now_ms": 1798074000000
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "missing grant id",
+      "layer": "parse",
+      "input": {
+        "device_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "grant": {
+          "terms": {
+            "grant_id": null,
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "attempt_limit": 5
+          },
+          "verifier": "91d442b4fa93f71f4a9f0200289c1e91b98cc7b8eeb5e60ee6df1e57dd7f792f"
+        },
+        "code": "482915",
+        "phone_suffix": "5678",
+        "state": {
+          "last_seen_ms": 0,
+          "keypad_misses": 0,
+          "keypad_locked_until_ms": 0,
+          "uses": {}
+        },
+        "now_ms": 1798074000000
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "malformed stored verifier",
+      "input": {
+        "device_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "grant": {
+          "terms": {
+            "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "attempt_limit": 5
+          },
+          "verifier": "00"
+        },
+        "code": "482915",
+        "phone_suffix": "5678",
+        "state": {
+          "last_seen_ms": 0,
+          "keypad_misses": 0,
+          "keypad_locked_until_ms": 0,
+          "uses": {}
+        },
+        "now_ms": 1798074000000
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    },
+    {
+      "name": "short device key",
+      "input": {
+        "device_key_hex": "00",
+        "grant": {
+          "terms": {
+            "grant_id": "3f2b8c1e-5d47-4a90-8b6e-0c1d2e3f4a5b",
+            "not_before_ms": 1798070400000,
+            "expires_at_ms": 1798156800000,
+            "attempt_limit": 5
+          },
+          "verifier": "91d442b4fa93f71f4a9f0200289c1e91b98cc7b8eeb5e60ee6df1e57dd7f792f"
+        },
+        "code": "482915",
+        "phone_suffix": "5678",
+        "state": {
+          "last_seen_ms": 0,
+          "keypad_misses": 0,
+          "keypad_locked_until_ms": 0,
+          "uses": {}
+        },
+        "now_ms": 1798074000000
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    }
+  ]
+}
