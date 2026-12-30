@@ -1,0 +1,87 @@
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html,
+  html {
+    scroll-padding-bottom: calc(
+      var(--el-shell-bars) * (var(--el-bar-nav) + var(--el-bar-action)) + var(--el-space-md)
+    );
+  }
+
+  body {
+    margin: 0;
+    min-height: 100%;
+  }
+
+  body {
+    background: var(--el-color-page);
+    color: var(--el-color-text);
+    font-family: var(--el-font-family);
+    font-size: var(--el-font-body-size);
+    line-height: var(--el-font-body-line);
+  }
+
+  h1,
+  h2,
+  p {
+    margin: 0;
+  }
+
+  a {
+    color: var(--el-color-link);
+  }
+
+  a:hover {
+    color: var(--el-color-link-hover);
+  }
+}
+
+a:focus-visible,
+button:focus-visible {
+  outline: var(--el-measure-focus-ring) solid var(--el-color-focus);
+  outline-offset: var(--el-measure-focus-offset);
+}
+
+@page label-a6 {
+  size: 105mm 148mm;
+  margin: 5mm;
+}
+
+@page label-a4 {
+  size: A4;
+  margin: 15mm;
+}
+
+@media print {
+  body:has([data-print]) {
+    background: none;
+  }
+
+  body:has([data-print]) :not(:has([data-print]), [data-print], [data-print] *) {
+    display: none;
+  }
+
+  body:has([data-print]) :has([data-print]) {
+    display: block;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    background: none !important;
+  }
+
+  [data-print="a6"] {
+    page: label-a6;
+  }
+
+  [data-print="a4"] {
+    page: label-a4;
+  }
+
+  [data-print] {
+    break-inside: avoid;
+  }
+}

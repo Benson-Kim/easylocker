@@ -1,0 +1,14 @@
+{
+  "name": "@easylocker/contracts",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "types": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "swagger-typescript-api": "13.15.0"
+  }
+}

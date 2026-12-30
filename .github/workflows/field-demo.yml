@@ -1,0 +1,166 @@
+name: field-demo
+
+on:
+  push:
+    branches: [feat/rider-app, feat/field-records]
+    paths:
+      - apps/field/**
+      - packages/**
+      - package.json
+      - package-lock.json
+      - .github/workflows/field-demo.yml
+      - .github/scripts/check_demo_apks.py
+      - .github/scripts/walk_field_demo.py
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: field-demo-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      CI: "1"
+      EXPO_NO_TELEMETRY: "1"
+      PHONES: arm64-v8a,armeabi-v7a
+      EMULATOR: x86_64
+    defaults:
+      run:
+        working-directory: apps/field
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: make install-js
+        working-directory: .
+      - name: The normal app holds none of the demo
+        run: |
+          npx expo export --platform android --output-dir "$RUNNER_TEMP/app"
+          for words in "demo-rider" "DEMO. Sample data" "Peter Kiprono" "Mary Akoth" "easylocker field demo"; do
+            if grep -rqF "$words" "$RUNNER_TEMP/app"; then
+              echo "::error::the normal app contains: $words"
+              exit 1
+            fi
+          done
+      - name: Write the Android project of the demo
+        env:
+          FIELD_VARIANT: demo
+        run: npx expo prebuild --platform android --no-install
+      - name: Build it twice, for phones and for the emulated one
+        env:
+          FIELD_VARIANT: demo
+          ENTRY_FILE: demo/index.ts
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          mkdir -p "$RUNNER_TEMP/apk"
+          build() {
+            (cd android && ./gradlew :app:assembleRelease -PreactNativeArchitectures="$1" --no-daemon --stacktrace)
+            cp android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/apk/$2.apk"
+          }
+          build "$PHONES" easylocker-field-demo
+          build "$EMULATOR" emulator
+          ls -l "$RUNNER_TEMP/apk"
+      - name: Both are the same but for the processor, and no library is missing
+        run: |
+          cd "$RUNNER_TEMP/apk"
+          python3 "$GITHUB_WORKSPACE/.github/scripts/check_demo_apks.py" easylocker-field-demo.apk emulator.apk
+      - name: Look at what was built
+        run: |
+          apk="$RUNNER_TEMP/apk/easylocker-field-demo.apk"
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | sort -V | tail -1)"
+          "$tools/apksigner" verify --print-certs "$apk"
+          "$tools/aapt2" dump badging "$apk" | tee "$RUNNER_TEMP/badging.txt" | grep -E "^(package|application-label:|native-code|sdkVersion|targetSdkVersion)"
+          grep -q "name='ke.easylocker.field.demo'" "$RUNNER_TEMP/badging.txt"
+          if grep -q "android.permission.INTERNET" "$RUNNER_TEMP/badging.txt"; then
+            echo "::error::the demo must not be able to use the network"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: not-walked-yet
+          path: ${{ runner.temp }}/apk
+          if-no-files-found: error
+          retention-days: 1
+
+  walk:
+    needs: apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      IMAGE: system-images;android-34;google_apis;x86_64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: not-walked-yet
+          path: ${{ runner.temp }}/apk
+      - name: Let this user use the processor's own virtual machines
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Start a phone of 360 by 640 with Android 14
+        run: |
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          yes | "$tools/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null || true
+          echo no | "$tools/avdmanager" create avd --name phone --package "$IMAGE"
+          printf 'hw.lcd.width=720\nhw.lcd.height=1280\nhw.lcd.density=320\nhw.keyboard=yes\nhw.ramSize=2048\n' >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.txt" 2>&1 &
+          adb="$ANDROID_HOME/platform-tools/adb"
+          timeout 600 "$adb" wait-for-device
+          for _ in $(seq 300); do
+            if [ "$("$adb" shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then break; fi
+            sleep 2
+          done
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+      - name: Sign in, pair, close the app and open it again
+        run: |
+          adb install "$RUNNER_TEMP/apk/emulator.apk"
+          adb logcat -c
+          python3 .github/scripts/walk_field_demo.py "$RUNNER_TEMP/pictures"
+      - name: What the phone wrote
+        if: always()
+        run: |
+          tail -20 "$RUNNER_TEMP/emulator.txt"
+          adb logcat -d -s AndroidRuntime:E ReactNativeJS:V ReactNative:W libc:F DEBUG:F | tail -200
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: pictures-of-the-walk
+          path: ${{ runner.temp }}/pictures
+          if-no-files-found: ignore
+          retention-days: 14
+
+  download:
+    needs: walk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: not-walked-yet
+          path: ${{ runner.temp }}/apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: easylocker-field-demo
+          path: ${{ runner.temp }}/apk/easylocker-field-demo.apk
+          if-no-files-found: error
+          retention-days: 14
