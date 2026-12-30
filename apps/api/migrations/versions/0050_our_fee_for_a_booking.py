@@ -41,7 +41,7 @@ END $$
 """
 CHECKED_FOR_EACH_REFUND = """
 CREATE TRIGGER refund_never_more_than_came AFTER INSERT OR UPDATE OF amount, payer_phone, refund_of_id
-ON payment FOR EACH ROW WHEN (NEW.direction = 'out')
+ON payment FOR EACH ROW WHEN (NEW.kind = 'refund')
 EXECUTE FUNCTION refund_never_more_than_came()
 """
 
@@ -84,6 +84,7 @@ def upgrade() -> None:
     sa.Column('provider', sa.Text(), nullable=False),
     sa.Column('idempotency_key', sa.Text(), nullable=False),
     sa.Column('payer_phone', sa.Text(), nullable=True),
+    sa.Column('payee_phone', sa.Text(), nullable=True),
     sa.Column('account_reference', sa.Text(), nullable=True),
     sa.Column('refund_of_id', sa.Uuid(), nullable=True),
     sa.Column('status', sa.Text(), nullable=False),
@@ -112,13 +113,13 @@ def upgrade() -> None:
     sa.Column('version', sa.Integer(), nullable=False),
     sa.Column('updated_at', MOMENT, nullable=False),
     sa.Column('created_at', MOMENT, nullable=False),
-    sa.CheckConstraint("(direction = 'out') = (kind = 'refund') AND (direction = 'out') = (refund_of_id IS NOT NULL)", name=op.f('ck_payment_only_a_refund_goes_out')),
+    sa.CheckConstraint("(direction = 'out') = (kind IN ('refund', 'compensation')) AND (kind = 'refund') = (refund_of_id IS NOT NULL) AND (kind = 'compensation') = (payee_phone IS NOT NULL)", name=op.f('ck_payment_only_refunds_and_claims_go_out')),
     sa.CheckConstraint("direction IN ('in', 'out')", name=op.f('ck_payment_direction')),
     sa.CheckConstraint("failed_because IN ('not_enough_money', 'wrong_pin', 'over_a_limit', 'phone_not_reached', 'not_answered', 'cancelled_by_payer', 'too_soon_again', 'provider_down', 'not_said')", name=op.f('ck_payment_failed_because')),
-    sa.CheckConstraint("kind IN ('carriage', 'storage_extension', 'subscription', 'site_rent', 'penalty', 'refund')", name=op.f('ck_payment_kind')),
-    sa.CheckConstraint("method IN ('mpesa_stk', 'mpesa_paybill', 'bank_transfer', 'card')", name=op.f('ck_payment_method')),
+    sa.CheckConstraint("kind IN ('carriage', 'storage_extension', 'subscription', 'site_rent', 'penalty', 'refund', 'compensation')", name=op.f('ck_payment_kind')),
+    sa.CheckConstraint("method IN ('mpesa_stk', 'mpesa_paybill', 'mpesa_payout', 'bank_transfer', 'card')", name=op.f('ck_payment_method')),
     sa.CheckConstraint("status IN ('pending', 'unknown', 'paid', 'failed', 'cancelled', 'expired', 'partially_refunded', 'refunded')", name=op.f('ck_payment_status')),
-    sa.CheckConstraint("subject_kind IN ('parcel', 'storage_extension', 'invoice', 'fee_bill', 'fee_topup')", name=op.f('ck_payment_subject_kind')),
+    sa.CheckConstraint("subject_kind IN ('parcel', 'storage_extension', 'invoice', 'fee_bill', 'fee_topup', 'claim')", name=op.f('ck_payment_subject_kind')),
     sa.CheckConstraint('amount > 0', name=op.f('ck_payment_amount')),
     sa.CheckConstraint('num_nulls(reported_amount, reported_currency) IN (0, 2) AND num_nulls(confirmed_amount, confirmed_currency) IN (0, 2) AND num_nulls(held_amount, held_currency) IN (0, 2)', name=op.f('ck_payment_amounts_have_a_currency')),
     sa.ForeignKeyConstraint(['refund_of_id'], ['payment.id'], name=op.f('fk_payment_refund_of_id_payment')),
@@ -279,6 +280,7 @@ def upgrade() -> None:
     sa.Column('received_money_id', sa.Uuid(), nullable=True),
     sa.Column('parcel_id', sa.Uuid(), nullable=True),
     sa.Column('follows_id', sa.Uuid(), nullable=True),
+    sa.Column('claim_id', sa.Uuid(), nullable=True),
     sa.Column('amount', AMOUNT, nullable=False),
     sa.Column('currency', sa.CHAR(length=3), nullable=False),
     sa.Column('reason', sa.Text(), nullable=False),
@@ -316,6 +318,58 @@ def upgrade() -> None:
     op.create_index(op.f('ix_refund_order_payment_id'), 'refund_order', ['payment_id'], unique=False)
     op.create_index('uq_refund_order_receipt', 'refund_order', ['receipt'], unique=True, postgresql_where=sa.text('receipt IS NOT NULL'))
     op.create_index('uq_refund_order_received_money', 'refund_order', ['received_money_id'], unique=True, postgresql_where=sa.text("received_money_id IS NOT NULL AND standing NOT IN ('declined', 'failed')"))
+    op.create_table('payout_number',
+    sa.Column('seller_organisation_id', sa.Uuid(), nullable=False),
+    sa.Column('version', sa.Integer(), nullable=False),
+    sa.Column('phone', sa.Text(), nullable=False),
+    sa.Column('registered_name', sa.Text(), nullable=False),
+    sa.Column('set_by_id', sa.Uuid(), nullable=True),
+    sa.Column('ended_at', MOMENT, nullable=True),
+    sa.Column('id', sa.Uuid(), nullable=False),
+    sa.Column('updated_at', MOMENT, nullable=False),
+    sa.Column('created_at', MOMENT, nullable=False),
+    sa.CheckConstraint("phone ~ '^[+]254[0-9]{9}$'", name=op.f('ck_payout_number_phone')),
+    sa.ForeignKeyConstraint(['seller_organisation_id'], ['organisation.id'], name=op.f('fk_payout_number_seller_organisation_id_organisation')),
+    sa.ForeignKeyConstraint(['set_by_id'], ['user.id'], name=op.f('fk_payout_number_set_by_id_user')),
+    sa.PrimaryKeyConstraint('id', name=op.f('pk_payout_number')),
+    sa.UniqueConstraint('seller_organisation_id', 'version', name=op.f('uq_payout_number_seller_organisation_id_version')),
+    )
+    op.create_index('uq_payout_number_current', 'payout_number', ['seller_organisation_id'], unique=True, postgresql_where=sa.text('ended_at IS NULL'))
+    op.create_table('payout_order',
+    sa.Column('seller_organisation_id', sa.Uuid(), nullable=False),
+    sa.Column('claim_id', sa.Uuid(), nullable=False),
+    sa.Column('parcel_id', sa.Uuid(), nullable=False),
+    sa.Column('payout_number_id', sa.Uuid(), nullable=False),
+    sa.Column('amount', AMOUNT, nullable=False),
+    sa.Column('currency', sa.CHAR(length=3), nullable=False),
+    sa.Column('way', sa.Text(), nullable=False),
+    sa.Column('standing', sa.Text(), nullable=False),
+    sa.Column('asked_by_id', sa.Uuid(), nullable=True),
+    sa.Column('decided_by_id', sa.Uuid(), nullable=True),
+    sa.Column('decided_at', MOMENT, nullable=True),
+    sa.Column('returned_by_id', sa.Uuid(), nullable=True),
+    sa.Column('receipt', sa.Text(), nullable=True),
+    sa.Column('ended_at', MOMENT, nullable=True),
+    sa.Column('id', sa.Uuid(), nullable=False),
+    sa.Column('updated_at', MOMENT, nullable=False),
+    sa.Column('created_at', MOMENT, nullable=False),
+    sa.CheckConstraint("(standing = 'done') = (receipt IS NOT NULL)", name=op.f('ck_payout_order_done_with_a_receipt')),
+    sa.CheckConstraint("asked_by_id <> decided_by_id OR standing = 'declined'", name=op.f('ck_payout_order_two_people')),
+    sa.CheckConstraint("standing IN ('waits_for_second', 'due', 'done', 'declined', 'failed')", name=op.f('ck_payout_order_standing')),
+    sa.CheckConstraint("way IN ('provider', 'by_hand')", name=op.f('ck_payout_order_way')),
+    sa.CheckConstraint('amount > 0', name=op.f('ck_payout_order_amount')),
+    sa.ForeignKeyConstraint(['asked_by_id'], ['user.id'], name=op.f('fk_payout_order_asked_by_id_user')),
+    sa.ForeignKeyConstraint(['decided_by_id'], ['user.id'], name=op.f('fk_payout_order_decided_by_id_user')),
+    sa.ForeignKeyConstraint(['parcel_id'], ['parcel.id'], name=op.f('fk_payout_order_parcel_id_parcel')),
+    sa.ForeignKeyConstraint(['payout_number_id'], ['payout_number.id'], name=op.f('fk_payout_order_payout_number_id_payout_number')),
+    sa.ForeignKeyConstraint(['returned_by_id'], ['user.id'], name=op.f('fk_payout_order_returned_by_id_user')),
+    sa.ForeignKeyConstraint(['seller_organisation_id'], ['organisation.id'], name=op.f('fk_payout_order_seller_organisation_id_organisation')),
+    sa.PrimaryKeyConstraint('id', name=op.f('pk_payout_order')),
+    )
+    op.create_index('ix_payout_order_open', 'payout_order', ['created_at', 'id'], unique=False, postgresql_where=sa.text('ended_at IS NULL'))
+    op.create_index(op.f('ix_payout_order_seller_organisation_id_created_at'), 'payout_order', ['seller_organisation_id', 'created_at'], unique=False)
+    op.create_index('uq_payout_order_claim', 'payout_order', ['claim_id'], unique=True, postgresql_where=sa.text("standing NOT IN ('declined', 'failed')"))
+    op.create_index('uq_payout_order_receipt', 'payout_order', ['receipt'], unique=True, postgresql_where=sa.text('receipt IS NOT NULL'))
     op.create_table('daily_match',
     sa.Column('provider', sa.Text(), nullable=False),
     sa.Column('day', sa.Date(), nullable=False),
@@ -338,6 +392,7 @@ def upgrade() -> None:
     sa.Column('payment_id', sa.Uuid(), nullable=True),
     sa.Column('received_money_id', sa.Uuid(), nullable=True),
     sa.Column('refund_order_id', sa.Uuid(), nullable=True),
+    sa.Column('payout_order_id', sa.Uuid(), nullable=True),
     sa.Column('ours', AMOUNT, nullable=True),
     sa.Column('theirs', AMOUNT, nullable=True),
     sa.Column('currency', sa.CHAR(length=3), nullable=False),
@@ -350,8 +405,8 @@ def upgrade() -> None:
     sa.Column('updated_at', MOMENT, nullable=False),
     sa.Column('created_at', MOMENT, nullable=False),
     sa.CheckConstraint("finding IN ('explained', 'wrong')", name=op.f('ck_match_difference_finding')),
-    sa.CheckConstraint("kind IN ('refund_by_hand', 'only_ours', 'other_amount', 'only_theirs')", name=op.f('ck_match_difference_kind')),
-    sa.CheckConstraint('num_nonnulls(payment_id, received_money_id, refund_order_id) = 1', name=op.f('ck_match_difference_of_one_thing')),
+    sa.CheckConstraint("kind IN ('refund_by_hand', 'payout_by_hand', 'only_ours', 'other_amount', 'only_theirs')", name=op.f('ck_match_difference_kind')),
+    sa.CheckConstraint('num_nonnulls(payment_id, received_money_id, refund_order_id, payout_order_id) = 1', name=op.f('ck_match_difference_of_one_thing')),
     sa.CheckConstraint('num_nulls(finding, found_by_id, found_at) IN (0, 3)', name=op.f('ck_match_difference_who_looked')),
     sa.ForeignKeyConstraint(['daily_match_id'], ['daily_match.id'], name=op.f('fk_match_difference_daily_match_id_daily_match')),
     sa.ForeignKeyConstraint(['found_by_id'], ['user.id'], name=op.f('fk_match_difference_found_by_id_user')),
@@ -361,11 +416,13 @@ def upgrade() -> None:
     sa.PrimaryKeyConstraint('id', name=op.f('pk_match_difference')),
     sa.UniqueConstraint('kind', 'payment_id', name=op.f('uq_match_difference_kind_payment_id')),
     sa.UniqueConstraint('kind', 'received_money_id', name=op.f('uq_match_difference_kind_received_money_id')),
+    sa.ForeignKeyConstraint(['payout_order_id'], ['payout_order.id'], name=op.f('fk_match_difference_payout_order_id_payout_order')),
+    sa.UniqueConstraint('kind', 'payout_order_id', name=op.f('uq_match_difference_kind_payout_order_id')),
     sa.UniqueConstraint('kind', 'refund_order_id', name=op.f('uq_match_difference_kind_refund_order_id'))
     )
     op.create_index(op.f('ix_match_difference_daily_match_id'), 'match_difference', ['daily_match_id'], unique=False)
     op.create_index('ix_match_difference_open', 'match_difference', ['created_at', 'id'], unique=False, postgresql_where=sa.text('closed_at IS NULL'))
-    for table in ("fee_bill", "fee_bill_line", "payment", "payment_query", "finance_case", "received_money", "provider_sweep", "refund_order", "daily_match", "match_difference"):
+    for table in ("fee_bill", "fee_bill_line", "payment", "payment_query", "finance_case", "received_money", "provider_sweep", "refund_order", "daily_match", "match_difference", "payout_number", "payout_order"):
         allow_insert_update(table)
     make_append_only("payment_event")
     make_append_only("fee_bill_part")
@@ -378,6 +435,8 @@ def downgrade() -> None:
     op.execute("DROP FUNCTION refund_never_more_than_came()")
     op.drop_table("match_difference")
     op.drop_table("daily_match")
+    op.drop_table("payout_order")
+    op.drop_table("payout_number")
     op.drop_table("refund_order")
     op.drop_table("received_money")
     op.drop_table("provider_sweep")

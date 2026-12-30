@@ -38,8 +38,10 @@ from app.features.payments.domain.terms import PaymentMethod, PaymentSubject, Su
 from app.features.payments.events import REFUND_DUE, REFUNDED
 from app.features.payments.policy import PaymentPolicy
 from app.features.payments.ports import (
+    PRICE,
     Bills,
     Cases,
+    ClaimsToPay,
     ParcelStandings,
     Payments,
     ReceivedMoney,
@@ -85,6 +87,7 @@ class Refunding:
         orders: RefundOrders,
         outbox: Outbox,
         audit: AuditTrail,
+        claims: ClaimsToPay,
         *,
         can_send: bool,
     ) -> None:
@@ -96,6 +99,7 @@ class Refunding:
         self._orders = orders
         self._outbox = outbox
         self._audit = audit
+        self._claims = claims
         self._can_send = can_send
 
     def for_cancelled(self, parcel_id: UUID) -> RefundOrder | None:
@@ -205,8 +209,11 @@ class Refunding:
             self._follow(held, refund, order)
         return True
 
-    def tell_seller(self, order: RefundOrder) -> None:
-        """Nobody knows whose the money was that fits no bill."""
+    def tell(self, order: RefundOrder) -> None:
+        """Nobody knows whose the money was that fits no bill. A claim hears that its part is
+        paid."""
+        if order.claim_id is not None and order.receipt is not None:
+            self._claims.paid(order.claim_id, PRICE, order.receipt, self._context.now())
         if order.payment_id is not None:
             self._outbox.enqueue(REFUNDED, {}, subject=Subject("refund_order", order.id))
 
@@ -237,7 +244,7 @@ class Refunding:
             order.returned(receipt, None, now)
             self._orders.save(order)
             self.note("refund.returned", order)
-            self.tell_seller(order)
+            self.tell(order)
             return
         order.fail(now)
         self._orders.save(order)
@@ -282,6 +289,7 @@ class RefundDesk:
         orders: RefundOrders,
         received: ReceivedMoney,
         parcels: ParcelStandings,
+        claims: ClaimsToPay,
         limits: RefundLimits,
         uninvolved: Uninvolved,
     ) -> None:
@@ -295,6 +303,7 @@ class RefundDesk:
         self._orders = orders
         self._received = received
         self._parcels = parcels
+        self._claims = claims
         self._limits = limits
         self._uninvolved = uninvolved
 
@@ -318,7 +327,7 @@ class RefundDesk:
         reason = RefundReason.PAID_TWICE if is_double else RefundReason.CAME_FOR_NOTHING
         return self._ask(held, original, money, reason, None)
 
-    def for_parcel(self, command: GiveBackForParcel) -> RefundOrder:
+    def for_parcel(self, command: GiveBackForParcel, claim_id: UUID | None = None) -> RefundOrder:
         self.permit()
         bill_id = self._bills.paid_with(command.parcel_id)
         if bill_id is None:
@@ -334,8 +343,26 @@ class RefundDesk:
         if command.money.exceeds(left):
             raise refusals.more_than_is_left(left)
         return self._ask(
-            held, original, command.money, RefundReason.SERVICE_FAILED, command.parcel_id
+            held,
+            original,
+            command.money,
+            RefundReason.SERVICE_FAILED,
+            command.parcel_id,
+            claim_id,
         )
+
+    def for_claim(self, claim_id: UUID) -> RefundOrder:
+        """What the seller paid for a parcel whose claim was decided. Several people agreed to it,
+        so there is no limit, and whoever sends it is none of them."""
+        self.permit()
+        claim = self._claims.payable(claim_id)
+        amount = claim.left.get(PRICE) if claim else None
+        if claim is None or amount is None:
+            raise refusals.nothing_to_pay()
+        if self._person() in claim.deciders:
+            raise refusals.who_decided_does_not_pay()
+        command = GiveBackForParcel(claim.parcel_id, Money(amount, claim.currency))
+        return self.for_parcel(command, claim_id)
 
     def for_received(self, received_id: UUID) -> RefundOrder:
         """Money that fits no bill. Only what the provider's own list has: a callback can be made
@@ -411,7 +438,7 @@ class RefundDesk:
         if order.received_id is not None:
             self._received.end(order.received_id, None, self._person())
         self._refunding.note("refund.returned", order)
-        self._refunding.tell_seller(order)
+        self._refunding.tell(order)
 
     def _ask(
         self,
@@ -420,6 +447,7 @@ class RefundDesk:
         money: Money,
         reason: RefundReason,
         parcel_id: UUID | None,
+        claim_id: UUID | None = None,
     ) -> RefundOrder:
         order = RefundOrder(
             uuid4(),
@@ -429,9 +457,11 @@ class RefundDesk:
             self._context.now(),
             payment_id=original.id,
             parcel_id=parcel_id,
+            claim_id=claim_id,
             asked_by=self._person(),
         )
-        self._check_limit(order)
+        if claim_id is None:
+            self._check_limit(order)
         try:
             self._refunding.begin(held, original, order, f"refund:{order.id}")
         except ReceiptMissingError:

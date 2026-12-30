@@ -55,6 +55,7 @@ def provider_from(
             passkey=_secret(settings.mpesa_passkey),
             report_url=_report_url(settings),
             initiator=settings.mpesa_initiator,
+            payout_shortcode=settings.mpesa_payout_shortcode,
             security_credential=(
                 _secret(settings.mpesa_security_credential)
                 if settings.mpesa_security_credential

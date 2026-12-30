@@ -20,6 +20,7 @@ from app.features.payments.tables import (
     DailyMatchRow,
     MatchDifferenceRow,
     PaymentRow,
+    PayoutOrderRow,
     ProviderSweepRow,
     ReceivedMoneyRow,
     RefundOrderRow,
@@ -107,6 +108,7 @@ class SqlMatches:
             self._write(match_id, statement)
             for statement in (
                 self._refunds_by_hand(begin, end),
+                self._payouts_by_hand(begin, end),
                 self._only_ours(provider, begin, end),
                 self._other_amounts(provider, begin, end),
                 self._only_theirs(provider, begin, end),
@@ -151,6 +153,7 @@ class SqlMatches:
             literal(Difference.REFUND_BY_HAND.value),
             literal(None),
             literal(None),
+            literal(None),
             row.id,
             row.amount,
             literal(None),
@@ -162,10 +165,30 @@ class SqlMatches:
             row.ended_at < end,
         )
 
+    def _payouts_by_hand(self, begin: datetime, end: datetime) -> Any:
+        row = PayoutOrderRow
+        statement = select(
+            literal(Difference.PAYOUT_BY_HAND.value),
+            row.id,
+            literal(None),
+            literal(None),
+            literal(None),
+            row.amount,
+            literal(None),
+            row.currency,
+        ).where(
+            row.standing == "done",
+            row.returned_by_id.is_not(None),
+            row.ended_at >= begin,
+            row.ended_at < end,
+        )
+        return within(statement, row, EVERYONE)
+
     def _only_ours(self, provider: str, begin: datetime, end: datetime) -> Any:
         row = PaymentRow
         statement = select(
             literal(Difference.ONLY_OURS.value),
+            literal(None),
             row.id,
             literal(None),
             literal(None),
@@ -182,6 +205,7 @@ class SqlMatches:
         statement = (
             select(
                 literal(Difference.OTHER_AMOUNT.value),
+                literal(None),
                 row.id,
                 literal(None),
                 literal(None),
@@ -205,6 +229,7 @@ class SqlMatches:
         row = ReceivedMoneyRow
         return select(
             literal(Difference.ONLY_THEIRS.value),
+            literal(None),
             literal(None),
             row.id,
             literal(None),
@@ -231,6 +256,7 @@ class SqlMatches:
                 "payment_id": payment_id,
                 "received_money_id": received_id,
                 "refund_order_id": order_id,
+                "payout_order_id": payout_id,
                 "ours": ours,
                 "theirs": theirs,
                 "currency": currency,
@@ -238,7 +264,7 @@ class SqlMatches:
                 "created_at": self._now,
                 "updated_at": self._now,
             }
-            for kind, payment_id, received_id, order_id, ours, theirs, currency in found
+            for kind, payout_id, payment_id, received_id, order_id, ours, theirs, currency in found
         ]
         written = self._session.execute(
             insert(MatchDifferenceRow).on_conflict_do_nothing().returning(MatchDifferenceRow.id),
@@ -284,11 +310,13 @@ class SqlMatches:
             self._session.get(RefundOrderRow, row.refund_order_id) if row.refund_order_id else None
         )
         payment_id = order.payment_id if order else row.payment_id
+        payout = self._payout(row.payout_order_id) if row.payout_order_id else None
+        recorder = order.returned_by_id if order else payout.returned_by_id if payout else None
         return OpenDifference(
             row.id,
             Difference(row.kind),
             self._bill_of(payment_id) if payment_id else None,
-            order.returned_by_id if order else None,
+            recorder,
             row.closed_at,
             Finding(row.finding) if row.finding else None,
             row.found_by_id,
@@ -308,6 +336,11 @@ class SqlMatches:
             )
             .execution_options(synchronize_session=False)
         )
+
+    def _payout(self, order_id: UUID) -> PayoutOrderRow | None:
+        row = PayoutOrderRow
+        wanted = within(select(row).where(row.id == order_id), row, EVERYONE)
+        return self._session.scalars(wanted).one_or_none()
 
     def _bill_of(self, payment_id: UUID) -> UUID | None:
         row = PaymentRow

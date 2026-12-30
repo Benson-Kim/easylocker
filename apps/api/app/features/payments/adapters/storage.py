@@ -47,6 +47,7 @@ from app.features.payments.tables import (
     PaymentEventRow,
     PaymentQueryRow,
     PaymentRow,
+    PayoutOrderRow,
     ProviderSweepRow,
     ReceivedMoneyRow,
     RefundOrderRow,
@@ -654,6 +655,7 @@ class SqlRefundOrders:
                 received_money_id=order.received_id,
                 parcel_id=order.parcel_id,
                 follows_id=order.follows,
+                claim_id=order.claim_id,
                 amount=order.money.amount,
                 currency=order.money.currency,
                 reason=order.reason.value,
@@ -724,7 +726,12 @@ class SqlRefundOrders:
             EVERYONE,
         )
         went = select(RefundOrderRow.id).where(RefundOrderRow.receipt == receipt)
-        known = or_(exists(came), exists(paid), exists(went))
+        out = within(
+            select(PayoutOrderRow.id).where(PayoutOrderRow.receipt == receipt),
+            PayoutOrderRow,
+            EVERYONE,
+        )
+        known = or_(exists(came), exists(paid), exists(went), exists(out))
         return self._session.scalar(select(known)) is True
 
 
@@ -736,6 +743,7 @@ _COUNTS = [
 
 _ALONE = (
     RefundOrderRow.decided_by_id.is_(None),
+    RefundOrderRow.claim_id.is_(None),
     RefundOrderRow.standing != RefundStanding.WAITS_FOR_SECOND.value,
 )
 

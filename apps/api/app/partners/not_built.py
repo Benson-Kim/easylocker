@@ -5,6 +5,7 @@ from datetime import datetime
 from uuid import UUID
 
 from app.features.payments.domain.bill import TakenAs
+from app.features.payments.ports import PayableClaim
 
 OUR_FEE = "platform_fee"
 
@@ -32,3 +33,13 @@ class NoCarriageContracts:
 
     def taken_as(self, payee_id: UUID, label: str, at: datetime) -> TakenAs:
         return TakenAs.OURS if label == OUR_FEE else TakenAs.NOT_SAID
+
+
+class NoClaims:
+    """No claim is decided here yet, so nothing is to be paid out."""
+
+    def payable(self, claim_id: UUID) -> PayableClaim | None:
+        return None
+
+    def paid(self, claim_id: UUID, part: str, reference: str, paid_at: datetime) -> None:
+        raise AssertionError("nothing was payable")

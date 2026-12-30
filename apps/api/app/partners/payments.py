@@ -6,7 +6,12 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from app.features.identity.queries import holders_of
-from app.features.identity.wiring import phone_of, signed_in_recently, tell_till_changed
+from app.features.identity.wiring import (
+    phone_of,
+    signed_in_recently,
+    tell_payout_number_changed,
+    tell_till_changed,
+)
 from app.features.parcels.domain.facts import FeeSettlement, PaymentFacts, PayOnDeliveryStatus
 from app.features.parcels.domain.money import Money as ParcelMoney
 from app.features.parcels.domain.record import ParcelRecord
@@ -105,6 +110,9 @@ class AdministratorsOfSellers:
 
     def tell_till_changed(self, seller_id: UUID) -> None:
         tell_till_changed(self._uow, seller_id)
+
+    def tell_payout_number_changed(self, seller_id: UUID) -> None:
+        tell_payout_number_changed(self._uow, seller_id)
 
 
 class AnswerersOfSellers:

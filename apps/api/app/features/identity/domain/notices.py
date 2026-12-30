@@ -14,6 +14,7 @@ class Notice(str, Enum):
     MANY_PARCELS = "many_parcels"
     NEW_APPROVER = "new_approver"
     MADE_ANSWERABLE = "made_answerable"
+    PAYOUT_NUMBER_CHANGED = "payout_number_changed"
 
     @property
     def text(self) -> str:
@@ -21,6 +22,10 @@ class Notice(str, Enum):
 
 
 _TEXTS = {
+    Notice.PAYOUT_NUMBER_CHANGED: (
+        "The M-Pesa number that EasyLocker pays you on was changed. If nobody in your business did"
+        " this, call us today. A new number is not used in its first days."
+    ),
     Notice.PASSWORD_CHANGED: (
         "Your EasyLocker email and password were changed. If this was not you, contact support."
     ),

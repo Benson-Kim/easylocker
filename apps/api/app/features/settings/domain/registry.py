@@ -422,6 +422,14 @@ PAYMENT_REFUND_ALONE_UP_TO = SettingKey(
     "1000.00",
     in_use=True,
 )
+PAYMENT_PAYOUT_NUMBER_WAIT_DAYS = SettingKey(
+    "payment.payout_number_wait_days",
+    "How long nothing is paid on a seller's new number, so that the seller can say that it is not"
+    " theirs.",
+    WholeNumber(3, 60),
+    7,
+    in_use=True,
+)
 PAYMENT_REFUND_ALONE_IN_A_DAY = SettingKey(
     "payment.refund_alone_in_a_day",
     "The most that one person of finance may send back in 24 hours, in the quote currency. Above it"
@@ -659,6 +667,7 @@ _KEYS: tuple[SettingKey[Any], ...] = (
         DOWN_TO_LOCATION,
     ),
     PAYMENT_CALLBACK_WAIT_SECONDS,
+    PAYMENT_PAYOUT_NUMBER_WAIT_DAYS,
     PAYMENT_REFUND_ALONE_IN_A_DAY,
     PAYMENT_REFUND_ALONE_UP_TO,
     PAYMENT_SELLERS_PAY_FIRST,

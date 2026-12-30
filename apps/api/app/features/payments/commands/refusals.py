@@ -1,4 +1,5 @@
 from collections.abc import Collection
+from datetime import datetime
 from uuid import UUID
 
 from app.features.payments.domain.money import Money
@@ -158,6 +159,37 @@ def receipt_of_something_else() -> Conflict:
     return Conflict(
         "This is the receipt of another payment. Give the one that M-Pesa made for the reversal.",
         code="receipt_of_something_else",
+    )
+
+
+def nothing_to_pay() -> Conflict:
+    return Conflict(
+        "Nothing of this claim is to be paid now. Load it again.", code="nothing_to_pay"
+    )
+
+
+def no_payout_number() -> Conflict:
+    return Conflict(
+        "The seller has not said to which number we pay. Ask an administrator of theirs to set it.",
+        code="no_payout_number",
+    )
+
+
+def payout_number_too_new(usable_from: datetime) -> Conflict:
+    return Conflict(
+        "The seller's number is new. Nothing is paid on it in its first days.",
+        code="payout_number_too_new",
+        details={"usable_from": usable_from.isoformat()},
+    )
+
+
+def who_decided_does_not_pay() -> Forbidden:
+    return Forbidden("Whoever decided a claim does not pay it.", code="other_person_pays")
+
+
+def not_a_name() -> ValidationFailed:
+    return ValidationFailed(
+        "Type the name as M-Pesa shows it, without a phone number.", code="invalid_name"
     )
 
 

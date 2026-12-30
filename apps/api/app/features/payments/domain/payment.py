@@ -177,8 +177,11 @@ class Payment:
             raise PromptAlreadySentError("this payment already had its prompt")
         self.prompt_sent_at = now
 
-    def note_prompt_reply(self, reply: PromptReply, now: datetime) -> Outcome:
-        """The provider's immediate reply to our request. Acceptance is not payment."""
+    def note_prompt_reply(
+        self, reply: PromptReply, now: datetime, *, is_our_reference: bool = False
+    ) -> Outcome:
+        """The provider's immediate reply to our request. Acceptance is not payment. A payout goes
+        out under a reference of our own, so having one does not mean that it arrived."""
         require_aware(now)
         if self.prompt_sent_at is None:
             raise InvalidPaymentError("no prompt was sent")
@@ -191,13 +194,14 @@ class Payment:
         certainly_not_sent = (
             isinstance(reply, PromptRefused)
             and self.status is PaymentStatus.PENDING
-            and self.prompt_reference is None
+            and (self.prompt_reference is None or is_our_reference)
             and self.first_heard_at is None
         )
         if certainly_not_sent:
             self.failed_because = reply.because  # type: ignore[union-attr]
             return self._settle(PaymentStatus.FAILED, now)
-        moved = self.status is PaymentStatus.PENDING and self.prompt_reference is None
+        has_none = self.prompt_reference is None or is_our_reference
+        moved = self.status is PaymentStatus.PENDING and has_none
         if moved:
             self._become_unknown(now)
         return Outcome(Disposition.MOVED if moved else Disposition.RECORDED, self._ask())

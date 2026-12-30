@@ -313,11 +313,18 @@ def _tell_approvers(uow: UnitOfWork, besides: Collection[UUID], notice: Notice) 
 
 def tell_till_changed(uow: UnitOfWork, seller_id: UUID) -> int:
     """Every administrator of the seller, whoever made the change."""
+    return _tell_administrators(uow, seller_id, Notice.TILL_CHANGED)
+
+
+def tell_payout_number_changed(uow: UnitOfWork, seller_id: UUID) -> int:
+    return _tell_administrators(uow, seller_id, Notice.PAYOUT_NUMBER_CHANGED)
+
+
+def _tell_administrators(uow: UnitOfWork, seller_id: UUID, notice: Notice) -> int:
     role = ADMINISTRATORS[OrganisationKind.SELLER]
     people = SqlMemberships(uow.session).active_holders(seller_id, role)
     for user_id in people:
-        payload = {"notice": Notice.TILL_CHANGED.value}
-        uow.outbox.enqueue(NOTICE_DUE, payload, subject=Subject("user", user_id))
+        uow.outbox.enqueue(NOTICE_DUE, {"notice": notice.value}, subject=Subject("user", user_id))
     return len(people)
 
 

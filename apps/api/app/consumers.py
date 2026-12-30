@@ -9,7 +9,12 @@ from app.features.locations.consumers import location_consumers
 from app.features.parcels.consumers import parcel_consumers, recipient_consumers
 from app.features.pay_on_delivery.consumers import pay_on_delivery_consumers
 from app.features.payments.consumers import payment_consumers
-from app.partners import CUSTODY_PARTNERS, PARCEL_PARTNERS, payment_provider_from_settings
+from app.partners import (
+    CUSTODY_PARTNERS,
+    PARCEL_PARTNERS,
+    claims_to_pay,
+    payment_provider_from_settings,
+)
 from app.partners.payments import AnswerersOfSellers, confirm_fee
 from app.shared.consumers import Consumers
 
@@ -29,6 +34,6 @@ CONSUMERS = Consumers(
         ),
         *access_grant_consumers(),
         *pay_on_delivery_consumers(AnswerersOfSellers),
-        *payment_consumers(payment_provider_from_settings, confirm_fee),
+        *payment_consumers(payment_provider_from_settings, confirm_fee, claims_to_pay),
     ]
 )

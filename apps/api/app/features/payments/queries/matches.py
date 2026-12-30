@@ -15,6 +15,7 @@ from app.features.payments.tables import (
     DailyMatchRow,
     MatchDifferenceRow,
     PaymentRow,
+    PayoutOrderRow,
     ReceivedMoneyRow,
     RefundOrderRow,
 )
@@ -62,6 +63,7 @@ class DifferenceCard:
     payment_id: UUID | None
     received_id: UUID | None
     refund_id: UUID | None
+    payout_id: UUID | None
     receipt: str | None = field(repr=False)
     """What to look for in the portal."""
     recorded_by_id: UUID | None
@@ -171,7 +173,10 @@ class MatchQueries:
         paid = {row.payment_id for row in rows} | {one.payment_id for one in orders.values()}
         payments = self._payments([one for one in paid if one is not None])
         days = self._days({row.daily_match_id for row in rows})
-        people = {one.returned_by_id for one in orders.values()} | {row.found_by_id for row in rows}
+        payouts = self._payouts([row.payout_order_id for row in rows if row.payout_order_id])
+        recorders = [one.returned_by_id for one in orders.values()]
+        recorders += [one.returned_by_id for one in payouts.values()]
+        people = {*recorders, *(row.found_by_id for row in rows)}
         names = self._names_of(self._session, [one for one in people if one is not None])
         cards = []
         for row in rows:
@@ -179,7 +184,9 @@ class MatchQueries:
             came = money.get(row.received_money_id) if row.received_money_id else None
             payment_id = order.payment_id if order else row.payment_id
             payment = payments.get(payment_id) if payment_id else None
-            recorder = order.returned_by_id if order else None
+            payout = payouts.get(row.payout_order_id) if row.payout_order_id else None
+            by_hand = order or payout
+            recorder = by_hand.returned_by_id if by_hand else None
             cards.append(
                 DifferenceCard(
                     id=row.id,
@@ -191,12 +198,17 @@ class MatchQueries:
                     created_at=row.created_at,
                     due_at=row.due_at,
                     is_late=row.closed_at is None and row.due_at < self._now,
-                    seller_id=payment.organisation_id if payment else None,
+                    seller_id=payment.organisation_id
+                    if payment
+                    else payout.organisation_id
+                    if payout
+                    else None,
                     bill_id=payment.subject_id if payment else None,
                     payment_id=payment.id if payment else None,
                     received_id=row.received_money_id,
                     refund_id=row.refund_order_id,
-                    receipt=_receipt(order, came, payment),
+                    payout_id=row.payout_order_id,
+                    receipt=_receipt(by_hand, came, payment),
                     recorded_by_id=recorder,
                     recorded_by_name=names.get(recorder) if recorder else None,
                     finding=Finding(row.finding) if row.finding else None,
@@ -210,6 +222,11 @@ class MatchQueries:
     def _orders(self, ids: Collection[UUID]) -> Mapping[UUID, RefundOrderRow]:
         rows = self._session.scalars(select(RefundOrderRow).where(RefundOrderRow.id.in_(ids)))
         return {row.id: row for row in rows}
+
+    def _payouts(self, ids: Collection[UUID]) -> Mapping[UUID, PayoutOrderRow]:
+        row = PayoutOrderRow
+        rows = self._session.scalars(within(select(row).where(row.id.in_(ids)), row, EVERYONE))
+        return {one.id: one for one in rows}
 
     def _received(self, ids: Collection[UUID]) -> Mapping[UUID, ReceivedMoneyRow]:
         rows = self._session.scalars(select(ReceivedMoneyRow).where(ReceivedMoneyRow.id.in_(ids)))
@@ -226,7 +243,9 @@ class MatchQueries:
 
 
 def _receipt(
-    order: RefundOrderRow | None, money: ReceivedMoneyRow | None, payment: PaymentRow | None
+    order: RefundOrderRow | PayoutOrderRow | None,
+    money: ReceivedMoneyRow | None,
+    payment: PaymentRow | None,
 ) -> str | None:
     if order is not None:
         return order.receipt

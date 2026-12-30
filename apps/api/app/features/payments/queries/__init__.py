@@ -317,6 +317,7 @@ def unasked_payments(
     row = PaymentRow
     due = select(row.id).where(
         row.query_due,
+        row.subject_kind == SubjectKind.FEE_BILL.value,
         row.queries_asked < most_questions,
         or_(
             row.next_query_at <= now - OVERDUE,
@@ -353,7 +354,8 @@ class CaseCard:
     created_at: datetime
     closed_at: datetime | None
     payment_id: UUID
-    bill_id: UUID
+    bill_id: UUID | None
+    claim_id: UUID | None
     seller_id: UUID
     asked: Decimal
     came: Decimal | None
@@ -687,7 +689,8 @@ class FinanceQueries:
             created_at=case.created_at,
             closed_at=case.closed_at,
             payment_id=row.id,
-            bill_id=row.subject_id,
+            bill_id=row.subject_id if row.subject_kind == SubjectKind.FEE_BILL.value else None,
+            claim_id=row.subject_id if row.subject_kind == SubjectKind.CLAIM.value else None,
             seller_id=row.organisation_id,
             asked=row.amount,
             came=came,

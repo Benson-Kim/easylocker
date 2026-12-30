@@ -198,7 +198,7 @@ class StatementQueries:
             .outerjoin(order, order.id == paid.id)
             .where(
                 paid.organisation_id == seller,
-                paid.direction == "out",
+                paid.kind == "refund",
                 paid.status == "paid",
                 paid.settled_at >= begin,
                 paid.settled_at < end,

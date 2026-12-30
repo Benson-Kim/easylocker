@@ -13,9 +13,15 @@ from app.features.payments.domain.bill import MOST_LINES
 from app.features.payments.domain.events import FinanceCaseReason
 from app.features.payments.domain.matching import Difference, Finding
 from app.features.payments.domain.money import Money
+from app.features.payments.domain.payout import PayoutOrder
 from app.features.payments.domain.progress import BillState
 from app.features.payments.domain.provider import Because
-from app.features.payments.domain.refund import RefundReason, RefundStanding, RefundWay
+from app.features.payments.domain.refund import (
+    RefundOrder,
+    RefundReason,
+    RefundStanding,
+    RefundWay,
+)
 from app.features.payments.domain.terms import PaymentMethod
 from app.features.payments.queries import NextStep, RefundStep
 from app.features.payments.queries.statements import LineKind
@@ -24,21 +30,30 @@ from app.features.payments.wiring import (
     GiveBackForParcel,
     PaymentDesk,
     PaymentProvider,
+    PayoutDesk,
     RefundDesk,
     Returned,
+    SentByHand,
+    SetPayoutNumber,
     UnreadableReport,
     asking_for_fees,
     fee_queries,
     finance_desk,
     finance_queries,
+    hear_payout,
     hear_prompt,
     hear_refund,
     hear_transfer,
     match_desk,
     match_queries,
+    own_payout_number,
+    payout_desk,
+    payout_number_commands,
+    payout_queries,
     prompt_throttle,
     refund_desk,
     show_nobodys_money,
+    show_payee,
     show_payer,
     statement_queries,
 )
@@ -59,6 +74,7 @@ from app.shared.http.writes import (
 from app.shared.limits import Limit, RateLimiter, count_attempt
 from app.shared.request_context import Actor
 from app.shared.secret import Secret
+from app.shared.standing import NamesOf
 from app.shared.uow import UnitOfWork
 from easylocker_rules import normalise_phone
 
@@ -328,7 +344,7 @@ def reporting_provider(
     include_in_schema=False,
 )
 def take_report(
-    kind: Literal["prompt", "transfer", "refund"],
+    kind: Literal["prompt", "transfer", "refund", "payout"],
     intake: Annotated[EventIntake, Depends(event_intake_from(reporting_provider))],
     desk: Desk,
     body: RawBody,
@@ -340,7 +356,11 @@ def take_report(
         if kind == "prompt":
             intake.apply(partial(hear_prompt, event=provider.read_prompt_report(body)))
         elif kind == "refund":
-            intake.apply(partial(hear_refund, event=provider.read_refund_report(body)))
+            event = provider.read_refund_report(body)
+            intake.apply(partial(hear_refund, event=event, claims=desk.claims))
+        elif kind == "payout":
+            event = provider.read_payout_report(body)
+            intake.apply(partial(hear_payout, event=event, claims=desk.claims))
         else:
             intake.apply(partial(hear_transfer, transfer=provider.read_transfer_report(body)))
     except UnreadableReport:
@@ -443,6 +463,77 @@ def list_statement_lines(
     )
 
 
+class PayoutNumberItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    phone_ends_in: str
+    registered_name: str
+    set_at: datetime
+    set_by_name: str | None
+    usable_from: datetime = Field(description="Nothing is paid on it before.")
+    ended_at: datetime | None
+
+
+class PayoutNumberView(ReadView):
+    """The whole number is never read back."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    version: int = Field(description="0 while there is none.")
+    current: PayoutNumberItem | None
+    before: list[PayoutNumberItem] = Field(description="The newest first.")
+
+
+class NewPayoutNumber(PayFrom):
+    phone: str = Field(max_length=30, description="A Kenyan number that is registered for M-Pesa.")
+    registered_name: str = Field(
+        max_length=80, description="As M-Pesa shows it. We compare it before we send by hand."
+    )
+    version: int = Field(ge=0)
+
+
+def _own_number(uow: UnitOfWork, names_of: NamesOf) -> Any:
+    return own_payout_number(uow.session, uow.context.actor, names_of, uow.context.now())
+
+
+@router.get(
+    "/payout-number",
+    response_model=PayoutNumberView,
+    dependencies=[requires(Permission.SELLER_MONEY_READ)],
+)
+def read_payout_number(reads: SignedInReads) -> Any:
+    """Where we pay the seller what a claim decided, and every number before it."""
+    actor, now = reads.context.actor, reads.context.now()
+    return reads.run(
+        lambda session: own_payout_number(session, actor, reads.names_of, now),
+        view=PayoutNumberView,
+    )
+
+
+@router.put(
+    "/payout-number",
+    response_model=PayoutNumberView,
+    dependencies=[requires(Permission.ORGANISATIONS_UPDATE)],
+)
+@replays(Replay.rebuilt(lambda number: {"version": number.version}))
+def set_payout_number(body: NewPayoutNumber, writes: SignedInWrites, desk: Desk) -> Any:
+    """`proof_needed`: sign in again first. Every administrator hears of it. A new number waits
+    until `usable_from`, and a claim that was opened before it takes a second person of ours."""
+    wanted = SetPayoutNumber(body.phone, body.registered_name, body.version)
+
+    def change(uow: UnitOfWork) -> Any:
+        payout_number_commands(uow, desk).set(wanted)
+        return _own_number(uow, writes.names_of)
+
+    return writes.run(
+        change,
+        permit=lambda uow: payout_number_commands(uow, desk).permit(),
+        view=PayoutNumberView,
+        reload=lambda uow, kept: _own_number(uow, writes.names_of),
+    )
+
+
 finance_router = APIRouter(prefix="/finance", tags=["finance"])
 
 
@@ -458,7 +549,8 @@ class CaseItem(BaseModel):
     created_at: datetime
     closed_at: datetime | None
     payment_id: UUID
-    bill_id: UUID
+    bill_id: UUID | None
+    claim_id: UUID | None = Field(description="When it is a payout for a claim.")
     seller_id: UUID
     asked: Decimal
     came: Decimal | None
@@ -855,8 +947,9 @@ class DifferenceSummary(ReadView):
 
 
 class DifferenceItem(BaseModel):
-    """`refund_by_hand`: somebody wrote down a return, and somebody else has to see it in the
-    portal. `only_ours`: we counted money that M-Pesa's list does not have. `other_amount`: both
+    """`refund_by_hand` and `payout_by_hand`: somebody wrote down that money left, and somebody
+    else has to see it in the portal. `only_ours`: we counted money that M-Pesa's list does not
+    have. `other_amount`: both
     have it and differ. `only_theirs`: nobody knows whose it is; settle it at `received_id`."""
 
     model_config = ConfigDict(from_attributes=True)
@@ -875,6 +968,7 @@ class DifferenceItem(BaseModel):
     payment_id: UUID | None
     received_id: UUID | None
     refund_id: UUID | None
+    payout_id: UUID | None
     receipt: str | None = Field(description="What to look for in the portal.")
     recorded_by_id: UUID | None = Field(description="This person cannot look at it themselves.")
     recorded_by_name: str | None
@@ -956,3 +1050,148 @@ def record_finding(difference_id: UUID, body: Looked, writes: SignedInWrites) ->
     return writes.run(
         look, permit=lambda uow: match_desk(uow, writes.is_own).permit(), view=Settled
     )
+
+
+class PayoutItem(BaseModel):
+    """What a claim decided for the goods. `waits_for_second`: the seller's number is newer than the
+    claim. Call an administrator of theirs on a number that was known before."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    claim_id: UUID
+    parcel_id: UUID
+    tracking_number: str | None
+    seller_id: UUID
+    amount: Decimal
+    currency: str
+    way: RefundWay
+    standing: RefundStanding
+    number_is_newer_than_claim: bool
+    phone_ends_in: str
+    asked_by_id: UUID | None
+    asked_by_name: str | None
+    decided_by_id: UUID | None
+    decided_by_name: str | None
+    receipt: str | None
+    created_at: datetime
+    ended_at: datetime | None
+    steps: list[RefundStep]
+
+
+class PayoutPage(ReadView):
+    model_config = ConfigDict(from_attributes=True)
+
+    items: list[PayoutItem]
+    next_cursor: str | None
+
+
+class PayeeView(ReadView):
+    model_config = ConfigDict(from_attributes=True)
+
+    payout_id: UUID
+    phone: str
+    registered_name: str = Field(
+        description="Compare it with what M-Pesa shows before you send. Stop when it differs."
+    )
+
+
+class PayClaim(RequestModel):
+    part: Literal["goods", "price"] = Field(
+        description="`goods` goes to the seller's payout number. `price` is what the seller paid us"
+        " and goes back to the number that paid."
+    )
+
+
+@finance_router.get(
+    "/payouts", response_model=PayoutPage, dependencies=[requires(Permission.PAYMENTS_READ)]
+)
+def list_payouts(reads: SignedInReads, paging: Paging, is_open: bool = True) -> Any:
+    now, actor = reads.context.now(), reads.context.actor
+    return reads.run(
+        lambda session: payout_queries(session, reads.names_of).page(
+            actor, paging, now, is_open=is_open
+        ),
+        view=PayoutPage,
+    )
+
+
+@finance_router.get(
+    "/payouts/{payout_id}/payee",
+    response_model=PayeeView,
+    dependencies=[requires(Permission.PAYOUTS_SEND)],
+)
+def show_the_payee(payout_id: UUID, reads: SignedInReads) -> Any:
+    """The seller's whole number, to send it by hand. Reading it leaves a record."""
+    return reads.run_recorded(
+        lambda uow: show_payee(uow, payout_id, reads.names_of), view=PayeeView
+    )
+
+
+@finance_router.post(
+    "/claims/{claim_id}/payouts",
+    status_code=201,
+    response_model=RefundAsked,
+    dependencies=[requires(Permission.PAYOUTS_SEND)],
+)
+def pay_claim(claim_id: UUID, body: PayClaim, writes: SignedInWrites, desk: Desk) -> Any:
+    """Pays one part of a decided claim. Not by anybody who prepared or decided it, and only right
+    after signing in. A `price` is then in the list of refunds."""
+
+    def ask(uow: UnitOfWork) -> Any:
+        order: RefundOrder | PayoutOrder
+        if body.part == "goods":
+            order = payout_desk(uow, desk, writes.is_own).ask(claim_id)
+        else:
+            order = refund_desk(uow, desk, writes.is_own).for_claim(claim_id)
+        return {"id": order.id, "standing": order.standing}
+
+    return writes.run(
+        ask,
+        permit=lambda uow: payout_desk(uow, desk, writes.is_own).permit(),
+        view=RefundAsked,
+        status_code=201,
+    )
+
+
+def _pays(
+    writes: SignedInWrites, desk: PaymentDesk, payout_id: UUID, do: Callable[[PayoutDesk], None]
+) -> Any:
+    def run(uow: UnitOfWork) -> Any:
+        do(payout_desk(uow, desk, writes.is_own))
+        return {"id": payout_id}
+
+    return writes.run(
+        run, permit=lambda uow: payout_desk(uow, desk, writes.is_own).permit(), view=Settled
+    )
+
+
+@finance_router.post(
+    "/payouts/{payout_id}/approve",
+    response_model=Settled,
+    dependencies=[requires(Permission.PAYOUTS_SEND)],
+)
+def approve_payout(payout_id: UUID, writes: SignedInWrites, desk: Desk) -> Any:
+    """You called the seller on a number that was known before, and the new one is theirs."""
+    return _pays(writes, desk, payout_id, lambda payouts: payouts.approve(payout_id))
+
+
+@finance_router.post(
+    "/payouts/{payout_id}/decline",
+    response_model=Settled,
+    dependencies=[requires(Permission.PAYOUTS_SEND)],
+)
+def decline_payout(payout_id: UUID, writes: SignedInWrites, desk: Desk) -> Any:
+    """The claim can then be paid anew."""
+    return _pays(writes, desk, payout_id, lambda payouts: payouts.decline(payout_id))
+
+
+@finance_router.post(
+    "/payouts/{payout_id}/sent",
+    response_model=Settled,
+    dependencies=[requires(Permission.PAYOUTS_SEND)],
+)
+def record_payout(payout_id: UUID, body: RecordReturn, writes: SignedInWrites, desk: Desk) -> Any:
+    """Somebody sent it in M-Pesa's portal."""
+    done = SentByHand(payout_id, body.receipt)
+    return _pays(writes, desk, payout_id, lambda payouts: payouts.sent(done))

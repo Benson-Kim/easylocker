@@ -181,6 +181,7 @@ export type Permission =
   | "pay_on_delivery.settle"
   | "payments.read"
   | "payments.settle"
+  | "payouts.send"
   | "recipients.manage"
   | "platform_rates.manage"
   | "point_terms.manage"
@@ -204,6 +205,7 @@ export type Permission =
 export type PaymentMethod =
   | "mpesa_stk"
   | "mpesa_paybill"
+  | "mpesa_payout"
   | "bank_transfer"
   | "card";
 
@@ -383,6 +385,7 @@ export type DocumentKind =
  */
 export type Difference =
   | "refund_by_hand"
+  | "payout_by_hand"
   | "only_ours"
   | "other_amount"
   | "only_theirs";
@@ -1142,13 +1145,15 @@ export interface CapabilitiesModel {
 export interface CaseItem {
   /** Asked */
   asked: string;
-  /**
-   * Bill Id
-   * @format uuid
-   */
-  bill_id: string;
+  /** Bill Id */
+  bill_id: string | null;
   /** Came */
   came: string | null;
+  /**
+   * Claim Id
+   * When it is a payout for a claim.
+   */
+  claim_id: string | null;
   /** Closed At */
   closed_at: string | null;
   /**
@@ -1764,8 +1769,9 @@ export interface DeviceView {
 
 /**
  * DifferenceItem
- * `refund_by_hand`: somebody wrote down a return, and somebody else has to see it in the
- * portal. `only_ours`: we counted money that M-Pesa's list does not have. `other_amount`: both
+ * `refund_by_hand` and `payout_by_hand`: somebody wrote down that money left, and somebody
+ * else has to see it in the portal. `only_ours`: we counted money that M-Pesa's list does not
+ * have. `other_amount`: both
  * have it and differ. `only_theirs`: nobody knows whose it is; settle it at `received_id`.
  */
 export interface DifferenceItem {
@@ -1808,6 +1814,8 @@ export interface DifferenceItem {
   ours: string | null;
   /** Payment Id */
   payment_id: string | null;
+  /** Payout Id */
+  payout_id: string | null;
   /**
    * Receipt
    * What to look for in the portal.
@@ -3075,6 +3083,27 @@ export interface NewPasswordSignIn {
   new_password: string;
 }
 
+/** NewPayoutNumber */
+export interface NewPayoutNumber {
+  /**
+   * Phone
+   * A Kenyan number that is registered for M-Pesa.
+   * @maxLength 30
+   */
+  phone: string;
+  /**
+   * Registered Name
+   * As M-Pesa shows it. We compare it before we send by hand.
+   * @maxLength 80
+   */
+  registered_name: string;
+  /**
+   * Version
+   * @min 0
+   */
+  version: number;
+}
+
 /**
  * NewRateCard
  * organisation_id is for staff who keep the card for a carrier, a rider group or a host.
@@ -3837,6 +3866,15 @@ export interface PayByHand {
   paybill: string;
 }
 
+/** PayClaim */
+export interface PayClaim {
+  /**
+   * Part
+   * `goods` goes to the seller's payout number. `price` is what the seller paid us and goes back to the number that paid.
+   */
+  part: "goods" | "price";
+}
+
 /** PayFrom */
 export interface PayFrom {
   /**
@@ -3891,6 +3929,27 @@ export interface PayeeShown {
    * As the seller typed it. Null on a till that was set without one.
    */
   registered_name: string | null;
+}
+
+/** PayeeView */
+export interface PayeeView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Payout Id
+   * @format uuid
+   */
+  payout_id: string;
+  /** Phone */
+  phone: string;
+  /**
+   * Registered Name
+   * Compare it with what M-Pesa shows before you send. Stop when it differs.
+   */
+  registered_name: string;
 }
 
 /** PayerView */
@@ -4221,6 +4280,130 @@ export interface PaymentView {
   waived_by: string | null;
   /** With Support Since */
   with_support_since: string | null;
+}
+
+/**
+ * PayoutItem
+ * What a claim decided for the goods. `waits_for_second`: the seller's number is newer than the
+ * claim. Call an administrator of theirs on a number that was known before.
+ */
+export interface PayoutItem {
+  /** Amount */
+  amount: string;
+  /** Asked By Id */
+  asked_by_id: string | null;
+  /** Asked By Name */
+  asked_by_name: string | null;
+  /**
+   * Claim Id
+   * @format uuid
+   */
+  claim_id: string;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Currency */
+  currency: string;
+  /** Decided By Id */
+  decided_by_id: string | null;
+  /** Decided By Name */
+  decided_by_name: string | null;
+  /** Ended At */
+  ended_at: string | null;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Number Is Newer Than Claim */
+  number_is_newer_than_claim: boolean;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  /** Phone Ends In */
+  phone_ends_in: string;
+  /** Receipt */
+  receipt: string | null;
+  /**
+   * Seller Id
+   * @format uuid
+   */
+  seller_id: string;
+  standing: RefundStanding;
+  /** Steps */
+  steps: RefundStep[];
+  /** Tracking Number */
+  tracking_number: string | null;
+  /** `by_hand`: a person returns it in the provider's own portal and writes down the receipt. */
+  way: RefundWay;
+}
+
+/** PayoutNumberItem */
+export interface PayoutNumberItem {
+  /** Ended At */
+  ended_at: string | null;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Phone Ends In */
+  phone_ends_in: string;
+  /** Registered Name */
+  registered_name: string;
+  /**
+   * Set At
+   * @format date-time
+   */
+  set_at: string;
+  /** Set By Name */
+  set_by_name: string | null;
+  /**
+   * Usable From
+   * Nothing is paid on it before.
+   * @format date-time
+   */
+  usable_from: string;
+}
+
+/**
+ * PayoutNumberView
+ * The whole number is never read back.
+ */
+export interface PayoutNumberView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Before
+   * The newest first.
+   */
+  before: PayoutNumberItem[];
+  current: PayoutNumberItem | null;
+  /**
+   * Version
+   * 0 while there is none.
+   */
+  version: number;
+}
+
+/** PayoutPage */
+export interface PayoutPage {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: PayoutItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
 }
 
 /** PersonView */
@@ -8529,6 +8712,41 @@ export namespace Finance {
   }
 
   /**
+   * @description Pays one part of a decided claim. Not by anybody who prepared or decided it, and only right after signing in. A `price` is then in the list of refunds.
+   * @tags finance
+   * @name PayClaimFinanceClaimsClaimIdPayoutsPost
+   * @summary Pay Claim
+   * @request POST:/finance/claims/{claim_id}/payouts
+   * @secure
+   */
+  export namespace PayClaimFinanceClaimsClaimIdPayoutsPost {
+    export type RequestParams = {
+      /**
+       * Claim Id
+       * @format uuid
+       */
+      claimId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = PayClaim;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = RefundAsked;
+  }
+
+  /**
    * @description The oldest first. Load `refund_by_hand` before the others.
    * @tags finance
    * @name ListDifferencesFinanceDifferencesGet
@@ -8689,6 +8907,176 @@ export namespace Finance {
       "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = RefundAsked;
+  }
+
+  /**
+   * No description
+   * @tags finance
+   * @name ListPayoutsFinancePayoutsGet
+   * @summary List Payouts
+   * @request GET:/finance/payouts
+   * @secure
+   */
+  export namespace ListPayoutsFinancePayoutsGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * Is Open
+       * @default true
+       */
+      is_open?: boolean;
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = PayoutPage;
+  }
+
+  /**
+   * @description You called the seller on a number that was known before, and the new one is theirs.
+   * @tags finance
+   * @name ApprovePayoutFinancePayoutsPayoutIdApprovePost
+   * @summary Approve Payout
+   * @request POST:/finance/payouts/{payout_id}/approve
+   * @secure
+   */
+  export namespace ApprovePayoutFinancePayoutsPayoutIdApprovePost {
+    export type RequestParams = {
+      /**
+       * Payout Id
+       * @format uuid
+       */
+      payoutId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = Settled;
+  }
+
+  /**
+   * @description The claim can then be paid anew.
+   * @tags finance
+   * @name DeclinePayoutFinancePayoutsPayoutIdDeclinePost
+   * @summary Decline Payout
+   * @request POST:/finance/payouts/{payout_id}/decline
+   * @secure
+   */
+  export namespace DeclinePayoutFinancePayoutsPayoutIdDeclinePost {
+    export type RequestParams = {
+      /**
+       * Payout Id
+       * @format uuid
+       */
+      payoutId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = Settled;
+  }
+
+  /**
+   * @description The seller's whole number, to send it by hand. Reading it leaves a record.
+   * @tags finance
+   * @name ShowThePayeeFinancePayoutsPayoutIdPayeeGet
+   * @summary Show The Payee
+   * @request GET:/finance/payouts/{payout_id}/payee
+   * @secure
+   */
+  export namespace ShowThePayeeFinancePayoutsPayoutIdPayeeGet {
+    export type RequestParams = {
+      /**
+       * Payout Id
+       * @format uuid
+       */
+      payoutId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = PayeeView;
+  }
+
+  /**
+   * @description Somebody sent it in M-Pesa's portal.
+   * @tags finance
+   * @name RecordPayoutFinancePayoutsPayoutIdSentPost
+   * @summary Record Payout
+   * @request POST:/finance/payouts/{payout_id}/sent
+   * @secure
+   */
+  export namespace RecordPayoutFinancePayoutsPayoutIdSentPost {
+    export type RequestParams = {
+      /**
+       * Payout Id
+       * @format uuid
+       */
+      payoutId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = RecordReturn;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = Settled;
   }
 
   /**
@@ -10700,6 +11088,59 @@ export namespace PayOnDelivery {
       "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = PaymentAnswered;
+  }
+}
+
+export namespace PayoutNumber {
+  /**
+   * @description Where we pay the seller what a claim decided, and every number before it.
+   * @tags fees
+   * @name ReadPayoutNumberPayoutNumberGet
+   * @summary Read Payout Number
+   * @request GET:/payout-number
+   * @secure
+   */
+  export namespace ReadPayoutNumberPayoutNumberGet {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = PayoutNumberView;
+  }
+
+  /**
+   * @description `proof_needed`: sign in again first. Every administrator hears of it. A new number waits until `usable_from`, and a claim that was opened before it takes a second person of ours.
+   * @tags fees
+   * @name SetPayoutNumberPayoutNumberPut
+   * @summary Set Payout Number
+   * @request PUT:/payout-number
+   * @secure
+   */
+  export namespace SetPayoutNumberPayoutNumberPut {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = NewPayoutNumber;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = PayoutNumberView;
   }
 }
 

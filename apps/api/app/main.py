@@ -31,10 +31,12 @@ from app.partners import (
     COUNTER_PARTNERS,
     PARCEL_PARTNERS,
     PAYEE_PARTNERS,
+    claims_to_pay,
     custody_partners,
     supply_partners,
 )
 from app.partners.own_parcels import is_own_parcel
+from app.partners.payments import AdministratorsOfSellers
 from app.shared.clock import Clock, SystemClock
 from app.shared.consumers import Consumers
 from app.shared.engine import build_engine, build_sessions
@@ -119,7 +121,9 @@ def create_app(
         app.state.custody_partners = custody or custody_partners(lambda: grant_tools)
         app.state.payee_partners = payees
         app.state.counter_partners = COUNTER_PARTNERS
-        app.state.payment_desk = desk_from(active, time, CARRIAGE_TERMS)
+        app.state.payment_desk = desk_from(
+            active, time, CARRIAGE_TERMS, claims_to_pay, AdministratorsOfSellers
+        )
         if active.in_development:
             _publish_documentation(app)
         log_event(logger, logging.INFO, "app.started", environment=active.environment)

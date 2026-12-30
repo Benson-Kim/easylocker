@@ -133,6 +133,7 @@ RULES = MappingProxyType(
             Permission.ORGANISATIONS_READ,
             Permission.PAYMENTS_READ,
             Permission.PAYMENTS_SETTLE,
+            Permission.PAYOUTS_SEND,
             Permission.REFUNDS_READ,
             Permission.STATEMENTS_READ,
         ),

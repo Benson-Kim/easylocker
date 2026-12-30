@@ -35,22 +35,10 @@ class RefundStanding(str, Enum):
     FAILED = "failed"
 
 
-@dataclass
-class RefundOrder:
-    """Who wanted money to go back, who agreed, and what proves that it went. It goes back for a
-    payment, or for received money that never became one. No order names a phone: money returns the
-    way it came."""
+@dataclass(kw_only=True)
+class GoingOut:
+    """Who wanted money to leave, who agreed, and what proves that it left."""
 
-    id: UUID
-    money: Money
-    reason: RefundReason
-    way: RefundWay
-    created_at: datetime
-    payment_id: UUID | None = None
-    received_id: UUID | None = None
-    parcel_id: UUID | None = None
-    follows: UUID | None = None
-    """The one that the provider did not take."""
     asked_by: UUID | None = None
     standing: RefundStanding = RefundStanding.DUE
     decided_by: UUID | None = None
@@ -89,3 +77,22 @@ class RefundOrder:
     def _require(self, standing: RefundStanding) -> None:
         if self.standing is not standing:
             raise RefundSettledError("this refund stands differently by now")
+
+
+@dataclass
+class RefundOrder(GoingOut):
+    """It goes back for a payment, or for received money that never became one. No order names a
+    phone: money returns the way it came."""
+
+    id: UUID
+    money: Money
+    reason: RefundReason
+    way: RefundWay
+    created_at: datetime
+    payment_id: UUID | None = None
+    received_id: UUID | None = None
+    parcel_id: UUID | None = None
+    follows: UUID | None = None
+    """The one that the provider did not take."""
+    claim_id: UUID | None = None
+    """People who decided a claim agreed to it."""

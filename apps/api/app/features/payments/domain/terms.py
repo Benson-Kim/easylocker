@@ -20,6 +20,8 @@ class PaymentKind(str, Enum):
     SITE_RENT = "site_rent"
     PENALTY = "penalty"
     REFUND = "refund"
+    COMPENSATION = "compensation"
+    """What a claim decided for lost or broken goods. It cannot be taken back."""
 
 
 class SubjectKind(str, Enum):
@@ -28,15 +30,18 @@ class SubjectKind(str, Enum):
     INVOICE = "invoice"
     FEE_BILL = "fee_bill"
     FEE_TOPUP = "fee_topup"
+    CLAIM = "claim"
 
 
 class PaymentMethod(str, Enum):
     MPESA_STK = "mpesa_stk"
     MPESA_PAYBILL = "mpesa_paybill"
+    MPESA_PAYOUT = "mpesa_payout"
     BANK_TRANSFER = "bank_transfer"
     CARD = "card"
 
 
+_GO_OUT = frozenset({PaymentKind.REFUND, PaymentKind.COMPENSATION})
 _STARTED_BY_PAYER = frozenset({PaymentMethod.MPESA_PAYBILL, PaymentMethod.BANK_TRANSFER})
 _WHOLE_UNITS_ONLY = frozenset({PaymentMethod.MPESA_STK, PaymentMethod.MPESA_PAYBILL})
 
@@ -63,18 +68,21 @@ class PaymentTerms:
     payer_phone: str | None = field(default=None, repr=False)
     account_reference: str | None = None
     refund_of: UUID | None = None
+    payee_phone: str | None = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
         if self.money.is_zero():
             raise InvalidPaymentError("a payment must be more than zero")
         if not self.idempotency_key or not self.provider:
             raise InvalidPaymentError("a payment needs an idempotency key and a provider")
-        is_refund = self.kind is PaymentKind.REFUND
-        if is_refund != (self.direction is Direction.OUT) or is_refund != (
+        goes_out = self.kind in _GO_OUT
+        if goes_out != (self.direction is Direction.OUT) or (self.kind is PaymentKind.REFUND) != (
             self.refund_of is not None
         ):
-            raise InvalidPaymentError("only a refund of a payment sends money out")
-        if not is_refund:
+            raise InvalidPaymentError("only a refund of a payment or a claim sends money out")
+        if (self.kind is PaymentKind.COMPENSATION) != (self.payee_phone is not None):
+            raise InvalidPaymentError("only what a claim decided goes to a number we were given")
+        if not goes_out:
             self._require_collectable()
 
     @property

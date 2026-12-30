@@ -56,12 +56,23 @@ class Reversal:
 
 
 @dataclass
+class Payout:
+    reference: str
+    phone: str
+    amount: str
+    receipt: str
+    says: str
+
+
+@dataclass
 class PretendDaraja:
     now: Callable[[], datetime]
     fates: list[Fate] = field(default_factory=list)
     prompts: list[Prompt] = field(default_factory=list)
     by_hand: list[Line] = field(default_factory=list)
     asked: list[str] = field(default_factory=list)
+    payouts: list[Payout] = field(default_factory=list)
+    payout_fates: list[str] = field(default_factory=list)
     reversals: list[Reversal] = field(default_factory=list)
     reversal_fates: list[str] = field(default_factory=list)
     """What becomes of each: a result code, `refused` or `lost`."""
@@ -86,6 +97,8 @@ class PretendDaraja:
             return self._prompt(body, request)
         if path == "/mpesa/stkpushquery/v1/query":
             return self._query(body, request)
+        if path == "/mpesa/b2c/v3/paymentrequest":
+            return self._pay_out(body, request)
         if path == "/mpesa/reversal/v1/request":
             return self._reverse(body, request)
         if path == "/pulltransactions/v1/query":
@@ -136,6 +149,26 @@ class PretendDaraja:
                 "ResponseCode": "0",
                 "ResponseDescription": "Accept the service request successfully.",
             },
+        )
+
+    def _pay_out(self, body: Mapping[str, Any], request: httpx2.Request) -> httpx2.Response:
+        fate = self.payout_fates.pop(0) if self.payout_fates else PAID
+        reference = str(body["OriginatorConversationID"])
+        if fate == "down":
+            raise httpx2.ConnectError("no route", request=request)
+        if fate == "refused":
+            told = {"errorCode": "400.002.02", "errorMessage": "Bad Request"}
+            return httpx2.Response(400, json=told)
+        if reference in {one.reference for one in self.payouts}:
+            told = {"errorCode": "500.002.1001", "errorMessage": "Duplicate"}
+            return httpx2.Response(500, json=told)
+        says = PAID if fate == "lost" else fate
+        phone, amount = str(body["PartyB"]), str(body["Amount"])
+        self.payouts.append(Payout(reference, phone, amount, self._receipt(), says))
+        if fate == "lost":
+            raise httpx2.ReadTimeout("nothing came back", request=request)
+        return httpx2.Response(
+            200, json={"OriginatorConversationID": reference, "ResponseCode": "0"}
         )
 
     def second_word(self, prompt: Prompt | None = None) -> bytes:
@@ -261,6 +294,24 @@ def reversal_result(reversal: Reversal) -> bytes:
                 {"Key": "Amount", "Value": f"{reversal.amount}.00"},
                 {"Key": "OriginalTransactionID", "Value": reversal.original},
                 {"Key": "CreditPartyPublicName", "Value": "254712000999 - WANJIKU"},
+            ]
+        }
+    return json.dumps({"Result": found}).encode()
+
+
+def payout_result(payout: Payout) -> bytes:
+    code: int | str = int(payout.says) if payout.says.isdecimal() else payout.says
+    found: dict[str, Any] = {
+        "ResultType": 0,
+        "ResultCode": code,
+        "OriginatorConversationID": payout.reference,
+        "TransactionID": payout.receipt,
+    }
+    if payout.says == PAID:
+        found["ResultParameters"] = {
+            "ResultParameter": [
+                {"Key": "TransactionAmount", "Value": int(payout.amount)},
+                {"Key": "ReceiverPartyPublicName", "Value": f"{payout.phone} - MAMA MBOGA"},
             ]
         }
     return json.dumps({"Result": found}).encode()

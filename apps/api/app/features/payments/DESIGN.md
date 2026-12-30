@@ -76,15 +76,14 @@ What is in `domain` came first and covers more than is used.
 - Lock the original before its refund, always in that order.
 - After any payment becomes `PAID`, run `flag_double_payments` under the subject lock.
 
-## Paying what a claim decides (not built)
+## Paying what a claim decides (ADR 0027)
 
-Claims decide and never move money. Payments move it and never decide. What has to hold here:
+Claims decide and never move money. Payments move it and never decide. The port is `ClaimsToPay`: `payable(claim_id)` and `paid(claim_id, part, reference, paid_at)`. Until claims are built `NoClaims` answers that nothing is to be paid.
 
-- Goods and our fee are two payments with two endings. One can be confirmed while nobody knows of the other.
-- Our fee goes back only to the number that paid it, and never more than is left of that payment. A payment by hand names its payer only in part, so it can only be returned by reversing it.
-- Money for goods is no refund. It needs a kind of its own, and M-Pesa's way of paying out, which cannot be reversed.
-- What may be paid is asked again right before the call. Once the call was made, the answer of the provider counts, also when somebody objected in between.
-- Whoever starts it is none of those who decided. The number was on record before the claim and has not changed since, or a second person confirms it.
+- **Goods and price are two payments.** The price is a refund (`RefundDesk.for_claim`): it goes back to the number that paid. The goods are a payout (`PayoutDesk`): it goes to the seller's payout number.
+- **A payout cannot be taken back.** So it is asked again right before it leaves whether it is still owed. Once it has left the claim is told, whatever happened to it.
+- **The reference is ours**, and M-Pesa refuses one that it had before. We still send only once.
+- **How to connect it** when `feat/lawful-carriage` is in: `payable` maps `claims.wiring.payable_now` (its `Part` values are our `GOODS` and `PRICE`, `opened_at` stays `opened_at`), and `paid` calls `claim_commands(uow, partners).paid(claim_id, Part(part), reference, paid_at)`. Both go into `partners`, in the place of `NoClaims`. The route `POST /claims/{id}/paid`, by hand and without a number, then goes away.
 
 ## Left for later
 

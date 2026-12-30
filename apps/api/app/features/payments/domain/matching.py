@@ -21,6 +21,8 @@ class Difference(str, Enum):
     REFUND_BY_HAND = "refund_by_hand"
     """Somebody wrote down that they returned it. The list never has money that went out, so only a
     second pair of eyes can tell."""
+    PAYOUT_BY_HAND = "payout_by_hand"
+    """The same for what a claim decided."""
     ONLY_OURS = "only_ours"
     OTHER_AMOUNT = "other_amount"
     ONLY_THEIRS = "only_theirs"

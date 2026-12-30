@@ -146,6 +146,7 @@ def test_every_setting_is_listed_and_says_whether_it_is_used(places: Places) -> 
         "points.terms_notice_days",
         "liability.cap_amount",
         "payment.callback_wait_seconds",
+        "payment.payout_number_wait_days",
         "payment.refund_alone_in_a_day",
         "payment.refund_alone_up_to",
         "payment.sellers_pay_first",

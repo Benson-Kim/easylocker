@@ -33,6 +33,7 @@ from app.features.payments.domain.terms import Direction, PaymentMethod
 from app.features.payments.ports import (
     Listed,
     ListUnavailable,
+    PayoutRequest,
     PromptRequest,
     RefundRequest,
     StatusQuery,
@@ -86,6 +87,10 @@ again."""
 NOT_REVERSED = frozenset({"1", "11", "21", "2001", "2006", "2028", "8006", "R000002"})
 """No money left our account. R000001 is not here: it says that the payment was reversed before,
 and then a person has to find out by whom."""
+LEAST_PAYOUT, MOST_PAYOUT = Decimal(10), Decimal(250_000)
+NOT_PAID_OUT = frozenset(
+    {"1", "2", "3", "4", "8", "11", "21", "2001", "2006", "2028", "2040", "8006", "SFC_IC0003"}
+)
 NO_REFUND_BEGAN = ("400.", "401.", "404.")
 REFUSED_BEFORE_ANYTHING = ("400.", "401.", "404.", "500.001.1001", "500.003.")
 
@@ -103,6 +108,8 @@ class DarajaAccount:
     initiator: str | None = None
     security_credential: Secret | None = None
     """Both are needed to send money back, and neither to take it."""
+    payout_shortcode: str | None = None
+    """The one that sends money. It can be another than the one that takes it."""
 
 
 class Daraja:
@@ -176,6 +183,42 @@ class Daraja:
             return PromptRefused(Because.NOT_SAID)
         return PromptUnanswered()
 
+    def can_pay_out(self, money: Money) -> bool:
+        is_set_up = self.can_refund and self._account.payout_shortcode is not None
+        fits = LEAST_PAYOUT <= money.amount <= MOST_PAYOUT and money.is_whole()
+        return is_set_up and fits and money.currency == KES
+
+    def request_payout(self, request: PayoutRequest) -> PromptReply:
+        """To a registered number only. M-Pesa refuses a reference that it had before, so nobody is
+        paid twice."""
+        account = self._account
+        if account.security_credential is None or account.payout_shortcode is None:
+            return PromptRefused(Because.NOT_SAID)
+        report_url = f"{account.report_url.reveal()}/payout"
+        content = {
+            "OriginatorConversationID": request.reference,
+            "InitiatorName": account.initiator,
+            "SecurityCredential": account.security_credential.reveal(),
+            "CommandID": "BusinessPayment",
+            "Amount": int(request.money.amount),
+            "PartyA": account.payout_shortcode,
+            "PartyB": request.phone.removeprefix("+"),
+            "Remarks": SENT_AS,
+            "QueueTimeOutURL": report_url,
+            "ResultURL": report_url,
+            "Occassion": SENT_AS,
+        }
+        reply = self._post("/mpesa/b2c/v3/paymentrequest", content)
+        if isinstance(reply, NeverLeft):
+            return PromptRefused(Because.PROVIDER_DOWN)
+        if not isinstance(reply, Replied):
+            return PromptUnanswered()
+        if _text(reply.body, "ResponseCode") == OK:
+            return PromptAccepted(request.reference)
+        if _text(reply.body, "errorCode").startswith(NO_REFUND_BEGAN):
+            return PromptRefused(Because.NOT_SAID)
+        return PromptUnanswered()
+
     def query_status(self, query: StatusQuery) -> StatusAnswer | QueryAsked:
         if query.direction is Direction.OUT:
             return self._undecided(query)
@@ -225,6 +268,12 @@ class Daraja:
         return ProviderEvent(NAME, reference, Verdict.PAID, now, amount, receipt)
 
     def read_refund_report(self, body: bytes) -> ProviderEvent:
+        return self._result(body, NOT_REVERSED, "Amount")
+
+    def read_payout_report(self, body: bytes) -> ProviderEvent:
+        return self._result(body, NOT_PAID_OUT, "TransactionAmount")
+
+    def _result(self, body: bytes, never_left: frozenset[str], amount: str) -> ProviderEvent:
         """A code that we do not know decides nothing: a person looks in the portal."""
         found = _object(read_object(body).get("Result"))
         reference = _text(found, "OriginatorConversationID")
@@ -233,7 +282,7 @@ class Daraja:
             raise UnreadableReport
         now = self._clock.now()
         if code != OK:
-            verdict = Verdict.FAILED if code in NOT_REVERSED else Verdict.UNDECIDED
+            verdict = Verdict.FAILED if code in never_left else Verdict.UNDECIDED
             return ProviderEvent(NAME, reference, verdict, now)
         items = _object(found.get("ResultParameters")).get("ResultParameter")
         facts = {
@@ -243,7 +292,7 @@ class Daraja:
         }
         receipt = _text(found, "TransactionID") or None
         return ProviderEvent(
-            NAME, reference, Verdict.PAID, now, _money(facts.get("Amount", "")), receipt
+            NAME, reference, Verdict.PAID, now, _money(facts.get(amount, "")), receipt
         )
 
     def read_transfer_report(self, body: bytes) -> Transfer:

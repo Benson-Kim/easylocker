@@ -247,6 +247,7 @@ TAKES_NOTHING_FROM_THEM = {
     PaymentKind.SUBSCRIPTION: "A seller pays it.",
     PaymentKind.SITE_RENT: "By contract, and for no parcel.",
     PaymentKind.REFUND: "It goes back to whoever paid.",
+    PaymentKind.COMPENSATION: "A seller gets it from us.",
 }
 MAY_TAKE_FROM_THEM = {PaymentKind.PENALTY}
 

@@ -1,4 +1,4 @@
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -10,6 +10,7 @@ from app.features.payments.domain.events import FinanceCaseReason
 from app.features.payments.domain.matching import OpenDifference
 from app.features.payments.domain.money import Money
 from app.features.payments.domain.payment import Payment
+from app.features.payments.domain.payout import PayoutNumber, PayoutOrder
 from app.features.payments.domain.provider import (
     PromptReply,
     ProviderEvent,
@@ -40,6 +41,17 @@ class RefundRequest:
     idempotency_key: str
     money: Money
     original_receipt: str = field(repr=False)
+
+
+@dataclass(frozen=True)
+class PayoutRequest:
+    """Goes to a number that the seller gave. It cannot be taken back. `reference` is ours, and the
+    provider refuses a second request with the same one."""
+
+    payment_id: UUID
+    reference: str
+    money: Money
+    phone: str = field(repr=False)
 
 
 @dataclass(frozen=True)
@@ -83,6 +95,11 @@ class PaymentGateway(Protocol):
         """Whether it returns a whole payment without a person."""
 
     def request_refund(self, request: RefundRequest) -> PromptReply: ...
+
+    def can_pay_out(self, money: Money) -> bool:
+        """Never rounds: what it cannot send exactly, a person sends."""
+
+    def request_payout(self, request: PayoutRequest) -> PromptReply: ...
 
     def query_status(self, query: StatusQuery) -> StatusAnswer | QueryAsked: ...
 
@@ -151,6 +168,9 @@ class PaymentProvider(PaymentGateway, Protocol):
         """Raises UnreadableReport."""
 
     def read_refund_report(self, body: bytes) -> ProviderEvent:
+        """Raises UnreadableReport."""
+
+    def read_payout_report(self, body: bytes) -> ProviderEvent:
         """Raises UnreadableReport."""
 
     def read_transfer_report(self, body: bytes) -> Transfer:
@@ -340,6 +360,66 @@ class RefundOrders(Protocol):
 
     def is_receipt_known(self, receipt: str) -> bool:
         """As money that came in, or as another refund."""
+
+
+GOODS, PRICE = "goods", "price"
+"""The parts of a claim, as claims name them."""
+
+
+@dataclass(frozen=True)
+class PayableClaim:
+    """What is left to be paid of a claim right now. `deciders` prepared or decided it."""
+
+    claim_id: UUID
+    parcel_id: UUID
+    seller_id: UUID
+    currency: str
+    left: Mapping[str, Decimal]
+    deciders: frozenset[UUID]
+    opened_at: datetime
+
+
+class ClaimsToPay(Protocol):
+    """Claims decide and never move money. We move it and never decide."""
+
+    def payable(self, claim_id: UUID) -> PayableClaim | None:
+        """None when nothing may be paid: not decided, paid, on hold, or objected to."""
+
+    def paid(self, claim_id: UUID, part: str, reference: str, paid_at: datetime) -> None:
+        """The money has left. Always taken, whatever happened to the claim."""
+
+
+class PayoutNumbers(Protocol):
+    def current(self, seller_id: UUID) -> PayoutNumber | None: ...
+
+    def lock_current(self, seller_id: UUID) -> PayoutNumber | None:
+        """Nobody else changes it until the transaction ends, also when there is none."""
+
+    def replace(self, fresh: PayoutNumber) -> None:
+        """Ends the one before, which is kept."""
+
+
+class PayoutOrders(Protocol):
+    def hold_claim(self, claim_id: UUID) -> None:
+        """Two people do not begin to pay one claim at once."""
+
+    def is_paying(self, claim_id: UUID) -> bool:
+        """Begun and not failed or declined, or paid."""
+
+    def add(self, order: PayoutOrder) -> None: ...
+
+    def save(self, order: PayoutOrder) -> None: ...
+
+    def lock(self, order_id: UUID) -> PayoutOrder | None: ...
+
+
+class PayoutRules(Protocol):
+    def payout_number_wait(self, moment: datetime) -> timedelta: ...
+
+
+class SellerAdministrators(Protocol):
+    def tell_payout_number_changed(self, seller_id: UUID) -> None:
+        """Each of them, on their own phone."""
 
 
 class ParcelStandings(Protocol):

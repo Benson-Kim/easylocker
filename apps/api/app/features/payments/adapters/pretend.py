@@ -20,6 +20,7 @@ from app.features.payments.domain.provider import (
 from app.features.payments.domain.terms import PaymentMethod
 from app.features.payments.ports import (
     Listed,
+    PayoutRequest,
     PromptRequest,
     RefundRequest,
     StatusQuery,
@@ -61,6 +62,12 @@ class PretendTill:
     def request_refund(self, request: RefundRequest) -> PromptReply:
         return PromptRefused(Because.NOT_SAID)
 
+    def can_pay_out(self, money: Money) -> bool:
+        return False
+
+    def request_payout(self, request: PayoutRequest) -> PromptReply:
+        return PromptRefused(Because.NOT_SAID)
+
     def query_status(self, query: StatusQuery) -> StatusAnswer | QueryAsked:
         now, reference = self._clock.now(), query.prompt_reference or ""
         ending = reference[-2:] if query.method is PaymentMethod.MPESA_STK else ""
@@ -90,6 +97,9 @@ class PretendTill:
         raise UnreadableReport
 
     def read_refund_report(self, body: bytes) -> ProviderEvent:
+        raise UnreadableReport
+
+    def read_payout_report(self, body: bytes) -> ProviderEvent:
         raise UnreadableReport
 
     def read_transfer_report(self, body: bytes) -> Transfer:

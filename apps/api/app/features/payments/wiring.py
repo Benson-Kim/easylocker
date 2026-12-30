@@ -11,6 +11,11 @@ from sqlalchemy.orm import Session
 
 from app.features.payments.adapters.chosen import NoMoneyCanComeError, provider_from
 from app.features.payments.adapters.matches import SqlMatches
+from app.features.payments.adapters.payouts import (
+    PayoutRulesFromSettings,
+    SqlPayoutNumbers,
+    SqlPayoutOrders,
+)
 from app.features.payments.adapters.storage import (
     FeesOfParcels,
     ParcelsWaiting,
@@ -28,6 +33,8 @@ from app.features.payments.commands.checking import Checking
 from app.features.payments.commands.finance import FinanceDesk
 from app.features.payments.commands.hearing import Hearing
 from app.features.payments.commands.matching import MatchDesk
+from app.features.payments.commands.paying_out import PayingOut, PayoutDesk, SentByHand
+from app.features.payments.commands.payout_numbers import PayoutNumberCommands, SetPayoutNumber
 from app.features.payments.commands.prompting import Prompting
 from app.features.payments.commands.refunding import (
     GiveBackForParcel,
@@ -43,8 +50,11 @@ from app.features.payments.events import QUERY_DUE, SWEEP_DUE
 from app.features.payments.policy import PaymentPolicy
 from app.features.payments.ports import (
     CarriageTerms,
+    ClaimsToPay,
     ListUnavailable,
+    PayableClaim,
     PaymentProvider,
+    SellerAdministrators,
     Transfer,
     UnreadableReport,
 )
@@ -58,6 +68,7 @@ from app.features.payments.queries import (
     waiting_payments,
 )
 from app.features.payments.queries.matches import MatchQueries
+from app.features.payments.queries.payouts import OwnPayoutNumber, PayeeCard, PayoutQueries
 from app.features.payments.queries.statements import StatementQueries
 from app.features.settings.queries import SqlSettingValues
 from app.shared.clock import Clock
@@ -68,6 +79,7 @@ from app.shared.logs import log_event
 from app.shared.network import ClientAddress
 from app.shared.pagination import Page, PageRequest
 from app.shared.ports import AuditRecord, Subject
+from app.shared.request_context import Actor
 from app.shared.settings import PaymentSettings
 from app.shared.standing import IsOwn, NamesOf
 from app.shared.uninvolved import Uninvolved
@@ -79,8 +91,11 @@ __all__ = [
     "NoMoneyCanComeError",
     "PaymentDesk",
     "PaymentProvider",
+    "PayoutDesk",
     "RefundDesk",
     "Returned",
+    "SentByHand",
+    "SetPayoutNumber",
     "UnreadableReport",
     "paid_for",
     "provider_from",
@@ -88,6 +103,15 @@ __all__ = [
 
 logger = logging.getLogger(__name__)
 AT_ONCE = 200
+BY_HAND_ONLY = "mpesa"
+"""Whose portal people use when no provider is set up."""
+
+
+ClaimsOf = Callable[[UnitOfWork], ClaimsToPay]
+"""What claims have decided, in the transaction that pays it."""
+
+
+AdministratorsOf = Callable[[UnitOfWork], SellerAdministrators]
 
 
 @dataclass(frozen=True)
@@ -99,6 +123,8 @@ class PaymentDesk:
     reports_from: Sequence[IPv4Network | IPv6Network]
     paybill: str | None
     carriage_terms: CarriageTerms
+    claims: ClaimsOf
+    administrators: AdministratorsOf
 
     def may_report(self, address: ClientAddress) -> bool:
         if not self.reports_from:
@@ -108,7 +134,13 @@ class PaymentDesk:
         )
 
 
-def desk_from(settings: PaymentSettings, clock: Clock, terms: CarriageTerms) -> PaymentDesk:
+def desk_from(
+    settings: PaymentSettings,
+    clock: Clock,
+    terms: CarriageTerms,
+    claims: ClaimsOf,
+    administrators: AdministratorsOf,
+) -> PaymentDesk:
     """Phones and shops need the web server when nobody can pay. So it starts without a provider,
     and says so in its log. The worker does not start."""
     try:
@@ -123,6 +155,8 @@ def desk_from(settings: PaymentSettings, clock: Clock, terms: CarriageTerms) -> 
         settings.payment_reports_from,
         settings.mpesa_shortcode,
         terms,
+        claims,
+        administrators,
     )
 
 
@@ -304,11 +338,23 @@ def match_days(provider: Callable[[], PaymentProvider]) -> Job:
     return Job("payments.match_days", run)
 
 
+class _NoClaims:
+    def payable(self, claim_id: UUID) -> PayableClaim | None:
+        raise AssertionError("time alone asks no claim")
+
+    def paid(self, claim_id: UUID, part: str, reference: str, paid_at: datetime) -> None:
+        raise AssertionError("time alone pays no claim")
+
+
+def _no_claims(uow: UnitOfWork) -> ClaimsToPay:
+    return _NoClaims()
+
+
 ConfirmFee = Callable[[UnitOfWork, UUID, UUID], bool]
 """Lets a parcel travel. False when it was cancelled by then."""
 
 
-def _refunding(uow: UnitOfWork, *, can_send: bool) -> Refunding:
+def _refunding(uow: UnitOfWork, claims: ClaimsOf, *, can_send: bool) -> Refunding:
     payments, bills = _payments(uow), _bills(uow)
     return Refunding(
         uow.context,
@@ -319,6 +365,7 @@ def _refunding(uow: UnitOfWork, *, can_send: bool) -> Refunding:
         SqlRefundOrders(uow.session, uow.context.now()),
         uow.outbox,
         uow.audit,
+        claims(uow),
         can_send=can_send,
     )
 
@@ -350,6 +397,7 @@ def refund_desk(uow: UnitOfWork, desk: PaymentDesk, is_own: IsOwn) -> RefundDesk
             orders,
             uow.outbox,
             uow.audit,
+            desk.claims(uow),
             can_send=can_send,
         ),
         settling,
@@ -359,35 +407,42 @@ def refund_desk(uow: UnitOfWork, desk: PaymentDesk, is_own: IsOwn) -> RefundDesk
         orders,
         SqlReceivedMoney(uow.session, now),
         ParcelsWaiting(uow.session),
+        desk.claims(uow),
         RefundLimitFromSettings(SqlSettingValues(uow.session)),
         Uninvolved(partial(is_own, uow.session)),
     )
 
 
 def fee_settled(
-    uow: UnitOfWork, parcel_id: UUID, payment_id: UUID, confirm: ConfirmFee, *, can_send: bool
+    uow: UnitOfWork,
+    parcel_id: UUID,
+    payment_id: UUID,
+    confirm: ConfirmFee,
+    claims: ClaimsOf,
+    *,
+    can_send: bool,
 ) -> None:
     if not confirm(uow, parcel_id, payment_id):
-        refund_cancelled(uow, parcel_id, can_send=can_send)
+        refund_cancelled(uow, parcel_id, claims, can_send=can_send)
 
 
-def refund_cancelled(uow: UnitOfWork, parcel_id: UUID, *, can_send: bool) -> None:
+def refund_cancelled(uow: UnitOfWork, parcel_id: UUID, claims: ClaimsOf, *, can_send: bool) -> None:
     """Comes again when the receipt is not known yet, which the list brings within the hour."""
-    _refunding(uow, can_send=can_send).for_cancelled(parcel_id)
+    _refunding(uow, claims, can_send=can_send).for_cancelled(parcel_id)
 
 
-def hear_refund(uow: UnitOfWork, event: ProviderEvent) -> bool:
-    return _refunding(uow, can_send=False).result_came(event)
+def hear_refund(uow: UnitOfWork, event: ProviderEvent, claims: ClaimsOf) -> bool:
+    return _refunding(uow, claims, can_send=False).result_came(event)
 
 
-def send_refund(work: Work, provider: PaymentProvider, refund_id: UUID) -> None:
+def send_refund(work: Work, provider: PaymentProvider, refund_id: UUID, claims: ClaimsOf) -> None:
     with work.unit_of_work() as uow:
-        request = _refunding(uow, can_send=provider.can_refund).begin_sending(refund_id)
+        request = _refunding(uow, claims, can_send=provider.can_refund).begin_sending(refund_id)
     if request is None:
         return
     reply = provider.request_refund(request)
     with work.unit_of_work() as uow:
-        _refunding(uow, can_send=provider.can_refund).finish_sending(refund_id, reply)
+        _refunding(uow, claims, can_send=provider.can_refund).finish_sending(refund_id, reply)
     log_event(
         logger,
         logging.INFO,
@@ -403,6 +458,100 @@ def fee_queries(session: Session, desk: PaymentDesk) -> FeeQueries:
 
 def match_queries(session: Session, names_of: NamesOf, now: datetime) -> MatchQueries:
     return MatchQueries(session, PaymentPolicy(), names_of, now)
+
+
+def _paying_out(uow: UnitOfWork, claims: ClaimsOf) -> PayingOut:
+    session, now = uow.session, uow.context.now()
+    return PayingOut(
+        uow.context,
+        _payments(uow),
+        SqlPayoutNumbers(session, now),
+        SqlPayoutOrders(session, now),
+        claims(uow),
+        SqlCases(session),
+        TimesFromSettings(SqlSettingValues(session)),
+        uow.outbox,
+        uow.audit,
+    )
+
+
+def payout_desk(uow: UnitOfWork, desk: PaymentDesk, is_own: IsOwn) -> PayoutDesk:
+    session, now, payments = uow.session, uow.context.now(), _payments(uow)
+    numbers, orders = SqlPayoutNumbers(session, now), SqlPayoutOrders(session, now)
+    claims, provider = desk.claims(uow), desk.provider
+    paying = PayingOut(
+        uow.context,
+        payments,
+        numbers,
+        orders,
+        claims,
+        SqlCases(session),
+        TimesFromSettings(SqlSettingValues(session)),
+        uow.outbox,
+        uow.audit,
+    )
+    return PayoutDesk(
+        uow.context,
+        PaymentPolicy(),
+        paying,
+        payments,
+        numbers,
+        orders,
+        SqlRefundOrders(session, now),
+        claims,
+        PayoutRulesFromSettings(SqlSettingValues(session)),
+        Uninvolved(partial(is_own, session)),
+        provider.name if provider else BY_HAND_ONLY,
+        provider.can_pay_out if provider else lambda money: False,
+    )
+
+
+def hear_payout(uow: UnitOfWork, event: ProviderEvent, claims: ClaimsOf) -> bool:
+    return _paying_out(uow, claims).result_came(event)
+
+
+def send_payout(work: Work, provider: PaymentProvider, order_id: UUID, claims: ClaimsOf) -> None:
+    with work.unit_of_work() as uow:
+        request = _paying_out(uow, claims).begin_sending(order_id)
+    if request is None:
+        return
+    reply = provider.request_payout(request)
+    with work.unit_of_work() as uow:
+        _paying_out(uow, claims).finish_sending(order_id, reply)
+    log_event(
+        logger,
+        logging.INFO,
+        "payment.payout_sent",
+        payment_id=str(order_id),
+        reply=type(reply).__name__,
+    )
+
+
+def payout_number_commands(uow: UnitOfWork, desk: PaymentDesk) -> PayoutNumberCommands:
+    return PayoutNumberCommands(
+        uow.context,
+        PaymentPolicy(),
+        SqlPayoutNumbers(uow.session, uow.context.now()),
+        desk.administrators(uow),
+        uow.audit,
+    )
+
+
+def payout_queries(session: Session, names_of: NamesOf) -> PayoutQueries:
+    return PayoutQueries(session, PaymentPolicy(), names_of)
+
+
+def own_payout_number(
+    session: Session, actor: Actor, names_of: NamesOf, now: datetime
+) -> OwnPayoutNumber:
+    wait = PayoutRulesFromSettings(SqlSettingValues(session)).payout_number_wait(now)
+    return payout_queries(session, names_of).own_number(actor, wait)
+
+
+def show_payee(uow: UnitOfWork, order_id: UUID, names_of: NamesOf) -> PayeeCard:
+    card = payout_queries(uow.session, names_of).payee_of(uow.context.actor, order_id)
+    uow.audit.record(AuditRecord("payout.payee_read", Subject("payout_order", order_id), {}))
+    return card
 
 
 def statement_queries(session: Session) -> StatementQueries:
@@ -430,6 +579,11 @@ def show_payer(uow: UnitOfWork, order_id: UUID) -> PayerCard:
     return card
 
 
+def _watch(uow: UnitOfWork, payment_id: UUID) -> bool:
+    """A payout belongs to a claim and to no bill. Its watch asks no claim anything."""
+    return _checking(uow).watch(payment_id) or _paying_out(uow, _no_claims).watch(payment_id)
+
+
 def watch_payments(transactions: Transactions, clock: Clock) -> int:
     """Ends the waiting for those that nobody told us of, and asks again where a question was
     lost."""
@@ -443,7 +597,7 @@ def watch_payments(transactions: Transactions, clock: Clock) -> int:
     changed = 0
     for payment_id in waiting:
         with transactions.begin(job_context(clock)) as uow:
-            changed += _checking(uow).watch(payment_id)
+            changed += _watch(uow, payment_id)
     for payment_id in set(unasked) - set(waiting):
         with transactions.begin(job_context(clock)) as uow:
             uow.outbox.enqueue(QUERY_DUE, {}, subject=Subject("payment", payment_id))

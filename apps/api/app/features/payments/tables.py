@@ -131,9 +131,10 @@ class PaymentRow(Identified, Versioned, OrganisationOwned, Updated, Base):
         one_of("failed_because", *(reason.value for reason in Because), name="failed_because"),
         CheckConstraint("amount > 0", name="amount"),
         CheckConstraint(
-            "(direction = 'out') = (kind = 'refund')"
-            " AND (direction = 'out') = (refund_of_id IS NOT NULL)",
-            name="only_a_refund_goes_out",
+            "(direction = 'out') = (kind IN ('refund', 'compensation'))"
+            " AND (kind = 'refund') = (refund_of_id IS NOT NULL)"
+            " AND (kind = 'compensation') = (payee_phone IS NOT NULL)",
+            name="only_refunds_and_claims_go_out",
         ),
         CheckConstraint(
             "num_nulls(reported_amount, reported_currency) IN (0, 2)"
@@ -178,6 +179,7 @@ class PaymentRow(Identified, Versioned, OrganisationOwned, Updated, Base):
     provider: Mapped[str] = mapped_column(Text)
     idempotency_key: Mapped[str] = mapped_column(Text, unique=True)
     payer_phone: Mapped[str | None] = mapped_column(Text)
+    payee_phone: Mapped[str | None] = mapped_column(Text)
     account_reference: Mapped[str | None] = mapped_column(Text)
     refund_of_id: Mapped[UUID | None] = mapped_column(ForeignKey("payment.id"))
     status: Mapped[str] = mapped_column(Text)
@@ -343,9 +345,82 @@ class RefundOrderRow(Identified, Updated, Base):
     received_money_id: Mapped[UUID | None] = mapped_column(ForeignKey("received_money.id"))
     parcel_id: Mapped[UUID | None] = mapped_column(ForeignKey("parcel.id"))
     follows_id: Mapped[UUID | None] = mapped_column(ForeignKey("refund_order.id"))
+    claim_id: Mapped[UUID | None]
     amount: Mapped[Decimal] = mapped_column(AMOUNT)
     currency: Mapped[str] = mapped_column(CHAR(3))
     reason: Mapped[str] = mapped_column(Text)
+    way: Mapped[str] = mapped_column(Text)
+    standing: Mapped[str] = mapped_column(Text)
+    asked_by_id: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
+    decided_by_id: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
+    decided_at: Mapped[datetime | None]
+    returned_by_id: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
+    receipt: Mapped[str | None] = mapped_column(Text)
+    ended_at: Mapped[datetime | None]
+
+
+class PayoutNumberRow(Identified, OrganisationOwned, Updated, Base):
+    """Where we pay a seller what a claim decided. Never changed: a new one ends the one before, and
+    all are kept. `created_at` is when it was set."""
+
+    __tablename__ = "payout_number"
+    __table_args__ = (
+        CheckConstraint("phone ~ '^[+]254[0-9]{9}$'", name="phone"),
+        UniqueConstraint("seller_organisation_id", "version"),
+        Index(
+            "uq_payout_number_current",
+            "seller_organisation_id",
+            unique=True,
+            postgresql_where=text("ended_at IS NULL"),
+        ),
+    )
+
+    organisation_id: Mapped[UUID] = mapped_column(
+        "seller_organisation_id", ForeignKey("organisation.id")
+    )
+    version: Mapped[int]
+    phone: Mapped[str] = mapped_column(Text)
+    registered_name: Mapped[str] = mapped_column(Text)
+    set_by_id: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
+    ended_at: Mapped[datetime | None]
+
+
+class PayoutOrderRow(Identified, OrganisationOwned, Updated, Base):
+    """What a claim decided, on its way to the seller. It has the id of its own row in `payment`."""
+
+    __tablename__ = "payout_order"
+    __table_args__ = (
+        one_of("way", *(way.value for way in RefundWay), name="way"),
+        one_of("standing", *(standing.value for standing in RefundStanding), name="standing"),
+        CheckConstraint("amount > 0", name="amount"),
+        CheckConstraint("asked_by_id <> decided_by_id OR standing = 'declined'", name="two_people"),
+        CheckConstraint("(standing = 'done') = (receipt IS NOT NULL)", name="done_with_a_receipt"),
+        Index(
+            "uq_payout_order_claim",
+            "claim_id",
+            unique=True,
+            postgresql_where=text("standing NOT IN ('declined', 'failed')"),
+        ),
+        Index(
+            "uq_payout_order_receipt",
+            "receipt",
+            unique=True,
+            postgresql_where=text("receipt IS NOT NULL"),
+        ),
+        Index(None, "seller_organisation_id", "created_at"),
+        Index(
+            "ix_payout_order_open", "created_at", "id", postgresql_where=text("ended_at IS NULL")
+        ),
+    )
+
+    organisation_id: Mapped[UUID] = mapped_column(
+        "seller_organisation_id", ForeignKey("organisation.id")
+    )
+    claim_id: Mapped[UUID]
+    parcel_id: Mapped[UUID] = mapped_column(ForeignKey("parcel.id"))
+    payout_number_id: Mapped[UUID] = mapped_column(ForeignKey("payout_number.id"))
+    amount: Mapped[Decimal] = mapped_column(AMOUNT)
+    currency: Mapped[str] = mapped_column(CHAR(3))
     way: Mapped[str] = mapped_column(Text)
     standing: Mapped[str] = mapped_column(Text)
     asked_by_id: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
@@ -382,12 +457,14 @@ class MatchDifferenceRow(Identified, Updated, Base):
         one_of("kind", *(kind.value for kind in Difference), name="kind"),
         one_of("finding", *(finding.value for finding in Finding), name="finding"),
         CheckConstraint(
-            "num_nonnulls(payment_id, received_money_id, refund_order_id) = 1", name="of_one_thing"
+            "num_nonnulls(payment_id, received_money_id, refund_order_id, payout_order_id) = 1",
+            name="of_one_thing",
         ),
         CheckConstraint("num_nulls(finding, found_by_id, found_at) IN (0, 3)", name="who_looked"),
         UniqueConstraint("kind", "payment_id"),
         UniqueConstraint("kind", "received_money_id"),
         UniqueConstraint("kind", "refund_order_id"),
+        UniqueConstraint("kind", "payout_order_id"),
         Index(None, "daily_match_id"),
         Index(
             "ix_match_difference_open",
@@ -402,6 +479,7 @@ class MatchDifferenceRow(Identified, Updated, Base):
     payment_id: Mapped[UUID | None] = mapped_column(ForeignKey("payment.id"))
     received_money_id: Mapped[UUID | None] = mapped_column(ForeignKey("received_money.id"))
     refund_order_id: Mapped[UUID | None] = mapped_column(ForeignKey("refund_order.id"))
+    payout_order_id: Mapped[UUID | None] = mapped_column(ForeignKey("payout_order.id"))
     ours: Mapped[Decimal | None] = mapped_column(AMOUNT)
     theirs: Mapped[Decimal | None] = mapped_column(AMOUNT)
     currency: Mapped[str] = mapped_column(CHAR(3))
@@ -446,6 +524,7 @@ def terms_values(terms: PaymentTerms) -> dict[str, Any]:
         "payer_phone": terms.payer_phone,
         "account_reference": terms.account_reference,
         "refund_of_id": terms.refund_of,
+        "payee_phone": terms.payee_phone,
     }
 
 
@@ -489,6 +568,7 @@ def _terms(row: PaymentRow) -> PaymentTerms:
         payer_phone=row.payer_phone,
         account_reference=row.account_reference,
         refund_of=row.refund_of_id,
+        payee_phone=row.payee_phone,
     )
 
 
@@ -557,6 +637,7 @@ def order_of(row: RefundOrderRow) -> RefundOrder:
         received_id=row.received_money_id,
         parcel_id=row.parcel_id,
         follows=row.follows_id,
+        claim_id=row.claim_id,
         asked_by=row.asked_by_id,
         standing=RefundStanding(row.standing),
         decided_by=row.decided_by_id,

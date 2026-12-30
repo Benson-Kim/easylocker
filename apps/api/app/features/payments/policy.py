@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from app.shared.access import Permission
 from app.shared.errors import Forbidden
 from app.shared.request_context import Actor
@@ -20,6 +22,23 @@ class PaymentPolicy:
     def settle(self, actor: Actor) -> None:
         """Puts money where it belongs. It never makes any."""
         if not actor.scope_for(Permission.PAYMENTS_SETTLE).everything:
+            raise Forbidden("Only our finance can do this.")
+
+    def set_payout_number(self, actor: Actor) -> UUID:
+        """The seller's own administrators. Never our staff, who send the money."""
+        seller_id = actor.scope_for(Permission.ORGANISATIONS_UPDATE).organisation_id
+        if seller_id is None:
+            raise Forbidden("Only the seller's own administrators can do this.")
+        return seller_id
+
+    def read_payout_number(self, actor: Actor) -> UUID:
+        seller_id = actor.scope_for(Permission.SELLER_MONEY_READ).organisation_id
+        if seller_id is None:
+            raise Forbidden("Only the seller's own administrators can see this.")
+        return seller_id
+
+    def pay_out(self, actor: Actor) -> None:
+        if not actor.scope_for(Permission.PAYOUTS_SEND).everything:
             raise Forbidden("Only our finance can do this.")
 
     def pay(self, actor: Actor) -> Scope:

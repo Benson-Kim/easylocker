@@ -17,6 +17,7 @@ from app.features.devices.wiring import DeviceRegistry
 from app.features.parcels.ports import Objections
 from app.features.parcels.wiring import ParcelPartners
 from app.features.pay_on_delivery.wiring import CounterPartners, PayeePartners, claiming
+from app.features.payments.ports import ClaimsToPay
 from app.features.payments.wiring import PaymentProvider, provider_from
 from app.features.settings.queries import SqlSettingValues
 from app.features.settings.wiring import setting_commands
@@ -32,7 +33,7 @@ from app.partners.devices import (
     sender_of,
     speaks_for,
 )
-from app.partners.not_built import NoCarriageContracts, NoCompartments, NoPaperCodes
+from app.partners.not_built import NoCarriageContracts, NoClaims, NoCompartments, NoPaperCodes
 from app.partners.organisations import (
     ApprovedCustody,
     ApprovedDecisions,
@@ -93,6 +94,12 @@ PARCEL_PARTNERS = ParcelPartners(
     objections=_objections,
 )
 CARRIAGE_TERMS = NoCarriageContracts()
+
+
+def claims_to_pay(uow: UnitOfWork) -> ClaimsToPay:
+    return NoClaims()
+
+
 PAYEE_PARTNERS = PayeePartners(administrators=AdministratorsOfSellers)
 COUNTER_PARTNERS = CounterPartners(sender=asks_what_is_paid, holder=speaks_for)
 
