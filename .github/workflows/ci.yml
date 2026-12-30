@@ -72,12 +72,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4]
+        part: [1, 2, 3, 4, 5, 6]
     outputs:
       part_1: ${{ steps.report.outputs.part_1 }}
       part_2: ${{ steps.report.outputs.part_2 }}
       part_3: ${{ steps.report.outputs.part_3 }}
       part_4: ${{ steps.report.outputs.part_4 }}
+      part_5: ${{ steps.report.outputs.part_5 }}
+      part_6: ${{ steps.report.outputs.part_6 }}
     env:
       ENVIRONMENT: ci
       PART: ${{ matrix.part }}
