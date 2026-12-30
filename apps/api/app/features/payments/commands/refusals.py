@@ -1,8 +1,9 @@
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from datetime import datetime
 from uuid import UUID
 
 from app.features.payments.domain.money import Money
+from app.features.payments.domain.portal import PortalProblem
 from app.shared.errors import Conflict, Forbidden, NotFound, ValidationFailed
 
 
@@ -191,6 +192,32 @@ def not_a_name() -> ValidationFailed:
     return ValidationFailed(
         "Type the name as M-Pesa shows it, without a phone number.", code="invalid_name"
     )
+
+
+def portal_file(problem: PortalProblem, rows: Sequence[int]) -> ValidationFailed:
+    return ValidationFailed(
+        PORTAL_WORDS[problem], code=f"portal_{problem.value}", details={"rows": list(rows)}
+    )
+
+
+def portal_file_differs() -> Conflict:
+    return Conflict(
+        "This file says something else about a receipt than one that was read before. One of the"
+        " two was changed. Export it again from the portal.",
+        code="portal_file_differs",
+    )
+
+
+PORTAL_WORDS = {
+    PortalProblem.NOT_A_TABLE: "This is not a CSV file. Export the statement as CSV.",
+    PortalProblem.TOO_LONG: "This file is too long. Export half of the month at a time.",
+    PortalProblem.NO_HEADINGS: "The headings of M-Pesa's statement are not in this file.",
+    PortalProblem.OTHER_SHORT_CODE: "This is the statement of another PayBill.",
+    PortalProblem.UNREADABLE_ROWS: "Some rows cannot be read. Nothing was taken.",
+    PortalProblem.WRONG_MONTH: "Some rows are of another month. Nothing was taken.",
+    PortalProblem.ROWS_DISAGREE: "One receipt is there twice and says two things.",
+    PortalProblem.EMPTY: "There is no completed row in this file.",
+}
 
 
 def not_a_phone() -> ValidationFailed:

@@ -386,13 +386,51 @@ def upgrade() -> None:
     sa.PrimaryKeyConstraint('id', name=op.f('pk_daily_match')),
     sa.UniqueConstraint('provider', 'day', name=op.f('uq_daily_match_provider_day'))
     )
+    op.create_table('portal_statement',
+    sa.Column('provider', sa.Text(), nullable=False),
+    sa.Column('month', sa.Date(), nullable=False),
+    sa.Column('sha256', sa.Text(), nullable=False),
+    sa.Column('lines', sa.Integer(), nullable=False),
+    sa.Column('repeated', sa.Integer(), nullable=False),
+    sa.Column('not_completed', sa.Integer(), nullable=False),
+    sa.Column('is_unbroken', sa.Boolean(), nullable=False),
+    sa.Column('begins_at', MOMENT, nullable=False),
+    sa.Column('ends_at', MOMENT, nullable=False),
+    sa.Column('read_by_id', sa.Uuid(), nullable=True),
+    sa.Column('id', sa.Uuid(), nullable=False),
+    sa.Column('created_at', MOMENT, nullable=False),
+    sa.ForeignKeyConstraint(['read_by_id'], ['user.id'], name=op.f('fk_portal_statement_read_by_id_user')),
+    sa.PrimaryKeyConstraint('id', name=op.f('pk_portal_statement')),
+    sa.UniqueConstraint('provider', 'sha256', name=op.f('uq_portal_statement_provider_sha256')),
+    )
+    op.create_table('portal_line',
+    sa.Column('portal_statement_id', sa.Uuid(), nullable=False),
+    sa.Column('provider', sa.Text(), nullable=False),
+    sa.Column('receipt', sa.Text(), nullable=False),
+    sa.Column('at', MOMENT, nullable=False),
+    sa.Column('amount', AMOUNT, nullable=False),
+    sa.Column('currency', sa.CHAR(length=3), nullable=False),
+    sa.Column('is_out', sa.Boolean(), nullable=False),
+    sa.Column('kind', sa.Text(), nullable=False),
+    sa.Column('about_receipt', sa.Text(), nullable=True),
+    sa.Column('id', sa.Uuid(), nullable=False),
+    sa.Column('created_at', MOMENT, nullable=False),
+    sa.CheckConstraint("kind IN ('payment', 'reversal', 'charge', 'other')", name=op.f('ck_portal_line_kind')),
+    sa.CheckConstraint('amount > 0', name=op.f('ck_portal_line_amount')),
+    sa.ForeignKeyConstraint(['portal_statement_id'], ['portal_statement.id'], name=op.f('fk_portal_line_portal_statement_id_portal_statement')),
+    sa.PrimaryKeyConstraint('id', name=op.f('pk_portal_line')),
+    sa.UniqueConstraint('provider', 'receipt', 'is_out', 'kind', name=op.f('uq_portal_line_provider_receipt_is_out_kind')),
+    )
+    op.create_index(op.f('ix_portal_line_about_receipt'), 'portal_line', ['about_receipt'], unique=False)
+    op.create_index(op.f('ix_portal_line_portal_statement_id'), 'portal_line', ['portal_statement_id'], unique=False)
     op.create_table('match_difference',
-    sa.Column('daily_match_id', sa.Uuid(), nullable=False),
+    sa.Column('daily_match_id', sa.Uuid(), nullable=True),
     sa.Column('kind', sa.Text(), nullable=False),
     sa.Column('payment_id', sa.Uuid(), nullable=True),
     sa.Column('received_money_id', sa.Uuid(), nullable=True),
     sa.Column('refund_order_id', sa.Uuid(), nullable=True),
     sa.Column('payout_order_id', sa.Uuid(), nullable=True),
+    sa.Column('portal_line_id', sa.Uuid(), nullable=True),
     sa.Column('ours', AMOUNT, nullable=True),
     sa.Column('theirs', AMOUNT, nullable=True),
     sa.Column('currency', sa.CHAR(length=3), nullable=False),
@@ -405,8 +443,8 @@ def upgrade() -> None:
     sa.Column('updated_at', MOMENT, nullable=False),
     sa.Column('created_at', MOMENT, nullable=False),
     sa.CheckConstraint("finding IN ('explained', 'wrong')", name=op.f('ck_match_difference_finding')),
-    sa.CheckConstraint("kind IN ('refund_by_hand', 'payout_by_hand', 'only_ours', 'other_amount', 'only_theirs')", name=op.f('ck_match_difference_kind')),
-    sa.CheckConstraint('num_nonnulls(payment_id, received_money_id, refund_order_id, payout_order_id) = 1', name=op.f('ck_match_difference_of_one_thing')),
+    sa.CheckConstraint("kind IN ('refund_by_hand', 'payout_by_hand', 'gone_without_us', 'only_ours', 'other_amount', 'came_without_us', 'only_theirs')", name=op.f('ck_match_difference_kind')),
+    sa.CheckConstraint('num_nonnulls(payment_id, received_money_id, refund_order_id, payout_order_id, portal_line_id) = 1', name=op.f('ck_match_difference_of_one_thing')),
     sa.CheckConstraint('num_nulls(finding, found_by_id, found_at) IN (0, 3)', name=op.f('ck_match_difference_who_looked')),
     sa.ForeignKeyConstraint(['daily_match_id'], ['daily_match.id'], name=op.f('fk_match_difference_daily_match_id_daily_match')),
     sa.ForeignKeyConstraint(['found_by_id'], ['user.id'], name=op.f('fk_match_difference_found_by_id_user')),
@@ -417,6 +455,9 @@ def upgrade() -> None:
     sa.UniqueConstraint('kind', 'payment_id', name=op.f('uq_match_difference_kind_payment_id')),
     sa.UniqueConstraint('kind', 'received_money_id', name=op.f('uq_match_difference_kind_received_money_id')),
     sa.ForeignKeyConstraint(['payout_order_id'], ['payout_order.id'], name=op.f('fk_match_difference_payout_order_id_payout_order')),
+    sa.CheckConstraint('(daily_match_id IS NULL) = (portal_line_id IS NOT NULL)', name=op.f('ck_match_difference_found_by_one')),
+    sa.ForeignKeyConstraint(['portal_line_id'], ['portal_line.id'], name=op.f('fk_match_difference_portal_line_id_portal_line')),
+    sa.UniqueConstraint('kind', 'portal_line_id', name=op.f('uq_match_difference_kind_portal_line_id')),
     sa.UniqueConstraint('kind', 'payout_order_id', name=op.f('uq_match_difference_kind_payout_order_id')),
     sa.UniqueConstraint('kind', 'refund_order_id', name=op.f('uq_match_difference_kind_refund_order_id'))
     )
@@ -426,6 +467,8 @@ def upgrade() -> None:
         allow_insert_update(table)
     make_append_only("payment_event")
     make_append_only("fee_bill_part")
+    make_append_only("portal_statement")
+    make_append_only("portal_line")
     op.execute(NEVER_MORE_THAN_CAME)
     op.execute(CHECKED_FOR_EACH_REFUND)
 
@@ -434,6 +477,8 @@ def downgrade() -> None:
     op.execute("DROP TRIGGER refund_never_more_than_came ON payment")
     op.execute("DROP FUNCTION refund_never_more_than_came()")
     op.drop_table("match_difference")
+    op.drop_table("portal_line")
+    op.drop_table("portal_statement")
     op.drop_table("daily_match")
     op.drop_table("payout_order")
     op.drop_table("payout_number")

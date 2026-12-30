@@ -20,7 +20,7 @@ from app.features.payments.wiring import (
     start_sweep,
 )
 from app.partners import CARRIAGE_TERMS
-from app.partners.payments import AdministratorsOfSellers, confirm_fee
+from app.partners.payments import AdministratorsOfSellers, confirm_fee, seller_names
 from app.shared.consumers import Consumers, Lane
 from app.shared.secret import Secret
 from app.shared.uow import UnitOfWork
@@ -88,6 +88,7 @@ class Till:
             CARRIAGE_TERMS,
             self._claims,
             AdministratorsOfSellers,
+            seller_names,
         )
         service.app.state.payment_desk = self.desk
         self.consumers = Consumers(

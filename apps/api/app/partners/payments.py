@@ -5,7 +5,7 @@ from uuid import UUID
 
 from sqlalchemy.orm import Session
 
-from app.features.identity.queries import holders_of
+from app.features.identity.queries import holders_of, organisation_names
 from app.features.identity.wiring import (
     phone_of,
     signed_in_recently,
@@ -124,3 +124,7 @@ class AnswerersOfSellers:
 
     def phone_of(self, seller_id: UUID, person_id: UUID) -> Secret | None:
         return phone_of(self._uow, person_id) if person_id in self.of(seller_id) else None
+
+
+def seller_names(session: Session, sellers: Collection[UUID]) -> Mapping[UUID, str]:
+    return organisation_names(session, sellers)

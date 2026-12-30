@@ -3,7 +3,18 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import ColumnElement, and_, case, exists, func, literal, or_, select, update
+from sqlalchemy import (
+    ColumnElement,
+    and_,
+    case,
+    exists,
+    func,
+    literal,
+    or_,
+    select,
+    true,
+    update,
+)
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -16,11 +27,14 @@ from app.features.payments.domain.matching import (
     begins,
     day_of,
 )
+from app.features.payments.domain.portal import PortalKind
 from app.features.payments.tables import (
     DailyMatchRow,
     MatchDifferenceRow,
     PaymentRow,
     PayoutOrderRow,
+    PortalLineRow,
+    PortalStatementRow,
     ProviderSweepRow,
     ReceivedMoneyRow,
     RefundOrderRow,
@@ -272,6 +286,39 @@ class SqlMatches:
         )
         return len(written.all())
 
+    def match_portal(self, statement_id: UUID, provider: str) -> int:
+        """Charges are M-Pesa's own. Anything else that went out and has no refund and no payout
+        here needs a person, a transfer to our bank too."""
+        line = PortalLineRow
+        found = self._session.execute(
+            select(line.id, line.is_out, line.amount, line.currency).where(
+                line.portal_statement_id == statement_id,
+                line.kind != PortalKind.CHARGE.value,
+                ~_is_known_here(),
+            )
+        ).all()
+        if not found:
+            return 0
+        written = self._session.execute(
+            insert(MatchDifferenceRow).on_conflict_do_nothing().returning(MatchDifferenceRow.id),
+            [
+                {
+                    "id": uuid4(),
+                    "kind": (
+                        Difference.GONE_WITHOUT_US if is_out else Difference.CAME_WITHOUT_US
+                    ).value,
+                    "portal_line_id": line_id,
+                    "theirs": amount,
+                    "currency": currency,
+                    "due_at": self._now + LOOKED_AT_WITHIN,
+                    "created_at": self._now,
+                    "updated_at": self._now,
+                }
+                for line_id, is_out, amount, currency in found
+            ],
+        )
+        return len(written.all())
+
     def close_settled(self) -> int:
         row = MatchDifferenceRow
         has_line = within(
@@ -283,7 +330,35 @@ class SqlMatches:
             ReceivedMoneyRow.id == row.received_money_id,
             or_(ReceivedMoneyRow.payment_id.is_not(None), ReceivedMoneyRow.ended_at.is_not(None)),
         )
+        is_written_down = select(PortalLineRow.id).where(
+            PortalLineRow.id == row.portal_line_id, _is_known_here()
+        )
+        refund = select(RefundOrderRow.id).where(
+            RefundOrderRow.id == row.refund_order_id,
+            exists(
+                _in_the_portal(
+                    RefundOrderRow.receipt, RefundOrderRow.amount, RefundOrderRow.returned_by_id
+                )
+            ),
+        )
+        payout = within(
+            select(PayoutOrderRow.id).where(
+                PayoutOrderRow.id == row.payout_order_id,
+                exists(
+                    _in_the_portal(
+                        PayoutOrderRow.receipt,
+                        PayoutOrderRow.amount,
+                        PayoutOrderRow.returned_by_id,
+                    )
+                ),
+            ),
+            PayoutOrderRow,
+            EVERYONE,
+        )
         is_settled = case(
+            (row.kind == Difference.REFUND_BY_HAND.value, exists(refund)),
+            (row.kind == Difference.PAYOUT_BY_HAND.value, exists(payout)),
+            (row.portal_line_id.is_not(None), exists(is_written_down)),
             (row.kind == Difference.ONLY_OURS.value, exists(has_line)),
             (row.kind == Difference.ONLY_THEIRS.value, exists(has_owner)),
             else_=False,
@@ -310,6 +385,8 @@ class SqlMatches:
             self._session.get(RefundOrderRow, row.refund_order_id) if row.refund_order_id else None
         )
         payment_id = order.payment_id if order else row.payment_id
+        if row.portal_line_id is not None:
+            payment_id = self._payment_named_by(row.portal_line_id)
         payout = self._payout(row.payout_order_id) if row.payout_order_id else None
         recorder = order.returned_by_id if order else payout.returned_by_id if payout else None
         return OpenDifference(
@@ -336,6 +413,16 @@ class SqlMatches:
             )
             .execution_options(synchronize_session=False)
         )
+
+    def _payment_named_by(self, line_id: UUID) -> UUID | None:
+        """A reversal names the payment that it takes back."""
+        line, row = PortalLineRow, PaymentRow
+        statement = (
+            select(row.id)
+            .join(line, row.confirmed_receipt == line.about_receipt)
+            .where(line.id == line_id, row.direction == "in")
+        )
+        return self._session.scalars(within(statement, row, EVERYONE)).first()
 
     def _payout(self, order_id: UUID) -> PayoutOrderRow | None:
         row = PayoutOrderRow
@@ -364,4 +451,44 @@ def _its_line() -> Any:
         money.provider == PaymentRow.provider,
         money.receipt == RECEIPT,
         money.listed_at.is_not(None),
+    )
+
+
+def _is_known_here() -> ColumnElement[bool]:
+    """Of a line of the portal, with the same amount."""
+    line, refund, payout, money = PortalLineRow, RefundOrderRow, PayoutOrderRow, ReceivedMoneyRow
+    came = select(money.id).where(
+        money.provider == line.provider,
+        money.receipt == line.receipt,
+        money.listed_at.is_not(None),
+        money.amount == line.amount,
+    )
+    given_back = select(refund.id).where(
+        refund.receipt == line.receipt, refund.amount == line.amount
+    )
+    paid_out = within(
+        select(payout.id).where(payout.receipt == line.receipt, payout.amount == line.amount),
+        payout,
+        EVERYONE,
+    )
+    return (
+        case((line.is_out, or_(exists(given_back), exists(paid_out))), else_=exists(came)) == true()
+    )
+
+
+def _in_the_portal(receipt: Any, amount: Any, recorded_by: Any) -> Any:
+    """Somebody else than the one who wrote the return down handed in a file in which no row is
+    missing, and it has this one."""
+    line, file = PortalLineRow, PortalStatementRow
+    return (
+        select(line.id)
+        .join(file, file.id == line.portal_statement_id)
+        .where(
+            line.receipt == receipt,
+            line.amount == amount,
+            line.is_out,
+            line.kind != PortalKind.CHARGE.value,
+            file.is_unbroken,
+            file.read_by_id.is_distinct_from(recorded_by),
+        )
     )

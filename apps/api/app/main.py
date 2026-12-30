@@ -21,7 +21,7 @@ from app.features.parcels.router import ROUTERS as PARCEL_ROUTERS
 from app.features.parcels.wiring import ParcelPartners
 from app.features.pay_on_delivery.router import router as pay_on_delivery_router
 from app.features.pay_on_delivery.wiring import PayeePartners
-from app.features.payments.router import finance_router
+from app.features.payments.router import PORTAL_FILES, finance_router
 from app.features.payments.router import router as payments_router
 from app.features.payments.wiring import desk_from
 from app.features.pricing.router import router as pricing_router
@@ -36,7 +36,7 @@ from app.partners import (
     supply_partners,
 )
 from app.partners.own_parcels import is_own_parcel
-from app.partners.payments import AdministratorsOfSellers
+from app.partners.payments import AdministratorsOfSellers, seller_names
 from app.shared.clock import Clock, SystemClock
 from app.shared.consumers import Consumers
 from app.shared.engine import build_engine, build_sessions
@@ -69,6 +69,10 @@ FEATURE_ROUTERS: Sequence[APIRouter] = (
     access_grants_router,
     approvals_router,
 )
+
+
+TAKE_FILES = {PORTAL_FILES: 3 * 1024 * 1024}
+"""Paths whose body can be larger than any other."""
 
 
 def create_app(
@@ -122,7 +126,7 @@ def create_app(
         app.state.payee_partners = payees
         app.state.counter_partners = COUNTER_PARTNERS
         app.state.payment_desk = desk_from(
-            active, time, CARRIAGE_TERMS, claims_to_pay, AdministratorsOfSellers
+            active, time, CARRIAGE_TERMS, claims_to_pay, AdministratorsOfSellers, seller_names
         )
         if active.in_development:
             _publish_documentation(app)
@@ -142,7 +146,7 @@ def create_app(
             "default": {"model": ErrorBody},
         },
     )
-    app.add_middleware(BodyLimit)
+    app.add_middleware(BodyLimit, larger=TAKE_FILES)
     app.add_middleware(RequestEnvelope)
     install_error_handlers(app)
     for router in (health_router, *routers):

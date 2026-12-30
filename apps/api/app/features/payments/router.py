@@ -7,6 +7,7 @@ from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Path, Query, Request
+from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.features.payments.domain.bill import MOST_LINES
@@ -14,6 +15,7 @@ from app.features.payments.domain.events import FinanceCaseReason
 from app.features.payments.domain.matching import Difference, Finding
 from app.features.payments.domain.money import Money
 from app.features.payments.domain.payout import PayoutOrder
+from app.features.payments.domain.portal import MOST_CHARACTERS, PortalKind
 from app.features.payments.domain.progress import BillState
 from app.features.payments.domain.provider import Because
 from app.features.payments.domain.refund import (
@@ -24,6 +26,7 @@ from app.features.payments.domain.refund import (
 )
 from app.features.payments.domain.terms import PaymentMethod
 from app.features.payments.queries import NextStep, RefundStep
+from app.features.payments.queries.receipts import Whereabouts
 from app.features.payments.queries.statements import LineKind
 from app.features.payments.wiring import (
     AskForFees,
@@ -31,6 +34,7 @@ from app.features.payments.wiring import (
     PaymentDesk,
     PaymentProvider,
     PayoutDesk,
+    PortalFile,
     RefundDesk,
     Returned,
     SentByHand,
@@ -50,12 +54,16 @@ from app.features.payments.wiring import (
     payout_desk,
     payout_number_commands,
     payout_queries,
+    portal_queries,
     prompt_throttle,
+    reading_portal,
+    receipt_queries,
     refund_desk,
     show_nobodys_money,
     show_payee,
     show_payer,
     statement_queries,
+    write_ledger,
 )
 from app.shared.access import Permission
 from app.shared.errors import NotFound, TooLarge, Unavailable, ValidationFailed
@@ -96,6 +104,8 @@ def current_limiter(request: Request) -> RateLimiter:
     return limiter
 
 
+SELLER_OF = Query(description="For our staff, who say whose. A seller always gets their own.")
+PORTAL_FILES = "/finance/portal-statements"
 Desk = Annotated[PaymentDesk, Depends(current_desk)]
 Limiter = Annotated[RateLimiter, Depends(current_limiter)]
 
@@ -223,16 +233,31 @@ class DuePage(ReadView):
 
 
 @router.get("/fees/due", response_model=DuePage, dependencies=[requires(Permission.FEES_READ)])
-def list_due(reads: SignedInReads, desk: Desk, paging: Paging) -> Any:
+def list_due(
+    reads: SignedInReads,
+    desk: Desk,
+    paging: Paging,
+    seller_id: Annotated[UUID | None, SELLER_OF] = None,
+) -> Any:
     """The seller's parcels that wait for our fee, the oldest first."""
     actor = reads.context.actor
-    return reads.run(lambda session: fee_queries(session, desk).due(actor, paging), view=DuePage)
+    return reads.run(
+        lambda session: fee_queries(session, desk).due(actor, paging, seller_id), view=DuePage
+    )
 
 
 @router.get("/fee-bills", response_model=BillPage, dependencies=[requires(Permission.FEES_READ)])
-def list_bills(reads: SignedInReads, desk: Desk, paging: Paging) -> Any:
+def list_bills(
+    reads: SignedInReads,
+    desk: Desk,
+    paging: Paging,
+    seller_id: Annotated[UUID | None, SELLER_OF] = None,
+) -> Any:
+    """The newest first."""
     actor = reads.context.actor
-    return reads.run(lambda session: fee_queries(session, desk).bills(actor, paging), view=BillPage)
+    return reads.run(
+        lambda session: fee_queries(session, desk).bills(actor, paging, seller_id), view=BillPage
+    )
 
 
 @router.get(
@@ -425,7 +450,6 @@ def month_asked(
 
 
 Month = Annotated[date, Depends(month_asked)]
-SELLER_OF = Query(description="For our staff, who say whose. A seller always gets their own.")
 
 
 @router.get(
@@ -969,6 +993,15 @@ class DifferenceItem(BaseModel):
     received_id: UUID | None
     refund_id: UUID | None
     payout_id: UUID | None
+    portal_line_id: UUID | None
+    portal_kind: PortalKind | None
+    about_receipt: str | None = Field(
+        description="The payment that a reversal in the portal took back. `bill_id` is its bill."
+    )
+    in_portal: bool | None = Field(
+        description="Of money that somebody wrote down as sent: whether a file of the portal has"
+        " it. False is serious. Null when no file was read for that day."
+    )
     receipt: str | None = Field(description="What to look for in the portal.")
     recorded_by_id: UUID | None = Field(description="This person cannot look at it themselves.")
     recorded_by_name: str | None
@@ -1195,3 +1228,135 @@ def record_payout(payout_id: UUID, body: RecordReturn, writes: SignedInWrites, d
     """Somebody sent it in M-Pesa's portal."""
     done = SentByHand(payout_id, body.receipt)
     return _pays(writes, desk, payout_id, lambda payouts: payouts.sent(done))
+
+
+class ReceiptItem(BaseModel):
+    """`where` says what `id` is: a payment, received money, a refund, a payout, or a line of a
+    portal file, which also names receipts that it is about."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    where: Whereabouts
+    id: UUID
+    receipt: str
+    amount: Decimal
+    currency: str
+    at: datetime
+    status: str | None
+    seller_id: UUID | None
+    bill_id: UUID | None
+
+
+class ReceiptView(ReadView):
+    items: list[ReceiptItem] = Field(description="Empty when nobody here knows this receipt.")
+
+
+Receipt = Annotated[
+    str, Query(pattern=r"^[A-Za-z0-9]{8,14}$", description="All of it. Small letters are fine.")
+]
+
+
+@finance_router.get(
+    "/receipts", response_model=ReceiptView, dependencies=[requires(Permission.PAYMENTS_READ)]
+)
+def find_receipt(receipt: Receipt, reads: SignedInReads) -> Any:
+    """Everything that is known here under one M-Pesa receipt."""
+    actor = reads.context.actor
+    return reads.run(
+        lambda session: {"items": receipt_queries(session).find(actor, receipt.upper())},
+        view=ReceiptView,
+    )
+
+
+@finance_router.get(
+    "/ledger/{month}",
+    response_class=Response,
+    responses={200: {"content": {"text/csv": {}}, "description": "A CSV file."}},
+    dependencies=[requires(Permission.PAYMENTS_READ)],
+)
+def take_ledger(month: Month, reads: SignedInReads, desk: Desk) -> Response:
+    """Every movement of a month for the accountant, without phone numbers. It leaves a record. It
+    is no invoice and does not say whose money a part is."""
+    return reads.run_file(
+        lambda uow: write_ledger(uow, desk, month), name=f"easylocker-{month:%Y-%m}.csv"
+    )
+
+
+class PortalFileBody(RequestModel):
+    month: str = Field(pattern=r"^20[0-9]{2}-(0[1-9]|1[0-2])$", description="As 2026-12.")
+    text: str = Field(
+        min_length=1,
+        max_length=MOST_CHARACTERS,
+        description="The CSV file as text. Names and phones in it are not kept.",
+    )
+
+
+class PortalFileItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    month: date
+    lines: int
+    repeated: int = Field(description="Rows that were there twice, counted once.")
+    not_completed: int
+    is_unbroken: bool = Field(
+        description="Each balance follows from the one before. False: a row is missing or was"
+        " changed, or there is no balance. Then the file closes no difference."
+    )
+    begins_at: datetime
+    ends_at: datetime
+    read_by_id: UUID | None
+    read_by_name: str | None
+    differences: int
+    open_differences: int
+    created_at: datetime
+
+
+class PortalFileView(PortalFileItem, ReadView):
+    pass
+
+
+class PortalFilePage(ReadView):
+    model_config = ConfigDict(from_attributes=True)
+
+    items: list[PortalFileItem]
+    next_cursor: str | None
+
+
+@finance_router.get(
+    "/portal-statements",
+    response_model=PortalFilePage,
+    dependencies=[requires(Permission.PAYMENTS_READ)],
+)
+def list_portal_files(reads: SignedInReads, paging: Paging) -> Any:
+    actor = reads.context.actor
+    return reads.run(
+        lambda session: portal_queries(session, reads.names_of).page(actor, paging),
+        view=PortalFilePage,
+    )
+
+
+@finance_router.post(
+    "/portal-statements",
+    status_code=201,
+    response_model=PortalFileView,
+    dependencies=[requires(Permission.PAYMENTS_SETTLE)],
+)
+@replays(BY_ID)
+def read_portal_file(body: PortalFileBody, writes: SignedInWrites, desk: Desk) -> Any:
+    """The statement that you exported from M-Pesa's portal, for one month. All of it is taken or
+    nothing: `portal_wrong_month`, `portal_unreadable_rows` and others name rows in
+    `details.rows`. The same file again changes nothing. It never makes, places or returns money;
+    it shows where to look."""
+    file = PortalFile(date.fromisoformat(f"{body.month}-01"), body.text)
+
+    def shown(uow: UnitOfWork, statement_id: UUID) -> Any:
+        return portal_queries(uow.session, writes.names_of).one(uow.context.actor, statement_id)
+
+    return writes.run(
+        lambda uow: shown(uow, reading_portal(uow, desk).take(file)),
+        permit=lambda uow: reading_portal(uow, desk).permit(),
+        view=PortalFileView,
+        status_code=201,
+        reload=lambda uow, kept: shown(uow, UUID(kept["id"])),
+    )

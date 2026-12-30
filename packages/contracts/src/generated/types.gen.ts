@@ -1,3 +1,11 @@
+/** Whereabouts */
+export type Whereabouts =
+  | "payment"
+  | "received"
+  | "refund"
+  | "payout"
+  | "portal";
+
 /** WaiveReason */
 export type WaiveReason =
   | "PAID_ANOTHER_WAY"
@@ -132,6 +140,9 @@ export type RefundReason =
   | "came_for_nothing"
   | "fits_no_bill"
   | "service_failed";
+
+/** PortalKind */
+export type PortalKind = "payment" | "reversal" | "charge" | "other";
 
 /**
  * Permission
@@ -386,8 +397,10 @@ export type DocumentKind =
 export type Difference =
   | "refund_by_hand"
   | "payout_by_hand"
+  | "gone_without_us"
   | "only_ours"
   | "other_amount"
+  | "came_without_us"
   | "only_theirs";
 
 /** DeviceStatus */
@@ -1775,6 +1788,11 @@ export interface DeviceView {
  * have it and differ. `only_theirs`: nobody knows whose it is; settle it at `received_id`.
  */
 export interface DifferenceItem {
+  /**
+   * About Receipt
+   * The payment that a reversal in the portal took back. `bill_id` is its bill.
+   */
+  about_receipt: string | null;
   /** Bill Id */
   bill_id: string | null;
   /** Closed At */
@@ -1806,6 +1824,11 @@ export interface DifferenceItem {
    * @format uuid
    */
   id: string;
+  /**
+   * In Portal
+   * Of money that somebody wrote down as sent: whether a file of the portal has it. False is serious. Null when no file was read for that day.
+   */
+  in_portal: boolean | null;
   /** Is Late */
   is_late: boolean;
   /** In the order in which a person should look. */
@@ -1816,6 +1839,9 @@ export interface DifferenceItem {
   payment_id: string | null;
   /** Payout Id */
   payout_id: string | null;
+  portal_kind: PortalKind | null;
+  /** Portal Line Id */
+  portal_line_id: string | null;
   /**
    * Receipt
    * What to look for in the portal.
@@ -4514,6 +4540,143 @@ export interface PointTermsView {
   version: number;
 }
 
+/** PortalFileBody */
+export interface PortalFileBody {
+  /**
+   * Month
+   * As 2026-12.
+   * @pattern ^20[0-9]{2}-(0[1-9]|1[0-2])$
+   */
+  month: string;
+  /**
+   * Text
+   * The CSV file as text. Names and phones in it are not kept.
+   * @minLength 1
+   * @maxLength 2000000
+   */
+  text: string;
+}
+
+/** PortalFileItem */
+export interface PortalFileItem {
+  /**
+   * Begins At
+   * @format date-time
+   */
+  begins_at: string;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Differences */
+  differences: number;
+  /**
+   * Ends At
+   * @format date-time
+   */
+  ends_at: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /**
+   * Is Unbroken
+   * Each balance follows from the one before. False: a row is missing or was changed, or there is no balance. Then the file closes no difference.
+   */
+  is_unbroken: boolean;
+  /** Lines */
+  lines: number;
+  /**
+   * Month
+   * @format date
+   */
+  month: string;
+  /** Not Completed */
+  not_completed: number;
+  /** Open Differences */
+  open_differences: number;
+  /** Read By Id */
+  read_by_id: string | null;
+  /** Read By Name */
+  read_by_name: string | null;
+  /**
+   * Repeated
+   * Rows that were there twice, counted once.
+   */
+  repeated: number;
+}
+
+/** PortalFilePage */
+export interface PortalFilePage {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: PortalFileItem[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
+/** PortalFileView */
+export interface PortalFileView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Begins At
+   * @format date-time
+   */
+  begins_at: string;
+  /**
+   * Created At
+   * @format date-time
+   */
+  created_at: string;
+  /** Differences */
+  differences: number;
+  /**
+   * Ends At
+   * @format date-time
+   */
+  ends_at: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /**
+   * Is Unbroken
+   * Each balance follows from the one before. False: a row is missing or was changed, or there is no balance. Then the file closes no difference.
+   */
+  is_unbroken: boolean;
+  /** Lines */
+  lines: number;
+  /**
+   * Month
+   * @format date
+   */
+  month: string;
+  /** Not Completed */
+  not_completed: number;
+  /** Open Differences */
+  open_differences: number;
+  /** Read By Id */
+  read_by_id: string | null;
+  /** Read By Name */
+  read_by_name: string | null;
+  /**
+   * Repeated
+   * Rows that were there twice, counted once.
+   */
+  repeated: number;
+}
+
 /** PositionModel */
 export interface PositionModel {
   /**
@@ -4902,6 +5065,51 @@ export interface RateCardView {
   updated_at: string;
   /** Version */
   version: number;
+}
+
+/**
+ * ReceiptItem
+ * `where` says what `id` is: a payment, received money, a refund, a payout, or a line of a
+ * portal file, which also names receipts that it is about.
+ */
+export interface ReceiptItem {
+  /** Amount */
+  amount: string;
+  /**
+   * At
+   * @format date-time
+   */
+  at: string;
+  /** Bill Id */
+  bill_id: string | null;
+  /** Currency */
+  currency: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  /** Receipt */
+  receipt: string;
+  /** Seller Id */
+  seller_id: string | null;
+  /** Status */
+  status: string | null;
+  where: Whereabouts;
+}
+
+/** ReceiptView */
+export interface ReceiptView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Items
+   * Empty when nobody here knows this receipt.
+   */
+  items: ReceiptItem[];
 }
 
 /** ReceivedItem */
@@ -8329,7 +8537,7 @@ export namespace Devices {
 
 export namespace FeeBills {
   /**
-   * No description
+   * @description The newest first.
    * @tags fees
    * @name ListBillsFeeBillsGet
    * @summary List Bills
@@ -8339,6 +8547,11 @@ export namespace FeeBills {
   export namespace ListBillsFeeBillsGet {
     export type RequestParams = {};
     export type RequestQuery = {
+      /**
+       * Seller Id
+       * For our staff, who say whose. A seller always gets their own.
+       */
+      seller_id?: string | null;
       /**
        * Limit
        * @min 1
@@ -8546,6 +8759,11 @@ export namespace Fees {
   export namespace ListDueFeesDueGet {
     export type RequestParams = {};
     export type RequestQuery = {
+      /**
+       * Seller Id
+       * For our staff, who say whose. A seller always gets their own.
+       */
+      seller_id?: string | null;
       /**
        * Limit
        * @min 1
@@ -8843,6 +9061,35 @@ export namespace Finance {
   }
 
   /**
+   * @description Every movement of a month for the accountant, without phone numbers. It leaves a record. It is no invoice and does not say whose money a part is.
+   * @tags finance
+   * @name TakeLedgerFinanceLedgerMonthGet
+   * @summary Take Ledger
+   * @request GET:/finance/ledger/{month}
+   * @secure
+   */
+  export namespace TakeLedgerFinanceLedgerMonthGet {
+    export type RequestParams = {
+      /**
+       * Month
+       * As 2026-12.
+       * @pattern ^20[0-9]{2}-(0[1-9]|1[0-2])$
+       */
+      month: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = void;
+  }
+
+  /**
    * @description Each day of M-Pesa's list against our records, the newest first.
    * @tags finance
    * @name ListMatchedDaysFinanceMatchesGet
@@ -9077,6 +9324,96 @@ export namespace Finance {
       "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = Settled;
+  }
+
+  /**
+   * No description
+   * @tags finance
+   * @name ListPortalFilesFinancePortalStatementsGet
+   * @summary List Portal Files
+   * @request GET:/finance/portal-statements
+   * @secure
+   */
+  export namespace ListPortalFilesFinancePortalStatementsGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = PortalFilePage;
+  }
+
+  /**
+   * @description The statement that you exported from M-Pesa's portal, for one month. All of it is taken or nothing: `portal_wrong_month`, `portal_unreadable_rows` and others name rows in `details.rows`. The same file again changes nothing. It never makes, places or returns money; it shows where to look.
+   * @tags finance
+   * @name ReadPortalFileFinancePortalStatementsPost
+   * @summary Read Portal File
+   * @request POST:/finance/portal-statements
+   * @secure
+   */
+  export namespace ReadPortalFileFinancePortalStatementsPost {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = PortalFileBody;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = PortalFileView;
+  }
+
+  /**
+   * @description Everything that is known here under one M-Pesa receipt.
+   * @tags finance
+   * @name FindReceiptFinanceReceiptsGet
+   * @summary Find Receipt
+   * @request GET:/finance/receipts
+   * @secure
+   */
+  export namespace FindReceiptFinanceReceiptsGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * Receipt
+       * All of it. Small letters are fine.
+       * @pattern ^[A-Za-z0-9]{8,14}$
+       */
+      receipt: string;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = ReceiptView;
   }
 
   /**

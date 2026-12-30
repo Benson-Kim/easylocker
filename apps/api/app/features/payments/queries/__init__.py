@@ -126,8 +126,8 @@ class FeeQueries:
         self._policy = policy
         self._paybill = paybill
 
-    def due(self, actor: Actor, paging: PageRequest) -> DuePage:
-        scope = self._policy.read(actor)
+    def due(self, actor: Actor, paging: PageRequest, seller_id: UUID | None = None) -> DuePage:
+        scope = self._of(actor, seller_id)
         page = unpaid_parcels(self._session, scope, paging)
         bills = self._bills_of(page.items)
         count, total = unpaid_total(self._session, scope)
@@ -145,9 +145,11 @@ class FeeQueries:
         ]
         return DuePage(items, page.next_cursor, count, total)
 
-    def bills(self, actor: Actor, paging: PageRequest) -> Page[BillCard]:
+    def bills(
+        self, actor: Actor, paging: PageRequest, seller_id: UUID | None = None
+    ) -> Page[BillCard]:
         row = FeeBillRow
-        statement = within(select(row), row, self._policy.read(actor))
+        statement = within(select(row), row, self._of(actor, seller_id))
         page = fetch_page(
             self._session,
             statement,
@@ -156,6 +158,15 @@ class FeeQueries:
             row_id=row.id.expression,
         )
         return Page(self._cards(page.items), page.next_cursor)
+
+    def _of(self, actor: Actor, seller_id: UUID | None) -> Scope:
+        """Our staff can name a seller. A seller who names another one finds nothing."""
+        scope = self._policy.read(actor)
+        if seller_id is None:
+            return scope
+        if not scope.covers(seller_id):
+            raise NotFound("This was not found.")
+        return Scope.organisation(seller_id)
 
     def bill(self, actor: Actor, bill_id: UUID) -> BillCard:
         row = FeeBillRow

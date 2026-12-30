@@ -2,7 +2,7 @@ import logging
 import secrets
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from functools import partial
 from ipaddress import IPv4Network, IPv6Network, ip_address
 from uuid import UUID
@@ -16,6 +16,7 @@ from app.features.payments.adapters.payouts import (
     SqlPayoutNumbers,
     SqlPayoutOrders,
 )
+from app.features.payments.adapters.portal import SqlPortalStatements
 from app.features.payments.adapters.storage import (
     FeesOfParcels,
     ParcelsWaiting,
@@ -36,6 +37,7 @@ from app.features.payments.commands.matching import MatchDesk
 from app.features.payments.commands.paying_out import PayingOut, PayoutDesk, SentByHand
 from app.features.payments.commands.payout_numbers import PayoutNumberCommands, SetPayoutNumber
 from app.features.payments.commands.prompting import Prompting
+from app.features.payments.commands.reading_portal import PortalFile, ReadingPortal
 from app.features.payments.commands.refunding import (
     GiveBackForParcel,
     RefundDesk,
@@ -67,8 +69,10 @@ from app.features.payments.queries import (
     unasked_payments,
     waiting_payments,
 )
-from app.features.payments.queries.matches import MatchQueries
+from app.features.payments.queries.ledger import LedgerQueries, SellerNames
+from app.features.payments.queries.matches import MatchQueries, PortalQueries
 from app.features.payments.queries.payouts import OwnPayoutNumber, PayeeCard, PayoutQueries
+from app.features.payments.queries.receipts import ReceiptQueries
 from app.features.payments.queries.statements import StatementQueries
 from app.features.settings.queries import SqlSettingValues
 from app.shared.clock import Clock
@@ -92,6 +96,7 @@ __all__ = [
     "PaymentDesk",
     "PaymentProvider",
     "PayoutDesk",
+    "PortalFile",
     "RefundDesk",
     "Returned",
     "SentByHand",
@@ -125,6 +130,7 @@ class PaymentDesk:
     carriage_terms: CarriageTerms
     claims: ClaimsOf
     administrators: AdministratorsOf
+    seller_names: SellerNames
 
     def may_report(self, address: ClientAddress) -> bool:
         if not self.reports_from:
@@ -140,6 +146,7 @@ def desk_from(
     terms: CarriageTerms,
     claims: ClaimsOf,
     administrators: AdministratorsOf,
+    seller_names: SellerNames,
 ) -> PaymentDesk:
     """Phones and shops need the web server when nobody can pay. So it starts without a provider,
     and says so in its log. The worker does not start."""
@@ -157,6 +164,7 @@ def desk_from(
         terms,
         claims,
         administrators,
+        seller_names,
     )
 
 
@@ -378,6 +386,35 @@ def match_desk(uow: UnitOfWork, is_own: IsOwn) -> MatchDesk:
         uow.audit,
         Uninvolved(partial(is_own, uow.session)),
     )
+
+
+def reading_portal(uow: UnitOfWork, desk: PaymentDesk) -> ReadingPortal:
+    now = uow.context.now()
+    return ReadingPortal(
+        uow.context,
+        PaymentPolicy(),
+        SqlPortalStatements(uow.session, now),
+        SqlMatches(uow.session, now),
+        uow.audit,
+        desk.provider.name if desk.provider else BY_HAND_ONLY,
+        desk.paybill,
+    )
+
+
+def portal_queries(session: Session, names_of: NamesOf) -> PortalQueries:
+    return PortalQueries(session, PaymentPolicy(), names_of)
+
+
+def receipt_queries(session: Session) -> ReceiptQueries:
+    return ReceiptQueries(session, PaymentPolicy())
+
+
+def write_ledger(uow: UnitOfWork, desk: PaymentDesk, first: date) -> str:
+    queries = LedgerQueries(uow.session, PaymentPolicy(), desk.seller_names)
+    text = queries.file(uow.context.actor, first)
+    subject = Subject("user", uow.context.actor.id or UUID(int=0))
+    uow.audit.record(AuditRecord("ledger.taken", subject, {"month": f"{first:%Y-%m}"}))
+    return text
 
 
 def refund_desk(uow: UnitOfWork, desk: PaymentDesk, is_own: IsOwn) -> RefundDesk:

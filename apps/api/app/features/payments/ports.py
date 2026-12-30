@@ -11,6 +11,7 @@ from app.features.payments.domain.matching import OpenDifference
 from app.features.payments.domain.money import Money
 from app.features.payments.domain.payment import Payment
 from app.features.payments.domain.payout import PayoutNumber, PayoutOrder
+from app.features.payments.domain.portal import PortalLine, PortalStatement
 from app.features.payments.domain.provider import (
     PromptReply,
     ProviderEvent,
@@ -322,6 +323,26 @@ class Cases(Protocol):
         """Nobody has to look any more, because the provider answered after all."""
 
 
+class PortalStatements(Protocol):
+    def hold(self, provider: str) -> None: ...
+
+    def with_digest(self, provider: str, digest: str) -> UUID | None:
+        """The same file, read before."""
+
+    def contradicts(self, provider: str, lines: Sequence[PortalLine]) -> bool:
+        """Whether an earlier file said something else about one of these."""
+
+    def add(
+        self,
+        statement_id: UUID,
+        provider: str,
+        first: date,
+        digest: str,
+        statement: PortalStatement,
+        by: UUID | None,
+    ) -> None: ...
+
+
 class Matches(Protocol):
     def next_day(self, provider: str, now: datetime) -> tuple[date, bool] | None:
         """The oldest day that is over, was not matched, and whose lines are all there. After two
@@ -329,6 +350,9 @@ class Matches(Protocol):
 
     def match(self, provider: str, day: date, *, is_whole: bool) -> int | None:
         """Writes down what differs. None when another worker did it. Returns how many."""
+
+    def match_portal(self, statement_id: UUID, provider: str) -> int:
+        """Writes down what the portal has and we have not. Returns how many."""
 
     def close_settled(self) -> int:
         """Those where the other side has come by now, or the money has an owner."""

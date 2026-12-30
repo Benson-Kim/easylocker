@@ -2,7 +2,7 @@ from collections.abc import Callable
 from typing import Annotated, Any
 
 from fastapi import Depends, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from sqlalchemy.orm import Session
 
 from app.shared.http.dependencies import CurrentContext, CurrentKernel, ExpectedOrganisation
@@ -27,6 +27,19 @@ class Reads:
         as_of = self.context.now()
         body = self._kernel.read(lambda session: render(load(session), view, as_of))
         return JSONResponse(body)
+
+    def run_file(self, load: Callable[[UnitOfWork], str], *, name: str) -> Response:
+        """A CSV file to keep. It leaves a record, like any read that takes data out of here. The
+        mark in front lets a spreadsheet read the letters right."""
+        with self._kernel.transactions.begin(self.context) as uow:
+            text = load(uow)
+        headers = {
+            "Content-Disposition": f'attachment; filename="{name}"',
+            "X-Content-Type-Options": "nosniff",
+        }
+        return Response(
+            f"\ufeff{text}".encode(), media_type="text/csv; charset=utf-8", headers=headers
+        )
 
     def run_recorded(
         self, load: Callable[[UnitOfWork], Any], *, view: type[ReadView]

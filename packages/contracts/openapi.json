@@ -3204,8 +3204,10 @@
         "enum": [
           "refund_by_hand",
           "payout_by_hand",
+          "gone_without_us",
           "only_ours",
           "other_amount",
+          "came_without_us",
           "only_theirs"
         ],
         "title": "Difference",
@@ -3214,6 +3216,18 @@
       "DifferenceItem": {
         "description": "`refund_by_hand` and `payout_by_hand`: somebody wrote down that money left, and somebody\nelse has to see it in the portal. `only_ours`: we counted money that M-Pesa's list does not\nhave. `other_amount`: both\nhave it and differ. `only_theirs`: nobody knows whose it is; settle it at `received_id`.",
         "properties": {
+          "about_receipt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The payment that a reversal in the portal took back. `bill_id` is its bill.",
+            "title": "About Receipt"
+          },
           "bill_id": {
             "anyOf": [
               {
@@ -3295,6 +3309,18 @@
             "title": "Id",
             "type": "string"
           },
+          "in_portal": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of money that somebody wrote down as sent: whether a file of the portal has it. False is serious. Null when no file was read for that day.",
+            "title": "In Portal"
+          },
           "is_late": {
             "title": "Is Late",
             "type": "boolean"
@@ -3336,6 +3362,28 @@
               }
             ],
             "title": "Payout Id"
+          },
+          "portal_kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortalKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "portal_line_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Portal Line Id"
           },
           "receipt": {
             "anyOf": [
@@ -3437,6 +3485,10 @@
           "received_id",
           "refund_id",
           "payout_id",
+          "portal_line_id",
+          "portal_kind",
+          "about_receipt",
+          "in_portal",
           "receipt",
           "recorded_by_id",
           "recorded_by_name",
@@ -10123,6 +10175,270 @@
         "title": "PointTermsView",
         "type": "object"
       },
+      "PortalFileBody": {
+        "additionalProperties": false,
+        "properties": {
+          "month": {
+            "description": "As 2026-12.",
+            "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$",
+            "title": "Month",
+            "type": "string"
+          },
+          "text": {
+            "description": "The CSV file as text. Names and phones in it are not kept.",
+            "maxLength": 2000000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "text"
+        ],
+        "title": "PortalFileBody",
+        "type": "object"
+      },
+      "PortalFileItem": {
+        "properties": {
+          "begins_at": {
+            "format": "date-time",
+            "title": "Begins At",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "differences": {
+            "title": "Differences",
+            "type": "integer"
+          },
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_unbroken": {
+            "description": "Each balance follows from the one before. False: a row is missing or was changed, or there is no balance. Then the file closes no difference.",
+            "title": "Is Unbroken",
+            "type": "boolean"
+          },
+          "lines": {
+            "title": "Lines",
+            "type": "integer"
+          },
+          "month": {
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          },
+          "not_completed": {
+            "title": "Not Completed",
+            "type": "integer"
+          },
+          "open_differences": {
+            "title": "Open Differences",
+            "type": "integer"
+          },
+          "read_by_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read By Id"
+          },
+          "read_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read By Name"
+          },
+          "repeated": {
+            "description": "Rows that were there twice, counted once.",
+            "title": "Repeated",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "month",
+          "lines",
+          "repeated",
+          "not_completed",
+          "is_unbroken",
+          "begins_at",
+          "ends_at",
+          "read_by_id",
+          "read_by_name",
+          "differences",
+          "open_differences",
+          "created_at"
+        ],
+        "title": "PortalFileItem",
+        "type": "object"
+      },
+      "PortalFilePage": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PortalFileItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "as_of",
+          "items",
+          "next_cursor"
+        ],
+        "title": "PortalFilePage",
+        "type": "object"
+      },
+      "PortalFileView": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "begins_at": {
+            "format": "date-time",
+            "title": "Begins At",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "differences": {
+            "title": "Differences",
+            "type": "integer"
+          },
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_unbroken": {
+            "description": "Each balance follows from the one before. False: a row is missing or was changed, or there is no balance. Then the file closes no difference.",
+            "title": "Is Unbroken",
+            "type": "boolean"
+          },
+          "lines": {
+            "title": "Lines",
+            "type": "integer"
+          },
+          "month": {
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          },
+          "not_completed": {
+            "title": "Not Completed",
+            "type": "integer"
+          },
+          "open_differences": {
+            "title": "Open Differences",
+            "type": "integer"
+          },
+          "read_by_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read By Id"
+          },
+          "read_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read By Name"
+          },
+          "repeated": {
+            "description": "Rows that were there twice, counted once.",
+            "title": "Repeated",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "as_of",
+          "id",
+          "month",
+          "lines",
+          "repeated",
+          "not_completed",
+          "is_unbroken",
+          "begins_at",
+          "ends_at",
+          "read_by_id",
+          "read_by_name",
+          "differences",
+          "open_differences",
+          "created_at"
+        ],
+        "title": "PortalFileView",
+        "type": "object"
+      },
+      "PortalKind": {
+        "enum": [
+          "payment",
+          "reversal",
+          "charge",
+          "other"
+        ],
+        "title": "PortalKind",
+        "type": "string"
+      },
       "PositionModel": {
         "additionalProperties": false,
         "properties": {
@@ -10916,6 +11232,107 @@
           "rules"
         ],
         "title": "RateCardView",
+        "type": "object"
+      },
+      "ReceiptItem": {
+        "description": "`where` says what `id` is: a payment, received money, a refund, a payout, or a line of a\nportal file, which also names receipts that it is about.",
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "bill_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bill Id"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "receipt": {
+            "title": "Receipt",
+            "type": "string"
+          },
+          "seller_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seller Id"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "where": {
+            "$ref": "#/components/schemas/Whereabouts"
+          }
+        },
+        "required": [
+          "where",
+          "id",
+          "receipt",
+          "amount",
+          "currency",
+          "at",
+          "status",
+          "seller_id",
+          "bill_id"
+        ],
+        "title": "ReceiptItem",
+        "type": "object"
+      },
+      "ReceiptView": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "items": {
+            "description": "Empty when nobody here knows this receipt.",
+            "items": {
+              "$ref": "#/components/schemas/ReceiptItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "as_of",
+          "items"
+        ],
+        "title": "ReceiptView",
         "type": "object"
       },
       "ReceivedItem": {
@@ -15481,6 +15898,17 @@
         ],
         "title": "WeekdayHoursModel",
         "type": "object"
+      },
+      "Whereabouts": {
+        "enum": [
+          "payment",
+          "received",
+          "refund",
+          "payout",
+          "portal"
+        ],
+        "title": "Whereabouts",
+        "type": "string"
       },
       "app__features__locations__router__LocationView": {
         "properties": {
@@ -20278,8 +20706,28 @@
     },
     "/fee-bills": {
       "get": {
+        "description": "The newest first.",
         "operationId": "list_bills_fee_bills_get",
         "parameters": [
+          {
+            "description": "For our staff, who say whose. A seller always gets their own.",
+            "in": "query",
+            "name": "seller_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "For our staff, who say whose. A seller always gets their own.",
+              "title": "Seller Id"
+            }
+          },
           {
             "in": "query",
             "name": "limit",
@@ -20930,6 +21378,25 @@
         "description": "The seller's parcels that wait for our fee, the oldest first.",
         "operationId": "list_due_fees_due_get",
         "parameters": [
+          {
+            "description": "For our staff, who say whose. A seller always gets their own.",
+            "in": "query",
+            "name": "seller_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "For our staff, who say whose. A seller always gets their own.",
+              "title": "Seller Id"
+            }
+          },
           {
             "in": "query",
             "name": "limit",
@@ -21879,6 +22346,92 @@
         ]
       }
     },
+    "/finance/ledger/{month}": {
+      "get": {
+        "description": "Every movement of a month for the accountant, without phone numbers. It leaves a record. It\nis no invoice and does not say whose money a part is.",
+        "operationId": "take_ledger_finance_ledger__month__get",
+        "parameters": [
+          {
+            "description": "As 2026-12.",
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "description": "As 2026-12.",
+              "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$",
+              "title": "Month",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {}
+            },
+            "description": "A CSV file."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Take Ledger",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
     "/finance/matches": {
       "get": {
         "description": "Each day of M-Pesa's list against our records, the newest first.",
@@ -22605,6 +23158,300 @@
           }
         ],
         "summary": "Record Payout",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/finance/portal-statements": {
+      "get": {
+        "operationId": "list_portal_files_finance_portal_statements_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalFilePage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "List Portal Files",
+        "tags": [
+          "finance"
+        ]
+      },
+      "post": {
+        "description": "The statement that you exported from M-Pesa's portal, for one month. All of it is taken or\nnothing: `portal_wrong_month`, `portal_unreadable_rows` and others name rows in\n`details.rows`. The same file again changes nothing. It never makes, places or returns money;\nit shows where to look.",
+        "operationId": "read_portal_file_finance_portal_statements_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PortalFileBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalFileView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Read Portal File",
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/finance/receipts": {
+      "get": {
+        "description": "Everything that is known here under one M-Pesa receipt.",
+        "operationId": "find_receipt_finance_receipts_get",
+        "parameters": [
+          {
+            "description": "All of it. Small letters are fine.",
+            "in": "query",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "description": "All of it. Small letters are fine.",
+              "pattern": "^[A-Za-z0-9]{8,14}$",
+              "title": "Receipt",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Find Receipt",
         "tags": [
           "finance"
         ]

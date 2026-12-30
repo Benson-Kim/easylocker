@@ -48,7 +48,7 @@ What is in `domain` came first and covers more than is used.
 | I33 | `ensure_allows_another_charge`; `begin_prompt` works once | Unique `release_entitlement.payment_id`; partial unique index for open prompts per subject |
 | I34 | `PaymentKind` has no pay-on-delivery value | Column check |
 | I35 | Held plus paid refunds never exceed the money received | Built: the bill's lock and a trigger |
-| I37 | A property test follows late, held, returned and refunded money; the daily match (ADR 0026) | The portal's own statement |
+| I37 | A property test follows late, held, returned and refunded money; the daily match and the portal's file (ADR 0026) | One real export |
 
 ## Choices where the documents differ or are silent
 
@@ -87,4 +87,4 @@ Claims decide and never move money. Payments move it and never decide. The port 
 
 ## Left for later
 
-Asking M-Pesa about a reversal, reading in the portal's statement, entitlements. Fixtures recorded from the real sandbox.
+Asking M-Pesa about a reversal, entitlements. Fixtures recorded from the real sandbox.

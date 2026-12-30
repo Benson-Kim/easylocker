@@ -24,6 +24,7 @@ from app.features.payments.domain.evidence import Evidence
 from app.features.payments.domain.matching import Difference, Finding
 from app.features.payments.domain.money import Money
 from app.features.payments.domain.payment import Payment, PaymentStatus, RefundLine
+from app.features.payments.domain.portal import PortalKind
 from app.features.payments.domain.provider import Because, Verdict
 from app.features.payments.domain.refund import RefundOrder, RefundReason, RefundStanding, RefundWay
 from app.features.payments.domain.terms import (
@@ -449,6 +450,52 @@ class DailyMatchRow(Identified, Updated, Base):
     refunds_total: Mapped[Decimal] = mapped_column(AMOUNT)
 
 
+class PortalStatementRow(Identified, Created, Base):
+    """A file from the provider's portal that a person handed in. The file itself is not kept."""
+
+    __tablename__ = "portal_statement"
+    __table_args__ = (
+        UniqueConstraint("provider", "sha256"),
+        {"info": {APPEND_ONLY: True}},
+    )
+
+    provider: Mapped[str] = mapped_column(Text)
+    month: Mapped[date]
+    sha256: Mapped[str] = mapped_column(Text)
+    lines: Mapped[int]
+    repeated: Mapped[int]
+    not_completed: Mapped[int]
+    is_unbroken: Mapped[bool]
+    begins_at: Mapped[datetime]
+    ends_at: Mapped[datetime]
+    read_by_id: Mapped[UUID | None] = mapped_column(ForeignKey("user.id"))
+
+
+class PortalLineRow(Identified, Created, Base):
+    """One row of such a file, without the names and phones in it. It proves nothing about money:
+    a person can have changed the file."""
+
+    __tablename__ = "portal_line"
+    __table_args__ = (
+        one_of("kind", *(kind.value for kind in PortalKind), name="kind"),
+        CheckConstraint("amount > 0", name="amount"),
+        UniqueConstraint("provider", "receipt", "is_out", "kind"),
+        Index(None, "portal_statement_id"),
+        Index(None, "about_receipt"),
+        {"info": {APPEND_ONLY: True}},
+    )
+
+    portal_statement_id: Mapped[UUID] = mapped_column(ForeignKey("portal_statement.id"))
+    provider: Mapped[str] = mapped_column(Text)
+    receipt: Mapped[str] = mapped_column(Text)
+    at: Mapped[datetime]
+    amount: Mapped[Decimal] = mapped_column(AMOUNT)
+    currency: Mapped[str] = mapped_column(CHAR(3))
+    is_out: Mapped[bool]
+    kind: Mapped[str] = mapped_column(Text)
+    about_receipt: Mapped[str | None] = mapped_column(Text)
+
+
 class MatchDifferenceRow(Identified, Updated, Base):
     """Something that one side has and the other has not, until somebody of finance looked."""
 
@@ -457,7 +504,8 @@ class MatchDifferenceRow(Identified, Updated, Base):
         one_of("kind", *(kind.value for kind in Difference), name="kind"),
         one_of("finding", *(finding.value for finding in Finding), name="finding"),
         CheckConstraint(
-            "num_nonnulls(payment_id, received_money_id, refund_order_id, payout_order_id) = 1",
+            "num_nonnulls(payment_id, received_money_id, refund_order_id, payout_order_id,"
+            " portal_line_id) = 1",
             name="of_one_thing",
         ),
         CheckConstraint("num_nulls(finding, found_by_id, found_at) IN (0, 3)", name="who_looked"),
@@ -465,6 +513,10 @@ class MatchDifferenceRow(Identified, Updated, Base):
         UniqueConstraint("kind", "received_money_id"),
         UniqueConstraint("kind", "refund_order_id"),
         UniqueConstraint("kind", "payout_order_id"),
+        UniqueConstraint("kind", "portal_line_id"),
+        CheckConstraint(
+            "(daily_match_id IS NULL) = (portal_line_id IS NOT NULL)", name="found_by_one"
+        ),
         Index(None, "daily_match_id"),
         Index(
             "ix_match_difference_open",
@@ -474,12 +526,13 @@ class MatchDifferenceRow(Identified, Updated, Base):
         ),
     )
 
-    daily_match_id: Mapped[UUID] = mapped_column(ForeignKey("daily_match.id"))
+    daily_match_id: Mapped[UUID | None] = mapped_column(ForeignKey("daily_match.id"))
     kind: Mapped[str] = mapped_column(Text)
     payment_id: Mapped[UUID | None] = mapped_column(ForeignKey("payment.id"))
     received_money_id: Mapped[UUID | None] = mapped_column(ForeignKey("received_money.id"))
     refund_order_id: Mapped[UUID | None] = mapped_column(ForeignKey("refund_order.id"))
     payout_order_id: Mapped[UUID | None] = mapped_column(ForeignKey("payout_order.id"))
+    portal_line_id: Mapped[UUID | None] = mapped_column(ForeignKey("portal_line.id"))
     ours: Mapped[Decimal | None] = mapped_column(AMOUNT)
     theirs: Mapped[Decimal | None] = mapped_column(AMOUNT)
     currency: Mapped[str] = mapped_column(CHAR(3))

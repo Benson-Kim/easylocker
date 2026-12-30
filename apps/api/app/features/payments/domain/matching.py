@@ -23,8 +23,12 @@ class Difference(str, Enum):
     second pair of eyes can tell."""
     PAYOUT_BY_HAND = "payout_by_hand"
     """The same for what a claim decided."""
+    GONE_WITHOUT_US = "gone_without_us"
+    """The portal says that money went out, and nobody wrote it down here."""
     ONLY_OURS = "only_ours"
     OTHER_AMOUNT = "other_amount"
+    CAME_WITHOUT_US = "came_without_us"
+    """The portal says that money came in, and M-Pesa's list never had it."""
     ONLY_THEIRS = "only_theirs"
 
 
