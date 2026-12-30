@@ -1,0 +1,12 @@
+.bar {
+  position: var(--el-shell-bar-position);
+  z-index: 1;
+  bottom: var(--el-bar-nav);
+  display: flex;
+  flex-direction: column;
+  gap: var(--el-space-xs);
+  margin: 0 calc(-1 * var(--el-shell-page-inline));
+  padding: var(--el-space-sm) var(--el-shell-page-inline);
+  border-top: var(--el-measure-edge) solid var(--el-color-divider);
+  background: var(--el-color-surface);
+}

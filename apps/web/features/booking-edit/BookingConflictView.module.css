@@ -1,0 +1,32 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--el-shell-page-gap);
+  max-width: var(--el-measure-form-width);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--el-space-xs);
+}
+
+.label {
+  font-weight: var(--el-font-bold);
+}
+
+.quiet {
+  color: var(--el-color-text-secondary);
+}
+
+.reloaded {
+  color: var(--el-tone-done-text);
+  font-weight: var(--el-font-bold);
+}
+
+.actions {
+  display: flex;
+  flex-direction: var(--el-shell-row);
+  flex-wrap: wrap;
+  gap: var(--el-space-sm);
+}

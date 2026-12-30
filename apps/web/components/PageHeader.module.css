@@ -1,0 +1,41 @@
+.header {
+  display: flex;
+  flex-direction: var(--el-shell-row);
+  justify-content: space-between;
+  gap: var(--el-space-md);
+}
+
+.header > * {
+  align-self: var(--el-shell-header-align);
+}
+
+.words {
+  display: flex;
+  flex-direction: column;
+  gap: var(--el-space-xs);
+}
+
+.title {
+  font-size: var(--el-shell-title-size);
+  line-height: var(--el-shell-title-line);
+  font-weight: var(--el-font-bold);
+}
+
+.title:focus {
+  outline: none;
+}
+
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--el-space-xs) var(--el-space-sm);
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--el-space-xs);
+  min-height: var(--el-size-touch);
+}
