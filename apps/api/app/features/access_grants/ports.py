@@ -180,6 +180,11 @@ class ExpectedParcels(Protocol):
     def tracking_numbers(self, parcel_ids: Collection[UUID]) -> Mapping[UUID, str]: ...
 
 
+class StoppedParcels(Protocol):
+    def among(self, parcel_ids: Collection[UUID]) -> Collection[UUID]:
+        """Those that people at the platform stopped: they stay with whoever has them. Never why."""
+
+
 class AnsweredPayments(Protocol):
     def among(self, parcel_ids: Collection[UUID]) -> Collection[UUID]:
         """Those whose seller said that the payment on delivery came, or waived it. An answer is

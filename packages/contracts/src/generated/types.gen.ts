@@ -1312,6 +1312,11 @@ export interface CodesForDevice {
    */
   device_status: "REGISTERED" | "ACTIVE" | "SUSPENDED" | "REVOKED";
   /**
+   * Must Stay
+   * Every parcel this phone's holder has now that may not be handed on until it is gone from this list. The whole list each time. The reason is never said here.
+   */
+  must_stay: ParcelThatStays[];
+  /**
    * Parcels
    * What is written on the parcels that these messages arm a code for.
    */
@@ -4012,6 +4017,17 @@ export interface ParcelStanding {
   tracking_number: string;
   /** Version */
   version: number;
+}
+
+/** ParcelThatStays */
+export interface ParcelThatStays {
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  /** Tracking Number */
+  tracking_number: string;
 }
 
 /**

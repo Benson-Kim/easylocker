@@ -54,7 +54,7 @@ from app.partners.devices import (
     speaks_for,
 )
 from app.partners.messages import NoPhoneChecks, ParcelStories, RecipientsOfParcels, WhatIsTrue
-from app.partners.not_built import NoCompartments, NoPaperCodes
+from app.partners.not_built import NoCompartments, NoPaperCodes, NothingIsStopped
 from app.partners.organisations import (
     ApprovedCustody,
     ApprovedDecisions,
@@ -191,6 +191,7 @@ def supply_partners(registry: DeviceRegistry, signing_secret: bytes) -> SupplyPa
         signer=PlatformSigner(signing_secret),
         asks_to_hand_on=asks_to_hand_on,
         colleagues=ColleaguesOfRiders,
+        stopped=lambda session: NothingIsStopped(),
     )
 
 

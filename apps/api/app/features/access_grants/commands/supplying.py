@@ -1,4 +1,4 @@
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from uuid import UUID
 
 from app.features.access_grants.commands.on_devices import (
@@ -14,10 +14,23 @@ from app.features.access_grants.ports import (
     AnsweredPayments,
     DeviceRegister,
     ExpectedParcels,
+    StoppedParcels,
 )
 from easylocker_rules import Holder
 
 PARCELS_AT_ONCE = 200
+
+
+def stopped_with(
+    holder: Holder | None, parcels: ExpectedParcels, stopped: StoppedParcels
+) -> Mapping[UUID, str]:
+    """The numbers of the parcels this holder has in the hand or on the shelf and may not let go."""
+    found: set[UUID] = set()
+    after: UUID | None = None
+    while holder and (page := parcels.page(holder, after, PARCELS_AT_ONCE)):
+        found.update(stopped.among([item.id for item in page if item.held_by == holder]))
+        after = page[-1].id
+    return parcels.tracking_numbers(found)
 
 
 class Supplying:

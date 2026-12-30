@@ -1783,6 +1783,14 @@
             "title": "Device Status",
             "type": "string"
           },
+          "must_stay": {
+            "description": "Every parcel this phone's holder has now that may not be handed on until it is gone from this list. The whole list each time. The reason is never said here.",
+            "items": {
+              "$ref": "#/components/schemas/ParcelThatStays"
+            },
+            "title": "Must Stay",
+            "type": "array"
+          },
           "parcels": {
             "description": "What is written on the parcels that these messages arm a code for.",
             "items": {
@@ -1797,7 +1805,8 @@
           "device_id",
           "device_status",
           "batches",
-          "parcels"
+          "parcels",
+          "must_stay"
         ],
         "title": "CodesForDevice",
         "type": "object"
@@ -8452,6 +8461,25 @@
           "can_request_return"
         ],
         "title": "ParcelStanding",
+        "type": "object"
+      },
+      "ParcelThatStays": {
+        "properties": {
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          },
+          "tracking_number": {
+            "title": "Tracking Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "parcel_id",
+          "tracking_number"
+        ],
+        "title": "ParcelThatStays",
         "type": "object"
       },
       "ParcelView": {

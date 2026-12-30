@@ -1,7 +1,15 @@
 """What is true today of features that do not exist yet. Nothing here pretends: no
 manifest was printed and no locker fitted."""
 
+from collections.abc import Collection
 from uuid import UUID
+
+
+class NothingIsStopped:
+    """Nobody can put a parcel on hold yet."""
+
+    def among(self, parcel_ids: Collection[UUID]) -> Collection[UUID]:
+        return ()
 
 
 class NoPaperCodes:

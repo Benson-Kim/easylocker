@@ -6,7 +6,13 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from app.features.access_grants.ports import Colleague, DeviceStanding
-from app.features.devices.commands import Device, DeviceKind, DeviceStatus, Purpose
+from app.features.devices.commands import (
+    Device,
+    DeviceKind,
+    DeviceStatus,
+    Purpose,
+    SuspensionReason,
+)
 from app.features.devices.queries import DeviceSignatures, KnownDevices
 from app.features.devices.wiring import DeviceRegistry
 from app.features.identity.queries import rider_with_phone
@@ -17,6 +23,9 @@ from app.shared.uow import UnitOfWork
 from easylocker_rules import Holder
 
 CHECKS_CODES = frozenset({DeviceKind.FIELD_PHONE, DeviceKind.DESK})
+GONE_FROM_ITS_HOLDER = frozenset(
+    {SuspensionReason.LOST, SuspensionReason.STOLEN, SuspensionReason.THEFT}
+)
 RELEASED = frozenset({"CONFIRMED", "WAIVED"})
 
 
@@ -68,8 +77,11 @@ class RegisteredDevices:
 
 
 def _hands_over_for(session: Session, device: Device) -> Holder | None:
-    """Nobody at a place in fault checks codes, so its phones forget them until it is cleared."""
+    """Nobody at a place in fault checks codes, so its phones forget them until it is cleared. A
+    phone that is lost or stolen speaks for nobody."""
     holder = _speaks_for(device)
+    if device.suspension and device.suspension.reason in GONE_FROM_ITS_HOLDER:
+        return None
     if holder is not None and holder.kind == "LOCATION" and is_in_fault(session, UUID(holder.id)):
         return None
     return holder

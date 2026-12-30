@@ -49,6 +49,7 @@ __all__ = [
     "PairDevice",
     "Paired",
     "Purpose",
+    "SuspensionReason",
     "request_message",
 ]
 

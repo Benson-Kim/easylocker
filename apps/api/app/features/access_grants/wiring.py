@@ -31,7 +31,7 @@ from app.features.access_grants.commands.on_devices import (
 )
 from app.features.access_grants.commands.redeeming import Redeeming
 from app.features.access_grants.commands.sending import Sending
-from app.features.access_grants.commands.supplying import Supplying
+from app.features.access_grants.commands.supplying import Supplying, stopped_with
 from app.features.access_grants.commands.throttle import SendingThrottle
 from app.features.access_grants.policy import AccessGrantPolicy
 from app.features.access_grants.ports import (
@@ -40,6 +40,7 @@ from app.features.access_grants.ports import (
     Colleagues,
     DeviceKeys,
     DeviceRegister,
+    StoppedParcels,
     StoredBatch,
 )
 from app.features.access_grants.queries import AccessGrantQueries, GrantStanding
@@ -57,7 +58,7 @@ from app.shared.uow import Transactions, UnitOfWork
 
 __all__ = ["AccessGrantTools", "GrantKeys", "PlatformSigner", "SupplyPartners"]
 
-ACTIVE = "active"
+ACTIVE, SUSPENDED = "active", "suspended"
 InOneTransaction = Callable[[Callable[[UnitOfWork], Any]], Any]
 
 EXPIRED_AT_ONCE = 500
@@ -83,16 +84,19 @@ class SupplyPartners:
     signer: PlatformSigner
     asks_to_hand_on: Callable[[Session, UUID, bytes, str], Actor | None]
     colleagues: Callable[[Session], Colleagues]
+    stopped: Callable[[Session], StoppedParcels]
 
 
 @dataclass(frozen=True)
 class DeviceSupply:
-    """`tracking_numbers` are those of the parcels that the messages arm a code for."""
+    """`tracking_numbers` are those of the parcels that the messages arm a code for. `must_stay`
+    has the number of each parcel with this holder that may go nowhere now."""
 
     device_status: str
     batches: Sequence[StoredBatch]
     tracking_numbers: Mapping[UUID, str]
     sealed_goods: Mapping[UUID, str]
+    must_stay: Mapping[UUID, str]
 
 
 def _grants(uow: UnitOfWork) -> SqlAccessGrants:
@@ -175,7 +179,8 @@ def supply(
     held_through: int,
 ) -> DeviceSupply:
     """The device says which message it has, and gets what comes after it. Each message is made
-    in a transaction of its own, which locks the grants of that message in one order."""
+    in a transaction of its own, which locks the grants of that message in one order. A phone that
+    is paused gets no codes, and still hears which of its parcels must stay."""
 
     def batches(uow: UnitOfWork) -> DeviceBatches:
         return device_batches(uow, tools, partners.register(uow), partners.signer)
@@ -194,12 +199,21 @@ def supply(
         armed = {record.grant.scope.parcel_id for item in waiting for record in item.batch.arm}
         parcels = ParcelsOfHolder(uow)
         return DeviceSupply(
-            ACTIVE, waiting, parcels.tracking_numbers(armed), parcels.sealed_goods(armed)
+            ACTIVE,
+            waiting,
+            parcels.tracking_numbers(armed),
+            parcels.sealed_goods(armed),
+            must_stay(uow),
         )
+
+    def must_stay(uow: UnitOfWork) -> Mapping[UUID, str]:
+        holder = partners.register(uow).standing_of(device_id).speaks_for
+        return stopped_with(holder, ParcelsOfHolder(uow), partners.stopped(uow.session))
 
     status = in_one(lambda uow: partners.register(uow).standing_of(device_id).status)
     if status != ACTIVE:
-        return DeviceSupply(status, (), {}, {})
+        stays = in_one(must_stay) if status == SUSPENDED else {}
+        return DeviceSupply(status, (), {}, {}, stays)
     in_one(lambda uow: batches(uow).acknowledge(device_id, held_through))
     for _ in range(BATCHES_AT_ONCE):
         if not in_one(next_batch):

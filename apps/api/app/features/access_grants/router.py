@@ -209,6 +209,11 @@ class ArmedParcel(BaseModel):
     )
 
 
+class ParcelThatStays(BaseModel):
+    parcel_id: UUID
+    tracking_number: str
+
+
 class CodesForDevice(ReadView):
     device_id: UUID
     device_status: DeviceStatus = Field(description="Only an ACTIVE device is given codes.")
@@ -218,6 +223,10 @@ class CodesForDevice(ReadView):
     )
     parcels: list[ArmedParcel] = Field(
         description="What is written on the parcels that these messages arm a code for."
+    )
+    must_stay: list[ParcelThatStays] = Field(
+        description="Every parcel this phone's holder has now that may not be handed on until it"
+        " is gone from this list. The whole list each time. The reason is never said here."
     )
 
 
@@ -302,6 +311,10 @@ def send_codes_to_device(
                     "sealed_goods": sent.sealed_goods.get(parcel_id),
                 }
                 for parcel_id, number in sorted(sent.tracking_numbers.items())
+            ],
+            "must_stay": [
+                {"parcel_id": parcel_id, "tracking_number": number}
+                for parcel_id, number in sorted(sent.must_stay.items())
             ],
         },
         view=CodesForDevice,
