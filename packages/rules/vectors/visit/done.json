@@ -1,0 +1,413 @@
+{
+  "format_version": 1,
+  "description": "The rider did their part.",
+  "rule": "judge_visit",
+  "runtimes": ["python", "typescript"],
+  "cases": [
+    {
+      "name": "unsafe asks for nothing",
+      "input": {
+        "reason": "UNSAFE",
+        "facts": {
+          "waited_ms": 0,
+          "calls": 0,
+          "has_number": true,
+          "distance_m": null,
+          "accuracy_m": null
+        },
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "DONE",
+        "missing": []
+      }
+    },
+    {
+      "name": "unsafe from an app that says no more",
+      "input": {
+        "reason": "UNSAFE",
+        "facts": null,
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "DONE",
+        "missing": []
+      }
+    },
+    {
+      "name": "unsafe and far away: they turned round before it",
+      "input": {
+        "reason": "UNSAFE",
+        "facts": {
+          "waited_ms": 0,
+          "calls": 0,
+          "has_number": true,
+          "distance_m": 5000,
+          "accuracy_m": 10
+        },
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "DONE",
+        "missing": []
+      }
+    },
+    {
+      "name": "waited and called",
+      "input": {
+        "reason": "NOT_ANSWERING",
+        "facts": {
+          "waited_ms": 480000,
+          "calls": 3,
+          "has_number": true,
+          "distance_m": 40,
+          "accuracy_m": 10
+        },
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "DONE",
+        "missing": []
+      }
+    },
+    {
+      "name": "no number to call",
+      "input": {
+        "reason": "NOT_ANSWERING",
+        "facts": {
+          "waited_ms": 480000,
+          "calls": 0,
+          "has_number": false,
+          "distance_m": null,
+          "accuracy_m": null
+        },
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "DONE",
+        "missing": []
+      }
+    },
+    {
+      "name": "no position is not far",
+      "input": {
+        "reason": "NOT_ANSWERING",
+        "facts": {
+          "waited_ms": 480000,
+          "calls": 3,
+          "has_number": true,
+          "distance_m": null,
+          "accuracy_m": null
+        },
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "DONE",
+        "missing": []
+      }
+    },
+    {
+      "name": "exactly near enough",
+      "input": {
+        "reason": "NOT_ANSWERING",
+        "facts": {
+          "waited_ms": 480000,
+          "calls": 3,
+          "has_number": true,
+          "distance_m": 300,
+          "accuracy_m": 0
+        },
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "DONE",
+        "missing": []
+      }
+    },
+    {
+      "name": "the doubt about the position counts for the rider",
+      "input": {
+        "reason": "NOT_ANSWERING",
+        "facts": {
+          "waited_ms": 480000,
+          "calls": 3,
+          "has_number": true,
+          "distance_m": 900,
+          "accuracy_m": 600
+        },
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "DONE",
+        "missing": []
+      }
+    },
+    {
+      "name": "a distance without its doubt",
+      "input": {
+        "reason": "NOT_ANSWERING",
+        "facts": {
+          "waited_ms": 480000,
+          "calls": 3,
+          "has_number": true,
+          "distance_m": 300,
+          "accuracy_m": null
+        },
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "DONE",
+        "missing": []
+      }
+    },
+    {
+      "name": "not found after calling, wherever they looked",
+      "input": {
+        "reason": "NOT_FOUND",
+        "facts": {
+          "waited_ms": 0,
+          "calls": 3,
+          "has_number": true,
+          "distance_m": 4000,
+          "accuracy_m": 10
+        },
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "DONE",
+        "missing": []
+      }
+    },
+    {
+      "name": "not found and no number",
+      "input": {
+        "reason": "NOT_FOUND",
+        "facts": {
+          "waited_ms": 0,
+          "calls": 0,
+          "has_number": false,
+          "distance_m": null,
+          "accuracy_m": null
+        },
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "DONE",
+        "missing": []
+      }
+    },
+    {
+      "name": "closed after one call",
+      "input": {
+        "reason": "CLOSED",
+        "facts": {
+          "waited_ms": 0,
+          "calls": 1,
+          "has_number": true,
+          "distance_m": 10,
+          "accuracy_m": 5
+        },
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "DONE",
+        "missing": []
+      }
+    },
+    {
+      "name": "closed and no number",
+      "input": {
+        "reason": "CLOSED",
+        "facts": {
+          "waited_ms": 0,
+          "calls": 0,
+          "has_number": false,
+          "distance_m": null,
+          "accuracy_m": null
+        },
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "DONE",
+        "missing": []
+      }
+    },
+    {
+      "name": "refused to their face",
+      "input": {
+        "reason": "REFUSED",
+        "facts": {
+          "waited_ms": 0,
+          "calls": 0,
+          "has_number": true,
+          "distance_m": 10,
+          "accuracy_m": 5,
+          "met": true
+        },
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "DONE",
+        "missing": []
+      }
+    },
+    {
+      "name": "refused on the phone from the gate",
+      "input": {
+        "reason": "REFUSED",
+        "facts": {
+          "waited_ms": 0,
+          "calls": 1,
+          "has_number": true,
+          "distance_m": 10,
+          "accuracy_m": 5,
+          "met": false
+        },
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "DONE",
+        "missing": []
+      }
+    },
+    {
+      "name": "refused to their face where nobody can say how far it is",
+      "input": {
+        "reason": "REFUSED",
+        "facts": {
+          "waited_ms": 0,
+          "calls": 0,
+          "has_number": true,
+          "distance_m": null,
+          "accuracy_m": null,
+          "met": true
+        },
+        "said_paid": false,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "DONE",
+        "missing": []
+      }
+    },
+    {
+      "name": "waited for the seller to answer",
+      "input": {
+        "reason": "PAYMENT_NOT_ANSWERED",
+        "facts": {
+          "waited_ms": 900000,
+          "calls": 0,
+          "has_number": true,
+          "distance_m": 10,
+          "accuracy_m": 5
+        },
+        "said_paid": true,
+        "terms": {
+          "wait_ms": 480000,
+          "calls": 3,
+          "seller_answer_ms": 900000,
+          "near_m": 300
+        }
+      },
+      "expected": {
+        "part": "DONE",
+        "missing": []
+      }
+    }
+  ]
+}

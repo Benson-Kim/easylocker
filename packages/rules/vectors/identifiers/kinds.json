@@ -1,0 +1,50 @@
+{
+  "format_version": 1,
+  "description": "Which identifiers each party type can give, in display order.",
+  "rule": "identifier_kinds",
+  "runtimes": ["python", "typescript"],
+  "cases": [
+    {
+      "name": "KE individual",
+      "input": {
+        "country": "KE",
+        "party_type": "individual"
+      },
+      "expected": ["KRA_PIN", "BUSINESS_REGISTRATION"]
+    },
+    {
+      "name": "KE business",
+      "input": {
+        "country": "KE",
+        "party_type": "business"
+      },
+      "expected": ["KRA_PIN", "BUSINESS_REGISTRATION"]
+    },
+    {
+      "name": "RO individual",
+      "input": {
+        "country": "RO",
+        "party_type": "individual"
+      },
+      "expected": ["CNP"]
+    },
+    {
+      "name": "RO business",
+      "input": {
+        "country": "RO",
+        "party_type": "business"
+      },
+      "expected": ["CUI"]
+    },
+    {
+      "name": "ZZ business",
+      "input": {
+        "country": "ZZ",
+        "party_type": "business"
+      },
+      "expected": {
+        "error": "INVALID_INPUT"
+      }
+    }
+  ]
+}

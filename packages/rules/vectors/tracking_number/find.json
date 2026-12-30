@@ -1,0 +1,134 @@
+{
+  "format_version": 1,
+  "description": "The one tracking number in what somebody pasted, with or without the words around it. Digits count together when a space, a dash or a line break stands between them, and a number starts and ends where a group of digits does. Two different numbers give none, because nobody can say which was meant.",
+  "rule": "find_tracking_number",
+  "runtimes": ["python", "typescript"],
+  "cases": [
+    {
+      "name": "alone",
+      "input": {
+        "text": "4829150736120"
+      },
+      "expected": "4829150736120"
+    },
+    {
+      "name": "in groups",
+      "input": {
+        "text": "4829 1507 36120"
+      },
+      "expected": "4829150736120"
+    },
+    {
+      "name": "with dashes",
+      "input": {
+        "text": "4829-1507-36120"
+      },
+      "expected": "4829150736120"
+    },
+    {
+      "name": "a whole message",
+      "input": {
+        "text": "Njeri Fabrics: parcel 4829 1507 36120 for you is on its way to Mama Njeri Shop. Questions? 0700 000 000"
+      },
+      "expected": "4829150736120"
+    },
+    {
+      "name": "beside a code and a phone number",
+      "input": {
+        "text": "parcel 4829150736120 is at Mama Njeri Shop. Collect by Sat 30 Jan 18:30. Code 482916. Help 0712345678"
+      },
+      "expected": "4829150736120"
+    },
+    {
+      "name": "right before another number",
+      "input": {
+        "text": "4829 1507 36120 0712 345 678"
+      },
+      "expected": "4829150736120"
+    },
+    {
+      "name": "right after another number",
+      "input": {
+        "text": "0712 345 678 4829 1507 36120"
+      },
+      "expected": "4829150736120"
+    },
+    {
+      "name": "copied over two lines",
+      "input": {
+        "text": "parcel 4829 1507\n36120 is on its way"
+      },
+      "expected": "4829150736120"
+    },
+    {
+      "name": "the same number twice",
+      "input": {
+        "text": "4829150736120. Your parcel 4829 1507 36120"
+      },
+      "expected": "4829150736120"
+    },
+    {
+      "name": "with direction marks",
+      "input": {
+        "text": "\u200e4829150736120\u200f"
+      },
+      "expected": "4829150736120"
+    },
+    {
+      "name": "glued to a word",
+      "input": {
+        "text": "parcel4829150736120."
+      },
+      "expected": "4829150736120"
+    },
+    {
+      "name": "two different numbers",
+      "input": {
+        "text": "4829150736120 and 4821709344156"
+      },
+      "expected": null
+    },
+    {
+      "name": "only the short number",
+      "input": {
+        "text": "parcel 36120 is on its way"
+      },
+      "expected": null
+    },
+    {
+      "name": "a mistyped digit",
+      "input": {
+        "text": "parcel 4829150736121"
+      },
+      "expected": null
+    },
+    {
+      "name": "part of a longer number",
+      "input": {
+        "text": "94829150736120"
+      },
+      "expected": null
+    },
+    {
+      "name": "letters inside the number",
+      "input": {
+        "text": "4829x150736120"
+      },
+      "expected": null
+    },
+    {
+      "name": "no digits",
+      "input": {
+        "text": "where is my parcel"
+      },
+      "expected": null
+    },
+    {
+      "name": "nothing",
+      "input": {
+        "text": ""
+      },
+      "expected": null
+    }
+  ]
+}

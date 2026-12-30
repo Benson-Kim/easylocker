@@ -1,0 +1,68 @@
+{
+  "format_version": 1,
+  "description": "The hash that a signed event holds in place of an exact position.",
+  "rule": "position_hash",
+  "runtimes": ["python", "typescript"],
+  "cases": [
+    {
+      "name": "a gate in Nairobi",
+      "input": {
+        "lat_e7": -12676000,
+        "lon_e7": 368108000,
+        "accuracy_m": 12,
+        "salt": "000102030405060708090a0b0c0d0e0f"
+      },
+      "expected": "3874fa0bea1e74292ba11284a324dff9a2b2b126ed63e38c46dec92f21a2684e"
+    },
+    {
+      "name": "the same gate with another salt",
+      "input": {
+        "lat_e7": -12676000,
+        "lon_e7": 368108000,
+        "accuracy_m": 12,
+        "salt": "ffffffffffffffffffffffffffffffff"
+      },
+      "expected": "58b0e2458d76dc80a4175029e22d61475bade16e75c8c2fc655d0eb6198ae2ce"
+    },
+    {
+      "name": "the same gate measured better",
+      "input": {
+        "lat_e7": -12676000,
+        "lon_e7": 368108000,
+        "accuracy_m": 5,
+        "salt": "000102030405060708090a0b0c0d0e0f"
+      },
+      "expected": "e171c917d155a15c2121b72694d8cb290097b47994d11147bca39217015d3412"
+    },
+    {
+      "name": "a step to the north",
+      "input": {
+        "lat_e7": -12675999,
+        "lon_e7": 368108000,
+        "accuracy_m": 12,
+        "salt": "000102030405060708090a0b0c0d0e0f"
+      },
+      "expected": "a4429b6d310c79cc5a22370791201a2eb71b484fab1a381b6de3f4350c7fd531"
+    },
+    {
+      "name": "zero is a position",
+      "input": {
+        "lat_e7": 0,
+        "lon_e7": 0,
+        "accuracy_m": 0,
+        "salt": "000102030405060708090a0b0c0d0e0f"
+      },
+      "expected": "3d7e20d4785e4093304d1781b578504ea51bd919e9a6c44d732ed3b7b4d08135"
+    },
+    {
+      "name": "the far ends of the map",
+      "input": {
+        "lat_e7": 900000000,
+        "lon_e7": -1800000000,
+        "accuracy_m": 9007199254740991,
+        "salt": "000102030405060708090a0b0c0d0e0f"
+      },
+      "expected": "dc0b12e5b0a442cb7bba8608b952016e84fbec27660e5c6955bc1a5edfb8741e"
+    }
+  ]
+}
