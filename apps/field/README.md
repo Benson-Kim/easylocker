@@ -1,0 +1,176 @@
+# Field app
+
+The Android app of riders, shops and pickup points. It records every hand-over offline and sends it later. The design of the offline core is in [DESIGN.md](DESIGN.md). This page covers what happens to keys: how the app starts, what it does when one is gone, and what is still to be built outside it.
+
+## Starting
+
+`startField` is the only way into the core. It returns one of four states, and `startNotice` has the words for the last three.
+
+| State          | Meaning                                                    | What the app may do                                    |
+| -------------- | ---------------------------------------------------------- | ------------------------------------------------------ |
+| `READY`        | Paired, keys and log present                               | Everything                                             |
+| `NOT_PAIRED`   | Nothing shows that this phone was ever paired              | Pair                                                   |
+| `PAIR_AGAIN`   | Paired once, and a secret is gone. The log opens           | Send what is signed, then pair as a new device         |
+| `STORE_LOCKED` | The database is on the phone and its key is gone or wrong  | Nothing. The file stays as it is. Support has to help  |
+
+It rejects when the phone cannot tell, for example when secure storage refuses to answer. Show "try again", never a pairing screen.
+
+```ts
+const keys = expoKeyStore;
+const start = await startField({
+  openStore: () => openFieldStore(keys, expoRandom),
+  keys,
+  signingKeys: softwareSigningKeys(keys, expoRandom),
+  marker: expoPairingMarker,
+  transport,
+  clock: systemClock,
+  timer: systemTimer,
+  random: expoRandom,
+});
+```
+
+No screen uses this yet. `App.tsx` is still a placeholder.
+
+## When the signing key or the pairing is lost
+
+1. `startField` returns `PAIR_AGAIN` with the old device, the number of unsent events and an `outbox`.
+2. `outbox.send()` sends them. They were signed before the loss, so they need no key.
+3. `beginPairing(start.pairing)` makes a new key, proves that it signs correctly, and returns the request for the server. `replaces` names the old device, its key and its last number. It refuses while events are unsent.
+4. `completePairing(start.pairing, registration)` needs a new device id and starts a new log at number 1.
+
+Each step can be repeated after an interruption. If the server will not take some events, a person has to look at them first. Only then may the caller pass `{ unsentEvents: n }` with the exact number to give up. **That deletes them.** The app has no way yet to set them aside.
+
+If the database key is lost as well, the state is `STORE_LOCKED` and nothing can be sent. With `expo-secure-store` this is likely, because one fault can take all its values together. There is no way out of this state in the app: clearing the app's data makes the phone usable and destroys the events. Support should decide that, never the rider.
+
+## What never leaves the phone
+
+`plugins/withNoBackup.ts` excludes every folder of the app from cloud backup and from transfer to another phone, on old and new Android. Its test generates the Android project from `app.json` and reads the result. The database, the marker `pairing.json` and the secure values are all covered.
+
+The marker is plain text and holds the device id, key id, algorithm, claimed protection and pairing time. None of these is secret.
+
+## The Keystore module (not built)
+
+Today the signing key is an Ed25519 key in app memory, recorded as `APP_MEMORY`. A Kotlin module can replace it by implementing `SigningKeys` in `src/offline/ports.ts`. Only the wiring above changes. A paired phone keeps its key; moving up a rung means pairing again.
+
+```kotlin
+interface DeviceKeyModule {
+  /** Null only when the Keystore answered that there is no key. Throws when it could not answer. */
+  suspend fun find(): KeyInfo?
+  /** Replaces any earlier key. `challenge` comes from the server and is at most 128 bytes. */
+  suspend fun create(challenge: ByteArray?): KeyInfo
+  /** SHA256withECDSA over the message itself, as DER. Must give up after a time limit. */
+  suspend fun sign(message: ByteArray): ByteArray
+  /** Certificates from the key to the root, or empty when the phone gave none. */
+  suspend fun attestationChain(): List<ByteArray>
+  suspend fun remove()
+}
+
+data class KeyInfo(
+  val publicKey: ByteArray,   // uncompressed point, 65 bytes
+  val protection: String,     // STRONGBOX, TEE, SECURE_HARDWARE or KEYSTORE_SOFTWARE
+)
+```
+
+Rules for it:
+
+- P-256, sign only, SHA-256, no user authentication, no unlocked-device requirement, no validity dates.
+- Try StrongBox only if the phone declares it. On any failure delete the key and go down one rung.
+- Open a new Keystore connection for each call. A lost connection is an error, never "no key".
+- Creating with a challenge may fail. Then create without one and report that attestation failed.
+- `create` must not remove the old key before the new one works.
+- TypeScript turns DER into `r` and low `s`, checks each signature and tries three times. The module must not do these.
+- The challenge and the chain are not in the TypeScript port yet. Add them when the server can issue and check them.
+- It should also hold the small secrets (`SecureKeyStore`), with a checked write and no deletion after a failed read. That removes the most likely cause of `STORE_LOCKED`.
+
+## What a phone must pass
+
+Nothing here has run on a phone. The tests use fakes for Android and Expo.
+
+Now, with the present key store:
+
+| Test                                                                                       | Pass                                                                       |
+| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| Fill the storage, then pair                                                                | An error, never success. Pairing works once there is room                  |
+| Pair, record, kill the app, delete only `field-offline-core-database_key` (rooted)         | `STORE_LOCKED`, file unchanged. Putting the value back opens it            |
+| Pair, record 20 events offline, delete the signing seed (rooted)                           | `PAIR_AGAIN`, 20 sent, paired as a new device in under 10 minutes          |
+| Restart the Keystore process on Android 11 while the app is open                           | Never `NOT_PAIRED`, never a new database key                               |
+| Open the database with a wrong key in the SQLCipher build                                  | Result code 26, so `STORE_LOCKED` and not a general error                  |
+| First start on a new phone, twice                                                          | One key, one database, and the folder check gives no error                 |
+| Android's transfer, cloud backup and each maker's clone tool to a second phone             | The second phone shows `NOT_PAIRED` and holds no file of the app           |
+| App update, restart, screen lock added, changed and removed, monthly patch                 | `READY`                                                                    |
+| Clear data, uninstall and install again                                                    | `NOT_PAIRED`                                                               |
+
+With the Keystore module as well:
+
+| Test                                                                       | Pass                                                                  |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Create, sign, and name the rung on every phone in the dossier's list       | Works, or goes down a rung and says why                               |
+| 10,000 signatures checked in software, 100,000 on a Unisoc phone           | Every stored signature is right. Wrong ones are counted               |
+| The server's own verifier reads the stored signatures                      | All accepted                                                          |
+| Time to record a hand-over, cold and hot phone, low battery                | 95% under 500 ms                                                      |
+| Stop the Keystore process between `find` and `sign`                        | An error and a working retry. The key is still there                  |
+| Create twice, killing the app in between                                   | One usable key, and it is the one that was reported                   |
+| Create with a challenge, online and offline                                | A chain that the server accepts, or a key without one                 |
+| Copy all app data to another rooted phone                                  | The copy cannot sign                                                  |
+
+## Signing requests (to be built in the app)
+
+The server takes pairing and sync requests only when the device has signed them. The app does not do this yet, so today they are refused.
+
+| Request               | Purpose | Key                                            | Also needed                                  |
+| --------------------- | ------- | ---------------------------------------------- | -------------------------------------------- |
+| `POST /devices`       | `pair`  | The new key, the one named in the body         | The person's session and an `Idempotency-Key` |
+| `POST /device-events` | `sync`  | The key of the device named in `device_id`     | Nothing. Send no session                     |
+| `POST /device-grants` | `grants` | The key of the device named in `device_id`    | Nothing. Send no session                     |
+
+**The header** is `Device-Signature`: 128 characters of lower-case hexadecimal, made as for an event. Ed25519, or P-256 as `r` then low `s`, never DER.
+
+**What is signed** is these bytes, one after the other, with single newlines (0x0A) and none at the end:
+
+```
+easylocker/device-request/v1
+sync
+{the request body, byte for byte as it is sent}
+```
+
+- Turn the body into bytes once, sign those bytes and send those bytes. Letting the network library write the JSON again breaks the signature. The JSON need not be canonical.
+- Nothing else is signed: not the address, the headers or the time. The purpose keeps a pairing request from being used as a sync.
+- `alg` and `key_id` are not sent for a sync. The server takes them from the registration.
+
+**Clock allowance: none.** The server does not compare any time in the request with its own, so a phone with a wrong clock can still sync. `sent_at_ms` is required and is only a note. Each event's `occurred_at_ms` has its own rule: more than `custody.clock_skew_minutes` (10) after the server's receipt is `BAD_TIME`.
+
+**Replay rule.** There is no nonce, and a request sent again is always safe. The server keeps each event once by device and `sequence`, answers a repeat with the same marks, and never applies it twice. The same key paired again gives the same device. So after a lost answer, send again; a new `batch_id` and signature are fine. When repeating a pairing, use the same `Idempotency-Key` only with the same body.
+
+| Answer | Meaning                                                                 | What the app does                                      |
+| ------ | ----------------------------------------------------------------------- | ------------------------------------------------------ |
+| 401    | No signature, a wrong one, or a device the server does not know         | Keep the log. Do not repeat in a loop; show a problem  |
+| 422    | The body has the wrong shape, or a pairing has no signature at all      | Keep the log and report it                             |
+| 503    | Busy, or a part is not available. Some events may be stored already     | Send the same batch again later, with backoff          |
+
+A revoked or suspended device goes on signing. It gets 200 with its `device_status`, and its events are kept for review.
+
+To test it, `request_signature` in each `batch` line of `fixtures/*.jsonl` is the signature over that batch written as JSON with sorted names, no spaces and everything outside ASCII escaped. The simulator's `requests.py` has the same rule in Python.
+
+## Fetching codes (to be built in the app)
+
+`POST /device-grants` with `{"device_id": "...", "held_through": 0}`, signed as above with the purpose `grants`.
+
+1. `held_through` is what `GrantVault.accept` returned last, and 0 before the first message.
+2. Give each entry of `batches` to `GrantVault.accept`, in order.
+3. Ask again with the new number, until `batches` is empty. That confirms them to the server.
+4. Keep `parcels`: it has the tracking number of each parcel in those messages, to find the code after a scan.
+
+Ask after every sync, when the app opens, when the network comes back, and every half minute while a buyer waits for the seller to confirm a payment. The recipient's code comes only after that confirmation. A 409 `unknown_batch` means that the store belongs to another pairing: stop and pair again. With a `device_status` other than `ACTIVE` there are no messages.
+
+## What the server does
+
+Built in `apps/api/app/features/devices`. When it pairs, the app may also send `kind`, `locationId`, `appVersion` and `model`.
+
+1. **Register a key.** Take `key`, `claimedProtection` and `replaces`. Store the claim apart from anything an attestation proves. Return a device id, the platform's key and a verifier key. The same public key sent again returns the same device, because the answer can be lost.
+2. **Never put a new key on an old device id.** A new key is a new device record with its own log from number 1. The app refuses a registration that reuses the old id.
+3. **Prove who is asking before accepting `replaces`.** The request is not signed by the old key, which is gone. Ask for a signed-in person and a second proof, such as a supervisor. The old device must belong to the same person or shop.
+4. **Retire the old record in the same transaction**, with the reason `KEY_LOST`, the time and who approved it. Revoke its access grants. Use the highest number the server holds as the revocation point.
+5. **Compare `lastSequence` with that number.** A higher one means events were given up on the phone: open one custody exception that names the first and the last missing number. Null means the old log is gone: open one for the device.
+6. **Keep taking the old device's events after the loss**, up to the moment it is retired. The signed-in person sends them, and the signature proves the device. Later ones are kept and go to review.
+7. **Do not treat a loss as fraud.** Count losses by phone model and app version.
+8. **Give support a view** of phones that stopped sending. A phone in `STORE_LOCKED` cannot report it.

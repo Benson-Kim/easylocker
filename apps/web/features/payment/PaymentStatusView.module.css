@@ -1,0 +1,77 @@
+.columns {
+  display: flex;
+  flex-direction: var(--el-shell-row);
+  gap: var(--el-space-xl);
+}
+
+.result {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--el-space-md);
+  max-width: var(--el-measure-card-width);
+}
+
+.result > button {
+  align-self: var(--el-shell-action-align);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--el-space-sm);
+  padding: var(--el-space-md);
+  border: var(--el-measure-edge) solid var(--el-color-divider);
+  border-radius: var(--el-radius-card);
+  background: var(--el-color-surface);
+}
+
+.unknown {
+  border: var(--el-tone-unknown-edge-width) var(--el-tone-unknown-edge-style)
+    var(--el-tone-unknown-edge);
+}
+
+.aside {
+  align-self: flex-start;
+  flex: 0 1 var(--el-shell-aside-basis);
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--el-space-sm);
+}
+
+.title {
+  font-size: var(--el-font-title-size);
+  line-height: var(--el-font-title-line);
+  font-weight: var(--el-font-bold);
+}
+
+.question {
+  font-size: var(--el-font-lead-size);
+  line-height: var(--el-font-lead-line);
+  font-weight: var(--el-font-bold);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--el-space-xs) var(--el-space-md);
+  margin: 0;
+}
+
+.fact {
+  display: contents;
+}
+
+.fact dt {
+  color: var(--el-color-text-secondary);
+}
+
+.fact dd {
+  margin: 0;
+  font-weight: var(--el-font-bold);
+}
