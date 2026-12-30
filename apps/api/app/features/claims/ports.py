@@ -63,7 +63,12 @@ class Parcels(Protocol):
         is on hold."""
 
     def is_in_doubt(self, parcel_id: UUID) -> bool:
-        """Whether it is on hold, or somebody objects to what our staff wrote down about it."""
+        """Whether it is on hold, was lost and seen again, or somebody objects to what our staff
+        wrote down about it."""
+
+    def seen_again(self, after: UUID | None, limit: int) -> Sequence[tuple[UUID, datetime]]:
+        """Parcels that somebody recorded after they had ended, with the newest time, until a
+        person settled it. In the order of their ids."""
 
     def without_record_since(
         self, moment: datetime, after: UUID | None, limit: int

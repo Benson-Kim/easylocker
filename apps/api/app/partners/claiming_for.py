@@ -10,7 +10,7 @@ from app.features.capacity.wiring import capacity_commands
 from app.features.claims.domain.claim import AtBooking
 from app.features.claims.ports import Answering, ClaimedParcel
 from app.features.claims.wiring import ClaimPartners
-from app.features.custody.queries import objection_is_open
+from app.features.custody.queries import objection_is_open, recorded_after_the_end
 from app.features.parcels.commands.refusals import telling_the_person
 from app.features.parcels.domain.facts import ApprovedClaim
 from app.features.parcels.queries import (
@@ -87,6 +87,9 @@ class ParcelsOfClaims:
     def is_in_doubt(self, parcel_id: UUID) -> bool:
         return is_in_doubt(self._session, parcel_id)
 
+    def seen_again(self, after: UUID | None, limit: int) -> Sequence[tuple[UUID, datetime]]:
+        return recorded_after_the_end(self._session, after, limit)
+
     def without_record_since(
         self, moment: datetime, after: UUID | None, limit: int
     ) -> Sequence[UUID]:
@@ -118,7 +121,10 @@ class ParcelsShownWithClaims:
 
 
 def is_in_doubt(session: Session, parcel_id: UUID) -> bool:
-    return hold_on(session, parcel_id) is not None or objection_is_open(session, parcel_id)
+    if hold_on(session, parcel_id) is not None or objection_is_open(session, parcel_id):
+        return True
+    was_lost = parcel_shown(session, parcel_id).status == "LOST"
+    return was_lost and bool(recorded_after_the_end(session, parcel_id=parcel_id))
 
 
 CLAIM_PARTNERS = ClaimPartners(

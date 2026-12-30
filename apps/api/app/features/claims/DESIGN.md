@@ -20,7 +20,10 @@ Only the seller is paid, because they booked. A buyer who told us hears that, an
 | `prepared`, `half_decided` | `send-back` | Who decides | `ready` |
 | `refused`, or `approved` and not paid | `objection` | Seller, or support for a seller or buyer | `ready`, for people without a part before |
 | `approved` | both parts paid | Finance by hand, or payments | `paid` |
-| anything undecided | `close`, or it is found | Support, the job | `closed` |
+| anything undecided | `close` | Support | `closed` |
+| anything undecided that no person told us of | It moves again | The job | `closed` |
+
+A lost parcel that a device records later is in doubt until a person settled that record: nothing is paid, and whoever decides hears of it (`found_after_decision`), also when it was paid already.
 
 Nobody decides about their own parcel (`own_parcel`). A parcel that is still on its way ends as `LOST` or `DAMAGED` with the approval, and not while it is on hold.
 
@@ -32,7 +35,7 @@ The limit does not count when our side took the parcel, did wrong on purpose or 
 
 ## The port to payments
 
-Claims decide and never move money. `payable_now(session, partners, claim_id)` says from the present state what is left of each part and who may not pay. It gives nothing while the parcel is on hold or somebody objects. Ask it again in the moment of sending. `claims.payable` says that something can be paid.
+Claims decide and never move money. `payable_now(session, partners, claim_id)` says from the present state what is left of each part and who may not pay. It gives nothing while the parcel is on hold, was lost and seen again, or somebody objects. Ask it again in the moment of sending. `claims.payable` says that something can be paid.
 
 `ClaimCommands.paid(claim_id, part, reference, paid_at)` is called once the provider confirmed. It is always written down, whatever else is true, because the money is gone. When it should not have left, somebody looks (`paid_in_doubt`). The same reference twice changes nothing. A reference is unique over all claims.
 

@@ -1,14 +1,13 @@
 """No seller books without having agreed to the text in force, and nobody can say later that it
 was another one."""
 
-from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from hashlib import sha256
-from threading import Barrier
 from uuid import uuid4
 
 import pytest
 from devdb.identity import done, moment, refusal
+from devdb.together import at_once
 
 from app.features.identity.domain.notices import Notice
 
@@ -124,17 +123,6 @@ def test_one_writes_and_another_publishes_exactly_that(market, texts) -> None:
         assert texts.write(person=person).status_code == 403
         assert texts.step("publish", published, person).status_code == 403
     done(support.get(f"/terms/{published['id']}"))
-
-
-def at_once(*steps):
-    together = Barrier(len(steps))
-
-    def one(step):
-        together.wait()
-        return step()
-
-    with ThreadPoolExecutor(len(steps)) as pool:
-        return list(pool.map(one, steps))
 
 
 def numbers(query):

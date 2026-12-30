@@ -84,6 +84,19 @@ def _close_those_found(partners: ClaimPartners, transactions: Transactions, cloc
         after = waiting[-1]
 
 
+def _look_at_those_seen(partners: ClaimPartners, transactions: Transactions, clock: Clock) -> int:
+    done, after = 0, None
+    while True:
+        with transactions.begin(job_context(clock)) as uow:
+            seen = partners.parcels(uow).seen_again(after, AT_ONCE)
+        for parcel_id, at in seen:
+            with transactions.begin(job_context(clock)) as uow:
+                done += claim_commands(uow, partners).seen_again(parcel_id, at)
+        if len(seen) < AT_ONCE:
+            return done
+        after = seen[-1][0]
+
+
 def _open_for_missing(partners: ClaimPartners, transactions: Transactions, clock: Clock) -> int:
     done, after = 0, None
     while True:
@@ -103,6 +116,7 @@ def _open_for_missing(partners: ClaimPartners, transactions: Transactions, clock
 def claim_jobs(partners: ClaimPartners) -> list[Job]:
     def look_for_missing(transactions: Transactions, clock: Clock) -> int:
         found = _close_those_found(partners, transactions, clock)
+        found += _look_at_those_seen(partners, transactions, clock)
         return found + _open_for_missing(partners, transactions, clock)
 
     def chase(transactions: Transactions, clock: Clock) -> int:

@@ -21,6 +21,8 @@ from app.shared.ports import AuditRecord, AuditTrail, Outbox, Subject
 from app.shared.request_context import RequestContext
 from app.shared.uninvolved import Uninvolved
 
+DECIDED_FOR = (ClaimStatus.APPROVED, ClaimStatus.PAID)
+
 
 @dataclass(frozen=True)
 class TellClaim:
@@ -100,7 +102,7 @@ class ClaimCommands:
     def tell_own(self, command: TellClaim) -> Claim:
         """The seller about its own parcel."""
         seller_id, now = self._policy.file(self._context.actor), self._context.now()
-        parcel = self._parcel(command.parcel_id, seller_id)
+        parcel = self._parcel_to_claim(command.parcel_id, seller_id)
         late = self._rules.sellers_may_tell_for(now)
         if parcel.ended_at is not None and now - parcel.ended_at > late:
             raise Conflict(
@@ -112,14 +114,16 @@ class ClaimCommands:
         """Our staff write down what a seller or a buyer told them. Never refused for being late."""
         self.permit_preparing()
         self._require_uninvolved(command.parcel_id)
-        parcel = self._parcel(command.parcel_id)
+        parcel = self._parcel_to_claim(command.parcel_id)
         return self._tell(parcel, command.kind, command.side, command.note)
 
     def tell_incident(self, command: TellIncident) -> UUID:
         self.permit_preparing()
         incident_id = uuid4()
-        for parcel_id in sorted(set(command.parcel_ids), key=str):
-            parcel = self._parcel(parcel_id)
+        parcel_ids = sorted(set(command.parcel_ids), key=str)
+        self._require_uninvolved(*parcel_ids)
+        for parcel_id in parcel_ids:
+            parcel = self._parcel_to_claim(parcel_id)
             if not parcel.is_with_us:
                 raise Conflict(
                     "One of these parcels is not with us.",
@@ -131,7 +135,7 @@ class ClaimCommands:
 
     def tell_missing(self, parcel_id: UUID) -> bool:
         """Nothing was heard of it for too long, so nobody has to ask first."""
-        parcel, now = self._parcel(parcel_id), self._context.now()
+        parcel, now = self._parcel_to_claim(parcel_id), self._context.now()
         if now - parcel.last_record_at < self._rules.missing_after(now):
             return False
         if self._claims.lock_for(parcel_id) is not None:
@@ -149,6 +153,20 @@ class ClaimCommands:
         before = claim.version
         claim.found(self._context.now())
         self._saved(claim, before, ClaimStep.CLOSED, None)
+        return True
+
+    def seen_again(self, parcel_id: UUID, at: datetime) -> bool:
+        """A parcel that was given up as lost turned up somewhere. Nothing of it is paid before a
+        person knows, and what was paid already needs a look."""
+        claim = self._claims.lock_for(parcel_id)
+        if claim is None or claim.status not in DECIDED_FOR or claim.look_because is not None:
+            return False
+        if at <= claim.updated_at or self._parcel(parcel_id).status != "LOST":
+            return False
+        before = claim.version
+        claim.found(self._context.now())
+        self._saved(claim, before, ClaimStep.TOLD, None, Side.SYSTEM)
+        self._tellers.tell_who_decides()
         return True
 
     def papers_complete(self, command: ClaimStepTaken) -> Claim:
@@ -231,8 +249,8 @@ class ClaimCommands:
                 raise Conflict("Nothing of this is to be paid.", code="nothing_to_pay")
             if self._parcels.is_in_doubt(claim.parcel_id):
                 raise Conflict(
-                    "The parcel is on hold, or somebody objects to what was written down about it."
-                    " End that first.",
+                    "The parcel is on hold or was seen again, or somebody objects to what was"
+                    " written down about it. End that first.",
                     code="claim_in_doubt",
                 )
         paid = Paid(command.part, command.reference, command.paid_at, person)
@@ -282,7 +300,7 @@ class ClaimCommands:
             if claim is None:
                 raise AssertionError("somebody else opened it, so it is there")
         before = claim.version
-        claim.tell_again(kind, clocks, now)
+        claim.tell_again(kind, side, clocks, now)
         if incident_id is not None:
             claim.incident_id = incident_id
         return self._saved(claim, before, ClaimStep.TOLD, note, side)
@@ -306,6 +324,11 @@ class ClaimCommands:
         self._require_uninvolved(claim.parcel_id)
         claim.require_version(version)
         return claim
+
+    def _parcel_to_claim(self, parcel_id: UUID, seller_id: UUID | None = None) -> ClaimedParcel:
+        """The claim is locked before its parcel, as whoever decides does."""
+        self._claims.lock_for(parcel_id)
+        return self._parcel(parcel_id, seller_id)
 
     def _parcel(self, parcel_id: UUID, seller_id: UUID | None = None) -> ClaimedParcel:
         parcel = self._parcels.find(parcel_id, seller_id)

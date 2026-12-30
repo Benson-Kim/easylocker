@@ -5,7 +5,7 @@ from enum import Enum
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, func, or_, select, true
 from sqlalchemy.dialects.postgresql import array
 from sqlalchemy.orm import Session
 
@@ -421,6 +421,23 @@ def objection_is_open(session: Session, parcel_id: UUID) -> bool:
         row.status != ExceptionStatus.RESOLVED.value,
     )
     return session.scalar(within(statement.limit(1), row, EVERYWHERE)) is not None
+
+
+def recorded_after_the_end(
+    session: Session, after: UUID | None = None, limit: int = 1, parcel_id: UUID | None = None
+) -> Sequence[tuple[UUID, datetime]]:
+    """Parcels that a device recorded after they had ended, each with the newest time, until a
+    person settled it. In the order of their ids."""
+    row = CustodyExceptionRow
+    statement = select(row.parcel_id, func.max(row.created_at)).where(
+        row.kind == ExceptionKind.AFTER_TERMINAL.value,
+        row.status != ExceptionStatus.RESOLVED.value,
+        row.parcel_id.is_not(None),
+        row.parcel_id > after if after else true(),
+        row.parcel_id == parcel_id if parcel_id else true(),
+    )
+    paged = statement.group_by(row.parcel_id).order_by(row.parcel_id).limit(limit)
+    return [(one, at) for one, at in session.execute(within(paged, row, EVERYWHERE)).all()]
 
 
 class GivenOutHow(str, Enum):

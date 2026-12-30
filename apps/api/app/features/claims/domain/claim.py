@@ -169,11 +169,16 @@ class Claim:
         if self.version != expected:
             raise StaleVersion
 
-    def tell_again(self, kind: ClaimKind, clocks: Clocks, now: datetime) -> None:
+    def tell_again(self, kind: ClaimKind, side: Side, clocks: Clocks, now: datetime) -> None:
         """Somebody else, or the same person with something new. What was closed or refused opens
-        again. What was paid stays paid, and somebody looks."""
+        again. What was paid stays paid, and somebody looks. Once a person said it, it is theirs,
+        and does not end by itself any more."""
+        if self.told_by is Side.SYSTEM and side is not Side.SYSTEM:
+            self.told_by = side
+            if self.status is ClaimStatus.OPEN:
+                self.kind = kind
         if self.status is ClaimStatus.CLOSED:
-            self.kind, self.told_at = kind, now
+            self.kind, self.told_by, self.told_at = kind, side, now
             self.wall_at, self.alarm_at = now + clocks.wall_after, now + clocks.alarm_after
             self._start_over(now)
         elif self.status is ClaimStatus.REFUSED:

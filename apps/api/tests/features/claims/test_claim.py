@@ -164,7 +164,7 @@ def test_telling_again_never_makes_a_second_payment() -> None:
     one = approved()
     for part in Part:
         one.was_paid(paid(part, part.value), in_doubt=False, now=NOW)
-    one.tell_again(ClaimKind.DAMAGED, CLOCKS, NOW)
+    one.tell_again(ClaimKind.DAMAGED, Side.SELLER, CLOCKS, NOW)
     assert (one.status, one.left()) == (ClaimStatus.PAID, {})
     assert one.look_because is LookBecause.TOLD_AFTER_PAYMENT
 
@@ -172,7 +172,7 @@ def test_telling_again_never_makes_a_second_payment() -> None:
     closed.found(NOW)
     assert closed.status is ClaimStatus.CLOSED
     later = NOW + timedelta(days=20)
-    closed.tell_again(ClaimKind.DAMAGED, CLOCKS, later)
+    closed.tell_again(ClaimKind.DAMAGED, Side.SELLER, CLOCKS, later)
     assert (closed.status, closed.wall_at) == (ClaimStatus.OPEN, later + timedelta(days=90))
 
 

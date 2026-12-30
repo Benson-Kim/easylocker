@@ -46,7 +46,6 @@ class SqlClaims:
             id=claim.id,
             organisation_id=claim.seller_id,
             parcel_id=claim.parcel_id,
-            told_by=claim.told_by.value,
             declared_value=booked.declared,
             limit_at_booking=booked.limit,
             price_paid=booked.price,
@@ -216,6 +215,7 @@ def _changing_columns(claim: Claim) -> dict[str, Any]:
     answer = claim.answer
     return {
         "kind": claim.kind.value,
+        "told_by": claim.told_by.value,
         "told_at": claim.told_at,
         "status": claim.status.value,
         "wall_at": claim.wall_at,

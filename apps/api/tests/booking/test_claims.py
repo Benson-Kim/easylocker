@@ -1,14 +1,19 @@
 """A claim for a parcel: whoever tells of it, it is one; whoever decides does not pay; and what is
 paid once is never paid again."""
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from decimal import Decimal
+from time import sleep
 from uuid import UUID, uuid4
 
 import pytest
 from devdb.identity import done, moment, refusal
+from devdb.together import at_once
 from devdb.written import without_random
+from sqlalchemy import text
 
+from app.features.claims.adapters import SqlClaims
 from app.features.claims.domain.kinds import Part
 from app.features.claims.wiring import claim_commands, payable_now
 from app.features.identity.domain.notices import Notice
@@ -384,3 +389,117 @@ def test_a_parcel_the_buyer_has_was_not_with_us_any_more(trip, claims) -> None:
     claim = done(claims.told_us(parcel))
     assert claims.read(claim)["answers"]["kind"] == "LOCATION"
     assert HolderRef(kind="RECIPIENT", id=parcel).id == parcel
+
+
+def test_what_a_person_told_us_does_not_end_because_the_parcel_moved(trip, claims) -> None:
+    parcel = trip.at_hub(trip.book())
+    claims.after(hours=72)
+    assert claims.run("claims.look_for_missing") == 1
+    claim = done(claims.tell(parcel, "damaged"))
+    seen = claims.read(claim)
+    assert (seen["told_by"], seen["kind"]) == ("seller", "damaged")
+    trip.clock.advance(timedelta(hours=1))
+    trip.rider.take(parcel, trip.hub_desk.holder)
+    trip.rider.sync()
+    assert claims.run("claims.look_for_missing") == 0
+    assert claims.read(claim)["status"] == "open"
+
+
+def test_a_lost_parcel_that_turns_up_is_not_paid_before_somebody_looked(trip, claims, desk) -> None:
+    job = "claims.look_for_missing"
+    parcel = trip.at_hub(trip.book())
+    claim = done(claims.tell(parcel))
+    claims.approved(claim)
+    trip.clock.advance(timedelta(minutes=5))
+    trip.rider.take(parcel, trip.hub_desk.holder)
+    assert trip.rider.sync()[-1] == ("CONFLICT", "AFTER_TERMINAL")
+    for _ in range(2):
+        assert claims.payable(claim) is None
+        assert refusal(claims.pay(claim)) == (409, "claim_in_doubt")
+    claims.told(Notice.CLAIMS_WAIT)
+    assert claims.run(job) == 1
+    assert claims.run(job) == 0
+    assert claims.finance.phone in claims.told(Notice.CLAIMS_WAIT)
+    assert claims.read(claim)["look_because"] == "found_after_decision"
+
+    done(claims.step("looked", claim, claims.other_finance))
+    assert claims.run(job) == 0
+    assert claims.payable(claim) is None
+    done(desk.resolve(claims.support, desk.found(parcel, "after_terminal"), "rejected"))
+    assert claims.payable(claim).left.keys() == {Part.GOODS, Part.PRICE}
+
+
+def test_a_record_after_a_delivery_does_not_stop_a_claim(trip, claims) -> None:
+    parcel = trip.at_point(trip.book())
+    trip.shop.enter(parcel, trip.road.code(parcel, "handover"))
+    trip.shop.sync()
+    claim = done(claims.tell(parcel, "damaged"))
+    claims.approved(claim)
+    trip.clock.advance(timedelta(minutes=5))
+    trip.rider.take(parcel, trip.shop.holder)
+    assert trip.rider.sync()[-1] == ("CONFLICT", "AFTER_TERMINAL")
+    assert claims.run("claims.look_for_missing") == 0
+    assert claims.payable(claim) is not None
+
+
+def test_an_incident_has_no_parcel_of_who_writes_it_down(trip, claims) -> None:
+    number = {"number": claims.support.phone, "confirmation": claims.support.phone}
+    own = trip.at_hub(trip.book(recipient={"name": "Me Myself", "phone": number}))
+    other = trip.at_hub(trip.book())
+    body = {"parcel_ids": [other, own], "kind": "lost", "note": "Two men on a bike"}
+    for _ in range(2):
+        told = claims.support.send("POST", "/claims/incident", body)
+        assert refusal(told) == (403, "own_parcel")
+    assert done(claims.other_support.get("/claims"))["items"] == []
+
+
+def test_all_at_once_is_one_claim_one_decision_and_one_payment(trip, claims, query) -> None:
+    parcel = trip.at_hub(trip.book())
+    told = at_once(
+        lambda: claims.tell(parcel),
+        lambda: claims.told_us(parcel),
+        lambda: claims.told_us(parcel, person=claims.other_support),
+    )
+    [claim] = {done(one)["id"]: done(one) for one in told}.values()
+    assert query("SELECT count(*) FROM claim_note") == [(3,)]
+    claims.ready(claim)
+    done(claims.prepare(claim))
+    version = claims.read(claim)["version"]
+
+    def decided(person):
+        body = {"version": version, "note": "Looked at the papers"}
+        return lambda: person.send("POST", f"/claims/{claim['id']}/decide", body)
+
+    answers = at_once(decided(claims.finance), decided(claims.other_finance))
+    assert sorted(one.status_code for one in answers) == [200, 409]
+
+    version = claims.read(claim)["version"]
+
+    def paid(reference):
+        body = {
+            "version": version,
+            "part": "goods",
+            "reference": reference,
+            "paid_at": trip.clock.now().isoformat(),
+        }
+        return lambda: claims.payer.send("POST", f"/claims/{claim['id']}/paid", body)
+
+    answers = at_once(paid("SGH7X2K9QP"), paid("SGH7X2K9QR"))
+    assert sorted(one.status_code for one in answers) == [200, 409]
+    assert query("SELECT count(*) FROM claim_payment") == [(1,)]
+
+
+def test_who_tells_waits_for_who_decides_and_holds_nothing_they_need(trip, claims, query) -> None:
+    parcel = trip.at_hub(trip.book())
+    claim = done(claims.tell(parcel))
+    kernel = trip.market.service.kernel
+    waits = "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'"
+    with ThreadPoolExecutor(1) as pool:
+        with kernel.transactions.begin(job_context(kernel.clock)) as uow:
+            assert SqlClaims(uow.session).lock(UUID(claim["id"]))
+            telling = pool.submit(claims.told_us, parcel)
+            while query(waits) == [(0,)]:
+                sleep(0.05)
+            free = text("SELECT id FROM parcel WHERE id = :id FOR UPDATE NOWAIT")
+            assert uow.session.execute(free, {"id": parcel}).one()
+        assert telling.result().is_success
