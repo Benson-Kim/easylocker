@@ -625,8 +625,9 @@ describe("deciding with the phone", () => {
       "GET /my-parcel/messages": says<SentAnswer>({
         as_of: waiting.as_of,
         items: [
+          { kind: "report_answered", at: "2025-12-31T10:30:00Z" },
           { kind: "phone_check", at: "2025-12-31T10:00:00Z" },
-          { kind: "something_new", at: "2025-12-31T09:00:00Z" },
+          { kind: "something_new" as "coming", at: "2025-12-31T09:00:00Z" },
         ],
       }),
     };
@@ -637,6 +638,7 @@ describe("deciding with the phone", () => {
     );
     expect(listed.html).toContain("It is not the code to collect");
     expect(listed.html).toContain("Another message about this parcel");
+    expect(listed.html).toContain("About your report");
     expect((await visit("realSms", {})).html).toContain("Find your parcel first");
   });
 });

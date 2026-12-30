@@ -35,7 +35,7 @@ interface Drawn {
 }
 
 /** One browser. It follows where a press leads, as every browser does. */
-function browser() {
+function browser(send: typeof fetch = fetch) {
   let cookie = "";
   const visit = async (
     page: PageId,
@@ -57,7 +57,7 @@ function browser() {
       },
     });
     const { ms: now } = await step<{ ms: number }>("now");
-    const tools = { request, settings: () => settings, fetch, now, linkToken: null };
+    const tools = { request, settings: () => settings, fetch: send, now, linkToken: null };
     const newKey = () => crypto.randomUUID();
     const { port, cookie: kept } = serverPort({ ...tools, newKey });
     const answer = await respond(request, page, {
@@ -255,6 +255,74 @@ describe("a buyer's pages and the server", () => {
     expect(sent.title).toBe("We have your report");
     expect(sent.words).toContain("what kind of problem it is");
     expect((await buyer.visit("parcel")).html).toContain("/my-parcel/my-report");
+  });
+});
+
+/** A network that loses one report: before the server has it, or on the way back. */
+function losing(when: "before" | "after") {
+  let held: (() => Promise<Response>) | null = null;
+  const send: typeof fetch = async (input, init) => {
+    if (held || !String(input).endsWith("/my-parcel/reports") || init?.method !== "POST") {
+      return fetch(input, init);
+    }
+    const again: RequestInit = { ...init };
+    delete again.signal;
+    held = () => fetch(input, again);
+    if (when === "after") await fetch(input, init);
+    throw new TypeError("lost");
+  };
+  return { send, late: () => (held ? held() : Promise.reject(new Error("nothing was held"))) };
+}
+const hiddenIn = (html: string) =>
+  Object.fromEntries(
+    [...html.matchAll(/<input type="hidden" name="(\w+)" value="([^"]*)"/g)].map(
+      ([, name = "", value = ""]) => [name, value],
+    ),
+  );
+
+describe("an answer that is lost", () => {
+  const asked = { do: "send", kind: "OTHER", words: "It smells of petrol." };
+  const photo = () => new File([Buffer.from(PHOTO, "base64")], "box.jpg", { type: "image/jpeg" });
+
+  test("after the report was stored: the page asks, and nothing is sent twice", async () => {
+    const { parcel, number } = await waiting();
+    const buyer = browser(losing("after").send);
+    await buyer.open(number);
+    const lost = await buyer.visit("report", asked, [photo()]);
+    expect(lost.title).toBe("We do not know yet if this was saved");
+    const checked = await buyer.visit("report", { ...hiddenIn(lost.html), do: "check" });
+    expect(checked.title).toBe("We have your report");
+    const { entries, photos } = await step<Case>("support_reads_report", { parcel });
+    expect([entries.length, photos.length]).toEqual([1, 1]);
+  });
+
+  test("before it came there: the form comes back, and the old sending is refused for good", async () => {
+    const { parcel, number } = await waiting();
+    const { send, late } = losing("before");
+    const buyer = browser(send);
+    await buyer.open(number);
+    const lost = await buyer.visit("report", asked, [photo()]);
+    expect(lost.title).toBe("We do not know yet if this was saved");
+    const back = await buyer.visit("report", { ...hiddenIn(lost.html), do: "check" });
+    expect(back.title).toBe("Tell us more");
+    expect(back.html).toContain("It smells of petrol.</textarea>");
+    expect(back.words).toContain("Choose your photos again");
+    expect((await late()).ok).toBe(false);
+    const { key = "" } = hiddenIn(back.html);
+    const sent = await buyer.visit("report", { ...asked, key }, [photo()]);
+    expect(sent.title).toBe("We have your report");
+    expect((await late()).ok).toBe(false);
+    expect((await step<Case>("support_reads_report", { parcel })).entries).toHaveLength(1);
+  });
+
+  test("without photos the same press goes out again, and is one", async () => {
+    const { parcel, number } = await waiting();
+    const buyer = browser(losing("after").send);
+    await buyer.open(number);
+    const lost = await buyer.visit("report", asked);
+    const again = await buyer.visit("report", { ...hiddenIn(lost.html), do: "send" });
+    expect(again.title).toBe("We have your report");
+    expect((await step<Case>("support_reads_report", { parcel })).entries).toHaveLength(1);
   });
 });
 

@@ -1,4 +1,4 @@
-import type { Answers } from "@easylocker/contracts";
+import type { Answers, Kind } from "@easylocker/contracts";
 
 import { moneyFromApi } from "../../lib/format/amount";
 import {
@@ -339,7 +339,7 @@ export function paymentFrom(answer: ParcelAnswer, paid: PaymentAnswer): SellerPa
   };
 }
 
-const SENT: Readonly<Record<string, SentKind>> = {
+const SENT: Readonly<Partial<Record<Kind, SentKind>>> = {
   coming: "LEFT_SELLER",
   code_at_shop: "CAN_COLLECT",
   code_for_door: "RIDER_COMING",
@@ -363,6 +363,9 @@ const SENT: Readonly<Record<string, SentKind>> = {
   payment_waived: "PAYMENT",
   money_to_come_back: "PAYMENT",
   money_said_repaid: "PAYMENT",
+  report_taken: "REPORT",
+  report_question: "REPORT",
+  report_answered: "REPORT",
 };
 
 export function sentFrom(answer: ParcelAnswer, sent: SentAnswer): SentMessages {
