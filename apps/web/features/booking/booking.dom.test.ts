@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import type { ProblemCode } from "../../lib/api/problem";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createElement, useState } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -14,6 +15,7 @@ import {
   setScreen,
   showPage,
   type,
+  unheardOf,
 } from "../../lib/testing/page";
 import { Booking } from "./Booking";
 import { type Draft, newDraft } from "./drafts";
@@ -590,8 +592,8 @@ describe("booking a parcel", () => {
   });
 
   test("a failed part of the page gives the reference to read out", async () => {
-    port.quote.mockRejectedValue(refused(422, "x", { reference: "E7K4MQ29" }));
-    port.places.mockRejectedValue(refused(422, "x", { reference: "A2B3C4D5" }));
+    port.quote.mockRejectedValue(refused(422, unheardOf("x"), { reference: "E7K4MQ29" }));
+    port.places.mockRejectedValue(refused(422, unheardOf("x"), { reference: "A2B3C4D5" }));
     open(draftOf({ ...doorForm, kind: "POINT", place: place("a") }));
     expect(await screen.findByText(/Reference E7K4.MQ29/)).toBeTruthy();
     expect(await screen.findByText(/Reference A2B3.C4D5/)).toBeTruthy();
@@ -893,7 +895,7 @@ describe("when the server says no", () => {
     await waitFor(() => expect(document.activeElement).toBe(amount));
   });
 
-  test.each([
+  test.each<[ProblemCode, Record<string, unknown>, RegExp]>([
     [
       "daily_parcel_limit",
       { limit: 10, booked: 10, resets_at: "2026-12-25T21:00:00+00:00" },
@@ -967,7 +969,9 @@ describe("when the server says no", () => {
   });
 
   test("an unknown refusal shows the server's words and its reference", async () => {
-    await refuse(refused(409, "brand_new", { message: "Not today.", reference: "E7K4MQ29" }));
+    await refuse(
+      refused(409, unheardOf("brand_new"), { message: "Not today.", reference: "E7K4MQ29" }),
+    );
     expect(await screen.findByText(/Not today\. Reference E7K4.MQ29/)).toBeTruthy();
     expect(kept()[0]).toMatchObject({ attempt: null, refusal: { code: "brand_new" } });
   });
@@ -986,9 +990,9 @@ describe("when the server says no", () => {
     expect(port.book.mock.calls.map(([, key]) => key)).toEqual([draft.key, draft.key]);
   });
 
-  test.each([
+  test.each<[number, ProblemCode, number]>([
     [409, "organisation_changed", 1],
-    [401, "not_signed_in", 1],
+    [401, "unauthenticated", 1],
     [429, "too_many_requests", 0],
   ])("%d %s never looked at the booking, so its key stays", async (status, code, lostSessions) => {
     const draft = draftOf();

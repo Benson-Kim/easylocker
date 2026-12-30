@@ -122,7 +122,7 @@ describe("the home page", () => {
   });
 
   test("an error can be quoted and tried again, and drafts stay in reach", async () => {
-    load.mockRejectedValue(refused(500, "internal", { reference: "E7K4MQ29" }));
+    load.mockRejectedValue(refused(500, "internal_error", { reference: "E7K4MQ29" }));
     open({ drafts: 1 });
     expect(await screen.findByText(/E7K4.MQ29/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Go to Drafts" })).toBeTruthy();

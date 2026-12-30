@@ -1,3 +1,4 @@
+import type { ProblemCode } from "../../lib/api/problem";
 import type { Intent, NewKey } from "../../lib/api/intent";
 import { type BookingForm, emptyForm, type Step } from "./model";
 import type { BookingRequest } from "./port";
@@ -9,7 +10,7 @@ export interface Attempt {
 }
 
 export interface DraftRefusal {
-  code: string;
+  code: ProblemCode;
   reference: string | null;
   /** The numbers and names the explanation needs. Drafts of older pages have none. */
   details?: Readonly<Record<string, unknown>>;
@@ -57,7 +58,7 @@ export function newDraft(newKey: NewKey, now: number, form: BookingForm = emptyF
 }
 
 /** The server has already seen this key with another copy of the booking, such as one in another tab. */
-export const SENT_BEFORE = "idempotency_key_reused";
+export const SENT_BEFORE = "idempotency_key_reused" satisfies ProblemCode;
 
 /**
  * The refused key belongs to the refused request, so the corrected one gets its own. A booking that

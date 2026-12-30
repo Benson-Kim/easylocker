@@ -1,5 +1,6 @@
 "use client";
 
+import type { ProblemCode } from "../../../lib/api/problem";
 import { useMemo } from "react";
 
 import { canOpen } from "../../../lib/navigation/menu";
@@ -92,7 +93,7 @@ const teams: Partial<Record<State, readonly TeamMember[]>> = {
   longName: [grace, longest],
 };
 
-const refusals: Partial<Record<State, readonly [number, string]>> = {
+const refusals: Partial<Record<State, readonly [number, ProblemCode]>> = {
   alreadyHere: [409, "already_a_member"],
   lastAdministrator: [409, "last_administrator"],
   changedMeanwhile: [409, "stale_version"],

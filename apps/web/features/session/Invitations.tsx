@@ -1,5 +1,6 @@
 "use client";
 
+import type { ProblemCode } from "../../lib/api/problem";
 import { CheckCircleFilled, LockOutlined, StopOutlined } from "@ant-design/icons";
 import { Button } from "antd";
 import { useEffect, useRef, useState } from "react";
@@ -24,7 +25,7 @@ export interface InvitationsProps {
 
 type Trouble = WriteTrouble | { kind: "tooLate" | "passwordNeeded" | "staff" | "leaveOthers" };
 
-const known: Readonly<Record<string, Trouble>> = {
+const known: Readonly<Partial<Record<ProblemCode, Trouble>>> = {
   invitation_answered: { kind: "tooLate" },
   not_found: { kind: "tooLate" },
   password_needed: { kind: "passwordNeeded" },

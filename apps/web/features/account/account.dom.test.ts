@@ -206,7 +206,7 @@ describe("the password", () => {
 });
 
 test("being signed out already is what signing out everywhere asked for", async () => {
-  const ending = vi.fn().mockRejectedValue(refused(401, "not_signed_in"));
+  const ending = vi.fn().mockRejectedValue(refused(401, "unauthenticated"));
   const adapter = accountAdapter({ signOutEverywhere: ending } as unknown as ApiClient);
   await expect(adapter.signOutEverywhere(null, "key")).resolves.toBeNull();
   ending.mockRejectedValue(refused(503, "unavailable"));

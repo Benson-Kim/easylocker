@@ -100,7 +100,10 @@ describe("the list", () => {
     expect(screen.getByRole("status").textContent).toContain("Loading your problems");
     for (const [answer, words] of [
       [() => Promise.resolve(list({ cases: [] })), "No problems reported"],
-      [() => Promise.reject(refused(500, "x", { reference: "E7K4MQ29" })), /E7K4.MQ29/],
+      [
+        () => Promise.reject(refused(500, "internal_error", { reference: "E7K4MQ29" })),
+        /E7K4.MQ29/,
+      ],
       [() => Promise.reject(refused(403, "missing_permission")), "You cannot see this"],
       [() => Promise.reject(lost()), "We could not reach our system"],
       [() => Promise.resolve(list({ asOf: Date.now() - 7_200_000 })), /This is 2 hours old/],

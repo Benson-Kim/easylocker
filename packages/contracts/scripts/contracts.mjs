@@ -11,12 +11,14 @@ import { generateApi } from "swagger-typescript-api";
 const REPOSITORY = fileURLToPath(new URL("../../../", import.meta.url));
 const DOCUMENT = "openapi.json";
 const TYPES = "src/generated/types.gen.ts";
-const ARTEFACTS = [DOCUMENT, TYPES];
+const REFUSALS = "src/generated/refusals.gen.ts";
+const ARTEFACTS = [DOCUMENT, TYPES, REFUSALS];
+const PYTHON = join(REPOSITORY, ".venv/bin/python");
 
 async function generate(apiFolder, target) {
   const document = join(target, DOCUMENT);
   execFileSync(
-    join(REPOSITORY, ".venv/bin/python"),
+    PYTHON,
     ["-m", "app.export_openapi", resolve(document)],
     { cwd: apiFolder, stdio: ["ignore", "inherit", "inherit"] },
   );
@@ -46,6 +48,13 @@ async function generate(apiFolder, target) {
   const text =
     files[0].fileContent + byAddress("Answers", answers) + byAddress("Questions", questions);
   writeFileSync(join(target, TYPES), text);
+  const script = fileURLToPath(new URL("refusals.py", import.meta.url));
+  const codes = execFileSync(PYTHON, [script, join(apiFolder, "app")], { encoding: "utf8" });
+  const union = codes.split("\n").map((code) => `  | "${code}"`);
+  writeFileSync(
+    join(target, REFUSALS),
+    `/** Read from the server's source. Do not edit. */\nexport type RefusalCode =\n${union.join("\n")};\n`,
+  );
 }
 
 function read(folder, name) {

@@ -1,3 +1,5 @@
+import type { RefusalCode } from "./generated/refusals.gen";
+
 export interface ApiFieldProblem {
   location: (string | number)[];
   kind: string;
@@ -8,7 +10,8 @@ export interface ApiProblem {
   /** False when the body did not come from the API, for example a gateway or captive portal page. */
   recognised: boolean;
   status: number;
-  code: string;
+  /** A newer server may say another word at runtime, so every choice needs an answer for the rest. */
+  code: RefusalCode | "unrecognised_response";
   message: string;
   /** What the user can quote to support. Null when nothing quotable was received. */
   reference: string | null;
@@ -39,7 +42,7 @@ export function parseProblem({ status, bodyText, requestId }: FailedResponse): A
   return {
     recognised: true,
     status,
-    code: detail.code,
+    code: detail.code as RefusalCode,
     message: detail.message,
     reference: quotable(detail.reference) ?? quotable(requestId),
     fields: Array.isArray(detail.fields) ? detail.fields.filter(isFieldProblem) : [],

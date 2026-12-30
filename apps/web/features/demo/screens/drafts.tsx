@@ -49,7 +49,7 @@ const ali = sampleDraft({
 const refusal = {
   code: "location_unavailable",
   reference: SAMPLE_ERROR_REFERENCE,
-};
+} as const;
 
 function draftsFor(state: State): readonly Draft[] {
   switch (state) {

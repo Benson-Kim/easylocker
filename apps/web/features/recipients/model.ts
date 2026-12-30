@@ -1,3 +1,4 @@
+import type { ProblemCode } from "../../lib/api/problem";
 import { isTooLong, LONGEST } from "../../lib/format/limits";
 import { normalisePhone } from "@easylocker/rules";
 
@@ -199,12 +200,13 @@ export type SaveProblem =
   | { kind: "unknown" }
   | { kind: "broken"; reference: string | null };
 
-const badFields: Readonly<Record<string, { field: FormField; message: MessageKey }>> = {
-  invalid_phone: { field: "phone", message: "book.problem.phone" },
-  phone_not_confirmed: { field: "phoneAgain", message: "book.problem.phoneAgain" },
-  invalid_email: { field: "email", message: "book.problem.email" },
-  unknown_area: { field: "area", message: "book.problem.unknownArea" },
-};
+const badFields: Readonly<Partial<Record<ProblemCode, { field: FormField; message: MessageKey }>>> =
+  {
+    invalid_phone: { field: "phone", message: "book.problem.phone" },
+    phone_not_confirmed: { field: "phoneAgain", message: "book.problem.phoneAgain" },
+    invalid_email: { field: "email", message: "book.problem.email" },
+    unknown_area: { field: "area", message: "book.problem.unknownArea" },
+  };
 
 export function saveProblem(state: MutationState): SaveProblem | null {
   if (state.kind !== "failed") return null;

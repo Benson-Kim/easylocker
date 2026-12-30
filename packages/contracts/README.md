@@ -6,6 +6,7 @@ What the API promises its clients, in TypeScript. Web and mobile import from `@e
 |---|---|
 | `openapi.json` | Written by `apps/api/app/export_openapi.py`. Do not edit |
 | `src/generated/types.gen.ts` | Generated from `openapi.json`. Do not edit |
+| `src/generated/refusals.gen.ts` | Every code of a refusal, read from the server's source. Do not edit |
 | `src/problem.ts` | Written by hand: `parseProblem`, the one place an API error body is read |
 
 ## Commands
@@ -47,6 +48,8 @@ const problem = parseProblem({
   requestId: response.headers.get("X-Request-Id"),
 });
 ```
+
+`problem.code` is one of the codes that the server's source holds, so a comparison with any other word does not compile. A released app may still meet a code that is newer than itself: say then that it failed, with the reference, and never that it worked.
 
 `parseProblem` never throws. It expects `{ error: { code, message, reference, fields } }`, where `fields` is a list of `{ location, kind, message }` and may be absent.
 

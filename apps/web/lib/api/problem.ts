@@ -1,7 +1,13 @@
 import { type ApiProblem, type Clash, parseProblem } from "@easylocker/contracts";
 
+import type { ProxyRefusal } from "../bff/answers";
+
+/** What the server, our own proxy or this browser says. */
+export type ProblemCode = ApiProblem["code"] | ProxyRefusal | "unreachable";
+
 /** The API's error body, with everything a screen may need to explain it. */
-export interface Problem extends ApiProblem {
+export interface Problem extends Omit<ApiProblem, "code"> {
+  code: ProblemCode;
   /** The record as it is now. Sent with `stale_version`. */
   clash: Clash | null;
   details: Readonly<Record<string, unknown>>;
@@ -19,7 +25,7 @@ export interface FailedAnswer {
 }
 
 /** The person opened another organisation, in another tab for one. Nothing was looked at. */
-export const ORGANISATION_CHANGED = "organisation_changed";
+export const ORGANISATION_CHANGED = "organisation_changed" satisfies ProblemCode;
 /** Names the organisation the page shows, so nothing is done for another one. */
 export const EXPECTED_ORGANISATION = "X-Expected-Organisation";
 

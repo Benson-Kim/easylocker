@@ -56,7 +56,7 @@ const grace: Account = {
 };
 const theirs: AccountDetails = { ...grace, version: 2, phone: "+254700000409" };
 
-const passwordRefusals: Partial<Record<State, readonly [number, string]>> = {
+const passwordRefusals: Partial<Record<State, Parameters<typeof refusal>>> = {
   passwordWrong: [401, "sign_in_failed"],
   passwordWeak: [422, "weak_password"],
   passwordProof: [403, "proof_needed"],

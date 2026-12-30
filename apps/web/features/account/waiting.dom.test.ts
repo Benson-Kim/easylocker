@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import type { ProblemCode } from "../../lib/api/problem";
 import { act, cleanup, screen } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, expect, test, vi } from "vitest";
@@ -92,7 +93,7 @@ test("after a lost answer the button of an invitation checks again, and only tha
   expect(await screen.findByText("You said no to Umoja")).toBeTruthy();
 });
 
-test.each([
+test.each<[number, ProblemCode, string]>([
   [403, "staff_stay_outside", "You cannot join this organisation"],
   [409, "leave_other_organisations_first", "Leave your other organisations first"],
 ])("%i %s says why the invitation cannot be accepted", async (status, code, title) => {

@@ -142,7 +142,7 @@ const till: Till = {
 const noTill: Till = { ...till, version: 0, number: null, changedAt: null };
 const theirs: Till = { ...till, version: 2, number: "222222", changedAt: DEMO_NOW - 3 * MINUTE };
 
-const refusals: Partial<Record<State, readonly [number, string]>> = {
+const refusals: Partial<Record<State, Parameters<typeof refusal>>> = {
   notATill: [422, "invalid_till"],
   signInAgain: [403, "proof_needed"],
   edited: [409, "stale_version"],

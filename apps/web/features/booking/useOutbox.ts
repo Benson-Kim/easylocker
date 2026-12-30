@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 
 import { ApiFailure } from "../../lib/api/failure";
 import { newIdempotencyKey } from "../../lib/api/intent";
-import { ORGANISATION_CHANGED, type Problem } from "../../lib/api/problem";
+import { ORGANISATION_CHANGED, type Problem, type ProblemCode } from "../../lib/api/problem";
 import { useClock } from "../../lib/clock/ClockProvider";
 import {
   afterRefusal,
@@ -38,7 +38,7 @@ export interface OutboxOptions {
 
 const none: readonly Draft[] = [];
 
-const PRICE_CHANGED = "price_changed";
+const PRICE_CHANGED = "price_changed" satisfies ProblemCode;
 
 /** Also a 429, but it answers this very booking and can last a day, so asking again is no use. */
 const PAY_ON_DELIVERY_PAUSED = "pay_on_delivery_paused";

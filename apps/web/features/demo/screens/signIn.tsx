@@ -43,10 +43,10 @@ function samplePort(state: State): SignInPort {
       case "loading":
         return never;
       case "wrong":
-        return Promise.reject(refusal(401, "wrong_credentials"));
+        return Promise.reject(refusal(401, "sign_in_failed"));
       case "tooMany":
         return Promise.reject(
-          refusal(429, "too_many_attempts", { retryAt: DEMO_NOW + 30 * 60_000 }),
+          refusal(429, "too_many_requests", { retryAt: DEMO_NOW + 30 * 60_000 }),
         );
       case "error":
         return Promise.reject(refusal(503, "unavailable"));
@@ -61,7 +61,7 @@ function samplePort(state: State): SignInPort {
     requestCode: () => Promise.resolve({ validForSeconds: 300 }),
     withCode: () =>
       state === "codeWrong"
-        ? Promise.reject(refusal(401, "wrong_credentials"))
+        ? Promise.reject(refusal(401, "sign_in_failed"))
         : Promise.resolve("signedIn"),
   };
 }

@@ -137,7 +137,7 @@ describe("the list", () => {
   });
 
   test("an error can be quoted and tried again", async () => {
-    port.list.mockRejectedValue(refused(500, "internal", { reference: "E7K4MQ29" }));
+    port.list.mockRejectedValue(refused(500, "internal_error", { reference: "E7K4MQ29" }));
     openList();
     expect(await screen.findByText(/E7K4.MQ29/)).toBeTruthy();
     port.list.mockResolvedValue(page());
@@ -329,7 +329,7 @@ describe("adding and editing", () => {
   test.each([
     [refused(403, "missing_permission"), "You cannot change this"],
     [refused(429, "too_many_requests"), "Too many changes at once"],
-    [refused(404, "recipient_not_found"), "This is no longer here"],
+    [refused(404, "not_found"), "This is no longer here"],
     [refused(422, "validation_failed", { reference: "E7K4MQ29" }), "This was not saved"],
   ])("%s keeps what was typed", async (error, title) => {
     port.save.mockRejectedValue(error);
@@ -347,7 +347,7 @@ describe("adding and editing", () => {
   });
 
   test("one that is gone is told apart from an error", async () => {
-    port.read.mockRejectedValue(refused(404, "recipient_not_found"));
+    port.read.mockRejectedValue(refused(404, "not_found"));
     openForm("r1");
     expect(await screen.findByText("We could not find this recipient")).toBeTruthy();
   });

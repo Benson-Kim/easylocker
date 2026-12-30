@@ -1,3 +1,4 @@
+import type { ProblemCode } from "../../lib/api/problem";
 import { isTooLong, LONGEST } from "../../lib/format/limits";
 import { normalisePhone } from "@easylocker/rules";
 
@@ -154,13 +155,13 @@ export function settled(
 export type ContactTrouble =
   WriteTrouble | { kind: "field"; part: Part; message: MessageKey } | { kind: "signInAgain" };
 
-const badFields: Readonly<Record<string, { part: Part; message: MessageKey }>> = {
+const badFields: Readonly<Partial<Record<ProblemCode, { part: Part; message: MessageKey }>>> = {
   invalid_phone: { part: "phone", message: "admin.problem.phone" },
   invalid_email: { part: "email", message: "signIn.problem.email" },
 };
 
 /** Closing an organisation is a change to it as well, so both send the person back to look. */
-const CHANGED = new Set(["stale_version", "organisation_closed"]);
+const CHANGED = new Set<ProblemCode>(["stale_version", "organisation_closed"]);
 
 export function contactTrouble(state: MutationState): ContactTrouble | null {
   if (state.kind !== "failed") return null;

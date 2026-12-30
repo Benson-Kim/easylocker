@@ -1,3 +1,4 @@
+import type { ProblemCode } from "../../lib/api/problem";
 import type { DetailItem } from "../../components/DetailList";
 import type { MutationState } from "../../lib/api/useMutation";
 import { type HoursLine, openingHoursLines } from "../../lib/format/openingHours";
@@ -235,7 +236,7 @@ export type ActionProblem =
   | { kind: "unknown" }
   | { kind: "broken"; reference: string | null };
 
-const TOO_LATE = new Set([
+const TOO_LATE = new Set<ProblemCode>([
   "not_possible_in_this_state",
   "return_not_possible",
   "return_already_planned",

@@ -69,7 +69,11 @@ describe("what the booking page starts with", () => {
 
   test("a form that was refused goes on with its new key", () => {
     const typed = draft();
-    const refused = { ...typed, key: "new-key", refusal: { code: "x", reference: null } };
+    const refused = {
+      ...typed,
+      key: "new-key",
+      refusal: { code: "conflict", reference: null } as const,
+    };
     expect(
       openingOf({
         unfinished: unfinished(typed),

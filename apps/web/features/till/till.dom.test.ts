@@ -193,7 +193,7 @@ describe("the till on the page of the organisation", () => {
     expect(await screen.findByText(/You have no till yet/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Set the till" })).toBeTruthy();
     cleanup();
-    read.mockRejectedValue(refused(500, "internal", { reference: "E7K4MQ29" }));
+    read.mockRejectedValue(refused(500, "internal_error", { reference: "E7K4MQ29" }));
     openSection();
     expect(await screen.findByText(/E7K4.MQ29/)).toBeTruthy();
     read.mockResolvedValue(old);

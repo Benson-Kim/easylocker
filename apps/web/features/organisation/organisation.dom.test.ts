@@ -79,7 +79,7 @@ test("a standing this page does not know never reads as active", async () => {
 });
 
 test("an error can be quoted and tried again, and an old page says so", async () => {
-  read.mockRejectedValue(refused(500, "internal", { reference: "E7K4MQ29" }));
+  read.mockRejectedValue(refused(500, "internal_error", { reference: "E7K4MQ29" }));
   open();
   expect(await screen.findByText(/E7K4.MQ29/)).toBeTruthy();
   read.mockResolvedValue(details({ asOf: Date.now() - 3 * 60 * 60_000 }));

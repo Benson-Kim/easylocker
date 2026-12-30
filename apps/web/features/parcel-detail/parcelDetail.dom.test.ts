@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import type { ProblemCode } from "../../lib/api/problem";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -228,10 +229,10 @@ describe("the parcel", () => {
     expect(screen.getByText(/Sold to someone else.*neighbour/)).toBeTruthy();
   });
 
-  test.each([
+  test.each<[number, ProblemCode, string]>([
     [404, "not_found", "We could not find this parcel"],
     [403, "missing_permission", "You cannot see this"],
-    [500, "internal", "We could not load this parcel"],
+    [500, "internal_error", "We could not load this parcel"],
   ])("%d is told apart from the others", async (status, code, title) => {
     port.load.mockRejectedValue(refused(status, code));
     open();
@@ -267,7 +268,7 @@ describe("before the parcel is handed over", () => {
     expect(await screen.findByText("A place is kept until 27 December, 18:00")).toBeTruthy();
   });
 
-  test.each([
+  test.each<[ProblemCode, string]>([
     ["no_capacity", "This place is full"],
     ["location_unavailable", "This place takes no parcels at the moment"],
     ["not_possible_in_this_state", "This is no longer possible"],

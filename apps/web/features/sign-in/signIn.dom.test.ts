@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import type { ProblemCode } from "../../lib/api/problem";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
@@ -160,9 +161,9 @@ describe("with a password", () => {
     expect(await screen.findByText(/Try again at 14:30/)).toBeTruthy();
   });
 
-  test.each([
+  test.each<[number, ProblemCode, RegExp]>([
     [401, "sign_in_failed", /email or password is not right/],
-    [403, "try_later", /could not sign you in/],
+    [403, "forbidden", /could not sign you in/],
   ])("a %d that asks to wait says until when, rounded up", async (status, code, title) => {
     const retryAt = Date.parse("2026-12-24T11:29:10Z");
     port.withPassword.mockRejectedValue(refused(status, code, { retryAt }));
@@ -181,7 +182,7 @@ describe("with a password", () => {
   });
 
   test("a fault gives a reference to quote", async () => {
-    port.withPassword.mockRejectedValue(refused(500, "internal", { reference: "E7K4MQ29" }));
+    port.withPassword.mockRejectedValue(refused(500, "internal_error", { reference: "E7K4MQ29" }));
     open();
     await tryPassword();
     expect((await screen.findByRole("alert")).textContent).toMatch(/E7K4\sMQ29/);
@@ -362,7 +363,7 @@ describe("platform staff", () => {
   });
 
   test("the adapter turns only these two refusals into a next step", async () => {
-    const answering = (code: string) => {
+    const answering = (code: ProblemCode) => {
       const body = { error: { code, message: code, reference: "E7K4MQ29", fields: [] } };
       const fetch = async () => Response.json(body, { status: 401 });
       return signInAdapter(createApiClient({ fetch, clock: () => 0 }));

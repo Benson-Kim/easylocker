@@ -167,7 +167,7 @@ describe("starting", () => {
   });
 
   test("an amount that changed meanwhile is shown, old and new, before anything is paid", async () => {
-    start.mockRejectedValueOnce(refused(409, "amount_changed"));
+    start.mockRejectedValueOnce(refused(409, "conflict"));
     const send = await toPrompt();
     offer.mockResolvedValue(fresh({ total: kes(1_750) }));
     await press(send);
@@ -180,7 +180,7 @@ describe("starting", () => {
   });
 
   test("a payment begun in another tab is shown instead of a second one", async () => {
-    start.mockRejectedValueOnce(refused(409, "payment_in_progress"));
+    start.mockRejectedValueOnce(refused(409, "conflict"));
     const send = await toPrompt();
     offer.mockResolvedValue(fresh({ unfinished: payment({ status: "UNKNOWN" }) }));
     await press(send);

@@ -4,7 +4,7 @@ import { createElement, type ReactElement, StrictMode } from "react";
 import { ThemeProvider } from "../../theme/ThemeProvider";
 import { breakpoint } from "../../theme/tokens";
 import { ApiFailure } from "../api/failure";
-import { type Problem, unreachable } from "../api/problem";
+import { type Problem, type ProblemCode, unreachable } from "../api/problem";
 import { type Clock, ClockProvider } from "../clock/ClockProvider";
 import { TimeZoneProvider } from "../format/TimeZoneProvider";
 import { LanguageProvider } from "../i18n/LanguageProvider";
@@ -31,10 +31,17 @@ export function pageElement(
 export const showPage = (page: ReactElement, language: Language = "en") =>
   render(pageElement(page, language));
 
-export function refused(status: number, code: string, more: Partial<Problem> = {}): ApiFailure {
+export function refused(
+  status: number,
+  code: ProblemCode,
+  more: Partial<Problem> = {},
+): ApiFailure {
   const problem = { ...unreachable(), recognised: true, status, code, ...more };
   return new ApiFailure(problem, Date.now());
 }
+
+/** A code that this release has never heard of, as a newer server may send. */
+export const unheardOf = (code: string) => code as ProblemCode;
 
 export const lost = () => new ApiFailure(unreachable(), Date.now());
 

@@ -1,4 +1,4 @@
-import { type Answers, parseProblem, type Questions } from "@easylocker/contracts";
+import { type Answers, type ApiProblem, parseProblem, type Questions } from "@easylocker/contracts";
 
 import { clientAddress } from "../../lib/bff/clientAddress";
 import type { ProxySettings } from "../../lib/bff/settings";
@@ -55,26 +55,31 @@ export interface ServerTools {
   linkToken: string | null;
 }
 
+type Code = ApiProblem["code"];
+
 /** The second is a button pressed twice: the first press opened it. */
-const linkAnswers = { link_not_found: false, response_not_kept: true } as const;
+const linkAnswers: Readonly<Partial<Record<Code, boolean>>> = {
+  link_not_found: false,
+  response_not_kept: true,
+};
 
 const WISHES = { refuse: "refuse", otherCollector: "other_collector", see: "see" } as const;
 /** What this browser was allowed is over, so the page is read again. */
-const CHANGED = [
+const CHANGED: readonly Code[] = [
   "open_your_parcel_first",
   "phone_check_needed",
   "digits_needed",
   "not_for_collecting",
 ];
 /** Another browser was faster, or the report is not here any more. */
-const REPORT_CHANGED = [
+const REPORT_CHANGED: readonly Code[] = [
   ...CHANGED,
   "report_open",
   "report_closed",
   "no_report",
   "nothing_answered",
 ];
-const PHOTO_TROUBLES: Readonly<Record<string, PhotoTrouble["why"]>> = {
+const PHOTO_TROUBLES: Readonly<Partial<Record<Code, PhotoTrouble["why"]>>> = {
   photo_kind: "kind",
   photo_broken: "kind",
   photo_large: "large",
@@ -84,7 +89,7 @@ const NO_WORD_FROM_THE_SERVER = [502, 504];
 /** What the server refused, for the calls that have an answer for it. */
 class Refused extends Error {
   constructor(
-    readonly code: string,
+    readonly code: Code,
     readonly status: number,
     readonly reference: string | null,
     readonly waitMs: number,
@@ -267,7 +272,7 @@ export function serverPort(tools: ServerTools) {
       if (!linkToken) return false;
       const answer = await unlessRefused(
         tell("/link", { link_token: linkToken }, key),
-        ({ code }) => (code in linkAnswers ? linkAnswers[code as keyof typeof linkAnswers] : null),
+        ({ code }) => linkAnswers[code] ?? null,
       );
       if (typeof answer === "boolean") return answer;
       token = answer.visit_token ?? token;

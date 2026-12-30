@@ -1,3 +1,4 @@
+import { unheardOf } from "../../lib/testing/page";
 import { describe, expect, test } from "vitest";
 
 import {
@@ -191,7 +192,7 @@ describe("a refusal", () => {
   });
 
   test("a code nobody planned for is not mistaken for a known one", () => {
-    expect(refusalFor("constructor")).toBeNull();
+    expect(refusalFor(unheardOf("constructor"))).toBeNull();
     expect(refusalFor("recipient_must_prepay")?.field).toBe("payOnDelivery");
   });
 });

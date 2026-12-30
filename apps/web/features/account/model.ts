@@ -1,3 +1,4 @@
+import type { ProblemCode } from "../../lib/api/problem";
 import type { WriteTrouble } from "../../components/WriteProblem";
 import type { MutationState } from "../../lib/api/useMutation";
 import type { MessageKey } from "../../lib/i18n/translate";
@@ -25,7 +26,9 @@ export type PasswordTrouble =
   | { kind: "field"; field: PasswordField; message: MessageKey }
   | { kind: "signInAgain" };
 
-const badFields: Readonly<Record<string, { field: PasswordField; message: MessageKey }>> = {
+const badFields: Readonly<
+  Partial<Record<ProblemCode, { field: PasswordField; message: MessageKey }>>
+> = {
   sign_in_failed: { field: "current", message: "account.problem.wrong" },
   weak_password: { field: "next", message: "account.problem.weak" },
   invalid_email: { field: "email", message: "signIn.problem.email" },

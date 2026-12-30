@@ -1,3 +1,4 @@
+import type { ProblemCode } from "../../lib/api/problem";
 import { expect, test, vi } from "vitest";
 
 import { createApiClient } from "../../lib/api/client";
@@ -68,7 +69,7 @@ const portWith = (fetch: typeof globalThis.fetch) =>
   bookingAdapter(createApiClient({ fetch, clock: () => 0 }));
 
 test("no collection address yet is an answer, any other failure is not", async () => {
-  const answer = (status: number, code: string) =>
+  const answer = (status: number, code: ProblemCode) =>
     portWith(async () =>
       Response.json(
         { error: { code, message: code, reference: "E7K4MQ29", fields: [] } },
@@ -77,7 +78,7 @@ test("no collection address yet is an answer, any other failure is not", async (
     ).collectionAddress(new AbortController().signal);
   expect(await answer(404, "not_found")).toBeNull();
   await expect(answer(404, "not_forwarded")).rejects.toThrow();
-  await expect(answer(500, "internal")).rejects.toThrow();
+  await expect(answer(500, "internal_error")).rejects.toThrow();
 });
 
 test("setting the collection address enters it first, each write under its own key", async () => {

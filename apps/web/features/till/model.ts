@@ -1,9 +1,10 @@
+import type { ProblemCode } from "../../lib/api/problem";
 import type { WriteTrouble } from "../../components/WriteProblem";
 import type { MutationState } from "../../lib/api/useMutation";
 
 export type TillTrouble = { kind: "notATill" } | { kind: "signInAgain" } | WriteTrouble;
 
-const NOT_A_TILL = new Set(["invalid_till", "validation_failed"]);
+const NOT_A_TILL = new Set<ProblemCode>(["invalid_till", "validation_failed"]);
 
 export function tillTrouble(state: MutationState): TillTrouble | null {
   if (state.kind !== "failed") return null;

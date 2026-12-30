@@ -1,3 +1,4 @@
+import type { ProblemCode } from "../../lib/api/problem";
 import type { ApiFieldProblem } from "@easylocker/contracts";
 
 import { moneyFromApi } from "../../lib/format/amount";
@@ -40,7 +41,7 @@ const placeClosed: Refusal = { message: "book.refused.placeClosed", field: "plac
 const dropOffClosed: Refusal = { message: "book.refused.dropOffClosed", field: "dropOff" };
 const address: Refusal = { message: "book.refused.address", field: "address" };
 
-const refusals: Readonly<Record<string, Refusal>> = {
+const refusals: Readonly<Partial<Record<ProblemCode, Refusal>>> = {
   seller_not_active: { message: "book.refused.notActive" },
   quote_not_found: priceGone,
   quote_expired: priceGone,
@@ -124,7 +125,7 @@ const refusals: Readonly<Record<string, Refusal>> = {
   validation_failed: { message: "book.refused.fields" },
 };
 
-export function refusalFor(code: string): Refusal | null {
+export function refusalFor(code: ProblemCode): Refusal | null {
   return Object.hasOwn(refusals, code) ? (refusals[code] ?? null) : null;
 }
 

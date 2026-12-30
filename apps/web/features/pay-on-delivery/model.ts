@@ -1,3 +1,4 @@
+import type { ProblemCode } from "../../lib/api/problem";
 import type { WriteTrouble } from "../../components/WriteProblem";
 import type { MutationState } from "../../lib/api/useMutation";
 import { formatMoney, formatTrackingNumber, type TimeFormat } from "../../lib/format/values";
@@ -141,7 +142,7 @@ export function tillWords(till: PayeeTill | null, { t }: Words): string {
 /** `changed` closes the question, because it was asked about a copy that is out of date. */
 export type AnswerTrouble = WriteTrouble | { kind: "noteNeeded" };
 
-const CHANGED = new Set(["stale_version", "not_possible_in_this_state"]);
+const CHANGED = new Set<ProblemCode>(["stale_version", "not_possible_in_this_state"]);
 
 export function answerTrouble(state: MutationState): AnswerTrouble | null {
   if (state.kind !== "failed") return null;

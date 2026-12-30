@@ -1,3 +1,4 @@
+import type { ProblemCode } from "../../lib/api/problem";
 import { isTooLong, LONGEST } from "../../lib/format/limits";
 import { normaliseIdentifier, normalisePhone } from "@easylocker/rules";
 
@@ -85,7 +86,9 @@ export type RegisterProblem =
   | { kind: "unknown" }
   | { kind: "broken"; reference: string | null };
 
-const badFields: Readonly<Record<string, { field: SellerField; message: MessageKey }>> = {
+const badFields: Readonly<
+  Partial<Record<ProblemCode, { field: SellerField; message: MessageKey }>>
+> = {
   invalid_tax_number: { field: "taxNumber", message: "register.problem.taxNumber" },
   invalid_phone: { field: "phone", message: "signIn.problem.phone" },
   invalid_email: { field: "email", message: "signIn.problem.email" },

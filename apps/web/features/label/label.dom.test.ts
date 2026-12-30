@@ -187,7 +187,7 @@ test("says it is loading", () => {
 test.each([
   [refused(404, "not_found"), "We could not find this parcel"],
   [refused(403, "missing_permission"), "You cannot see this"],
-  [refused(500, "internal"), "We could not load this label"],
+  [refused(500, "internal_error"), "We could not load this label"],
   [lost(), "We could not reach our system"],
 ])("%s is told apart from the others", async (error, title) => {
   load.mockRejectedValue(error);

@@ -1,4 +1,4 @@
-import type { Answers } from "@easylocker/contracts";
+import type { Answers, ApiProblem } from "@easylocker/contracts";
 import { describe, expect, test, vi } from "vitest";
 
 import { proxySettings } from "../../lib/bff/settings";
@@ -49,7 +49,7 @@ const matched: Entered = {
   tries_left: null,
   visit_token: TOKEN,
 };
-const refused = (status: number, code: string, headers = {}) =>
+const refused = (status: number, code: ApiProblem["code"], headers = {}) =>
   Response.json(
     { error: { code, message: code, reference: "E7K4MQ29", fields: [] } },
     { status, headers },
@@ -409,13 +409,15 @@ describe("the code on the server", () => {
     expect(new Headers(sent?.headers).get("idempotency-key")).toBe("key-1");
   });
 
-  test.each(["code_locked", "asked_too_often", "not_there_yet", "no_code_needed"])(
-    "a refusal is told by the page that follows: %s",
-    async (code) => {
-      const { answer } = await press({ "POST /my-parcel/code": () => refused(409, code) });
-      expect(answer.status).toBe(303);
-    },
-  );
+  test.each<ApiProblem["code"]>([
+    "code_locked",
+    "asked_too_often",
+    "not_there_yet",
+    "no_code_needed",
+  ])("a refusal is told by the page that follows: %s", async (code) => {
+    const { answer } = await press({ "POST /my-parcel/code": () => refused(409, code) });
+    expect(answer.status).toBe(303);
+  });
 
   test("when no answer came, the same press can be repeated", async () => {
     const { html } = await press({
@@ -1065,7 +1067,7 @@ describe("a report on the server", () => {
     expect(answer.headers.get("location")).toBe("/my-parcel/report");
   });
 
-  test.each(["asked_too_often", "a_new_refusal"])(
+  test.each(["asked_too_often", "a_new_refusal" as ApiProblem["code"]] as const)(
     "a refusal is a failure with its reference, never success: %s",
     async (code) => {
       const { answer, html } = await visit(

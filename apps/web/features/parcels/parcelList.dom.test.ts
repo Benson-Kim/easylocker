@@ -115,7 +115,7 @@ describe("the parcel list", () => {
   });
 
   test("an error shows the reference and can be tried again", async () => {
-    load.mockRejectedValue(refused(500, "internal", { reference: "E7K4MQ29" }));
+    load.mockRejectedValue(refused(500, "internal_error", { reference: "E7K4MQ29" }));
     open();
     expect(await screen.findByText(/E7K4.MQ29/)).toBeTruthy();
     load.mockResolvedValue(page());

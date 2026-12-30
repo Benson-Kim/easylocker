@@ -130,7 +130,7 @@ const api = vi.fn<typeof fetch>(async (input, init) => {
     return json(200, { sign_in_id: "x", token: TOKEN, expires_at: "2027-01-24T00:00:00Z" });
   }
   if (!server.signedIn || headers.get("Authorization") !== `Bearer ${TOKEN}`) {
-    return problem(401, "not_signed_in");
+    return problem(401, "unauthenticated");
   }
   if (pathname === "/session") return json(200, sessionView());
   if (pathname === "/session/organisation") {

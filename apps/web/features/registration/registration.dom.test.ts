@@ -273,7 +273,7 @@ describe("how the registration stands", () => {
 
   test.each([
     [refused(403, "missing_permission"), "You cannot see this"],
-    [refused(500, "internal"), "We could not load your registration"],
+    [refused(500, "internal_error"), "We could not load your registration"],
     [lost(), "We could not reach our system"],
   ])("%s is told apart from the others", async (error, title) => {
     port.read.mockRejectedValue(error);

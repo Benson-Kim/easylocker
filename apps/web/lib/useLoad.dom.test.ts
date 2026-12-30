@@ -37,7 +37,7 @@ describe("reading again what is on the screen", () => {
     [403, "noPermission"],
     [404, "notFound"],
   ])("%d does, because it may no longer be seen", async (status, kind) => {
-    expect(await readTwice(refused(status, "x"))).toMatchObject({
+    expect(await readTwice(refused(status, "forbidden"))).toMatchObject({
       kind: "failed",
       failure: { kind },
     });

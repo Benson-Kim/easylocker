@@ -1,3 +1,4 @@
+import type { ProblemCode } from "../../lib/api/problem";
 import { normalisePhone } from "@easylocker/rules";
 
 import type { WriteTrouble } from "../../components/WriteProblem";
@@ -136,7 +137,7 @@ export type TeamTrouble =
   | { kind: "lastAdministrator" }
   | { kind: "signInAgain" };
 
-const known: Readonly<Record<string, TeamTrouble>> = {
+const known: Readonly<Partial<Record<ProblemCode, TeamTrouble>>> = {
   stale_version: { kind: "changed" },
   member_removed: { kind: "changed" },
   already_a_member: { kind: "alreadyHere" },

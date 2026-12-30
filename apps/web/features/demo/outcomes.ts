@@ -1,11 +1,15 @@
 import { ApiFailure } from "../../lib/api/failure";
-import { type Problem, unreachable } from "../../lib/api/problem";
+import { type Problem, type ProblemCode, unreachable } from "../../lib/api/problem";
 import { DEMO_NOW, SAMPLE_ERROR_REFERENCE } from "./sampleData";
 
 /** An answer that never comes. */
 export const never = new Promise<never>(() => undefined);
 
-export function refusal(status: number, code: string, more: Partial<Problem> = {}): ApiFailure {
+export function refusal(
+  status: number,
+  code: ProblemCode,
+  more: Partial<Problem> = {},
+): ApiFailure {
   return new ApiFailure(
     {
       ...unreachable(),

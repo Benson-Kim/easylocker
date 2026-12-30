@@ -97,7 +97,7 @@ test("empty, failed and unreachable are told apart", async () => {
   open();
   expect(await screen.findByRole("heading", { name: "Nothing new" })).toBeTruthy();
   cleanup();
-  port.load.mockRejectedValue(refused(500, "internal", { reference: "E7K4MQ29" }));
+  port.load.mockRejectedValue(refused(500, "internal_error", { reference: "E7K4MQ29" }));
   open();
   expect(await screen.findByText(/E7K4.MQ29/)).toBeTruthy();
   cleanup();

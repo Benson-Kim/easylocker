@@ -5,7 +5,16 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import type { ApiClient } from "../../lib/api/client";
 import { unreachable } from "../../lib/api/problem";
-import { button, lost, press, refused, setScreen, showPage, type } from "../../lib/testing/page";
+import {
+  button,
+  lost,
+  press,
+  refused,
+  setScreen,
+  showPage,
+  type,
+  unheardOf,
+} from "../../lib/testing/page";
 import { payOnDeliveryAdapter } from "./adapter";
 import { PayOnDelivery } from "./PayOnDelivery";
 import type { DuePayment, PaymentPage, PayOnDeliveryPort } from "./port";
@@ -277,7 +286,7 @@ describe("answering", () => {
   });
 
   test("a refusal stays in the question, with its reference", async () => {
-    answer.mockRejectedValue(refused(400, "odd", { reference: "E7K4MQ29" }));
+    answer.mockRejectedValue(refused(400, unheardOf("odd"), { reference: "E7K4MQ29" }));
     open();
     await press(await received());
     const asked = await dialog();
@@ -345,7 +354,7 @@ describe("the other states", () => {
     open();
     expect(screen.getAllByRole("status")[0]?.textContent).toContain("Loading payments");
     cleanup();
-    load.mockRejectedValue(refused(500, "internal", { reference: "E7K4MQ29" }));
+    load.mockRejectedValue(refused(500, "internal_error", { reference: "E7K4MQ29" }));
     open();
     expect(await screen.findByText(/E7K4.MQ29/)).toBeTruthy();
     cleanup();

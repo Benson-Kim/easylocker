@@ -3,7 +3,7 @@ import { describe, expect, test, vi } from "vitest";
 import { createApiClient } from "./client";
 import { ApiFailure, describeFailure } from "./failure";
 import { intentAfter, intentFor } from "./intent";
-import { readProblem, unreachable } from "./problem";
+import { type ProblemCode, readProblem, unreachable } from "./problem";
 
 const NOW = 1_000_000;
 const clock = () => NOW;
@@ -53,7 +53,7 @@ describe("reading an error", () => {
 });
 
 describe("telling failures apart", () => {
-  const kindOf = (status: number, code = "x") =>
+  const kindOf = (status: number, code: ProblemCode = "conflict") =>
     describeFailure(new ApiFailure({ ...unreachable(), recognised: true, status, code }, NOW), NOW)
       .kind;
 
@@ -74,7 +74,7 @@ describe("the idempotency key", () => {
   let made = 0;
   const newKey = () => `key-${(made += 1)}`;
   const failure = (status: number, recognised = true) =>
-    new ApiFailure({ ...unreachable(), recognised, status, code: "x" }, NOW);
+    new ApiFailure({ ...unreachable(), recognised, status, code: "conflict" }, NOW);
 
   test("stays the same for the same request and changes with it", () => {
     const first = intentFor(null, { a: 1 }, newKey);
@@ -191,7 +191,7 @@ describe("a page that shows one organisation while another is open", () => {
 
   test("the key stays with the request nobody looked at", () => {
     const intent = intentFor(null, { till: "1" }, () => "key-1");
-    const failure = (code: string) =>
+    const failure = (code: ProblemCode) =>
       new ApiFailure({ ...unreachable(), recognised: true, status: 409, code }, NOW);
     expect(intentAfter(intent, failure("organisation_changed"))).toBe(intent);
     expect(intentAfter(intent, failure("stale_version"))).toBeNull();

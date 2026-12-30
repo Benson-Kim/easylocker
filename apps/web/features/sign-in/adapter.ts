@@ -1,9 +1,10 @@
+import type { ProblemCode } from "../../lib/api/problem";
 import type { ApiClient } from "../../lib/api/client";
 import { ApiFailure } from "../../lib/api/failure";
 import type { SignInPort } from "./port";
 
 /** The server says "one more thing" as a refusal. Here it is the next step, not a mistake. */
-async function signedInUnless<Next>(call: Promise<unknown>, code: string, next: Next) {
+async function signedInUnless<Next>(call: Promise<unknown>, code: ProblemCode, next: Next) {
   try {
     await call;
     return "signedIn" as const;

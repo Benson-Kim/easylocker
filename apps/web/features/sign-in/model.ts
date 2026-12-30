@@ -1,3 +1,4 @@
+import type { ProblemCode } from "../../lib/api/problem";
 import { normalisePhone } from "@easylocker/rules";
 
 import type { MutationFailure, MutationState } from "../../lib/api/useMutation";
@@ -59,7 +60,7 @@ export type SignInRefusal =
   | { kind: "unreachable" }
   | { kind: "broken"; until: number | null; reference: string | null };
 
-const badField: Readonly<Record<string, SignInField>> = {
+const badField: Readonly<Partial<Record<ProblemCode, SignInField>>> = {
   invalid_email: "email",
   invalid_phone: "phone",
   unknown_country: "phone",

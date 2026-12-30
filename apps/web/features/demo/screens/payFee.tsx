@@ -153,7 +153,7 @@ function samplePort(state: State, purpose: Purpose): FeePaymentPort {
     },
     start: ({ method, way, amount, phone }) => {
       if (state === "startUnknown") return Promise.reject(noAnswer());
-      if (state === "amountChanged") return Promise.reject(refusal(409, "amount_changed"));
+      if (state === "amountChanged") return Promise.reject(refusal(409, "conflict"));
       return Promise.resolve(
         samplePayment(method, {
           way,

@@ -1,3 +1,4 @@
+import type { ProblemCode } from "../../lib/api/problem";
 import type { SyncState } from "../../components/syncNotices";
 import { moneyFromApi } from "../../lib/format/amount";
 import type { Money } from "../../lib/format/values";
@@ -127,7 +128,7 @@ export interface SyncFacts {
   lastSyncedAt: number | null;
 }
 
-const PHONE_REFUSALS = new Set(["phone_not_confirmed", "invalid_phone"]);
+const PHONE_REFUSALS = new Set<ProblemCode>(["phone_not_confirmed", "invalid_phone"]);
 
 export function firstRefused(drafts: readonly Draft[]): Draft | null {
   return drafts.find((draft) => draftState(draft) === "refused") ?? null;
