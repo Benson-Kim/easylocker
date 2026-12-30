@@ -1,0 +1,364 @@
+"""Every setting the platform knows. A name that is not here is refused.
+
+in_use is False until running code reads the setting, and clients are told so. Turn it on in the
+change that enforces it.
+"""
+
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from types import MappingProxyType
+from typing import Any, Generic, TypeVar
+
+from app.features.settings.domain.scopes import ScopeKind
+from app.features.settings.domain.values import (
+    Amount,
+    CurrencyCode,
+    Switch,
+    ValueRule,
+    WholeNumber,
+)
+from app.shared.errors import NotFound
+
+T = TypeVar("T")
+
+PLATFORM_ONLY = frozenset({ScopeKind.PLATFORM})
+PER_ORGANISATION = frozenset({ScopeKind.PLATFORM, ScopeKind.ORGANISATION})
+DOWN_TO_LOCATION = frozenset(ScopeKind)
+
+
+@dataclass(frozen=True)
+class SettingKey(Generic[T]):
+    name: str
+    description: str
+    rule: ValueRule[T]
+    default: Any
+    scopes: frozenset[ScopeKind] = PLATFORM_ONLY
+    in_use: bool = False
+
+    def __post_init__(self) -> None:
+        self.rule.parse(self.default)
+
+    def parse(self, raw: Any) -> T:
+        return self.rule.parse(raw)
+
+
+APPROVALS_VALID_HOURS = SettingKey(
+    "approvals.valid_hours",
+    "How long after it is asked for an approval by two people can be given and used.",
+    WholeNumber(1, 24 * 14),
+    72,
+    in_use=True,
+)
+BOOKINGS_PER_PERSON_PER_MINUTE = SettingKey(
+    "bookings.per_person_per_minute",
+    "How many bookings one person may send in a minute.",
+    WholeNumber(1, 600),
+    30,
+    PER_ORGANISATION,
+    in_use=True,
+)
+BOOKINGS_PER_SELLER_PER_MINUTE = SettingKey(
+    "bookings.per_seller_per_minute",
+    "How many bookings all the people of one seller may send in a minute.",
+    WholeNumber(1, 6000),
+    120,
+    PER_ORGANISATION,
+    in_use=True,
+)
+BOOKINGS_PREPAY_REFUSALS_PER_DAY = SettingKey(
+    "bookings.prepay_refusals_per_day",
+    "How many bookings a seller may have refused in a day because the recipient must pay first.",
+    WholeNumber(1, 1000),
+    5,
+    PER_ORGANISATION,
+    in_use=True,
+)
+CAPACITY_RESERVATION_HOURS = SettingKey(
+    "capacity.reservation_hours",
+    "How long a place at a location is kept for a parcel that its seller has not handed over.",
+    WholeNumber(1, 24 * 14),
+    24,
+    DOWN_TO_LOCATION,
+    in_use=True,
+)
+CUSTODY_CLOCK_SKEW_MINUTES = SettingKey(
+    "custody.clock_skew_minutes",
+    "How far a device's clock may differ from the server's.",
+    WholeNumber(0, 120),
+    10,
+    in_use=True,
+)
+CUSTODY_GAP_ALERT_HOURS = SettingKey(
+    "custody.gap_alert_hours",
+    "How long a missing device event may stay missing before a ticket is raised.",
+    WholeNumber(1, 24 * 14),
+    24,
+    in_use=True,
+)
+CUSTODY_PAPER_MAX_AGE_DAYS = SettingKey(
+    "custody.paper_max_age_days",
+    "How old the time written on paper may be when it is keyed in.",
+    WholeNumber(1, 60),
+    7,
+    in_use=True,
+)
+CUSTODY_PENDING_WINDOW_HOURS = SettingKey(
+    "custody.pending_window_hours",
+    "How long an event waits for an earlier hand-off from another device.",
+    WholeNumber(1, 24 * 14),
+    48,
+    in_use=True,
+)
+CUSTODY_UNCONFIRMED_ALERT_HOURS = SettingKey(
+    "custody.unconfirmed_alert_hours",
+    "How long a hand-off may be recorded by one side only.",
+    WholeNumber(1, 24 * 14),
+    24,
+    in_use=True,
+)
+LOCATIONS_INTERIM_ACTIVATION = SettingKey(
+    "locations.interim_activation",
+    "Whether two people may open a location before its contract and compliance are on record.",
+    Switch(),
+    True,
+    in_use=True,
+)
+GRANTS_LOCATION_WRONG_TRIES = SettingKey(
+    "grants.location_wrong_tries",
+    "How many wrong codes at one location, for any parcels, stop further tries for a while.",
+    WholeNumber(10, 1000),
+    60,
+    in_use=True,
+)
+GRANTS_MAX_CODES = SettingKey(
+    "grants.max_codes",
+    "How many codes of one hand-off may have a wrong try before support has to check the person.",
+    WholeNumber(1, 10),
+    5,
+    in_use=True,
+)
+GRANTS_MAX_TRIES = SettingKey(
+    "grants.max_tries",
+    "How many wrong codes lock a grant.",
+    WholeNumber(3, 10),
+    5,
+    in_use=True,
+)
+GRANTS_OFFLINE_CAP_HOURS = SettingKey(
+    "grants.offline_cap_hours",
+    "The longest a code can be checked on a device without contact.",
+    WholeNumber(1, 24 * 14),
+    72,
+    in_use=True,
+)
+GRANTS_ONLINE_CAP_HOURS = SettingKey(
+    "grants.online_cap_hours",
+    "How long a code works that only the server can check.",
+    WholeNumber(1, 24 * 30),
+    72,
+    in_use=True,
+)
+GRANTS_PARCEL_WRONG_TRIES = SettingKey(
+    "grants.parcel_wrong_tries",
+    "How many wrong codes for one parcel, over all its codes, stop further tries for a while.",
+    WholeNumber(3, 100),
+    15,
+    in_use=True,
+)
+GRANTS_SECOND_PERSON_ABOVE_VALUE = SettingKey(
+    "grants.second_person_above_value",
+    "Declared value, in the quote currency, above which a code past the limit takes two people.",
+    Amount(),
+    "5000.00",
+    in_use=True,
+)
+GRANTS_SOURCE_WRONG_TRIES = SettingKey(
+    "grants.source_wrong_tries",
+    "How many wrong codes from one device or person stop further tries for a while.",
+    WholeNumber(3, 500),
+    20,
+    in_use=True,
+)
+GRANTS_WRONG_TRIES_WINDOW_MINUTES = SettingKey(
+    "grants.wrong_tries_window_minutes",
+    "How long a wrong code counts towards the limits for a parcel, a location and a source.",
+    WholeNumber(5, 24 * 60),
+    60,
+    in_use=True,
+)
+PAY_ON_DELIVERY_REMIND_SELLER_MINUTES = SettingKey(
+    "pay_on_delivery.remind_seller_minutes",
+    "How long after a recipient says they paid the seller is reminded to answer.",
+    WholeNumber(1, 240),
+    5,
+    in_use=True,
+)
+PAY_ON_DELIVERY_WAIT_OR_LEAVE_MINUTES = SettingKey(
+    "pay_on_delivery.wait_or_leave_minutes",
+    "How long after a recipient says they paid they are told to wait or leave without the parcel."
+    " Their time to collect then stands still until the seller answers.",
+    WholeNumber(1, 24 * 60),
+    15,
+    in_use=True,
+)
+PAY_ON_DELIVERY_SUPPORT_AFTER_HOURS = SettingKey(
+    "pay_on_delivery.support_after_hours",
+    "How long after a recipient says they paid support takes over asking the seller.",
+    WholeNumber(1, 24 * 14),
+    24,
+    in_use=True,
+)
+PRICING_CURRENCY = SettingKey(
+    "pricing.currency",
+    "The currency every quote is made in.",
+    CurrencyCode(),
+    "KES",
+    in_use=True,
+)
+PRICING_QUOTE_VALID_MINUTES = SettingKey(
+    "pricing.quote_valid_minutes",
+    "How long after it is made a quote may be booked.",
+    WholeNumber(1, 24 * 60),
+    30,
+    in_use=True,
+)
+PICKUP_LOCKER_WINDOW_HOURS = SettingKey(
+    "pickup.locker_window_hours",
+    "Hours in service a parcel may wait in a locker.",
+    WholeNumber(1, 24 * 30),
+    48,
+    DOWN_TO_LOCATION,
+    in_use=True,
+)
+PICKUP_MINIMUM_NOTICE_HOURS = SettingKey(
+    "pickup.minimum_notice_hours",
+    "Opening hours a recipient has at least to collect, from the moment they are told.",
+    WholeNumber(1, 24 * 30),
+    24,
+    DOWN_TO_LOCATION,
+    in_use=True,
+)
+PICKUP_STAFFED_WINDOW_HOURS = SettingKey(
+    "pickup.staffed_window_hours",
+    "Opening hours a parcel may wait at a point or desk.",
+    WholeNumber(1, 24 * 30),
+    48,
+    DOWN_TO_LOCATION,
+    in_use=True,
+)
+
+SELLERS_MAX_DECLARED_VALUE = SettingKey(
+    "sellers.max_declared_value",
+    "The most a seller may declare one parcel to be worth, in the quote currency.",
+    Amount(),
+    "10000.00",
+    PER_ORGANISATION,
+    in_use=True,
+)
+SELLERS_PARCELS_PER_DAY = SettingKey(
+    "sellers.parcels_per_day",
+    "How many parcels a seller may book in one day.",
+    WholeNumber(1, 100_000),
+    10,
+    PER_ORGANISATION,
+    in_use=True,
+)
+SELLERS_STAFFED_FIRST_PARCELS = SettingKey(
+    "sellers.staffed_first_parcels",
+    "How many first parcels of a seller go through a staffed point that sees the contents."
+    " 0 turns the rule off.",
+    WholeNumber(0, 1000),
+    3,
+    PER_ORGANISATION,
+    in_use=True,
+)
+
+_KEYS: tuple[SettingKey[Any], ...] = (
+    APPROVALS_VALID_HOURS,
+    BOOKINGS_PER_PERSON_PER_MINUTE,
+    BOOKINGS_PER_SELLER_PER_MINUTE,
+    BOOKINGS_PREPAY_REFUSALS_PER_DAY,
+    CAPACITY_RESERVATION_HOURS,
+    LOCATIONS_INTERIM_ACTIVATION,
+    SELLERS_MAX_DECLARED_VALUE,
+    SELLERS_PARCELS_PER_DAY,
+    SELLERS_STAFFED_FIRST_PARCELS,
+    PAY_ON_DELIVERY_REMIND_SELLER_MINUTES,
+    PAY_ON_DELIVERY_SUPPORT_AFTER_HOURS,
+    PAY_ON_DELIVERY_WAIT_OR_LEAVE_MINUTES,
+    PRICING_CURRENCY,
+    PRICING_QUOTE_VALID_MINUTES,
+    CUSTODY_CLOCK_SKEW_MINUTES,
+    CUSTODY_GAP_ALERT_HOURS,
+    CUSTODY_PAPER_MAX_AGE_DAYS,
+    CUSTODY_PENDING_WINDOW_HOURS,
+    CUSTODY_UNCONFIRMED_ALERT_HOURS,
+    PICKUP_LOCKER_WINDOW_HOURS,
+    PICKUP_MINIMUM_NOTICE_HOURS,
+    PICKUP_STAFFED_WINDOW_HOURS,
+    SettingKey(
+        "grants.code_length",
+        "How many digits a one-time code has.",
+        WholeNumber(6, 10),
+        6,
+    ),
+    GRANTS_LOCATION_WRONG_TRIES,
+    GRANTS_MAX_CODES,
+    GRANTS_MAX_TRIES,
+    GRANTS_OFFLINE_CAP_HOURS,
+    GRANTS_ONLINE_CAP_HOURS,
+    GRANTS_PARCEL_WRONG_TRIES,
+    GRANTS_SECOND_PERSON_ABOVE_VALUE,
+    GRANTS_SOURCE_WRONG_TRIES,
+    GRANTS_WRONG_TRIES_WINDOW_MINUTES,
+    SettingKey(
+        "liability.cap_amount",
+        "The most paid for one lost or damaged parcel, in the quote currency.",
+        Amount(),
+        "5000.00",
+    ),
+    SettingKey(
+        "locations.offline_after_minutes",
+        "How long after its last contact a location is shown as offline.",
+        WholeNumber(5, 24 * 60),
+        30,
+        DOWN_TO_LOCATION,
+    ),
+    SettingKey(
+        "payment.callback_wait_seconds",
+        "How long to wait for the provider before asking it.",
+        WholeNumber(15, 600),
+        90,
+    ),
+    SettingKey(
+        "payment.unknown_deadline_hours",
+        "How long a payment may stay unknown before finance gets a case.",
+        WholeNumber(1, 24 * 7),
+        24,
+    ),
+    SettingKey(
+        "pickup.expiry_grace_minutes",
+        "How long a started handover holds off the pickup deadline.",
+        WholeNumber(0, 120),
+        15,
+    ),
+)
+
+
+def registry_of(keys: Iterable[SettingKey[Any]]) -> Mapping[str, SettingKey[Any]]:
+    found: dict[str, SettingKey[Any]] = {}
+    for key in keys:
+        if key.name in found:
+            raise ValueError(f"{key.name} is registered twice")
+        found[key.name] = key
+    return MappingProxyType(dict(sorted(found.items())))
+
+
+REGISTRY = registry_of(_KEYS)
+
+
+def known(name: str) -> SettingKey[Any]:
+    key = REGISTRY.get(name)
+    if key is None:
+        raise NotFound("There is no such setting.", code="unknown_setting")
+    return key

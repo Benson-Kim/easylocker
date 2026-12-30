@@ -1,0 +1,112 @@
+# Invariants
+
+Each row is something the code relies on being true. "Enforced by" names the mechanism that cannot be bypassed; "Proved by" names the test that will exist once the prompt in the last column is done. Test names are the ones the prompts must create.
+
+## Custody
+
+| # | Invariant | Enforced by | Proved by | Prompt |
+|---|---|---|---|---|
+| I01 | A parcel has exactly one holder | `parcel.holder_kind/holder_id` written only by `CustodyApplier.apply` under `SELECT … FOR UPDATE` on the parcel | `test_custody_property_one_holder` (random interleavings of two devices) | P18 |
+| I02 | A device event is applied at most once | Unique `(device_id, sequence)` on `device_event` | `test_duplicate_batch_is_noop` | P18 |
+| I03 | A hand-off is accepted only from the current holder | Check 12 in `packages/rules` custody rule; otherwise `PENDING` then `CONFLICT` | Shared vectors `custody/not_holder_*.json`; `test_two_devices_claim_one_parcel` (C29) | P08, P18 |
+| I04 | A conflict never overwrites | Applier has no branch that changes holder on `CONFLICT`; both events kept | `test_conflict_keeps_both_events_and_holder` | P18 |
+| I05 | Events from one device apply in sequence order | Applier selects the lowest unapplied sequence; gaps wait | `test_gap_waits_then_applies` | P18 |
+| I06 | A malformed or badly signed event blocks nothing else | `QUARANTINED` state; applier continues | `test_poison_event_quarantined` (C33), `test_a_malformed_approval_refuses_that_event_and_nothing_behind_it` | P18 |
+| I07 | Custody, device, parcel and access history are never edited | No `UPDATE`/`DELETE` grant for the app role; trigger `refuse_mutation` | `test_append_only_tables_refuse_update` | P05, P17 |
+| I08 | `DELIVERED` comes only from an applied `HANDOVER` | No other transition to `DELIVERED` in the aggregate; architecture test on writers of `status` | `test_no_delivered_without_handover_event` | P21 |
+| I09 | Corrections are new events | `resolve_exception` inserts a `CORRECTIVE` custody event; no update path | `test_resolution_writes_corrective` | P37 |
+
+## Capacity
+
+| # | Invariant | Enforced by | Proved by | Prompt |
+|---|---|---|---|---|
+| I10 | One active hold per compartment | Partial unique index on `capacity_hold (compartment_id) where released_at is null` | `test_50_reservations_10_compartments` (C01) | P33 |
+| I11 | One active hold per parcel | Partial unique index on `capacity_hold (parcel_id) where released_at is null` | `test_parcel_cannot_hold_twice` | P14 |
+| I12 | Holds at a location never exceed its limit per size class | Count under `FOR UPDATE` on the location row in `reserve`, with the parcels on their way through | `test_50_reservations_limit_10_point` | P14 |
+| I13 | Only `ACTIVE` locations with in-service capacity that fits are offered or reserved | `LocationQuery.offerable`; aggregate re-check at reserve | `test_draining_full_closed_never_offered` (C38) | P13, P15 |
+| I14 | No parcel is dispatched to a locker whose grants are not `ARMED` | Guard in `dispatch_to_locker` on `grant_batch.acknowledged_at` | `test_dispatch_blocked_until_ack` | P33 |
+| I15 | A compartment is not reused until closed and confirmed empty | Hold of kind `occupied` released only on door-closed plus empty confirmation by capability | `test_reuse_blocked_until_empty` (C07) | P34 |
+| I16 | A location closes only when empty | `DRAINING → INACTIVE` only when no unreleased hold and no `passing_parcel` | `test_drain_then_inactive` (C25), `test_a_hub_closes_only_when_the_last_parcel_on_its_way_through_has_left`, `test_a_shop_holding_a_drop_off_for_another_place_stays_open` | P14 |
+
+## Access
+
+| # | Invariant | Enforced by | Proved by | Prompt |
+|---|---|---|---|---|
+| I20 | A grant is consumed once | `UPDATE … WHERE status in (…) AND consumed_at IS NULL` returning one row; device used-code set | `test_two_validations_one_success`; vectors `verifier/used_code_*.json` | P17 |
+| I21 | No offline verifier outlives its cap | Expiry inside the signed batch; rule refuses expired entries | Vectors `verifier/expired_*.json` | P08, P17 |
+| I22 | Codes are never stored in clear or logged | `code_ciphertext` under an environment key, cleared on consume; redaction filter | `test_code_absent_from_logs_and_rows` | P06, P17 |
+| I23 | Attempt limits survive restart | Counters persisted on the device and the server | `test_lockout_persists_across_restart` (C16) | P17, P45 |
+| I24 | Every door open and every release leaves a log row | Event written durably before the action on the device; `access_log` insert in the applier transaction | `test_release_without_event_impossible` | P20, P34 |
+| I27 | Waiting never uses up the codes of a hand-off, and after the last one with a wrong try each further code needs a checked person | `may_be_followed`; `codes_tried` counts in the database | `test_waiting_alone_never_uses_up_the_codes`, `test_after_the_last_code_support_checks_the_person_for_each_one_more`, `test_one_more_code_for_goods_of_value_takes_two_people` | P17 |
+| I28 | An approval names two different people who each agreed in their own session, and is used once | `Approval.approve`, `Approval.use`; CHECK `two_people` | `test_one_person_asks_and_another_approves`, `test_two_people_approve_in_their_own_sessions_and_the_device_names_the_approval`, `test_two_names_typed_on_the_device_are_not_an_approval` | P17, P18 |
+| I25 | No bulk-open exists | No command or route accepts more than one compartment; per-device rate cap | Route matrix test; `test_mass_open_rate_capped` (C41) | P32 |
+| I26 | An override always has a reason, a time box and, above the threshold, a second approver | `override` row required by `ManualRelease` handler; check that approver differs | `test_override_rules` (C24) | P36 |
+
+## Money
+
+| # | Invariant | Enforced by | Proved by | Prompt |
+|---|---|---|---|---|
+| I30 | A provider event is applied once | Unique `(provider, provider_event_id)` on `payment_event` | `test_duplicate_callback_applied_once` (C09) | P28 |
+| I31 | Payment state moves only on provider events or queries | No client or device route reaches `Payment.apply_provider_result` | Route matrix test | P28, P29 |
+| I32 | No release while a due payment is unconfirmed | Guard in the `HANDOVER` transition on `release_entitlement` and `cod_record.status`, both read under the parcel's lock | `test_every_release_path_checks_payment`, `test_a_confirmation_and_a_hand_over_at_once_never_release_unpaid` | P29, P30 |
+| I33 | A paid release is never charged twice | Unique `release_entitlement.payment_id`; prompt refused while one is unresolved | `test_paid_then_jam_no_second_charge` (C08, C11) | P30 |
+| I34 | The platform never records third-party money as its own | `payment.kind` check has no pay-on-delivery value; `cod_record` has no balance column; import-linter keeps pay on delivery away from payments | `test_cod_never_creates_payment` | P29 |
+| I39 | A recipient's claim never releases a parcel, and a device can report nothing stronger | `CodRecord`; no event kind for a confirmation; `Answering` takes a person of the seller only | `test_no_manual_mark_paid` (C30), `test_only_the_holder_can_pass_a_claim_on`, `test_another_seller_finds_nothing_and_staff_cannot_answer` | P29 |
+| I35 | A refund never exceeds what was paid | Aggregate check; constraint trigger on sum of refunds per `refund_of` | `test_over_refund_refused_concurrently` | P31 |
+| I36 | One statement per organisation per period; one invoice per contract per period | Unique indexes | `test_rerun_creates_nothing` (C27) | P31, P38 |
+| I37 | Money in equals recognised fees plus refunds | Property test over random event sequences | `test_money_conservation_property` | P30 |
+| I38 | The client never sets a price | `book` takes a quote id; price fields absent from request schemas | `test_mass_assignment_price_refused` | P15, P16 |
+
+## Identity and data
+
+| # | Invariant | Enforced by | Proved by | Prompt |
+|---|---|---|---|---|
+| I40 | Every route has a policy | Permission-registry walk fails the build for an unprotected route | `test_route_policy_matrix` | P07 |
+| I41 | An actor reads and writes only its organisation's records | Policy ownership check on every load by id | `test_cross_organisation_matrix` (C23) | every feature |
+| I42 | One checked tax id per organisation kind, legal type and country. Before the check it is only a claim | Unique index on the blind index where `kyc_level > 0`; approving a seller sets it | `test_two_sellers_approved_at_once_with_one_tax_number_leave_one_active` | P09 |
+| I43 | Stale edits are refused | `version` column; 409 | `test_stale_write_409` | P06 |
+| I44 | Updates are explicit | PUT rejects missing fields; PATCH keeps unspecified ones | `test_put_patch_semantics` | P09 |
+| I45 | The last system admin cannot be removed | Aggregate check under lock | `test_last_admin_protected` | P41 |
+| I46 | Erasure keeps custody and audit rows but unlinks the person | Anonymise snapshot fields; keep ids | `test_erasure_keeps_chain_unlinkable` | P41 |
+
+## Parties, places and contracts
+
+| # | Invariant | Enforced by | Proved by | Prompt |
+|---|---|---|---|---|
+| I50 | A carrier, location, device or rider is active only with current compliance records | `activate` guard; daily job suspends on lapse. While the setting `locations.interim_activation` is on, I56 may stand in for the missing records of a location | `test_expired_licence_suspends` | P12, P13 |
+| I51 | Platform-signed riders work only while the platform's licence is valid | `assign` guard on the operator's `courier_licence` record | `test_unlicensed_rider_unassignable` | P46 |
+| I52 | Contract detail matches contract kind | Deferred constraint trigger | `test_wrong_detail_refused_by_db` | P12 |
+| I53 | A contract ends only when its locations are inactive | Guard in `terminate`; otherwise `TERMINATION_SCHEDULED` | `test_termination_blocked` | P12 |
+| I54 | No overlapping shifts or vehicle use | Exclusion constraints | `test_overlap_refused_by_db` | P46 |
+| I55 | A point never holds more than its terms allow | I12 with limits from `point_terms` | `test_point_limit_stops_offers`, `test_parcels_on_their_way_through_count_against_the_agreed_limit` | P14 |
+
+## Pilot rules
+
+| # | Invariant | Enforced by | Proved by | Prompt |
+|---|---|---|---|---|
+| I56 | A location opens without its records only when two different people agreed on it as it is now | `ActivationRequest.approve`; CHECK `two_people`; version of the location in the request | `test_nobody_approves_their_own_request`, `test_a_stale_approval_returns_409` | P15 |
+| I57 | A seller never books more parcels in a day than its limit | Count under a lock per seller that lasts until the booking commits | `test_bookings_at_the_same_moment_cannot_pass_the_daily_limit` | P15 |
+| I58 | A new seller's first parcels pass a person who can see the contents | `FirstParcels` and CHECK `contents_seen` at booking; `Acceptance` when it is collected, released or redirected | `test_the_first_parcels_pass_a_staffed_point_and_show_their_contents`, `test_a_first_parcel_is_handed_in_at_its_drop_off_and_nowhere_else`, `test_a_first_parcel_that_a_rider_fetched_still_passes_its_point`, `test_a_first_parcel_taken_past_its_staffed_point_waits_for_a_person` | P15 |
+| I59 | No parcel is cancelled because its reservation ran out, and none loses its place on the road | Expiry touches only the hold, and a collection takes the end off it; the seller is told through the outbox | `test_the_parcel_stays_booked_and_its_seller_is_told_once`, `test_a_place_is_kept_for_as_long_as_the_parcel_is_on_the_road`, `test_the_seller_hears_that_a_parcel_on_the_road_has_no_place` | P15 |
+
+## Messaging and sync
+
+| # | Invariant | Enforced by | Proved by | Prompt |
+|---|---|---|---|---|
+| I60 | One notification per event, recipient and channel | Unique `dedupe_key` | `test_duplicate_event_sends_once` | P24 |
+| I61 | Side effects leave only after commit | Outbox rows in the same transaction; no provider call in a handler | `test_rollback_sends_nothing` | P06 |
+| I62 | Messages carry no payment links | Template linter in CI | `test_templates_have_no_links` (C42) | P24 |
+| I63 | A USSD flow commits once | `ussd_session.committed` conditional update | `test_repeated_final_step_single_effect` (C37) | P25 |
+| I64 | Unsynced events are not silently discarded | Logout and clear blocked or warned; queue caps alert | `test_logout_blocked_while_unsynced` | P20 |
+| I65 | Device time never orders events | Applier orders by sequence and receipt; clock used only for display, grant-expiry skew and the arrival, which never leaves less than the shortest notice from receipt | `test_skewed_clock_same_outcome` (C22), `test_a_clock_that_was_reset_does_not_shorten_the_time_to_collect`, `test_a_recipient_told_late_still_has_a_day_of_opening_hours` | P18 |
+| I66 | A revoked device's later events are never auto-applied | Check 4 with `revoked_at_sequence` | `test_lost_phone_events_conflict` (C31) | P18 |
+
+## Structure
+
+| # | Invariant | Enforced by | Proved by | Prompt |
+|---|---|---|---|---|
+| I70 | Status changes only through aggregates | No setters; import-linter and a grep-based architecture test | `test_architecture_status_writers` | P06 |
+| I71 | Domain code imports no infrastructure | import-linter contract | CI | P03 |
+| I72 | Channel adapters hold no business rules | Adapters may import only command and query handlers | `test_architecture_channels` | P19 |
+| I73 | The custody rule and verifier are identical everywhere | One set of JSON vectors run by Python, TypeScript and firmware tests | `make check` fails all three when a vector changes | P08, P45 |
+| I74 | Startup never migrates | Migrations only via `make migrate` | `test_app_start_does_not_migrate` | P05 |

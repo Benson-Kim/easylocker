@@ -1,0 +1,72 @@
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import timedelta
+from functools import lru_cache
+
+from app.features.access_grants.adapters import ConsoleCodeNotifier, GrantKeys
+from app.features.access_grants.events import CODE_READY, GRANTS_NEEDED
+from app.features.access_grants.ports import CodeNotifier
+from app.features.access_grants.wiring import AccessGrantTools, delivering, issuing
+from app.features.parcels.events import PARCEL_CHANGED
+from app.shared.consumers import Consumer, Lane, Message, PermanentFailure, Work
+from app.shared.retry import RetryPolicy
+from app.shared.settings import CodeSettings
+
+KEEP_SENDING_FOR = timedelta(hours=1)
+
+
+class NoCodeNotifier(Exception):
+    """A deployment error: codes would be made, and none would arrive."""
+
+
+@dataclass(frozen=True)
+class GrantDelivery:
+    tools: AccessGrantTools
+    notifier: CodeNotifier
+
+
+@lru_cache
+def delivery_from_settings() -> GrantDelivery:
+    settings = CodeSettings()
+    if not settings.in_development:
+        raise NoCodeNotifier(f"no message provider is set up for {settings.environment}")
+    return GrantDelivery(
+        AccessGrantTools(GrantKeys(settings.grant_code_key_ring)), ConsoleCodeNotifier()
+    )
+
+
+def access_grant_consumers(
+    delivery: Callable[[], GrantDelivery] = delivery_from_settings,
+) -> list[Consumer]:
+    def follow_parcel(message: Message, work: Work) -> None:
+        if message.subject is None:
+            raise PermanentFailure("a changed parcel is named")
+        with work.unit_of_work() as uow:
+            issuing(uow, delivery().tools).follow(message.subject.id)
+
+    def send_code(message: Message, work: Work) -> None:
+        """A redelivery sends the same code again, or nothing once it no longer opens."""
+        if message.subject is None:
+            raise PermanentFailure("a code to send names its grant")
+        with work.unit_of_work() as uow:
+            ready = delivering(uow, delivery().tools).message_for(message.subject.id)
+        if ready is not None:
+            delivery().notifier.send(ready, message_id=message.id, timeout=work.time_left())
+
+    return [
+        Consumer(
+            "access_grants.follow_parcel",
+            (PARCEL_CHANGED, GRANTS_NEEDED),
+            follow_parcel,
+            lane=Lane.CODE,
+            prepare=delivery,
+        ),
+        Consumer(
+            "access_grants.send_code",
+            (CODE_READY,),
+            send_code,
+            lane=Lane.CODE,
+            retry=RetryPolicy(give_up_after=KEEP_SENDING_FOR),
+            prepare=delivery,
+        ),
+    ]
