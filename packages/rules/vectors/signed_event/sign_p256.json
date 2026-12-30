@@ -1,0 +1,130 @@
+{
+  "format_version": 1,
+  "description": "Events signed with p256: the exact bytes, the hash and the whole message",
+  "rule": "sign_event",
+  "runtimes": ["simulator", "field_app", "firmware"],
+  "cases": [
+    {
+      "name": "first event",
+      "input": {
+        "alg": "p256",
+        "private_key_hex": "bde95350dfaea39d285497858805783c8825fe3b03f912a1c24d29f34ea4d195",
+        "event": {
+          "device_id": "device-1",
+          "sequence": 1,
+          "kind": "HEARTBEAT",
+          "payload": {
+            "battery_pct": 80,
+            "mains": false,
+            "unsynced": 2,
+            "booted": false,
+            "open_compartment_ids": []
+          },
+          "occurred_at_ms": 1799038860000,
+          "idempotency_key": "key-1",
+          "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      },
+      "expected": {
+        "public_key": "04cbd7a14a0171dc69429d0b9d0ba2c290c11d66309342796f623752f1d53dfddca472d1390a5e66ea7b09170e2469c4e1e54b263db8b158eab05a37fe32d0eaa7",
+        "key_id": "8484bd28b2c7f4e4ba3fcf8d6fa9c437",
+        "signed_bytes_hex": "656173796c6f636b65722f6465766963652d6576656e742f76310a7b22616c67223a2270323536222c226465766963655f6964223a226465766963652d31222c226964656d706f74656e63795f6b6579223a226b65792d31222c226b65795f6964223a223834383462643238623263376634653462613366636638643666613963343337222c226b696e64223a22484541525442454154222c226f636375727265645f61745f6d73223a313739393033383836303030302c227061796c6f6164223a7b22626174746572795f706374223a38302c22626f6f746564223a66616c73652c226d61696e73223a66616c73652c226f70656e5f636f6d706172746d656e745f696473223a5b5d2c22756e73796e636564223a327d2c22707265765f68617368223a2230303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030303030222c2273657175656e6365223a312c2276223a317d",
+        "hash": "d87ca080707b7ed69613142c3557807d2184c78c5ae73f9cc9a98fc917f09f6e",
+        "event": {
+          "v": 1,
+          "alg": "p256",
+          "key_id": "8484bd28b2c7f4e4ba3fcf8d6fa9c437",
+          "device_id": "device-1",
+          "sequence": 1,
+          "kind": "HEARTBEAT",
+          "payload": {
+            "battery_pct": 80,
+            "mains": false,
+            "unsynced": 2,
+            "booted": false,
+            "open_compartment_ids": []
+          },
+          "occurred_at_ms": 1799038860000,
+          "idempotency_key": "key-1",
+          "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+          "signature": "5c1d020bd26075e5f64c5f1de477b9a3ffa433347161f5a8bd1ff42d042ea6d82d74dd9fcb8b4e2715f15ce22e3d8e00b47e1b79a3b68c5c914c281696b94cc4"
+        }
+      }
+    },
+    {
+      "name": "linked to the first, with nulls, a negative number and text beyond ASCII",
+      "input": {
+        "alg": "p256",
+        "private_key_hex": "bde95350dfaea39d285497858805783c8825fe3b03f912a1c24d29f34ea4d195",
+        "event": {
+          "device_id": "device-1",
+          "sequence": 2,
+          "kind": "TRANSFER",
+          "payload": {
+            "parcel_id": "p-1",
+            "leg_id": null,
+            "from_holder": {
+              "kind": "RIDER",
+              "id": "r-1"
+            },
+            "to_holder": {
+              "kind": "LOCATION",
+              "id": "\u0218incai 4"
+            },
+            "handover_id": "h-1",
+            "grant_id": null,
+            "position": {
+              "lat_e7": -12920659,
+              "lon_e7": 368219462,
+              "accuracy_m": 12
+            },
+            "distance_to_place_m": null,
+            "evidence_refs": []
+          },
+          "occurred_at_ms": 1799038920000,
+          "idempotency_key": "key-2",
+          "prev_hash": "d87ca080707b7ed69613142c3557807d2184c78c5ae73f9cc9a98fc917f09f6e"
+        }
+      },
+      "expected": {
+        "public_key": "04cbd7a14a0171dc69429d0b9d0ba2c290c11d66309342796f623752f1d53dfddca472d1390a5e66ea7b09170e2469c4e1e54b263db8b158eab05a37fe32d0eaa7",
+        "key_id": "8484bd28b2c7f4e4ba3fcf8d6fa9c437",
+        "signed_bytes_hex": "656173796c6f636b65722f6465766963652d6576656e742f76310a7b22616c67223a2270323536222c226465766963655f6964223a226465766963652d31222c226964656d706f74656e63795f6b6579223a226b65792d32222c226b65795f6964223a223834383462643238623263376634653462613366636638643666613963343337222c226b696e64223a225452414e53464552222c226f636375727265645f61745f6d73223a313739393033383932303030302c227061796c6f6164223a7b2264697374616e63655f746f5f706c6163655f6d223a6e756c6c2c2265766964656e63655f72656673223a5b5d2c2266726f6d5f686f6c646572223a7b226964223a22722d31222c226b696e64223a225249444552227d2c226772616e745f6964223a6e756c6c2c2268616e646f7665725f6964223a22682d31222c226c65675f6964223a6e756c6c2c2270617263656c5f6964223a22702d31222c22706f736974696f6e223a7b2261636375726163795f6d223a31322c226c61745f6537223a2d31323932303635392c226c6f6e5f6537223a3336383231393436327d2c22746f5f686f6c646572223a7b226964223a22c898696e6361692034222c226b696e64223a224c4f434154494f4e227d7d2c22707265765f68617368223a2264383763613038303730376237656436393631333134326333353537383037643231383463373863356165373366396363396139386663393137663039663665222c2273657175656e6365223a322c2276223a317d",
+        "hash": "4b55fe145063728bc6583c0de7dd110515fa9d7598a6bc0a6bd73694920dc260",
+        "event": {
+          "v": 1,
+          "alg": "p256",
+          "key_id": "8484bd28b2c7f4e4ba3fcf8d6fa9c437",
+          "device_id": "device-1",
+          "sequence": 2,
+          "kind": "TRANSFER",
+          "payload": {
+            "parcel_id": "p-1",
+            "leg_id": null,
+            "from_holder": {
+              "kind": "RIDER",
+              "id": "r-1"
+            },
+            "to_holder": {
+              "kind": "LOCATION",
+              "id": "\u0218incai 4"
+            },
+            "handover_id": "h-1",
+            "grant_id": null,
+            "position": {
+              "lat_e7": -12920659,
+              "lon_e7": 368219462,
+              "accuracy_m": 12
+            },
+            "distance_to_place_m": null,
+            "evidence_refs": []
+          },
+          "occurred_at_ms": 1799038920000,
+          "idempotency_key": "key-2",
+          "prev_hash": "d87ca080707b7ed69613142c3557807d2184c78c5ae73f9cc9a98fc917f09f6e",
+          "signature": "0051d9af30fbadaa86f095c9c15a8c70f23cf429adf5854059683407948d448877be02020dab0d6dd0daf7bb52a18971a27efec84f49acfecc8138a37225b6b8"
+        }
+      }
+    }
+  ]
+}
