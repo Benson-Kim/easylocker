@@ -33,6 +33,7 @@ from app.features.parcels.ports import (
     Locations,
     Parties,
     PaymentStandings,
+    PlannedReturn,
     RiderCard,
     RulesOfSellers,
     SellerRecords,
@@ -142,6 +143,7 @@ class ParcelDetail:
     can_cancel: bool
     can_request_return: bool
     contact_withheld: bool
+    planned_return: PlannedReturn | None
 
 
 @dataclass(frozen=True)
@@ -312,6 +314,9 @@ class ParcelQueries:
             can_request_return=self._policy.may_request_return(actor)
             and self._grounds(actor, row, legs, destination).reason() is not None,
             contact_withheld=scope.everything,
+            planned_return=planned_return(self._session, row.id)
+            if any(leg.kind == "RETURN" for leg in legs)
+            else None,
         )
 
     def contact(self, actor: Actor, parcel_id: UUID) -> ContactCard:
@@ -689,6 +694,31 @@ def handing_over_to_recipient(session: Session, parcel_id: UUID) -> Holder | Non
     )
     found = session.execute(within(wanted, row, EVERY_PARCEL)).one_or_none()
     return Holder(found.holder_kind, str(found.holder_id)) if found else None
+
+
+def planned_return(session: Session, parcel_id: UUID) -> PlannedReturn | None:
+    """The newest way back that was planned, and who asked for it."""
+    row = ParcelEventRow
+    planned = and_(row.parcel_id == parcel_id, row.type == "ReturnPlanned")
+    newest = select(row).order_by(row.parcel_version.desc(), row.ordinal.desc()).limit(1)
+    event = session.scalars(within(newest, row, planned)).one_or_none()
+    if event is None:
+        return None
+    reason = event.data.get("staff_reason")
+    asked_by: Literal["SELLER", "OUR_STAFF"] | None = "OUR_STAFF" if reason else None
+    if reason is None and "staff_reason" in event.data and event.actor_kind == "person":
+        asked_by = "SELLER"
+    return PlannedReturn(UUID(event.data["leg_id"]), event.actor_id, asked_by, reason)
+
+
+def is_from_or_for(
+    session: Session, parcel_id: UUID, sellers: Collection[UUID], phones: Collection[str]
+) -> bool:
+    """Whether one of these sellers sent it, or one of these numbers is its recipient's."""
+    row = ParcelRow
+    theirs = or_(row.organisation_id.in_(sellers), row.recipient_phone.in_(phones))
+    statement = select(row.id).where(row.id == parcel_id, theirs)
+    return session.scalar(within(statement, row, EVERY_PARCEL)) is not None
 
 
 def recipient_contact(session: Session, parcel_id: UUID) -> tuple[str, Secret] | None:

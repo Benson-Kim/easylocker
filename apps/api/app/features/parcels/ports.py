@@ -14,6 +14,7 @@ from app.features.parcels.domain.facts import (
     PaymentFacts,
     PayOnDeliveryStatus,
     RefusalReason,
+    StaffReason,
     VisitRules,
 )
 from app.features.parcels.domain.money import Money
@@ -404,6 +405,26 @@ class ReturnLegs(Protocol):
 class Riders(Protocol):
     def employers_of(self, rider_id: UUID) -> Sequence[str]:
         """The active organisations this person rides for now. Empty for anyone else."""
+
+    def can_fetch_codes(self, rider_id: UUID) -> bool:
+        """Whether they have a work phone that is neither on hold nor blocked."""
+
+
+@dataclass(frozen=True)
+class PlannedReturn:
+    """by is whoever planned it. asked_by is empty for one that nobody asked for, and for one from
+    before this was written down."""
+
+    leg_id: UUID
+    by: UUID | None
+    asked_by: Literal["SELLER", "OUR_STAFF"] | None
+    staff_reason: StaffReason | None
+
+
+class Objections(Protocol):
+    def did_not_ask(self, parcel_id: UUID, leg_id: UUID, sent_back_by: UUID | None) -> None:
+        """Gives it to somebody of support who did not send it back. Raises Conflict with
+        already_said the second time."""
 
 
 class ParcelPayments(Protocol):

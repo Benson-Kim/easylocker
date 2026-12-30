@@ -32,6 +32,7 @@ To change the secret: set the new one, restart, change the address at Africa's T
 | `code_for_hand_on` | The colleague who takes parcels over | When they are asked. One code for all of them |
 | `phone_on_hold`, `terms_will_change` | The person who works with the phone; whoever runs the shop | As it happens |
 | `emergency_admin`, `many_parcels`, `new_approver` | Everyone who can approve a colleague, not the person it is about. All are in `GET /staff-notices` too | At once, also at night |
+| `made_answerable` | Whoever our staff wrote down as holding a parcel after a record was lost: the rider, or everybody at the shop | At once, also at night |
 | `sign_in_code`, `password_changed`, `email_not_accepted`, `till_changed` | The person | As it happens |
 | `fee_returned` | | Has a text and no cause yet: refunds are not built |
 

@@ -108,3 +108,11 @@ def bundle_holder(session: Session, bundle: UUID) -> UUID | None:
     row = AccessGrantRow
     statement = select(row.holder_id).distinct()
     return session.scalars(within(statement, row, row.bundle_id == bundle)).one_or_none()
+
+
+def parcel_of_code(session: Session, grant_id: UUID) -> UUID | None:
+    one = AccessGrantRow.id == grant_id
+    found: UUID | None = session.scalar(
+        within(select(AccessGrantRow.parcel_id), AccessGrantRow, one)
+    )
+    return found

@@ -5,14 +5,14 @@ from enum import Enum
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.dialects.postgresql import array
 from sqlalchemy.orm import Session
 
-from app.features.custody.domain.exception import ExceptionKind, ExceptionStatus
+from app.features.custody.domain.exception import HOLDER_OBJECTS, ExceptionKind, ExceptionStatus
 from app.features.custody.domain.outcome import UNKNOWN_PARCEL
 from app.features.custody.policy import CustodyPolicy
-from app.features.custody.ports import HolderNames, NamedHolder
+from app.features.custody.ports import HolderNames, KnownHolders, NamedHolder
 from app.features.custody.tables import (
     CustodyCorrectionRow,
     CustodyExceptionRow,
@@ -77,6 +77,7 @@ class ExceptionDetail:
 class CorrectionDetail:
     correction: CustodyCorrectionRow
     holders: Sequence[NamedHolder]
+    taker_has_no_device: bool
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self.correction, name)
@@ -101,10 +102,13 @@ def _holders_in(events: Sequence[ReportedEvent]) -> list[Holder]:
 
 
 class ExceptionQueries:
-    def __init__(self, session: Session, policy: CustodyPolicy, names: HolderNames) -> None:
+    def __init__(
+        self, session: Session, policy: CustodyPolicy, names: HolderNames, holders: KnownHolders
+    ) -> None:
         self._session = session
         self._policy = policy
         self._names = names
+        self._holders = holders
 
     def page(
         self, actor: Actor, wanted: ExceptionFilter, request: PageRequest
@@ -156,7 +160,8 @@ class ExceptionQueries:
             Holder(found.from_kind, str(found.from_id)),  # type: ignore[arg-type]
             Holder(found.to_kind, str(found.to_id)),  # type: ignore[arg-type]
         ]
-        return CorrectionDetail(found, self._names.of(sides))
+        no_phone = not self._holders.has_a_phone(sides[1])
+        return CorrectionDetail(found, self._names.of(sides), no_phone)
 
     def _events(self, exception: CustodyExceptionRow) -> list[ReportedEvent]:
         event, outcome = DeviceEventRow, DeviceEventOutcomeRow
@@ -293,3 +298,82 @@ def open_tasks_about_parcels(session: Session, after: UUID | None, limit: int) -
     if after is not None:
         statement = statement.where(row.id > after)
     return list(session.scalars(within(statement.order_by(row.id).limit(limit), row, EVERYWHERE)))
+
+
+def parcel_of_exception(session: Session, exception_id: UUID) -> UUID | None:
+    row = CustodyExceptionRow
+    found: UUID | None = session.scalar(
+        within(select(row.parcel_id).where(row.id == exception_id), row, EVERYWHERE)
+    )
+    return found
+
+
+def parcel_of_correction(session: Session, correction_id: UUID) -> UUID | None:
+    row = CustodyCorrectionRow
+    found: UUID | None = session.scalar(
+        within(select(row.parcel_id).where(row.id == correction_id), row, EVERYWHERE)
+    )
+    return found
+
+
+@dataclass(frozen=True)
+class PutDown:
+    """What our staff wrote down about whoever reads it. Not who wrote it, nor why."""
+
+    id: UUID
+    parcel_id: UUID
+    to_kind: str
+    to_id: UUID
+    happened_at: datetime
+    applied_at: datetime
+    objection: ExceptionStatus | None
+
+
+@dataclass(frozen=True)
+class PutDowns:
+    items: Sequence[PutDown]
+    next_cursor: str | None
+
+
+def put_down_to(session: Session, holders: Collection[Holder], request: PageRequest) -> PutDowns:
+    row, task = CustodyCorrectionRow, CustodyExceptionRow
+    theirs = or_(*(and_(row.to_kind == one.kind, row.to_id == UUID(one.id)) for one in holders))
+    statement = within(select(row).where(row.applied_at.is_not(None)), row, theirs)
+    page = fetch_page(session, statement, request, created_at=row.created_at, row_id=row.id)
+    objected = and_(
+        task.kind == ExceptionKind.UNCONFIRMED.value,
+        task.device_event_ids[1].in_([one.id for one in page.items]),
+    )
+    said = {
+        ids[0]: ExceptionStatus(status)
+        for ids, status in session.execute(
+            within(select(task.device_event_ids, task.status), task, objected)
+        )
+    }
+    items = [
+        PutDown(
+            one.id,
+            one.parcel_id,
+            one.to_kind,
+            one.to_id,
+            one.happened_at,
+            one.applied_at,
+            said.get(one.id),
+        )
+        for one in page.items
+        if one.applied_at is not None
+    ]
+    return PutDowns(items, page.next_cursor)
+
+
+def objection_is_open(session: Session, parcel_id: UUID) -> bool:
+    """Whether somebody says that they never had this parcel, and nobody has decided. Until then
+    no one is charged for it."""
+    row = CustodyExceptionRow
+    statement = select(row.id).where(
+        row.parcel_id == parcel_id,
+        row.kind == ExceptionKind.UNCONFIRMED.value,
+        row.detail == HOLDER_OBJECTS,
+        row.status != ExceptionStatus.RESOLVED.value,
+    )
+    return session.scalar(within(statement.limit(1), row, EVERYWHERE)) is not None
