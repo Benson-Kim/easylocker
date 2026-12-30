@@ -5,6 +5,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from app.shared.errors import Conflict, Forbidden, StaleVersion
+from app.shared.ports import Subject
 
 
 class ApprovalKind(str, Enum):
@@ -14,6 +15,17 @@ class ApprovalKind(str, Enum):
     TAKE_CUSTODY = "take_custody"
     ACCEPT_HAND_OVER = "accept_hand_over"
     CORRECT_HOLDER = "correct_holder"
+
+    def about(self, subject_id: UUID) -> Subject:
+        return Subject(_ABOUT[self], subject_id)
+
+
+_ABOUT = {
+    ApprovalKind.EXTRA_CODE: "access_grant",
+    ApprovalKind.TAKE_CUSTODY: "parcel",
+    ApprovalKind.ACCEPT_HAND_OVER: "custody_exception",
+    ApprovalKind.CORRECT_HOLDER: "custody_correction",
+}
 
 
 class ApprovalStatus(str, Enum):

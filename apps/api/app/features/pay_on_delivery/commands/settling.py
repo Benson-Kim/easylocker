@@ -6,9 +6,10 @@ from app.features.pay_on_delivery.domain.record import Settlement
 from app.features.pay_on_delivery.policy import PayOnDeliveryPolicy
 from app.features.pay_on_delivery.ports import CodRecords, PaidParcels
 from app.shared.errors import Forbidden, NotFound
-from app.shared.ports import AuditTrail
+from app.shared.ports import AuditTrail, Subject
 from app.shared.request_context import ActorKind, RequestContext
 from app.shared.scope import Scope
+from app.shared.uninvolved import Uninvolved
 
 
 @dataclass(frozen=True)
@@ -30,12 +31,14 @@ class Settling:
         parcels: PaidParcels,
         records: CodRecords,
         audit: AuditTrail,
+        uninvolved: Uninvolved,
     ) -> None:
         self._context = context
         self._policy = policy
         self._parcels = parcels
         self._records = records
         self._audit = audit
+        self._uninvolved = uninvolved
 
     def permit(self) -> None:
         self._policy.settle(self._context.actor)
@@ -49,6 +52,7 @@ class Settling:
         record = self._records.lock(Scope.all_organisations(), command.parcel_id)
         if parcel is None or record is None:
             raise NotFound("No payment is expected for this parcel.")
+        self._uninvolved.require(Subject("parcel", command.parcel_id), actor.id)
         record.require_version(command.version)
         if parcel.ended_without_delivery:
             record.open_settlement(now)

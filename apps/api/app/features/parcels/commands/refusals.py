@@ -275,6 +275,14 @@ def rider_not_found() -> NotFound:
     return NotFound("This rider was not found.", code="rider_not_found")
 
 
+def rider_has_no_phone() -> Conflict:
+    return Conflict(
+        "This rider has no phone that can show codes now, so nobody could give them the parcel."
+        " Send somebody else.",
+        code="rider_has_no_phone",
+    )
+
+
 def no_leg_to_give() -> Conflict:
     return Conflict("No part of this parcel's way is waiting for a rider.", code="no_leg_to_give")
 

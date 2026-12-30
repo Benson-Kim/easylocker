@@ -41,7 +41,7 @@ KINDS_NOW = (
     "'refused_by_buyer', 'do_not_send', 'reported_by_buyer', 'sign_in_code', "
     "'password_changed', 'email_not_accepted', 'till_changed', 'phone_on_hold', "
     "'terms_will_change', 'emergency_admin', 'many_parcels', 'new_approver', "
-    "'way_in_searched', 'many_phone_checks'"
+    "'made_answerable', 'way_in_searched', 'many_phone_checks'"
 )
 TASKS = (
     "'not_holder', 'grant_reused', 'bad_grant', 'revoked_device', 'device_not_active', "

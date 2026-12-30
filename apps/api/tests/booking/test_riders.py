@@ -6,6 +6,7 @@ from uuid import uuid4
 import pytest
 from devdb.identity import done, refusal
 from devdb.places import rule
+from devdb.road import Road
 
 
 @pytest.fixture
@@ -33,14 +34,15 @@ def booked(market, seller) -> str:
     return parcel
 
 
-def rider_id(market) -> str:
-    person = market.service.join(market.admin, "rider")
-    found: str = person.session()["person"]["id"]
-    return found
+@pytest.fixture
+def new_rider(market):
+    """With a work phone, so that they can show codes."""
+    road = Road(market.service, market.admin, market.operations)
+    return lambda: road.rider().holder.id
 
 
-def test_only_operations_say_who_carries_a_parcel(free, give) -> None:
-    seller, rider = free.seller(), rider_id(free)
+def test_only_operations_say_who_carries_a_parcel(free, give, new_rider) -> None:
+    seller, rider = free.seller(), new_rider()
     parcel, support = booked(free, seller), free.service.join(free.admin, "support")
 
     for person in (seller, support):
@@ -53,8 +55,8 @@ def test_only_operations_say_who_carries_a_parcel(free, give) -> None:
     assert done(give(parcel, rider))["version"] == given["version"]
 
 
-def test_a_leg_given_to_somebody_else_keeps_who_changed_it(free, give, query) -> None:
-    parcel, first, second = booked(free, free.seller()), rider_id(free), rider_id(free)
+def test_a_leg_given_to_somebody_else_keeps_who_changed_it(free, give, new_rider, query) -> None:
+    parcel, first, second = booked(free, free.seller()), new_rider(), new_rider()
     done(give(parcel, first))
 
     done(give(parcel, second))
@@ -67,6 +69,6 @@ def test_a_leg_given_to_somebody_else_keeps_who_changed_it(free, give, query) ->
     ]
 
 
-def test_a_parcel_whose_fee_is_owed_gets_no_rider(market, give) -> None:
-    parcel, rider = booked(market, market.seller()), rider_id(market)
+def test_a_parcel_whose_fee_is_owed_gets_no_rider(market, give, new_rider) -> None:
+    parcel, rider = booked(market, market.seller()), new_rider()
     assert refusal(give(parcel, rider)) == (409, "not_possible_in_this_state")

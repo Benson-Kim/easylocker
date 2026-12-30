@@ -807,6 +807,18 @@ TEMPLATES: Mapping[Kind, Template] = MappingProxyType(
                 " Hukutarajia? Tazama taarifa za wafanyakazi na uwaulize.",
             ],
         ),
+        Kind.MADE_ANSWERABLE: _t(
+            [
+                "EasyLocker wrote down that you or your shop have a parcel, after a record was",
+                " lost. See which one in the app. You never had it? Say so there.",
+                Piece(" Help {help}", 1),
+            ],
+            [
+                "EasyLocker imeandika kuwa wewe au duka lako mna kifurushi, baada ya rekodi",
+                " kupotea. Kitazame kwenye app. Hukuwahi kuwa nacho? Sema hapo.",
+                Piece(" Msaada {help}", 1),
+            ],
+        ),
         Kind.WAY_IN_SEARCHED: _t(
             [
                 "EasyLocker: somebody is trying very many parcel numbers on the pages for buyers.",
