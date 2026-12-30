@@ -1,0 +1,52 @@
+title = "EasyLocker"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "connection-string-password"
+description = "Data store URL with an embedded password for a host that is not local"
+regex = '''(?i)\b(?:postgres(?:ql)?|mysql|mariadb|mongodb|rediss?|amqps?)(?:\+[a-z0-9]+)?://[^\s:/@'"]*:([^\s@'"]+)@[^\s'"]+'''
+secretGroup = 1
+keywords = ["postgres", "mysql", "mariadb", "mongodb", "redis", "amqp"]
+
+[[rules.allowlists]]
+description = "Local hosts and unfilled placeholders"
+regexTarget = "match"
+regexes = [
+  '''^[^@]*@(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:/|$)''',
+  '''^[^@:]*://CHANGE_ME:CHANGE_ME@''',
+  '''^[^@:]*://[^@:]*:<[a-z_-]+>@''',
+  '''^[^@:]*://u:hunter2@h(?:/|$)''',
+]
+
+[[rules]]
+id = "web-url-password"
+description = "Web URL with an embedded password for a host that is not local"
+regex = '''(?i)\bhttps?://[^\s:/@'"]+:([^\s/@'"]+)@[^\s'"]+'''
+secretGroup = 1
+keywords = ["http"]
+
+[[rules.allowlists]]
+description = "Local hosts"
+regexTarget = "match"
+regexes = ['''^[^@]*@(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:/|$)''']
+
+[[allowlists]]
+description = "The two published test-vector signing keys, derived from a fixed label. Never add a third"
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "secret"
+regexes = [
+  '''^f9f71105ba8d287b0ba6594e97473eb7c870088a1f071dc22b6f7b5bfe9df8fd$''',
+  '''^bde95350dfaea39d285497858805783c8825fe3b03f912a1c24d29f34ea4d195$''',
+]
+paths = ['''^packages/rules/vectors/signed_event/sign_(?:ed25519|p256)\.json$''']
+
+[[allowlists]]
+description = "Random ids in generated field-app event logs, flagged only because the field name contains key"
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "secret"
+regexes = ['''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$''']
+paths = ['''^apps/field/fixtures/[a-z0-9-]+\.jsonl$''']

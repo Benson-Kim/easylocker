@@ -1,0 +1,55 @@
+.bar {
+  display: flex;
+  flex: 0 1 calc(var(--el-measure-message-width));
+  min-width: 0;
+  margin-inline: auto var(--el-space-md);
+}
+
+.field {
+  flex: 1 1 0;
+  min-width: 0;
+  height: var(--el-size-touch);
+  padding: 0 var(--el-space-sm);
+  border: 0;
+  border-radius: var(--el-radius-control) 0 0 var(--el-radius-control);
+  background: var(--el-color-surface);
+  color: var(--el-color-text);
+  font: inherit;
+}
+
+.field::placeholder {
+  color: var(--el-color-text-muted);
+  opacity: 1;
+}
+
+.go,
+.open {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--el-size-touch);
+  height: var(--el-size-touch);
+  border: 0;
+  font-size: var(--el-size-icon);
+  cursor: pointer;
+}
+
+.go {
+  border-radius: 0 var(--el-radius-control) var(--el-radius-control) 0;
+  background: var(--el-color-brand);
+  color: var(--el-color-ink);
+}
+
+.open,
+.open:hover {
+  margin-left: auto;
+  color: var(--el-color-on-dark);
+}
+
+.field:focus-visible,
+.go:focus-visible,
+.open:focus-visible {
+  outline: var(--el-measure-focus-ring) solid var(--el-color-brand);
+  outline-offset: var(--el-measure-focus-offset);
+}

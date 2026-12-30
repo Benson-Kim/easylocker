@@ -1,0 +1,127 @@
+import { DEFAULT_TIME_ZONE } from "../../lib/format/defaults";
+import { startOfDay } from "../../lib/format/days";
+import { createTimeFormat, formatMoney, type Money } from "../../lib/format/values";
+import { fill, type Language, type MessageParams, translatorFor } from "../../lib/i18n/translate";
+import { contact } from "./contact";
+import { messagesEn, type RecipientKey } from "./messages.en";
+import { messagesSw } from "./messages.sw";
+
+const NO_BREAK_SPACE = "\u00a0";
+const catalogues: Record<Language, Readonly<Record<RecipientKey, string>>> = {
+  en: messagesEn,
+  sw: messagesSw,
+};
+const locales: Record<Language, string> = { en: "en-GB", sw: "sw-KE" };
+
+type PluralBase<Key> = Key extends `${infer Base}.other` ? Base : never;
+export type CountKey = {
+  [Base in PluralBase<RecipientKey>]: `${Base}.one` extends RecipientKey ? Base : never;
+}[PluralBase<RecipientKey>];
+
+export interface Run {
+  text: string;
+  isStrong: boolean;
+}
+
+export interface Words {
+  language: Language;
+  appName: string;
+  t: (key: RecipientKey, params?: MessageParams) => string;
+  count: (key: CountKey, count: number, params?: MessageParams) => string;
+  /** A message cut where `**` stands, before anything from the server is put in. */
+  runs: (key: RecipientKey, params?: MessageParams) => readonly Run[];
+  /** `14:06`, with the part of the day in Swahili. */
+  time: (at: number) => string;
+  /** The hour of a shop, from `08:00`. */
+  hour: (clock: string) => string;
+  hours: (hours: { opens: string; closes: string }) => string;
+  /** `Friday 2 January` */
+  day: (at: number) => string;
+  weekday: (at: number) => string;
+  /** `Friday 2 January, 18:00` */
+  moment: (at: number) => string;
+  /** Only the time when it was today. */
+  recent: (at: number, now: number) => string;
+  money: (money: Money) => string;
+  isSameDay: (a: number, b: number) => boolean;
+}
+
+const spoken = (hour: number) =>
+  hour < 5 || hour >= 20
+    ? "dayPart.night"
+    : hour < 12
+      ? "dayPart.morning"
+      : hour < 16
+        ? "dayPart.afternoon"
+        : "dayPart.evening";
+
+/** The menu is dialled from these words, so a line never breaks inside it. */
+const always: MessageParams = { menu: contact.menu };
+
+function createWords(language: Language): Words {
+  const messages = catalogues[language];
+  const timeZone = DEFAULT_TIME_ZONE;
+  const format = createTimeFormat(language, timeZone);
+  const plurals = new Intl.PluralRules(language);
+  const weekdays = new Intl.DateTimeFormat(locales[language], { timeZone, weekday: "long" });
+  const t: Words["t"] = (key, params) => fill(messages[key], { ...always, ...params });
+  const inWords = (clock: string) =>
+    t(spoken(Number(clock.slice(0, 2))), { time: clock }).replace(" ", NO_BREAK_SPACE);
+  const time = (at: number) => inWords(format.time(at));
+  const hour = (clock: string) => inWords(clock).replace(/^0(?=\d)/, "");
+  const day = (at: number) => `${weekdays.format(at)} ${format.date(at)}`;
+  const moment = (at: number) => t("moment", { day: day(at), time: time(at) });
+  return {
+    language,
+    appName: translatorFor(language).t("app.name"),
+    t,
+    count: (key, count, params) =>
+      t(`${key}.${plurals.select(count) === "one" ? "one" : "other"}`, { count, ...params }),
+    runs: (key, params) =>
+      messages[key]
+        .split("**")
+        .map((part, index) => ({
+          text: fill(part, { ...always, ...params }),
+          isStrong: index % 2 === 1,
+        }))
+        .filter(({ text }) => text !== ""),
+    time,
+    hour,
+    hours: ({ opens, closes }) => t("hours", { opens: hour(opens), closes: hour(closes) }),
+    day,
+    weekday: (at) => weekdays.format(at),
+    moment,
+    recent: (at, now) => (format.isSameDay(at, now) ? time(at) : moment(at)),
+    money: formatMoney,
+    isSameDay: format.isSameDay,
+  };
+}
+
+const words: Record<Language, Words> = { en: createWords("en"), sw: createWords("sw") };
+
+export const wordsIn = (language: Language): Words => words[language];
+
+/** Noon of a day such as `2026-01-01`, which is that day in every way of writing it. */
+export function noonOf(date: string): number {
+  return (startOfDay(date, DEFAULT_TIME_ZONE) ?? Number.NaN) + 12 * 60 * 60_000;
+}
+
+/** `2026-01-01` and `14:06` as the clocks in Kenya show them. */
+export function localClock(at: number): { date: string; time: string } {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: DEFAULT_TIME_ZONE,
+    dateStyle: "short",
+  }).format(at);
+  return { date: parts, time: createTimeFormat("en", DEFAULT_TIME_ZONE).time(at) };
+}
+
+const GROUPS = /^(\d{4})(\d{4})(\d{5})$/;
+
+/** The last five digits stand out, because they are enough at a counter. */
+export function parcelDigits(number: string): { start: string; end: string; whole: string } {
+  const [, first = "", second = "", end = number] = GROUPS.exec(number) ?? [];
+  const start = [first, second].filter(Boolean).join(NO_BREAK_SPACE);
+  return { start, end, whole: [start, end].filter(Boolean).join(NO_BREAK_SPACE) };
+}
+
+export const unbroken = (text: string) => text.replaceAll(" ", NO_BREAK_SPACE);

@@ -1,0 +1,275 @@
+.page,
+.fields,
+.options {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.page {
+  gap: var(--el-shell-page-gap);
+}
+
+.layout {
+  display: flex;
+  flex-direction: var(--el-shell-row);
+  align-items: stretch;
+  gap: var(--el-shell-page-gap);
+}
+
+.main,
+.aside,
+.phoneEnd,
+.header,
+.card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.total {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--el-space-md);
+  font-weight: var(--el-font-bold);
+}
+
+.main,
+.phoneEnd {
+  gap: var(--el-shell-page-gap);
+}
+
+.main {
+  flex: 1 1 var(--el-shell-option-basis);
+  max-width: var(--el-measure-form-width);
+}
+
+.aside {
+  flex: 0 0 var(--el-shell-aside-basis);
+  gap: var(--el-space-md);
+}
+
+.header {
+  gap: var(--el-space-xs);
+}
+
+.title {
+  font-size: var(--el-shell-title-size);
+  line-height: var(--el-shell-title-line);
+  font-weight: var(--el-font-bold);
+}
+
+.title:focus {
+  outline: none;
+}
+
+.card {
+  gap: var(--el-space-md);
+  padding: var(--el-space-md);
+  border: var(--el-measure-edge) solid var(--el-color-divider);
+  border-radius: var(--el-radius-card);
+  background: var(--el-color-surface);
+}
+
+.unknown {
+  border: var(--el-measure-edge-strong) dashed var(--el-tone-unknown-edge);
+}
+
+.notBooked {
+  border: var(--el-measure-edge-strong) dashed var(--el-tone-attention-edge);
+}
+
+.sign {
+  align-self: flex-start;
+  font-size: var(--el-shell-title-line);
+}
+
+.signBooked {
+  color: var(--el-tone-done-text);
+}
+
+.signSaved {
+  color: var(--el-tone-attention-text);
+}
+
+.signUnknown {
+  color: var(--el-tone-unknown-text);
+}
+
+.code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--el-space-sm);
+}
+
+.codeText {
+  font-size: var(--el-font-title-size);
+  line-height: var(--el-font-title-line);
+  font-weight: var(--el-font-bold);
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--el-space-xs);
+  margin: 0;
+  padding-left: var(--el-space-xl);
+}
+
+.change {
+  padding-inline: var(--el-space-xs);
+}
+
+.fields {
+  gap: var(--el-space-md);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--el-space-sm);
+}
+
+.sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--el-space-sm);
+}
+
+.group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  padding: 0 0 var(--el-space-xs);
+  font-weight: var(--el-font-bold);
+}
+
+.options {
+  gap: var(--el-space-xs);
+}
+
+.sizes {
+  display: flex;
+  flex-direction: var(--el-shell-row);
+  gap: var(--el-space-xs);
+}
+
+.sizes > * {
+  flex: 1 1 var(--el-shell-option-basis);
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: var(--el-shell-choice-columns);
+  gap: 0 var(--el-space-md);
+}
+
+.choices > * {
+  min-height: var(--el-size-touch);
+  margin: 0;
+}
+
+.bands {
+  flex-wrap: wrap;
+}
+
+.bands > * {
+  flex: 1 1 var(--el-shell-half);
+}
+
+.option {
+  align-items: flex-start;
+  margin: 0;
+  padding: var(--el-space-sm) var(--el-space-md);
+  border: var(--el-measure-edge) solid var(--el-color-control-border);
+  border-radius: var(--el-radius-card);
+  background: var(--el-color-surface);
+}
+
+.option :global(.ant-radio) {
+  align-self: flex-start;
+}
+
+.option :global(.ant-radio-label) {
+  align-self: flex-start;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.chosen {
+  border-color: var(--el-color-ink);
+  box-shadow: inset 0 0 0 var(--el-measure-edge) var(--el-color-ink);
+}
+
+.blocked {
+  background: var(--el-color-surface-sunk);
+}
+
+.optionWords {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.optionTitle,
+.strong {
+  font-weight: var(--el-font-bold);
+}
+
+.priced {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--el-space-md);
+}
+
+.quiet {
+  color: var(--el-color-text-secondary);
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--el-space-xs);
+}
+
+.pick {
+  display: flex;
+  flex-direction: column;
+  gap: var(--el-space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pick[hidden],
+.sides[hidden] {
+  display: none;
+}
+
+.pickRow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--el-space-xs);
+}
+
+.pickButton {
+  width: 100%;
+  min-height: var(--el-measure-choice-row);
+  padding: var(--el-space-xs) var(--el-space-md);
+  border: var(--el-measure-edge) solid var(--el-color-control-border);
+  border-radius: var(--el-radius-control);
+  background: var(--el-color-surface);
+  color: var(--el-color-text);
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
