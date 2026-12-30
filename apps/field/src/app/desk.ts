@@ -11,7 +11,7 @@ import type { HolderRef } from "../offline/wire/holder";
 import { type Circumstances, NO_CIRCUMSTANCES, type TakenBy } from "../offline/wire/payloads";
 import type { Phone } from "../phone/ports";
 import type { ShownRecord } from "../screens/records";
-import type { CodesAnswer, KnownParcel } from "../server/fetchCodes";
+import { type CodesAnswer, type KnownParcel, MUST_STAY } from "../server/fetchCodes";
 import type { AskedAgain } from "../server/askAgain";
 import type { HandInAnswer } from "../server/handInLeft";
 import type { AppRecords } from "../work/appRecords";
@@ -51,6 +51,8 @@ export interface WorkView {
   readonly answers: ReadonlyMap<string, RecordState>;
   /** Where the server has a parcel somewhere else than this phone's own records say. */
   readonly changes: readonly Change[];
+  /** Our office stopped these. They stay with whoever has them until they are gone from here. */
+  readonly mustStay: ReadonlySet<string>;
 }
 
 export const NOTHING_READ: WorkView = {
@@ -66,6 +68,7 @@ export const NOTHING_READ: WorkView = {
   notSent: 0,
   answers: new Map(),
   changes: [],
+  mustStay: new Set(),
 };
 
 export interface DeskOptions {
@@ -359,7 +362,13 @@ export abstract class WorkDesk<View extends WorkView = WorkView> {
       const book = await this.book.read();
       const parcels = await records.all<KnownParcel>("app_parcels");
       const grants = await this.core.grants.armed();
-      this.view = { ...this.view, parcels, grants };
+      const kept = await records.read<{ parcels: readonly KnownParcel[] }>("app_state", MUST_STAY);
+      const mustStay = new Set(
+        kept?.parcels
+          .map(({ parcelId }) => parcelId)
+          .filter((parcelId) => !book.released.has(parcelId)),
+      );
+      this.view = { ...this.view, parcels, grants, mustStay };
       const own = await this.readOwn(book);
       const { pendingCount: notSent } = this.core.status.getSnapshot();
       const { answers, changes } = book;

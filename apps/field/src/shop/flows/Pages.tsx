@@ -13,6 +13,7 @@ import {
 import { Changes } from "../../app/flows/Changes";
 import { PassOn } from "../../app/flows/PassOn";
 import { Scan } from "../../app/flows/Scan";
+import { UnlessItStays } from "../../app/flows/Stays";
 import { offerIn, TakeOver } from "../../app/flows/TakeOver";
 import { Loading } from "../../app/flows/Small";
 import { useAlarm } from "../../app/useAlarm";
@@ -71,7 +72,11 @@ export function ShopPage(props: { readonly route: ShopRoute }) {
     case "find":
       return <FindPage />;
     case "parcel":
-      return <ParcelPage {...route} />;
+      return (
+        <UnlessItStays parcelId={route.parcelId}>
+          <ParcelPage {...route} />
+        </UnlessItStays>
+      );
     case "unknown":
       return <UnknownPage number={route.number} />;
     case "shelf":
@@ -83,9 +88,17 @@ export function ShopPage(props: { readonly route: ShopRoute }) {
     case "toRider":
       return <ToRiderPage {...route} />;
     case "handOut":
-      return <HandOut {...route} />;
+      return (
+        <UnlessItStays parcelId={route.parcelId}>
+          <HandOut {...route} />
+        </UnlessItStays>
+      );
     case "sellerBack":
-      return <SellerBack {...route} />;
+      return (
+        <UnlessItStays parcelId={route.parcelId}>
+          <SellerBack {...route} />
+        </UnlessItStays>
+      );
     case "fromSeller":
       return <FromSeller />;
     case "holds":
@@ -170,7 +183,7 @@ function TodayPage() {
       late={stages.filter((stage) => stage === "LATE").length}
       lastDay={stages.filter((stage) => stage === "LAST_DAY").length}
       unconfirmed={view.unconfirmed.length}
-      changes={<Changes />}
+      changes={<Changes onParcel={(parcelId) => go.open({ name: "parcel", parcelId })} />}
       refused={view.refused}
       notFound={view.notFound}
       numberOf={(parcelId) => desk.numberOf(parcelId)}
@@ -555,7 +568,7 @@ function HelpPage(props: Pick<Extract<ShopRoute, { name: "help" }>, "kind">) {
     <Help
       told={alarm === null ? null : told}
       kind={kind}
-      kinds={["ROBBED", "POLICE", "ILL"]}
+      kinds={["ROBBED", "POLICE", "WANTS_PARCEL", "ILL"]}
       held={here.flatMap(heldOf)}
       onKind={(next) => go.open({ name: "help", kind: next })}
       on999={() => void phone.open.dialler("999")}

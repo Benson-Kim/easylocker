@@ -76,6 +76,8 @@ export interface Book {
   readonly refused: readonly Custody[];
   /** Given with a code, and the rider said so. */
   readonly given: readonly Custody[];
+  /** Everything whose newest record here gave it away, and that the server did not refuse. */
+  readonly released: ReadonlySet<string>;
   /** What became of the last record about each parcel, whatever it was about. */
   readonly answers: ReadonlyMap<string, RecordState>;
   /** What the holder has to hear, because the server knows better than this phone. */
@@ -168,6 +170,11 @@ export class ParcelBook {
         ),
         stillHere,
         refused,
+        released: new Set(
+          all
+            .filter((one) => one.release !== null && !refused.includes(one))
+            .map(({ parcelId }) => parcelId),
+        ),
         given: all.filter(({ release }) => release?.isProven && release.gaveAtMs !== null),
         ...(await this.answers(tx)),
         changes: read.flatMap(({ custody, change }) =>

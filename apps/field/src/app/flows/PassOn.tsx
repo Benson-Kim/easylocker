@@ -13,9 +13,10 @@ import {
   type ToPass,
   WhoIsIt,
 } from "../../screens/handOff";
+import { NotOnThisList } from "../../screens/stays";
 import { MOST_ON_A_TICKET, readTicket, writeTicket } from "../../work/ticket";
 import type { Met } from "../desk";
-import { useFeel, useWork, useAnswer } from "../useWork";
+import { useAnswer, useFeel, useView, useWork } from "../useWork";
 import { useSaving } from "./CommonPages";
 import { Scan } from "./Scan";
 
@@ -51,7 +52,10 @@ export function PassOn(props: PassOnProps) {
   const { desk, clock, go } = useWork();
   const { t } = useText();
   const feel = useFeel();
-  const [parcels] = useState(props.parcels);
+  const { mustStay } = useView();
+  const [offered] = useState(props.parcels);
+  const parcels = offered.filter(({ parcelId }) => !mustStay.has(parcelId));
+  const staying = offered.filter(({ parcelId }) => mustStay.has(parcelId));
   const [chosen, setChosen] = useState<ReadonlySet<string>>(
     () => new Set(props.start?.slice(0, MOST_ON_A_TICKET)),
   );
@@ -107,7 +111,12 @@ export function PassOn(props: PassOnProps) {
           side={side}
           parcels={parcels}
           chosen={chosen}
-          odd={odd && <OddOne odd={odd} />}
+          odd={
+            <>
+              {odd && <OddOne odd={odd} />}
+              <NotOnThisList numbers={staying.map(({ trackingNumber }) => trackingNumber)} />
+            </>
+          }
           onChange={(parcelId, isOn) => {
             const parcel = parcels.find((one) => one.parcelId === parcelId);
             if (parcel) change(parcel, isOn);

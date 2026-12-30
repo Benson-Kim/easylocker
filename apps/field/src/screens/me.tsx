@@ -550,11 +550,12 @@ export function Notices(props: {
   );
 }
 
-export type HelpKind = "ACCIDENT" | "ROBBED" | "POLICE" | "ILL" | "BREAKDOWN";
+export type HelpKind = "ACCIDENT" | "ROBBED" | "POLICE" | "WANTS_PARCEL" | "ILL" | "BREAKDOWN";
 const helpKinds: readonly { kind: HelpKind; icon: IconName }[] = [
   { kind: "ACCIDENT", icon: "danger" },
   { kind: "ROBBED", icon: "lock" },
   { kind: "POLICE", icon: "forbidden" },
+  { kind: "WANTS_PARCEL", icon: "box" },
   { kind: "ILL", icon: "attention" },
   { kind: "BREAKDOWN", icon: "vehicle" },
 ];

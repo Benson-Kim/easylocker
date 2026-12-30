@@ -188,6 +188,7 @@ export function ChooseToPass(props: {
         onBack={props.onBack}
         footer={<Button label={t("ok")} onPress={props.onBack} />}
       >
+        {props.odd}
         <Notice tone="neutral" icon="info" title={t("pass.none")}>
           {t("pass.none.line")}
         </Notice>

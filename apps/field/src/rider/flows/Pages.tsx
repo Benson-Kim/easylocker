@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { useText } from "../../i18n/translate";
 import type { Route } from "../../navigation/stack";
@@ -41,6 +41,7 @@ import { Scan } from "../../app/flows/Scan";
 import { Changes } from "../../app/flows/Changes";
 import { PassOn } from "../../app/flows/PassOn";
 import { Loading } from "../../app/flows/Small";
+import { UnlessItStays } from "../../app/flows/Stays";
 import { offerIn, TakeOver } from "../../app/flows/TakeOver";
 import { DeadPhone, ListToCopy } from "../../screens/paper";
 import { Button } from "../../ui/basics";
@@ -57,7 +58,11 @@ const LONG_PAST_MS = HOUR;
 
 export function Page(props: { readonly route: Route }) {
   const { route } = props;
-  const { go } = useApp();
+  const { go, desk, clock } = useApp();
+  const leaveStop = useCallback(
+    (parcelId: string) => desk.visits.leave(parcelId, clock.nowMs()).then(() => desk.refresh()),
+    [desk, clock],
+  );
   switch (route.name) {
     case "today":
       return <TodayPage />;
@@ -70,11 +75,25 @@ export function Page(props: { readonly route: Route }) {
     case "scan":
       return <ScanPage />;
     case "parcel":
-      return <ParcelPage {...route} />;
+      return (
+        <UnlessItStays parcelId={route.parcelId}>
+          <ParcelPage {...route} />
+        </UnlessItStays>
+      );
     case "deliver":
-      return <Deliver {...route} />;
+      return (
+        <UnlessItStays parcelId={route.parcelId} onStop={leaveStop}>
+          <Deliver {...route} />
+        </UnlessItStays>
+      );
     case "collect":
-      return <Collect {...route} />;
+      return route.purpose === "RETURN" && route.parcelId !== null ? (
+        <UnlessItStays parcelId={route.parcelId}>
+          <Collect {...route} />
+        </UnlessItStays>
+      ) : (
+        <Collect {...route} />
+      );
     case "couldNot":
       return <CouldNot parcelId={route.parcelId} start={route.start} />;
     case "job":
@@ -167,7 +186,7 @@ function TodayPage() {
       worksFor={desk.rider.worksFor}
       held={view.isRead ? view.held : null}
       unconfirmed={view.unconfirmed.length}
-      changes={<Changes />}
+      changes={<Changes onParcel={(parcelId) => go.open({ name: "parcel", parcelId })} />}
       refused={view.refused}
       openVisit={atVisit?.delivery ?? null}
       notSentInList={pendingCount}
@@ -201,6 +220,7 @@ function HoldingPage() {
   return (
     <Holding
       held={view.held}
+      mustStay={view.mustStay}
       unconfirmed={view.unconfirmed}
       isOnline={isOnline}
       onOpen={({ custody }) => go.open({ name: "parcel", parcelId: custody.parcelId })}

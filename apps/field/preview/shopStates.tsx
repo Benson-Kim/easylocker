@@ -5,6 +5,7 @@ import * as counter from "../src/screens/shop/counter";
 import * as out from "../src/screens/shop/handOut";
 import * as people from "../src/screens/shop/people";
 import * as pin from "../src/screens/shop/pin";
+import { StaysWithYou } from "../src/screens/stays";
 import { RidersToday } from "../src/screens/shop/riders";
 import * as paper from "../src/screens/paper";
 import * as hand from "../src/screens/handOff";
@@ -53,6 +54,7 @@ const peters: ShopParcel = {
   canHandOver: true,
   isKept: false,
   goesBack: false,
+  mustStay: false,
 };
 const brians: ShopParcel = {
   ...peters,
@@ -289,6 +291,7 @@ export const shopStates: Readonly<Record<string, ShopState>> = {
       hours={{ state: "CLOSED_TODAY", at: null }}
     />
   )),
+  "stays-shop": s("new", () => <StaysWithYou number="4820552831074" onPolice={no} onBack={no} />),
   "pa2-fault": s("PA3-Closed", () => (
     <counter.ShopToday {...today} place={answered({ ...PLACE_STATE, status: "fault" }, NOW)} />
   )),

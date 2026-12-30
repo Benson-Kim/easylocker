@@ -1,3 +1,5 @@
+import type { CodesForDevice } from "@easylocker/contracts";
+
 import type { GrantVault } from "../offline/grantVault";
 import type { Signer } from "../offline/ports";
 import { SIGNATURE_HEADER, signRequest } from "../offline/wire/deviceRequest";
@@ -17,6 +19,21 @@ export type CodesAnswer =
   | "REFUSED";
 
 const MOST_ROUNDS = 50;
+export const MUST_STAY = "must_stay";
+
+/** The whole list each time, so that a parcel may go again as soon as it is no longer named. */
+function keepWhatStays(
+  records: AppRecords,
+  stays: CodesForDevice["must_stay"] | undefined,
+): Promise<void> {
+  const parcels = (stays ?? []).map(
+    ({ parcel_id: parcelId, tracking_number: trackingNumber }): KnownParcel => ({
+      parcelId,
+      trackingNumber,
+    }),
+  );
+  return records.write("app_state", MUST_STAY, { parcels });
+}
 
 /**
  * Gets the checks for the codes this phone will meet, before it needs them without network. The
@@ -43,7 +60,8 @@ export async function fetchCodes(options: {
       const isMissing = answer.problem.status === 404 || answer.problem.status === 405;
       return isMissing ? "NOT_AVAILABLE" : "REFUSED";
     }
-    const { batches, parcels } = answer.body;
+    const { batches, parcels, must_stay: stays } = answer.body;
+    await keepWhatStays(records, stays);
     if (batches.length === 0) return "UP_TO_DATE";
     await records.within(async (tx) => {
       for (const { parcel_id: parcelId, tracking_number: trackingNumber } of parcels) {

@@ -239,6 +239,49 @@ export const me = {
     "Usifungue kifurushi mwenyewe. Wakikifungua, andika nani na wapi.",
   ),
   "help.POLICE.3": m("Call support while you wait.", "Piga simu ya huduma ukisubiri."),
+  "help.WANTS_PARCEL": m(
+    "Somebody says they are police and wants a parcel",
+    "Mtu anasema yeye ni polisi na anataka kifurushi",
+  ),
+  "help.WANTS_PARCEL.first": m(
+    "Give nothing before you have called us",
+    "Usitoe chochote kabla ya kutupigia",
+  ),
+  "help.WANTS_PARCEL.1": m(
+    "Stay polite and do not argue. Ask for the name, the number and the station.",
+    "Kuwa na heshima na usibishane. Uliza jina, namba na kituo.",
+  ),
+  "help.WANTS_PARCEL.2": m(
+    "Call support. We call the station ourselves. Do not use a number that they give you.",
+    "Piga simu ya huduma. Sisi wenyewe tunapigia kituo. Usitumie namba wanayokupa.",
+  ),
+  "help.WANTS_PARCEL.3": m(
+    "If they threaten you or take it, let them. Your safety comes first. Go where people are, then call.",
+    "Wakikutisha au wakikichukua, waache. Usalama wako ni wa kwanza. Nenda palipo na watu, kisha piga simu.",
+  ),
+  "stays.title": m("This parcel stays with you", "Kifurushi hiki kinabaki nawe"),
+  "stays.line": m(
+    "Our office stopped parcel {ending}. Do not give it to anybody, also not to the buyer, a shop or another rider.",
+    "Ofisi yetu imesimamisha kifurushi {ending}. Usimpe mtu yeyote, hata mnunuzi, duka au mwendeshaji mwingine.",
+  ),
+  "stays.closed": m(
+    "Leave it closed. Call support: they tell you what happens next and where to keep it.",
+    "Kiache kimefungwa. Piga simu ya huduma: watakuambia kinachofuata na mahali pa kukiweka.",
+  ),
+  "stays.say": m(
+    "This parcel cannot move for now. Our office is looking at it. Please call support.",
+    "Kifurushi hiki hakiwezi kusogea kwa sasa. Ofisi yetu inakiangalia. Tafadhali piga simu ya huduma.",
+  ),
+  "stays.until": m(
+    "This page goes away by itself when the parcel may go on. The phone needs network to hear it.",
+    "Ukurasa huu utaondoka wenyewe kifurushi kitakapoweza kuendelea. Simu inahitaji mtandao ili kusikia.",
+  ),
+  "stays.number": m("Parcel {ending}. See what to do", "Kifurushi {ending}. Ona la kufanya"),
+  "stays.tag": m("Must stay with you", "Lazima kibaki nawe"),
+  "stays.left": m(
+    "Not on this list: {ending}. Our office stopped it, and it stays with you.",
+    "Haipo kwenye orodha hii: {ending}. Ofisi yetu imekisimamisha, na kinabaki nawe.",
+  ),
   "help.ILL": m("I am ill", "Mimi ni mgonjwa"),
   "help.ILL.first": m("Stop riding.", "Acha kuendesha."),
   "help.ILL.1": m("Sit down where people can see you.", "Kaa mahali watu wanaweza kukuona."),

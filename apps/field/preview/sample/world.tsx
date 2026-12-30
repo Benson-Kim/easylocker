@@ -95,6 +95,7 @@ export interface World {
   readonly device: TestPhone;
   readonly phone: SamplePhone;
   readonly sync: FakeServer;
+  readonly stays: (readonly [string, string])[];
   readonly records: AppRecords;
   readonly environment: Environment;
   readonly arm: (purpose: SamplePurpose, parcelId: string) => Promise<void>;
@@ -132,6 +133,9 @@ export async function sampleWorld(
   sync.accepts = options.accepts;
   device.transport = sync;
   device.clock.now = NOW;
+  /** What our office stopped. A test changes it. */
+  const stays: (readonly [string, string])[] = [];
+  let hasStopped = false;
   let grants = 0;
   let batches = 0;
 
@@ -210,6 +214,14 @@ export async function sampleWorld(
     address: "https://preview.invalid",
     fetch: async (address, request) => {
       if (!phone.isOnline()) throw new TypeError("no network");
+      if (String(address).endsWith("/device-grants") && (stays.length > 0 || hasStopped)) {
+        hasStopped = true;
+        return says("POST /device-grants", {
+          batches: [],
+          parcels: [],
+          must_stay: stays.map(([parcel_id, tracking_number]) => ({ parcel_id, tracking_number })),
+        });
+      }
       if (String(address).endsWith("/device-outcomes")) {
         const body = new TextDecoder().decode(request?.body as Uint8Array<ArrayBuffer>);
         const asked = JSON.parse(body) as Parameters<FakeServer["tells"]>[0];
@@ -228,6 +240,7 @@ export async function sampleWorld(
     device,
     phone,
     sync,
+    stays,
     records,
     environment: makeEnvironment(),
     arm,

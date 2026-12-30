@@ -192,6 +192,7 @@ function heldLine(props: TodayProps, t: ReturnType<typeof useText>["t"]): string
 }
 
 export function Holding(props: {
+  readonly mustStay?: ReadonlySet<string>;
   readonly held: readonly Held[];
   readonly unconfirmed: readonly Held[];
   readonly isOnline: boolean;
@@ -254,6 +255,7 @@ export function Holding(props: {
         <HeldRow
           key={item.custody.parcelId}
           item={item}
+          mustStay={props.mustStay?.has(item.custody.parcelId) ?? false}
           onOpen={props.onOpen}
           onRefused={props.onRefused}
           onStillHere={props.onStillHere}
@@ -271,6 +273,7 @@ const numberOf = (delivery: Delivery, t: ReturnType<typeof useText>["t"]) =>
 
 function HeldRow(props: {
   readonly item: Held;
+  readonly mustStay: boolean;
   readonly onOpen: (held: Held) => void;
   readonly onRefused: (held: Held) => void;
   readonly onStillHere: (held: Held) => void;
@@ -292,6 +295,7 @@ function HeldRow(props: {
       <Words>
         {[size, t("hold.withYou", { time: when(custody.takenAtMs) })].filter(Boolean).join(". ")}
       </Words>
+      {props.mustStay && <Tag tone="attention" icon="stop" label={t("stays.tag")} />}
       {isBack(custody) && <Tag tone="attention" icon="turnBack" label={t("hold.back")} />}
       {isRefused && <Tag tone="failed" icon="wrong" label={t("record.refused")} />}
       {isStillHere && <Tag tone="attention" icon="box" label={t("hold.codeUsed")} />}

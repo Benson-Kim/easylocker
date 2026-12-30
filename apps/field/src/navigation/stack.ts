@@ -6,7 +6,8 @@ export type CommonRoute =
   | {
       readonly name: "records" | "clock" | "myRecord" | "notices" | "settings" | "signOut" | "what";
     }
-  | { readonly name: "record"; readonly sequence: number };
+  | { readonly name: "record"; readonly sequence: number }
+  | { readonly name: "help"; readonly kind: HelpKind | null };
 
 export type Route =
   | CommonRoute
@@ -37,7 +38,6 @@ export type Route =
   | { readonly name: "loadTrip"; readonly tripId: string; readonly round?: number }
   /** `ticket` is a square that was scanned before the page opened. */
   | { readonly name: "takeFrom"; readonly ticket?: string }
-  | { readonly name: "help"; readonly kind: HelpKind | null }
   | {
       readonly name: "soon";
       readonly title: "more.earnings" | "more.vehicle" | "more.papers";

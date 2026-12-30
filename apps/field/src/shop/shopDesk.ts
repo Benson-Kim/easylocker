@@ -34,6 +34,8 @@ export interface ShopParcel {
   readonly isKept: boolean;
   /** The seller may fetch it with the return code. */
   readonly goesBack: boolean;
+  /** Our office stopped it. */
+  readonly mustStay: boolean;
 }
 
 export interface NotFound {
@@ -556,6 +558,7 @@ export class ShopDesk extends WorkDesk<ShopView> {
       isKept: isBack(custody) || (this.detailOf(parcelId)?.isKeptAsEvidence ?? false),
       canHandOver: grantOf("HANDOVER"),
       goesBack: grantOf("RETURN"),
+      mustStay: this.view.mustStay.has(parcelId),
     };
   }
 

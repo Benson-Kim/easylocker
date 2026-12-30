@@ -301,11 +301,12 @@ const PAGE = 20;
 export function ParcelTags(props: { readonly parcel: ShopParcel; readonly isLost: boolean }) {
   const { t } = useText();
   const { now } = Shell.use();
-  const { detail, goesBack, custody, isKept } = props.parcel;
+  const { detail, goesBack, custody, isKept, mustStay } = props.parcel;
   const stage = stageOf(props.parcel, now());
   return (
     <>
       {props.isLost && <Tag tone="attention" icon="search" label={t("list.lost")} />}
+      {mustStay && <Tag tone="attention" icon="stop" label={t("stays.tag")} />}
       {isKept && <Tag tone="attention" icon="lock" label={t("list.evidence")} />}
       {stage !== null && (
         <Tag

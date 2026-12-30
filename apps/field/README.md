@@ -284,6 +284,16 @@ A rider reads their own visits from `GET /visits` and what is asked at a door fr
 
 `src/realServer.test.tsx` runs this app, screens and all, against a server that really runs. It is left out of the tests unless `FIELD_REAL_SERVER` names one and `FIELD_REAL_STEPS` names who moves its clock and plays the hub. `make app-and-server` starts both, runs it and stops them, also on GitHub.
 
+## Parcels that must stay
+
+Our office can stop a parcel. Every answer to `POST /device-grants` has `must_stay`, the whole list of those that this phone's holder has now, and the reason is never in it.
+
+- The page "This parcel stays with you" stands in front of everything that would let it go, also in the middle of a hand-over. It is left out of what is handed in or given to a rider.
+- Once the code was right, the parcel is on record with the buyer. Then the hand-over is finished and not stopped.
+- A phone without network keeps the last list. It cannot know of a new one, so a hand-over that it records then stands, and support is told by the server.
+- A parcel that comes in is taken in all the same: the record has to say where it is.
+- For whoever says that they are from the police there is a page of its own under Help, for riders and for shops: give nothing before the call, do not argue, and let them take it rather than get hurt.
+
 ## Who serves at the counter
 
 A shop's phone is shared. Each person taps their name, and where there are several each can have a number of four digits (`src/shop/pins.ts`).
