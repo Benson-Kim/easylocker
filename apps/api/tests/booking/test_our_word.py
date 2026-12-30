@@ -177,6 +177,35 @@ def test_a_message_that_never_arrived_keeps_it_open(trip, desk, post, given, ask
     assert not is_open(trip, ask, given)
 
 
+def test_whoever_wrote_it_does_not_say_that_the_recipient_was_reached(
+    trip, desk, post, ask
+) -> None:
+    parcel = trip.at_point(trip.book())
+    post.work()
+    first, second = desk.person(), trip.support()
+    written = done(desk.write(first, parcel, recipient(parcel), recipient_agrees=True))
+    done(desk.apply(first, written, desk.approval(first, second, "correct_holder", written["id"])))
+    post.work()
+    reaches_nobody(post)
+    task = desk.found(parcel, "message_not_delivered")
+    needed = (403, "third_person_needed")
+    path = f"/custody-exceptions/{task['id']}"
+    third = trip.support()
+    for person in (first, second):
+        assert refusal(desk.resolve(person, task, "noted")) == needed
+        review = person.send("POST", f"{path}/review", {"version": task["version"]})
+        assert refusal(review) == needed
+    taken = done(third.send("POST", f"{path}/review", {"version": task["version"]}))
+    to = {"to_person": first.session()["person"]["id"], "note": "Yours"}
+    handed = third.send("POST", f"{path}/hand-over", {"version": taken["version"], **to})
+    assert refusal(handed) == needed
+    trip.clock.advance(OVER)
+    trip.sign_staff_in()
+    assert is_open(trip, ask, parcel)
+    done(desk.resolve(trip.support(), taken, "noted"))
+    assert not is_open(trip, ask, parcel)
+
+
 def test_nobody_with_a_part_decides_or_is_handed_it(trip, desk, post, buyer) -> None:
     parcel = trip.at_point(trip.book())
     first, second = desk.person(), trip.support()

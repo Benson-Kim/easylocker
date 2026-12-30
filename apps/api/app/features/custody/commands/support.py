@@ -10,6 +10,7 @@ from app.features.custody.domain.chain import ChainLink
 from app.features.custody.domain.exception import (
     CODE_WAS_RIGHT,
     CustodyException,
+    ExceptionKind,
     Ruling,
 )
 from app.features.custody.domain.log import ClosedGap
@@ -288,7 +289,7 @@ class SupportCommands:
     def require_uninvolved(self, found: CustodyException, person: UUID) -> None:
         if found.parcel_id is not None:
             self._uninvolved.require(Subject("parcel", found.parcel_id), person)
-        if found.is_objection:
+        if found.is_objection or found.kind is ExceptionKind.MESSAGE_NOT_DELIVERED:
             require_third_person(person, self._had_a_part(found))
         if found.device_id is None:
             return
@@ -297,10 +298,15 @@ class SupportCommands:
             raise Forbidden("Someone else has to decide about this.", code="own_device")
 
     def _had_a_part(self, found: CustodyException) -> list[UUID | None]:
+        """Whoever wrote that the recipient has it does not say either that the recipient was
+        reached."""
         if found.detail == SELLER_DID_NOT_ASK:
             return [found.person_id]
-        if found.detail == RECIPIENT_OBJECTS and found.parcel_id is not None:
-            return [*self._words.who_wrote(found.parcel_id)]
+        about_our_word = (
+            found.detail == RECIPIENT_OBJECTS or found.kind is ExceptionKind.MESSAGE_NOT_DELIVERED
+        )
+        if about_our_word:
+            return [*self._words.who_wrote(found.parcel_id)] if found.parcel_id else []
         [correction_id] = found.device_event_ids
         correction = self._corrections.lock(correction_id)
         wrote = [correction.written_by, correction.applied_by] if correction else []
