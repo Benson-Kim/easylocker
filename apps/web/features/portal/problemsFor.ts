@@ -5,8 +5,10 @@ import { problemsAdapter } from "../problems/adapter";
 export const problemsFor = (
   api: ApiClient,
   { id: organisationId, permissions }: { id: string; permissions: readonly string[] },
+  personId: string,
 ) =>
   problemsAdapter(api, {
+    personId,
     organisationId,
     seesParcels: permissions.includes("parcels.read"),
     seesDevices: permissions.includes("devices.read"),

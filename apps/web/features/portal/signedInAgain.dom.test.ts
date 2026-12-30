@@ -143,6 +143,7 @@ beforeEach(() => {
         created_at: as_of,
         due_at: null,
         person_id: null,
+        notes: [],
         events: [],
         holders: [],
       },

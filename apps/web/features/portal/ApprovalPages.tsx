@@ -17,28 +17,38 @@ import { problemsFor } from "./problemsFor";
 import { storyReader } from "./storyReader";
 import type { Workspace } from "./WorkspaceContext";
 
-const usePort = (api: ApiClient, permissions: readonly string[], organisationId: string) =>
+const usePort = (
+  api: ApiClient,
+  permissions: readonly string[],
+  organisationId: string,
+  personId: string,
+) =>
   useMemo(
     () =>
       approvalsAdapter(
         api,
         storyReader(permissions),
-        problemsFor(api, { id: organisationId, permissions }),
+        problemsFor(api, { id: organisationId, permissions }, personId),
         {
           seesStaff: permissions.includes("staff.approve"),
           organisationId,
         },
       ),
-    [api, permissions, organisationId],
+    [api, permissions, organisationId, personId],
   );
 
-function List({ api, organisation, query }: Workspace & { query: Record<string, unknown> }) {
+function List({
+  api,
+  organisation,
+  personId,
+  query,
+}: Workspace & { query: Record<string, unknown> }) {
   const router = useRouter();
   const { permissions } = organisation;
   const groups = groupsFor(permissions);
   return (
     <ApprovalList
-      port={usePort(api, permissions, organisation.id)}
+      port={usePort(api, permissions, organisation.id, personId)}
       groups={groups}
       filter={requestFilterFrom(query, groups)}
       onFilter={(filter) => router.replace(requestsHref(filter))}
@@ -57,11 +67,11 @@ interface OneProps {
   requestId: string;
 }
 
-function One({ api, organisation, group, requestId }: Workspace & OneProps) {
+function One({ api, organisation, personId, group, requestId }: Workspace & OneProps) {
   return (
     <ApprovalPage
       key={requestId}
-      port={usePort(api, organisation.permissions, organisation.id)}
+      port={usePort(api, organisation.permissions, organisation.id, personId)}
       group={group}
       requestId={requestId}
     />

@@ -37,7 +37,7 @@ import { useTimeFormat } from "../../lib/format/TimeZoneProvider";
 import { formatTrackingNumber } from "../../lib/format/values";
 import { useWaitWords } from "../../components/useWaitWords";
 import { useLanguage } from "../../lib/i18n/LanguageProvider";
-import { approvalHref, deviceHref } from "../../lib/navigation/staffPaths";
+import { approvalHref, deviceHref, numberHref } from "../../lib/navigation/staffPaths";
 import "../../lib/i18n/calls";
 import { DeviceTag } from "../devices/DeviceTag";
 import { TheirParcels, WhomToCall } from "./CallThem";
@@ -47,16 +47,22 @@ import {
   hadAPart,
   holderName,
   isAboutMovement,
+  isAboutNumber,
   isGap,
   needsTwoPeople,
   problemTitle,
   recordFacts,
   waysToEnd,
 } from "./model";
-import type { ProblemDetails, ProblemsPort, Ruling, Step } from "./port";
+import type { Answer, ProblemDetails, ProblemsPort, Ruling, Step } from "./port";
 
 /** Kept out of the first download, because few problems are about what our staff wrote. */
 const Objection = dynamic(() => import("./Objection").then((one) => one.Objection));
+const AnswerOptions = dynamic(() => import("./Objection").then((one) => one.AnswerOptions));
+const AnswerGiven = dynamic(() => import("./Objection").then((one) => one.AnswerGiven));
+/** Loaded with the first problem that somebody can hand on or that has a note. */
+const HandOn = dynamic(() => import("./HandOn").then((one) => one.HandOn));
+const Notes = dynamic(() => import("./HandOn").then((one) => one.Notes));
 
 export interface ProblemPageProps {
   port: ProblemsPort;
@@ -204,13 +210,12 @@ function Settled({ problem }: PartProps) {
           { label: t("problem.settled.why"), value: settled.reason ?? t("staff.notKnown") },
           {
             label: t("problem.settled.by"),
-            value: t(
+            value:
               settled.by === null
-                ? "staff.notKnown"
+                ? t("staff.notKnown")
                 : isMe(settled.by)
-                  ? "staff.you"
-                  : "staff.colleague",
-            ),
+                  ? t("staff.you")
+                  : (settled.byName ?? t("staff.colleague")),
           },
           {
             label: t("problem.settled.when"),
@@ -219,6 +224,7 @@ function Settled({ problem }: PartProps) {
           },
         ]}
       />
+      {problem.answer ? <AnswerGiven answer={problem.answer} /> : null}
     </Section>
   );
 }
@@ -230,6 +236,16 @@ function useSteps(port: ProblemsPort, record: RecordOf, here: string) {
   return {
     take: useDecision<Step, unknown>({ step: `${here}:take`, write: port.take, record }),
     passUp: useDecision<Step, unknown>({ step: `${here}:passUp`, write: port.passUp, record }),
+    give: useDecision<Parameters<ProblemsPort["handOver"]>[0], unknown>({
+      step: `${here}:give`,
+      write: port.handOver,
+      record,
+    }),
+    putDown: useDecision<Parameters<ProblemsPort["putDown"]>[0], unknown>({
+      step: `${here}:putDown`,
+      write: port.putDown,
+      record,
+    }),
     settle: useDecision<Parameters<ProblemsPort["settle"]>[0], unknown>({
       step: `${here}:settle`,
       write: port.settle,
@@ -313,7 +329,7 @@ function useQuestion(problem: ProblemDetails, ruling: Ruling | null, isAsking: b
         consequence: {
           changes: [t("problem.note.change")],
           stays: [t("problem.note.stay"), kept],
-          told: nobody,
+          told: problem.objection ? [t("problem.answer.told")] : nobody,
         },
       };
   }
@@ -341,7 +357,9 @@ function Decide({ problem, steps }: PartProps & { steps: Steps }) {
   const note = useNote(`problem:${problem.id}:note`);
   const [choice, setChoice] = useKept<Ruling | null>(`problem:${problem.id}:choice`, null);
   const [isMissing, setIsMissing] = useState(false);
-  const { id, version, second } = problem;
+  const [answer, setAnswer] = useKept<Answer | null>(`problem:${problem.id}:answer`, null);
+  const [isAnswerMissing, setIsAnswerMissing] = useState(false);
+  const { id, version, second, objection } = problem;
   const ways = waysToEnd(problem);
   const ruling = ways.length === 1 ? (ways[0] ?? null) : choice;
   const { settle, askSecond } = steps;
@@ -379,6 +397,17 @@ function Decide({ problem, steps }: PartProps & { steps: Steps }) {
         </>
       ) : null}
       {takesTwo ? <SecondPerson problem={problem} /> : null}
+      {objection ? (
+        <AnswerOptions
+          objection={objection}
+          value={answer}
+          isMissing={isAnswerMissing}
+          onChange={(next) => {
+            setAnswer(next);
+            setIsAnswerMissing(false);
+          }}
+        />
+      ) : null}
       {isWaiting ? null : (
         <>
           <NoteField
@@ -391,8 +420,10 @@ function Decide({ problem, steps }: PartProps & { steps: Steps }) {
             type="primary"
             disabled={!online}
             onClick={() => {
+              const needsAnswer = objection !== null && answer === null;
               setIsMissing(ruling === null);
-              if (note.checked() !== null && ruling !== null) decision.open();
+              setIsAnswerMissing(needsAnswer);
+              if (note.checked() !== null && ruling !== null && !needsAnswer) decision.open();
             }}
           >
             {t("problem.decide.next")}
@@ -409,7 +440,8 @@ function Decide({ problem, steps }: PartProps & { steps: Steps }) {
           if (isAsking) askSecond.send({ problemId: id, reason });
           else {
             const approvalId = takesTwo ? (second?.id ?? null) : null;
-            settle.send({ id, version, ruling, reason, approvalId });
+            const said = objection ? { answer } : {};
+            settle.send({ id, version, ruling, reason, approvalId, ...said });
           }
         }}
       />
@@ -503,10 +535,15 @@ function Gap({ problem, steps }: PartProps & { steps: Steps }) {
 }
 
 /** Who is on it, and the two steps that decide nothing about the parcel. */
-function Owner({ problem, steps, canTake }: PartProps & { steps: Steps; canTake: boolean }) {
+function Owner({
+  port,
+  problem,
+  steps,
+  canTake,
+}: PartProps & { port: ProblemsPort; steps: Steps; canTake: boolean }) {
   const { t } = useLanguage();
   const { may, isMe, online } = useStaff();
-  const { id, version, status, reviewerId } = problem;
+  const { id, version, status, reviewerId, reviewerName } = problem;
   const { take, passUp } = steps;
   if (!may("custody_exceptions.resolve")) {
     return (
@@ -525,7 +562,11 @@ function Owner({ problem, steps, canTake }: PartProps & { steps: Steps; canTake:
         <Notice
           tone="attention"
           Icon={FileSearchOutlined}
-          title={t("problem.colleague.title")}
+          title={
+            reviewerName
+              ? t("problem.colleague.named", { name: reviewerName })
+              : t("problem.colleague.title")
+          }
           body={t("problem.colleague.body")}
         />
       ) : null}
@@ -549,6 +590,7 @@ function Owner({ problem, steps, canTake }: PartProps & { steps: Steps; canTake:
           </Button>
         )}
       </div>
+      <HandOn port={port} problem={problem} give={steps.give} putDown={steps.putDown} />
       <DecisionDialog
         decision={take}
         title={t("problem.take.title")}
@@ -591,6 +633,10 @@ function Content({ port, problem, steps }: PartProps & { port: ProblemsPort; ste
     isRefusedAs(steps.settle.problem, "third_person_needed") ||
     isRefusedAs(steps.take.problem, "third_person_needed");
   const canDecide = isOpen && mayDecide && status !== "open" && !isGap(problem);
+  const handOns = [
+    { decision: steps.give, words: "give" },
+    { decision: steps.putDown, words: "down" },
+  ] as const;
   const news = (["take", "passUp", "askSecond", "settle", "closeGap"] as const).map((step) => {
     const words = {
       take: "take",
@@ -613,6 +659,16 @@ function Content({ port, problem, steps }: PartProps & { port: ProblemsPort; ste
   return (
     <>
       {news}
+      {handOns.map(({ decision, words }) => (
+        <DecisionNews
+          key={words}
+          decision={decision}
+          done={{
+            title: t(`handOn.${words}.done.title`),
+            body: t(`handOn.${words}.done.body`),
+          }}
+        />
+      ))}
       {isOpen ? (
         <>
           <p className={styles.question}>
@@ -651,7 +707,15 @@ function Content({ port, problem, steps }: PartProps & { port: ProblemsPort; ste
           {isOpen && personId && !objection && may("parcels.read") ? (
             <TheirParcels port={port} personId={personId} />
           ) : null}
+          {isAboutNumber(problem) && parcelId && may("recipient_phones.change") ? (
+            <div>
+              <ButtonLink type="primary" href={numberHref(parcelId)}>
+                {t("problem.number.open")}
+              </ButtonLink>
+            </div>
+          ) : null}
           <Settled problem={problem} />
+          {problem.notes.length > 0 ? <Notes notes={problem.notes} /> : null}
           {objection ? <Objection problem={problem} /> : null}
           {personId || objection ? null : <Evidence problem={problem} />}
           {isGap(problem) && isOpen ? <Gap problem={problem} steps={steps} /> : null}
@@ -666,7 +730,7 @@ function Content({ port, problem, steps }: PartProps & { port: ProblemsPort; ste
         </div>
         <div className={styles.aside}>
           {isOpen ? (
-            <Owner problem={problem} steps={steps} canTake={!isInvolved && !isOwn} />
+            <Owner port={port} problem={problem} steps={steps} canTake={!isInvolved && !isOwn} />
           ) : null}
           <About problem={problem} />
         </div>

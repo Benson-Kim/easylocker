@@ -122,6 +122,8 @@ export const disagreeing: ParcelStory = {
       personId: null,
       objection: null,
       unlikeCorrection: null,
+      answer: null,
+      reviewerName: null,
       reviewerId: COLLEAGUE,
       raisedAt: DEMO_NOW - 5 * HOUR,
       dueAt: null,

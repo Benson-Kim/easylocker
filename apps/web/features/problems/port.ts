@@ -1,5 +1,10 @@
 import type { Wait } from "../../lib/api/failure";
-import type { AppliedState, ExceptionStatus, ReportedEventView } from "@easylocker/contracts";
+import type {
+  Answer,
+  AppliedState,
+  ExceptionStatus,
+  ReportedEventView,
+} from "@easylocker/contracts";
 
 import type { Choice, Holder } from "../holders/port";
 import type { AskedBack, Handoff } from "../parcel-detail/port";
@@ -29,6 +34,10 @@ export const PROBLEM_KINDS = [
   "left_with_parcels",
   "rider_silent",
   "released_in_fault",
+  "message_not_delivered",
+  "number_change_asked",
+  "number_change_objected",
+  "given_to_earlier_number",
 ] as const;
 /** Also `unknown`, for a kind that a newer server has and this page has never heard of. */
 export type ProblemKind = (typeof PROBLEM_KINDS)[number] | "unknown";
@@ -42,6 +51,19 @@ export const RULINGS = [
   "settled",
 ] as const;
 export type Ruling = (typeof RULINGS)[number];
+/** What somebody is told after they said that we wrote something wrong down. */
+export const ANSWERS = [
+  "record_found",
+  "seen_there",
+  "taker_described",
+  "found_elsewhere",
+  "our_mistake",
+  "not_found",
+  "your_shop_asked",
+  "nobody_asked",
+] as const satisfies readonly Answer[];
+export type { Answer };
+export type Objection = "holder" | "seller" | "recipient";
 export const PROBLEM_STATUSES = [
   "open",
   "in_review",
@@ -60,11 +82,14 @@ export interface Problem {
   /** Whom it is about, such as a rider who does not answer. */
   personId: string | null;
   /** Somebody says that what our own staff wrote down is wrong: whoever is written down as having
-   * the parcel, or a seller who never asked for it back. */
-  objection: "holder" | "seller" | null;
+   * the parcel, a recipient who never got it, or a seller who never asked for it back. */
+  objection: Objection | null;
+  /** What whoever objected was told. */
+  answer: Answer | null;
   /** The record names another giver or taker than a correction that two of us made. */
   unlikeCorrection: "from" | "to" | null;
   reviewerId: string | null;
+  reviewerName: string | null;
   raisedAt: number;
   /** By when somebody has to decide. */
   dueAt: number | null;
@@ -72,6 +97,7 @@ export interface Problem {
     ruling: Ruling | null;
     reason: string | null;
     by: string | null;
+    byName: string | null;
     at: number | null;
   } | null;
 }
@@ -116,6 +142,37 @@ export interface WhatWeWrote {
   approvalId: string | null;
 }
 
+/** A delivery that no code and no device stands for. Its recipient can deny it for a while. */
+export interface OurWord {
+  /** Who had it before. It can only go back there. */
+  giver: Holder;
+  people: readonly { id: string; name: string | null }[];
+  writtenAt: number;
+  objectUntil: number;
+  said: "on_the_page" | "by_calling" | "by_ussd" | null;
+  saidAt: number | null;
+  /** Two people wrote that the parcel is where it was before. */
+  isUndone: boolean;
+  answer: Answer | null;
+  /** Until then no claim ends and no money counts as settled. */
+  mayStillChange: boolean;
+}
+
+/** What one person left for the next, when a problem went from one to the other. */
+export interface Note {
+  kind: "handed_over" | "put_down" | "said";
+  text: string;
+  byName: string | null;
+  toName: string | null;
+  at: number;
+}
+
+export interface Colleague {
+  id: string;
+  name: string;
+  tasks: number;
+}
+
 export interface ProblemDetails extends Problem {
   asOf: number;
   records: readonly DeviceRecord[];
@@ -140,16 +197,29 @@ export interface ProblemDetails extends Problem {
   } | null;
   /** What an objection is against. Null when it could not be read. */
   wrote: WhatWeWrote | null;
+  /** Set for a recipient who says that they never got it. */
+  ourWord: OurWord | null;
+  notes: readonly Note[];
   /** The latest request to a second person about this record, while it can still be used. */
   second: { id: string; isApproved: boolean } | null;
   /** The names of places, by id. Empty for whoever may not read places. */
   placeNames: Readonly<Record<string, string>>;
 }
 
+export const WHOSE = ["anyone", "me", "nobody"] as const;
+export type Whose = (typeof WHOSE)[number];
+
 export interface ProblemFilter {
   status: ProblemStatus;
   kind: ProblemKind | null;
+  whose: Whose;
 }
+
+/** Every problem that is not settled, however many there are. */
+export type ProblemCounts = Readonly<Record<Exclude<ProblemStatus, "resolved">, number>> & {
+  overdue: number;
+  mine: number;
+};
 
 export interface UrgentProblems {
   problems: readonly Problem[];
@@ -161,6 +231,8 @@ export interface ProblemPage {
   problems: readonly Problem[];
   /** What cannot wait for its turn, with the first page of what waits. Null when it was not read. */
   urgent?: UrgentProblems | null;
+  /** With the first page of any view. Null when nobody could count. */
+  counts?: ProblemCounts | null;
   nextCursor: string | null;
 }
 
@@ -192,9 +264,17 @@ export interface ProblemsPort {
   take: (step: Step, key: string) => Promise<unknown>;
   passUp: (step: Step, key: string) => Promise<unknown>;
   settle: (
-    step: Step & { ruling: Ruling; reason: string; approvalId: string | null },
+    step: Step & {
+      ruling: Ruling;
+      reason: string;
+      approvalId: string | null;
+      answer?: Answer | null;
+    },
     key: string,
   ) => Promise<unknown>;
+  colleagues: (signal: AbortSignal) => Promise<readonly Colleague[]>;
+  handOver: (step: Step & { to: string; note: string }, key: string) => Promise<unknown>;
+  putDown: (step: Step & { note: string }, key: string) => Promise<unknown>;
   /** The first of two people asks for a hand-over without a checked code to count. */
   askSecond: (request: { problemId: string; reason: string }, key: string) => Promise<unknown>;
   closeGap: (

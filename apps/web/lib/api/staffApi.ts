@@ -1,4 +1,13 @@
 import type {
+  ColleaguesView,
+  DenialByCall,
+  DeniedView,
+  HandedOver,
+  OurWordOnParcelView,
+  PutDown,
+  Resolution,
+  TaskCountsView,
+  TeamsView,
   RequestVersion,
   ApprovalVersion,
   DeviceStep,
@@ -74,12 +83,6 @@ interface Versioned {
   version: number;
 }
 /** What a server that asks two people takes. The older one refuses what it does not know. */
-interface ProblemSettled {
-  version: number;
-  ruling: string;
-  resolution: string;
-  approval_id?: string;
-}
 interface SecondPersonAsked {
   kind: string;
   subject_id: string;
@@ -105,6 +108,8 @@ export function staffApi({ read, write }: Pick<ApiClient, "read" | "write">) {
         kind: string;
         device_id: string;
         parcel_id: string;
+        reviewer_id: string;
+        nobody_on_it: boolean;
         sort: ExceptionOrder;
       }>,
       signal: AbortSignal,
@@ -116,8 +121,17 @@ export function staffApi({ read, write }: Pick<ApiClient, "read" | "write">) {
       read<CallsView>(`/custody-exceptions/${id(problemId)}/calls`, signal),
     takeProblem: step<ExceptionView, ExceptionStep>("custody-exceptions", "review"),
     passUpProblem: step<ExceptionView, ExceptionStep>("custody-exceptions", "escalate"),
-    settleProblem: (problemId: string, body: ProblemSettled, key: string) =>
+    settleProblem: (problemId: string, body: Resolution, key: string) =>
       write<ExceptionView>("POST", `/custody-exceptions/${id(problemId)}/resolve`, key, body),
+    problemCounts: (signal: AbortSignal) =>
+      read<TaskCountsView>("/custody-exceptions/counts", signal),
+    whoCanTake: (signal: AbortSignal) => read<ColleaguesView>("/custody-exceptions/people", signal),
+    handOverProblem: step<ExceptionView, HandedOver>("custody-exceptions", "hand-over"),
+    putDownProblem: step<ExceptionView, PutDown>("custody-exceptions", "put-down"),
+    ourWord: (parcelId: string, signal: AbortSignal) =>
+      read<OurWordOnParcelView>(`/parcels/${id(parcelId)}/our-word`, signal),
+    neverGotIt: (parcelId: string, body: DenialByCall, key: string) =>
+      write<DeniedView>("POST", `/parcels/${id(parcelId)}/not-received`, key, body),
     closeGap: (
       deviceId: string,
       body: { first_missing: number; last_missing: number; reason: string },
@@ -252,6 +266,7 @@ export function staffApi({ read, write }: Pick<ApiClient, "read" | "write">) {
       read<StaffPersonView>(`/staff/${id(personId)}`, signal),
     staffHistory: (personId: string, query: PageQuery, signal: AbortSignal) =>
       read<StaffHistoryView>(`/staff/${id(personId)}/history`, signal, { ...query }),
+    staffTeams: (signal: AbortSignal) => read<TeamsView>("/staff-teams", signal),
     staffRequests: (query: Query<{ status: string }>, signal: AbortSignal) =>
       read<StaffRequestPageView>("/staff-requests", signal, { ...query }),
     staffRequest: (requestId: string, signal: AbortSignal) =>

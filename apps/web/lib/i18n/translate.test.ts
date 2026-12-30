@@ -13,6 +13,8 @@ import { correctionsEn } from "./corrections.en";
 import { correctionsSw } from "./corrections.sw";
 import { deviceWordsEn } from "./deviceWords.en";
 import { deviceWordsSw } from "./deviceWords.sw";
+import { handOnEn } from "./handOn.en";
+import { handOnSw } from "./handOn.sw";
 import { holdersEn } from "./holders.en";
 import { holdersSw } from "./holders.sw";
 import { invitedEn } from "./invited.en";
@@ -39,6 +41,7 @@ const en = {
   ...peopleEn,
   ...placeWordsEn,
   ...holdersEn,
+  ...handOnEn,
   ...withMeEn,
   ...deviceWordsEn,
   ...objectionEn,
@@ -55,6 +58,7 @@ const sw = {
   ...peopleSw,
   ...placeWordsSw,
   ...holdersSw,
+  ...handOnSw,
   ...withMeSw,
   ...deviceWordsSw,
   ...objectionSw,

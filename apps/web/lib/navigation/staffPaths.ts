@@ -6,6 +6,8 @@ export const placeHref = under("/places");
 export const parcelHref = under("/parcels");
 export const correctHref = (id: string) => `${parcelHref(id)}/correct`;
 export const riderHref = (id: string) => `${parcelHref(id)}/rider`;
+/** Another number for the recipient, for the seller and for our staff. */
+export const numberHref = (id: string) => `${parcelHref(id)}/number`;
 export const approvalHref = under("/approvals");
 export const openingHref = under("/approvals/opening");
 /** Where a role is given: one more, or in place of the one that is named. */

@@ -12,15 +12,15 @@ import type { HeldOrganisation } from "../session/port";
 import { StaffPage } from "./StaffPage";
 import type { Workspace } from "./WorkspaceContext";
 
-function usePort(api: ApiClient, organisation: HeldOrganisation) {
-  return useMemo(() => problemsFor(api, organisation), [api, organisation]);
+function usePort(api: ApiClient, organisation: HeldOrganisation, personId: string) {
+  return useMemo(() => problemsFor(api, organisation, personId), [api, organisation, personId]);
 }
 
-function List({ api, organisation, query }: Workspace & { query: object }) {
+function List({ api, organisation, personId, query }: Workspace & { query: object }) {
   const router = useRouter();
   return (
     <ProblemList
-      port={usePort(api, organisation)}
+      port={usePort(api, organisation, personId)}
       filter={problemFilterFrom(query)}
       onFilter={(filter) => router.replace(problemsHref(filter))}
     />
@@ -33,8 +33,14 @@ export function ProblemsPage({ query }: { query: Record<string, unknown> }) {
   );
 }
 
-function One({ api, organisation, problemId }: Workspace & { problemId: string }) {
-  return <ProblemPage key={problemId} port={usePort(api, organisation)} problemId={problemId} />;
+function One({ api, organisation, personId, problemId }: Workspace & { problemId: string }) {
+  return (
+    <ProblemPage
+      key={problemId}
+      port={usePort(api, organisation, personId)}
+      problemId={problemId}
+    />
+  );
 }
 
 export function OneProblemPage({ problemId }: { problemId: string }) {

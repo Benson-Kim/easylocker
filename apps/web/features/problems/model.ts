@@ -5,8 +5,10 @@ import type { TimeFormat } from "../../lib/format/values";
 import { hasMessage } from "../../lib/i18n/translate";
 import { describeParty } from "../parcel-detail/model";
 import {
+  type Answer,
   type DeviceRecord,
   type NamedHolder,
+  type Objection,
   PROBLEM_KINDS,
   PROBLEM_STATUSES,
   type Problem,
@@ -14,6 +16,7 @@ import {
   type ProblemFilter,
   type ProblemKind,
   type Ruling,
+  WHOSE,
 } from "./port";
 
 const REFUSED_MOVEMENTS: ReadonlySet<ProblemKind> = new Set([
@@ -37,6 +40,13 @@ const TO_ITS_END = new Set(["HANDOVER", "RETURN_HANDOVER"]);
 
 export const isAboutMovement = ({ kind }: Pick<Problem, "kind">) => REFUSED_MOVEMENTS.has(kind);
 
+const ABOUT_NUMBERS: ReadonlySet<ProblemKind> = new Set([
+  "number_change_asked",
+  "number_change_objected",
+  "given_to_earlier_number",
+]);
+export const isAboutNumber = ({ kind }: Pick<Problem, "kind">) => ABOUT_NUMBERS.has(kind);
+
 /** How this kind can end. None for a kind that this page does not know. */
 export function waysToEnd(problem: Pick<Problem, "kind">): readonly Ruling[] {
   if (isAboutMovement(problem)) return ["accepted", "rejected"];
@@ -54,29 +64,50 @@ export function needsTwoPeople({ kind, records }: Pick<ProblemDetails, "kind" | 
 }
 /** Nobody looks again at what they wrote, agreed to or did themselves. */
 export function hadAPart(
-  { objection, wrote, personId }: Pick<ProblemDetails, "objection" | "wrote" | "personId">,
+  {
+    objection,
+    wrote,
+    ourWord,
+    personId,
+  }: Pick<ProblemDetails, "objection" | "wrote" | "ourWord" | "personId">,
   isMe: (id: string | null) => boolean,
 ): boolean {
+  if (objection === null) return false;
   if (objection === "seller") return isMe(personId);
-  if (objection !== "holder") return false;
+  if (objection === "recipient") return (ourWord?.people ?? []).some(({ id }) => isMe(id));
   return isMe(personId) || (wrote?.people ?? []).some(({ id }) => isMe(id));
 }
+/** What each objection can end with. The server refuses "they were right" until the record says so. */
+export const answersTo: Readonly<Record<Objection, readonly Answer[]>> = {
+  holder: ["record_found", "seen_there", "found_elsewhere", "our_mistake", "not_found"],
+  recipient: ["record_found", "taker_described", "found_elsewhere", "our_mistake", "not_found"],
+  seller: ["your_shop_asked", "nobody_asked"],
+};
+const NEEDS_THE_RECORD: ReadonlySet<Answer> = new Set(["found_elsewhere", "our_mistake"]);
+export const needsTheRecord = (answer: Answer) => NEEDS_THE_RECORD.has(answer);
+
 export const isGap = ({ kind }: Pick<Problem, "kind">) => kind === "sequence_gap";
 
 export const problemHref = (id: string) => `/problems/${encodeURIComponent(id)}`;
 
 /** The values come from the address bar, so anything unexpected falls back. */
-export function problemFilterFrom(query: { show?: unknown; kind?: unknown }): ProblemFilter {
+export function problemFilterFrom(query: {
+  show?: unknown;
+  kind?: unknown;
+  whose?: unknown;
+}): ProblemFilter {
   return {
     status: PROBLEM_STATUSES.find((one) => one === query.show) ?? "open",
     kind: PROBLEM_KINDS.find((one) => one === query.kind) ?? null,
+    whose: WHOSE.find((one) => one === query.whose) ?? "anyone",
   };
 }
 
-export function problemsHref({ status, kind }: ProblemFilter): string {
+export function problemsHref({ status, kind, whose }: ProblemFilter): string {
   const query = new URLSearchParams();
   if (status !== "open") query.set("show", status);
   if (kind) query.set("kind", kind);
+  if (whose !== "anyone") query.set("whose", whose);
   const text = query.toString();
   return text ? `/problems?${text}` : "/problems";
 }

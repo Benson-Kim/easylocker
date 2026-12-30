@@ -34,6 +34,38 @@ export const callsEn = {
   "problem.objection.seller.question": "Why did it go back?",
   "problem.objection.seller.help":
     "One of our staff sent the parcel back and wrote that its seller had asked. The seller says that nobody of theirs did.",
+  "problem.objection.recipient.title": "The recipient says that they never got this parcel",
+  "problem.objection.recipient.question": "Do they have it or not?",
+  "problem.objection.recipient.help":
+    "Our staff wrote down that the recipient has the parcel. No code and no device stands for that. They say that they never got it.",
+  "problem.kind.message_not_delivered.title": "A message about a parcel reached nobody",
+  "problem.kind.message_not_delivered.question": "Do they know what they have to know?",
+  "problem.kind.message_not_delivered.help":
+    "Call them and tell them. If our staff wrote down that they have the parcel, ask whether that is true. Never read a code to anybody.",
+  "problem.kind.number_change_asked.title": "Another number was asked for",
+  "problem.kind.number_change_asked.question": "Is the new number really the recipient’s?",
+  "problem.kind.number_change_asked.help":
+    "Whoever has the number gets the parcel. Open the change, find out why it was asked for, and let a colleague agree. This ends by itself when somebody took it up.",
+  "problem.kind.number_change_objected.title": "Somebody says that a new number is wrong",
+  "problem.kind.number_change_objected.question": "Who is the real recipient?",
+  "problem.kind.number_change_objected.help":
+    "No code opens the parcel until this is decided. Somebody who had no part in the change looks at both sides.",
+  "problem.kind.given_to_earlier_number.title": "Given out with the code of the earlier number",
+  "problem.kind.given_to_earlier_number.question": "Who has the parcel now?",
+  "problem.kind.given_to_earlier_number.help":
+    "While its number was being changed, a shop without network gave the parcel to whoever had the earlier one. Call the shop, and then both numbers.",
+  "problems.whose": "Whose",
+  "problems.whose.anyone": "Everybody’s",
+  "problems.whose.me": "Mine",
+  "problems.whose.nobody": "Nobody’s",
+  "problems.counted": "{view} ({count})",
+  "problems.dueFirst": "What has to be decided first stands first.",
+  "problems.uncounted": "We could not count them. The list itself is right.",
+  "problems.none.mine": "Nothing here is yours. Look at what nobody has taken.",
+  "problems.overdue.one": "{count} should have been decided by now.",
+  "problems.overdue.other": "{count} should have been decided by now.",
+  "problem.colleague.named": "{name} is checking this",
+  "problem.number.open": "Open the change of the number",
   "problem.objection.part": "You had a part in this, so somebody else has to look at it.",
   "problem.unlike.to": "A correction names somebody else as the one who got it",
   "problem.unlike.from": "A correction says that somebody else had it",

@@ -36,6 +36,10 @@ const problem: ProblemDetails = {
   personId: null,
   objection: null,
   unlikeCorrection: null,
+  answer: null,
+  ourWord: null,
+  notes: [],
+  reviewerName: null,
   wrote: null,
   reviewerId: ME,
   raisedAt: Date.now() - 3_600_000,
@@ -72,6 +76,9 @@ const calls = {
   whomToCall: vi.fn<ProblemsPort["whomToCall"]>(),
   parcelsOf: vi.fn<ProblemsPort["parcelsOf"]>(),
   list: vi.fn<ProblemsPort["list"]>(),
+  colleagues: vi.fn<ProblemsPort["colleagues"]>(),
+  handOver: vi.fn<ProblemsPort["handOver"]>(),
+  putDown: vi.fn<ProblemsPort["putDown"]>(),
 };
 
 async function open(shown: ProblemDetails = problem, options: StaffTesting = {}) {
@@ -144,9 +151,56 @@ describe("somebody says that what we wrote down is wrong", () => {
     );
     type(/^What did you find/, "The rider never came to the shop.");
     await press(button("See what will happen"));
+    expect(screen.getByText("Choose what they are told.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: /Nobody knows where it is/ }));
+    await press(button("See what will happen"));
     const dialog = within(await screen.findByRole("dialog"));
     await press(dialog.getByRole("button", { name: "Close the problem" }));
-    expect(calls.settle.mock.calls[0]?.[0]).toMatchObject({ ruling: "noted" });
+    expect(calls.settle.mock.calls[0]?.[0]).toMatchObject({
+      ruling: "noted",
+      answer: "not_found",
+    });
+  });
+
+  const byOurWord: ProblemDetails = {
+    ...{ ...problem, kind: "unconfirmed", objection: "recipient" },
+    parcel: {
+      ...{ id: "parcel", trackingNumber: "4820991763414", status: "DELIVERED" },
+      ...{ lastHandoff: null, askedBack: null },
+    },
+    ourWord: {
+      ...{ giver: { kind: "LOCATION", id: "shop" }, writtenAt: 0, objectUntil: 1 },
+      people: [{ id: COLLEAGUE, name: "Paul Gitonga" }],
+      ...{ said: "by_calling", saidAt: 2, isUndone: false, answer: null, mayStillChange: true },
+    },
+  };
+
+  test("a recipient who never got it is told what came out, and only what the record says", async () => {
+    await open(byOurWord);
+    expect(
+      screen.getByRole("heading", { name: "The recipient says that they never got this parcel" }),
+    ).toBeTruthy();
+    const back = await screen.findByRole("link", { name: "It is still where it was" });
+    expect(back.getAttribute("href")).toBe("/parcels/parcel/correct");
+    expect(screen.queryByRole("radio", { name: /It was seen with them/ })).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: /it was our mistake/ }));
+    type(/^What did you find/, "It is on the shelf.");
+    await press(button("See what will happen"));
+    const dialog = within(await screen.findByRole("dialog"));
+    calls.settle.mockRejectedValue(refused(409, "record_unchanged"));
+    await press(dialog.getByRole("button", { name: "Close the problem" }));
+    expect(await screen.findByText("The record does not say so yet")).toBeTruthy();
+  });
+
+  test("whoever wrote that the recipient has it does not decide, and once undone only closing is left", async () => {
+    const { ourWord } = byOurWord;
+    if (!ourWord) throw new Error("no word");
+    await open({ ...byOurWord, ourWord: { ...ourWord, people: [{ id: ME, name: null }] } });
+    expect(screen.getByText(/^You had a part in this/)).toBeTruthy();
+    cleanup();
+    await open({ ...byOurWord, ourWord: { ...ourWord, isUndone: true } });
+    expect(await screen.findByText(/^It is on the record again/)).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "It is still where it was" })).toBeNull();
   });
 
   test("a parcel that has ended leads to no page that refuses", async () => {
@@ -175,6 +229,76 @@ describe("somebody says that what we wrote down is wrong", () => {
     expect(await screen.findByText("The seller asked for it")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "List their parcels" })).toBeNull();
   });
+});
+
+describe("a problem goes from one person to another", () => {
+  const people = [
+    { id: ME, name: "Mercy Njoki", tasks: 1 },
+    { id: COLLEAGUE, name: "Paul Gitonga", tasks: 2 },
+  ];
+
+  test("to somebody else in support, with what they need to know", async () => {
+    await open();
+    calls.colleagues.mockResolvedValue(people);
+    calls.handOver.mockResolvedValue(null);
+    await press(await screen.findByRole("button", { name: "Give it to a colleague" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(await dialog.findByRole("radio", { name: "Paul Gitonga, on 2 now" })).toBeTruthy();
+    expect(dialog.queryByRole("radio", { name: /Mercy Njoki/ })).toBeNull();
+    type(/^What was done, and what comes next/, "The shop calls back at noon.");
+    await press(dialog.getByRole("button", { name: "Give it to them" }));
+    expect(dialog.getByText("Choose somebody.")).toBeTruthy();
+    expect(calls.handOver).not.toHaveBeenCalled();
+    fireEvent.click(dialog.getByRole("radio", { name: /Paul Gitonga/ }));
+    await press(dialog.getByRole("button", { name: "Give it to them" }));
+    expect(calls.handOver).toHaveBeenCalledExactlyOnceWith(
+      { id: "p", version: 4, to: COLLEAGUE, note: "The shop calls back at noon." },
+      expect.any(String),
+    );
+    expect(await screen.findByText("It is with your colleague")).toBeTruthy();
+  });
+
+  test("back to everybody, and a note never holds a phone number", async () => {
+    await open();
+    await press(await screen.findByRole("button", { name: "Put it down" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    type(/^What was done, and what comes next/, "Call 0722 004 321 again.");
+    await press(dialog.getByRole("button", { name: "Put it down" }));
+    expect(calls.putDown).not.toHaveBeenCalled();
+    type(/^What was done, and what comes next/, "Nobody answered twice.");
+    await press(dialog.getByRole("button", { name: "Put it down" }));
+    expect(calls.putDown.mock.calls[0]?.[0]).toMatchObject({ note: "Nobody answered twice." });
+  });
+
+  test("with nobody else there it says so", async () => {
+    await open();
+    calls.colleagues.mockResolvedValue(people.slice(0, 1));
+    await press(await screen.findByRole("button", { name: "Give it to a colleague" }));
+    expect(await screen.findByText("Nobody else is in support now.")).toBeTruthy();
+  });
+
+  test("the next one reads who left what, and names who is on it", async () => {
+    const said = { byName: "Paul Gitonga", toName: "Mercy Njoki", at: 0 };
+    await open({
+      ...{ ...problem, reviewerId: COLLEAGUE, reviewerName: "Paul Gitonga" },
+      notes: [{ kind: "handed_over", text: "Ask what is on the shelf.", ...said }],
+    });
+    expect(await screen.findByText("Ask what is on the shelf.")).toBeTruthy();
+    expect(screen.getByText("Paul Gitonga is checking this")).toBeTruthy();
+  });
+});
+
+test.each([
+  ["message_not_delivered", "Do they know what they have to know?", false],
+  ["number_change_asked", "Is the new number really the recipient’s?", true],
+  ["number_change_objected", "Who is the real recipient?", true],
+  ["given_to_earlier_number", "Who has the parcel now?", true],
+] as const)("%s says what to find out and where", async (kind, question, isAboutNumber) => {
+  await open({ ...problem, kind });
+  expect(screen.getByText(question)).toBeTruthy();
+  const link = screen.queryByRole("link", { name: "Open the change of the number" });
+  expect(link?.getAttribute("href") ?? null).toBe(isAboutNumber ? "/parcels/parcel/number" : null);
+  expect(waysToEnd({ kind })).toEqual(["noted"]);
 });
 
 test("a late record that differs from a correction says in what", async () => {
@@ -330,7 +454,13 @@ describe("deciding", () => {
       ...problem,
       version: 5,
       status: "resolved",
-      settled: { ruling: "rejected", reason: "Not theirs.", by: COLLEAGUE, at: Date.now() },
+      settled: {
+        ruling: "rejected",
+        reason: "Not theirs.",
+        by: COLLEAGUE,
+        byName: null,
+        at: Date.now(),
+      },
     });
     await press(dialog.getByRole("button", { name: "See what happened" }));
     expect(await screen.findByText("The record changed after you asked")).toBeTruthy();
@@ -421,19 +551,20 @@ describe("missing numbers", () => {
 
 describe("the list", () => {
   test.each([
-    ["open", "oldest"],
+    ["open", "due"],
     ["resolved", "newest"],
-  ] as const)("asks for the %s ones with the %s first, over every page", async (status, sort) => {
+  ] as const)("asks for the %s ones in the order %s, over every page", async (status, sort) => {
     const list = vi.fn().mockResolvedValue({ as_of: "2026-12-24T07:00:00Z", items: [] });
     const reader = {
       organisationId: "own",
+      personId: ME,
       seesParcels: false,
       seesDevices: false,
       seesApprovals: false,
     };
     const { signal } = new AbortController();
     const adapter = problemsAdapter({ read: list } as unknown as ApiClient, reader);
-    await adapter.list({ status, kind: null }, "next", signal);
+    await adapter.list({ status, kind: null, whose: "anyone" }, "next", signal);
     expect(list.mock.calls[0]?.[2]).toMatchObject({ status, sort, cursor: "next" });
   });
 
@@ -446,16 +577,17 @@ describe("the list", () => {
   );
 
   test("its filter lives in the address, and nonsense there means the usual list", () => {
-    const filter = { status: "escalated", kind: "bad_grant" } as const;
+    const filter = { status: "escalated", kind: "bad_grant", whose: "me" } as const;
     const query = Object.fromEntries(
       new URL(problemsHref(filter), "https://x.example").searchParams,
     );
     expect(problemFilterFrom(query)).toEqual(filter);
-    expect(problemFilterFrom({ show: ["open"], kind: "constructor" })).toEqual({
+    expect(problemFilterFrom({ show: ["open"], kind: "constructor", whose: "you" })).toEqual({
       status: "open",
       kind: null,
+      whose: "anyone",
     });
-    expect(problemsHref({ status: "open", kind: null })).toBe("/problems");
+    expect(problemsHref({ status: "open", kind: null, whose: "anyone" })).toBe("/problems");
   });
 });
 
@@ -501,7 +633,13 @@ describe("people who have to be called", () => {
     await openSilent(silent, { without: ["custody_exceptions.resolve"] });
     expect(screen.queryByRole("button", { name: "Show the numbers" })).toBeNull();
     cleanup();
-    const settled = { ruling: "noted", reason: "They are well.", by: ME, at: Date.now() } as const;
+    const settled = {
+      ruling: "noted",
+      reason: "They are well.",
+      by: ME,
+      byName: null,
+      at: 0,
+    } as const;
     calls.load.mockResolvedValue({ ...silent, status: "resolved", settled });
     render(staffElement(createElement(ProblemPage, { port: calls, problemId: "p" })));
     await screen.findByText("They are well.");
@@ -530,6 +668,7 @@ describe("people who have to be called", () => {
   const page = (items: object[]) => ({ as_of: "2026-12-24T07:00:00Z", items, next_cursor: null });
   const reader = {
     organisationId: "own",
+    personId: ME,
     seesParcels: false,
     seesDevices: false,
     seesApprovals: false,
@@ -540,9 +679,47 @@ describe("people who have to be called", () => {
         Promise.resolve().then(() => read(query)),
     } as unknown as ApiClient;
     const port = problemsAdapter(api, reader);
-    const filter = { status: "open", kind: null } as const;
+    const filter = { status: "open", kind: null, whose: "anyone" } as const;
     return render(staffElement(createElement(ProblemList, { port, filter, onFilter: vi.fn() })));
   };
+
+  test("the views say how many there are, and an unread count is not none", async () => {
+    const line = {
+      kind: "bad_grant",
+      overdue: 1,
+      nobody_on_it: 0,
+      oldest_at: "",
+      next_due_at: null,
+    };
+    const read = vi.fn((path: string): Promise<object> =>
+      path.endsWith("/counts")
+        ? Promise.resolve({
+            items: [
+              { ...line, status: "open", count: 120, mine: 0 },
+              { ...line, status: "in_review", count: 7, mine: 3 },
+            ],
+          })
+        : Promise.resolve(page([])),
+    );
+    const port = problemsAdapter({ read } as unknown as ApiClient, reader);
+    const shown = { status: "open", kind: null, whose: "me" } as const;
+    const list = () => createElement(ProblemList, { port, filter: shown, onFilter: vi.fn() });
+    render(staffElement(list()));
+    expect(await screen.findByRole("button", { name: "Waiting (120)" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Mine (3)" })).toBeTruthy();
+    expect(screen.getByText("2 should have been decided by now.")).toBeTruthy();
+    expect(screen.getByText(/^Nothing here is yours/)).toBeTruthy();
+    expect(read.mock.calls.map((call) => (call as unknown[])[2])).toContainEqual(
+      expect.objectContaining({ reviewer_id: ME, sort: "due" }),
+    );
+    cleanup();
+    read.mockImplementation((path: string) =>
+      path.endsWith("/counts") ? Promise.reject(lost()) : Promise.resolve(page([])),
+    );
+    render(staffElement(list()));
+    expect(await screen.findByText(/^We could not count them/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Waiting" })).toBeTruthy();
+  });
 
   test("a call that cannot wait stands before older problems, the first due first", async () => {
     listWith(({ kind }) =>
@@ -590,13 +767,14 @@ describe("reading from the server", () => {
     ...{ device_id: "d", first_missing: null, last_missing: null, detail: null },
     ...{ reviewer_id: null, ruling: null, resolution: null, resolved_by: null },
     ...{ resolved_at: null, created_at: "2026-12-24T06:10:00Z", as_of: "2026-12-24T07:00:00Z" },
+    ...{ notes: [], answer: null, reviewer_name: null, resolved_by_name: null },
     events: [event],
     holders: [
       { id: "l", kind: "LOCATION", name: "Nakuru", area: "Nakuru" },
       { id: "r", kind: "RIDER", name: null, area: null },
     ],
   };
-  const read = vi.fn((path: string) =>
+  const read = vi.fn((path: string): Promise<object> =>
     path.startsWith("/custody-exceptions") ? Promise.resolve(stored) : Promise.reject(lost()),
   );
   const parcel = vi.fn(() => Promise.reject(refused(404, "not_found")));
@@ -607,6 +785,7 @@ describe("reading from the server", () => {
     read.mockClear();
     const all = {
       organisationId: "own",
+      personId: ME,
       seesParcels: true,
       seesDevices: true,
       seesApprovals: true,
@@ -619,6 +798,7 @@ describe("reading from the server", () => {
   test("a kind and an ending from a newer server do not pass for one that is known", async () => {
     const all = {
       organisationId: "own",
+      personId: ME,
       seesParcels: false,
       seesDevices: false,
       seesApprovals: true,
@@ -655,9 +835,9 @@ describe("reading from the server", () => {
       } as unknown as ApiClient;
       const one = {
         organisationId: "own",
+        personId: ME,
         seesParcels: false,
         seesDevices: false,
-
         seesApprovals: true,
       };
       return (await problemsAdapter(api, one).load("p", signal())).second;
@@ -672,9 +852,9 @@ describe("reading from the server", () => {
     parcel.mockClear();
     const none = {
       organisationId: "own",
+      personId: ME,
       seesParcels: false,
       seesDevices: false,
-
       seesApprovals: false,
     };
     await problemsAdapter(api, none).load("p", signal());

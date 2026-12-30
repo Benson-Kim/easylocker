@@ -2,7 +2,7 @@
 
 import { CheckCircleOutlined, PhoneOutlined, WarningOutlined } from "@ant-design/icons";
 import { Select } from "antd";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import { ButtonLink } from "../../components/ButtonLink";
 import { Field } from "../../components/Field";
@@ -23,11 +23,14 @@ import { usePaged } from "../../lib/usePaged";
 import { problemHref, problemTitle } from "./model";
 import {
   type Problem,
+  type ProblemCounts,
   type ProblemFilter,
+  type ProblemStatus,
   PROBLEM_KINDS,
   PROBLEM_STATUSES,
   type ProblemsPort,
   type UrgentProblems,
+  WHOSE,
 } from "./port";
 
 export interface ProblemListProps {
@@ -77,14 +80,12 @@ function useColumns(): StaffColumn<Row>[] {
       {
         key: "owner",
         title: t("problems.column.owner"),
-        cell: ({ problem: { reviewerId } }) =>
-          t(
-            reviewerId === null
-              ? "staff.nobody"
-              : isMe(reviewerId)
-                ? "staff.you"
-                : "staff.colleague",
-          ),
+        cell: ({ problem: { reviewerId, reviewerName } }) =>
+          reviewerId === null
+            ? t("staff.nobody")
+            : isMe(reviewerId)
+              ? t("staff.you")
+              : (reviewerName ?? t("staff.colleague")),
       },
       {
         key: "status",
@@ -141,14 +142,22 @@ function CallFirst({ urgent }: { urgent: UrgentProblems | null }) {
   );
 }
 
+/** They come with a first page, and stay as they were while somebody reads on. */
+function useCounts(latest: ProblemCounts | null | undefined): ProblemCounts | null | undefined {
+  const [kept, setKept] = useState(latest);
+  if (latest !== undefined && latest !== kept) setKept(latest);
+  return latest === undefined ? kept : latest;
+}
+
 export function ProblemList({ port, filter, onFilter }: ProblemListProps) {
   const messages = useLanguage();
-  const { t } = messages;
+  const { t, plural } = messages;
   const { online, onLoaded } = useStaff();
-  const { status, kind } = filter;
+  const { status, kind, whose } = filter;
   const load = useCallback(
-    (cursor: string | null, signal: AbortSignal) => port.list({ status, kind }, cursor, signal),
-    [port, status, kind],
+    (cursor: string | null, signal: AbortSignal) =>
+      port.list({ status, kind, whose }, cursor, signal),
+    [port, status, kind, whose],
   );
   const list = usePaged({ load, online, onLoaded });
   const columns = useColumns();
@@ -161,6 +170,13 @@ export function ProblemList({ port, filter, onFilter }: ProblemListProps) {
     problem,
   }));
   const urgent = state.kind === "ready" ? state.value.urgent : undefined;
+  const counted = useCounts(state.kind === "ready" ? state.value.counts : undefined);
+  const viewWords = (value: ProblemStatus) => {
+    const view = t(`problems.view.${value}`);
+    return counted && value !== "resolved"
+      ? t("problems.counted", { view, count: counted[value] })
+      : view;
+  };
   const next = urgent?.problems[0]?.id ?? problems[0]?.id;
   return (
     <StaffList
@@ -169,7 +185,7 @@ export function ProblemList({ port, filter, onFilter }: ProblemListProps) {
       intro={`${t("problems.intro")} ${
         rows.length === 0
           ? ""
-          : t(status === "resolved" ? "problems.newestFirst" : "staff.list.oldestFirst")
+          : t(status === "resolved" ? "problems.newestFirst" : "problems.dueFirst")
       }`.trim()}
       list={list}
       rows={rows}
@@ -184,15 +200,35 @@ export function ProblemList({ port, filter, onFilter }: ProblemListProps) {
       controls={
         <>
           {urgent === undefined ? null : <CallFirst urgent={urgent} />}
+          {counted === null ? <OffWhy>{t("problems.uncounted")}</OffWhy> : null}
+          {counted && counted.overdue > 0 ? (
+            <p className={styles.point}>
+              <WarningOutlined aria-hidden />
+              <span>{plural("problems.overdue", counted.overdue)}</span>
+            </p>
+          ) : null}
           <Chips
             label={t("problems.view")}
             value={status}
             options={PROBLEM_STATUSES.map((value) => ({
               value,
-              label: t(`problems.view.${value}`),
+              label: viewWords(value),
             }))}
             isDisabled={!online}
-            onChange={(next) => onFilter({ status: next, kind })}
+            onChange={(next) => onFilter({ status: next, kind, whose })}
+          />
+          <Chips
+            label={t("problems.whose")}
+            value={whose}
+            options={WHOSE.map((value) => ({
+              value,
+              label:
+                counted && value === "me"
+                  ? t("problems.counted", { view: t("problems.whose.me"), count: counted.mine })
+                  : t(`problems.whose.${value}`),
+            }))}
+            isDisabled={!online}
+            onChange={(next) => onFilter({ status, kind, whose: next })}
           />
           <Field label={t("problems.kind")}>
             {(control) => (
@@ -201,7 +237,7 @@ export function ProblemList({ port, filter, onFilter }: ProblemListProps) {
                 value={kind ?? "any"}
                 disabled={!online}
                 popupMatchSelectWidth={false}
-                onChange={(next) => onFilter({ status, kind: next === "any" ? null : next })}
+                onChange={(next) => onFilter({ status, whose, kind: next === "any" ? null : next })}
                 options={[
                   { value: "any", label: t("problems.kind.any") },
                   ...PROBLEM_KINDS.map((value) => ({
@@ -217,7 +253,13 @@ export function ProblemList({ port, filter, onFilter }: ProblemListProps) {
       nothing={{
         Icon: CheckCircleOutlined,
         title: t("problems.empty.title"),
-        body: t(status === "open" ? "problems.empty.waiting" : "problems.empty.body"),
+        body: t(
+          whose === "me"
+            ? "problems.none.mine"
+            : status === "open"
+              ? "problems.empty.waiting"
+              : "problems.empty.body",
+        ),
       }}
     />
   );

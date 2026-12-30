@@ -6,8 +6,10 @@ import { needsTwoPeople } from "./model";
 import {
   type DeviceRecord,
   type NamedHolder,
+  type OurWord,
   PROBLEM_KINDS,
   type Problem,
+  type ProblemCounts,
   type ProblemDetails,
   type ProblemsPort,
   RULINGS,
@@ -23,6 +25,7 @@ const HAND_OVER = "accept_hand_over";
 const OBJECTIONS: Readonly<Record<string, Problem["objection"]>> = {
   HOLDER_OBJECTS: "holder",
   SELLER_DID_NOT_ASK: "seller",
+  RECIPIENT_OBJECTS: "recipient",
 };
 const UNLIKE: Readonly<Record<string, Problem["unlikeCorrection"]>> = {
   CORRECTED_FROM_ANOTHER: "from",
@@ -52,7 +55,9 @@ export function problemOf(item: ProblemDto): Problem {
     personId: item.person_id,
     objection: OBJECTIONS[item.detail ?? ""] ?? null,
     unlikeCorrection: UNLIKE[item.detail ?? ""] ?? null,
+    answer: item.answer,
     reviewerId: item.reviewer_id,
+    reviewerName: item.reviewer_name,
     raisedAt: Date.parse(item.created_at),
     dueAt: instant(item.due_at),
     settled:
@@ -61,6 +66,7 @@ export function problemOf(item: ProblemDto): Problem {
             ruling: RULINGS.find((one) => one === item.ruling) ?? null,
             reason: item.resolution,
             by: item.resolved_by,
+            byName: item.resolved_by_name,
             at: instant(item.resolved_at),
           }
         : null,
@@ -97,7 +103,45 @@ function recordOf(event: RecordDto): DeviceRecord {
   };
 }
 
+type OurWordDto = Awaited<ReturnType<StaffApi["ourWord"]>>;
+
+export function ourWordOf({ word, may_still_change }: OurWordDto): OurWord | null {
+  return (
+    word && {
+      giver: { kind: word.giver_kind, id: word.giver_id },
+      people: word.people,
+      writtenAt: Date.parse(word.written_at),
+      objectUntil: Date.parse(word.object_until),
+      said: word.objected,
+      saidAt: instant(word.objected_at),
+      isUndone: word.undone_at !== null,
+      answer: word.answer,
+      mayStillChange: may_still_change,
+    }
+  );
+}
+
+type CountDto = Awaited<ReturnType<StaffApi["problemCounts"]>>["items"][number];
+
+function countsOf(items: readonly CountDto[]): ProblemCounts {
+  const sum = (lines: readonly CountDto[], of: "count" | "overdue" | "mine") =>
+    lines.reduce((total, line) => total + line[of], 0);
+  const being = (status: string) =>
+    sum(
+      items.filter((line) => line.status === status),
+      "count",
+    );
+  return {
+    open: being("open"),
+    in_review: being("in_review"),
+    escalated: being("escalated"),
+    overdue: sum(items, "overdue"),
+    mine: sum(items, "mine"),
+  };
+}
+
 export interface ProblemReader {
+  personId: string;
   organisationId: string;
   seesParcels: boolean;
   seesDevices: boolean;
@@ -188,18 +232,21 @@ export function problemsAdapter(api: ApiClient, reader: ProblemReader): Problems
   }
 
   return {
-    list: async ({ status, kind }, cursor, signal) => {
-      const isStart = status === "open" && kind === null && cursor === null;
-      const [page, urgent] = await Promise.all([
+    list: async ({ status, kind, whose }, cursor, signal) => {
+      const isStart = status === "open" && kind === null && whose === "anyone" && cursor === null;
+      const [page, urgent, counted] = await Promise.all([
         staff.problems(
           {
             ...{ status, limit: PAGE_SIZE, cursor },
-            sort: status === "resolved" ? "newest" : "oldest",
+            sort: status === "resolved" ? "newest" : "due",
             ...(kind ? { kind } : {}),
+            ...(whose === "me" ? { reviewer_id: reader.personId } : {}),
+            ...(whose === "nobody" ? { nobody_on_it: true } : {}),
           },
           signal,
         ),
         beside(isStart, () => urgentProblems(staff, URGENT_SHOWN, signal), signal),
+        beside(cursor === null, () => staff.problemCounts(signal), signal),
       ]);
       return {
         asOf: Date.parse(page.as_of),
@@ -212,6 +259,7 @@ export function problemsAdapter(api: ApiClient, reader: ProblemReader): Problems
               },
             }
           : {}),
+        ...(cursor === null ? { counts: counted && countsOf(counted.items) } : {}),
         nextCursor: page.next_cursor,
       };
     },
@@ -221,7 +269,8 @@ export function problemsAdapter(api: ApiClient, reader: ProblemReader): Problems
       const records = found.events.map(recordOf);
       const problem = problemOf(found);
       let wait: Wait | null = null;
-      const [second, parcel, device] = await Promise.all([
+      const isRecipients = problem.objection === "recipient" && parcelId !== null;
+      const [second, parcel, device, word] = await Promise.all([
         beside(true, () => secondFor({ ...problem, records }, signal), signal),
         beside(
           reader.seesParcels && parcelId !== null,
@@ -237,6 +286,7 @@ export function problemsAdapter(api: ApiClient, reader: ProblemReader): Problems
           () => staff.device(deviceId ?? "", signal),
           signal,
         ),
+        beside(isRecipients, () => staff.ourWord(parcelId ?? "", signal), signal),
       ]);
       const correctionId =
         problem.objection === "holder"
@@ -244,7 +294,7 @@ export function problemsAdapter(api: ApiClient, reader: ProblemReader): Problems
               .map((one) => one.correction_id)
               .filter((one) => one !== null)
               .at(-1) ?? null)
-          : null;
+          : (word?.word?.correction_id ?? null);
       const wrote = await beside(
         correctionId !== null,
         () => whatWeWrote(correctionId ?? "", signal),
@@ -253,7 +303,15 @@ export function problemsAdapter(api: ApiClient, reader: ProblemReader): Problems
       return {
         ...problem,
         second,
-        wrote,
+        wrote: wrote && word?.word ? { ...wrote, people: word.word.people } : wrote,
+        ourWord: word && ourWordOf(word),
+        notes: found.notes.map((one) => ({
+          kind: one.kind,
+          text: one.text,
+          byName: one.by_name,
+          toName: one.to_name,
+          at: Date.parse(one.created_at),
+        })),
         asOf: Date.parse(found.as_of),
         records,
         wait,
@@ -294,7 +352,11 @@ export function problemsAdapter(api: ApiClient, reader: ProblemReader): Problems
     },
     take: ({ id, version }, key) => staff.takeProblem(id, { version }, key),
     passUp: ({ id, version }, key) => staff.passUpProblem(id, { version }, key),
-    settle: ({ id, version, ruling, reason, approvalId }, key) =>
+    colleagues: async (signal) => (await staff.whoCanTake(signal)).items,
+    handOver: ({ id, version, to, note }, key) =>
+      staff.handOverProblem(id, { version, to_person: to, note }, key),
+    putDown: ({ id, version, note }, key) => staff.putDownProblem(id, { version, note }, key),
+    settle: ({ id, version, ruling, reason, approvalId, answer }, key) =>
       staff.settleProblem(
         id,
         {
@@ -302,6 +364,7 @@ export function problemsAdapter(api: ApiClient, reader: ProblemReader): Problems
           ruling,
           resolution: reason,
           ...(approvalId === null ? {} : { approval_id: approvalId }),
+          ...(answer ? { answer } : {}),
         },
         key,
       ),

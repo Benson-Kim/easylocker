@@ -39,7 +39,9 @@ function problem(first: string, change: Partial<Problem>): Problem {
     personId: null,
     objection: null,
     unlikeCorrection: null,
+    answer: null,
     reviewerId: null,
+    reviewerName: null,
     raisedAt: DEMO_NOW - 5 * HOUR,
     dueAt: null,
     settled: null,
@@ -74,6 +76,7 @@ const settled = {
   ruling: "rejected",
   reason: "Lanet read a different label. They typed this one by mistake.",
   by: COLLEAGUE,
+  byName: "Paul Gitonga",
   at: DEMO_NOW - 20 * MINUTE,
 } as const;
 
@@ -111,6 +114,8 @@ const details: ProblemDetails = {
   asOf: DEMO_NOW,
   second: null,
   wrote: null,
+  ourWord: null,
+  notes: [],
   records: [record],
   parcel: {
     id: PARCEL,
@@ -171,6 +176,7 @@ function ListScreen(props: DemoScreenProps<keyof typeof listStates>) {
   const [filter, setFilter] = useState<ProblemFilter>({
     status: state === "settledList" ? "resolved" : "open",
     kind: null,
+    whose: "anyone",
   });
   const port = useMemo(() => {
     const all: readonly Problem[] =
@@ -182,6 +188,7 @@ function ListScreen(props: DemoScreenProps<keyof typeof listStates>) {
             problem("00000007", {
               status: "in_review",
               reviewerId: COLLEAGUE,
+              reviewerName: "Paul Gitonga",
               kind: "wrong_device",
             }),
             problem("00000008", {
@@ -190,21 +197,38 @@ function ListScreen(props: DemoScreenProps<keyof typeof listStates>) {
               kind: "revoked_device",
               raisedAt: DEMO_NOW - DAY,
             }),
-            problem("00000009", { status: "resolved", reviewerId: COLLEAGUE, settled }),
+            problem("00000009", {
+              status: "resolved",
+              reviewerId: COLLEAGUE,
+              reviewerName: "Paul Gitonga",
+              settled,
+            }),
           ];
     const found: Pick<ProblemsPort, "list"> = {
-      list: async ({ status, kind }, cursor) => {
+      list: async ({ status, kind, whose }, cursor) => {
         await answerFor(state, null);
         const problems = all.filter(
-          (one) => one.status === status && (kind === null || one.kind === kind),
+          (one) =>
+            one.status === status &&
+            (kind === null || one.kind === kind) &&
+            (whose === "anyone" || one.reviewerId === (whose === "me" ? ME : null)),
         );
-        const isStart = status === "open" && kind === null;
+        const isStart = status === "open" && kind === null && whose === "anyone";
+        const count = (of: string) => all.filter((one) => one.status === of).length;
         return {
           ...(isStart && state === "callsFirst"
             ? { urgent: { problems: calls, hasMore: false } }
             : {}),
           ...(isStart && state === "callsUnread" ? { urgent: null } : {}),
           asOf: state === "stale" ? DEMO_NOW - 3 * HOUR : DEMO_NOW,
+          counts:
+            state === "callsUnread"
+              ? null
+              : {
+                  ...{ open: count("open"), in_review: count("in_review") },
+                  ...{ escalated: count("escalated"), overdue: state === "callsFirst" ? 1 : 0 },
+                  mine: all.filter((one) => one.reviewerId === ME).length,
+                },
           problems:
             state !== "manyPages" ? problems : cursor ? problems.slice(3) : problems.slice(0, 3),
           nextCursor: state === "manyPages" && cursor === null ? "next" : null,
@@ -259,6 +283,12 @@ const oneStates = {
   objection: { label: "demo.staff.objection" },
   objectionPart: { label: "demo.staff.objectionPart" },
   sellerDenies: { label: "demo.staff.sellerDenies" },
+  recipientDenies: { label: "demo.staff.recipientDenies" },
+  answerMissing: { label: "demo.staff.answerMissing" },
+  recordUnchanged: { label: "demo.staff.recordUnchanged" },
+  handedOver: { label: "demo.staff.handedOver" },
+  handOverAsk: { label: "demo.staff.handOverAsk" },
+  numberObjected: { label: "demo.staff.numberObjected" },
   unlikeCorrection: { label: "demo.staff.unlikeCorrection" },
   gap: { label: "demo.staff.gap" },
   gapAsk: { label: "demo.staff.gapAsk" },
@@ -277,7 +307,7 @@ function shown(state: OneState): ProblemDetails {
     case "open":
       return { ...details, status: "open", version: 1, reviewerId: null };
     case "colleague":
-      return { ...details, reviewerId: COLLEAGUE };
+      return { ...details, reviewerId: COLLEAGUE, reviewerName: "Paul Gitonga" };
     case "passedUp":
       return { ...details, status: "escalated" };
     case "own":
@@ -327,6 +357,49 @@ function shown(state: OneState): ProblemDetails {
           ],
           approvalId: id("a9900031"),
         },
+      };
+    case "recipientDenies":
+    case "answerMissing":
+    case "recordUnchanged":
+      return {
+        ...{ ...details, kind: "unconfirmed", objection: "recipient", records: [] },
+        ...{ deviceId: null, device: null, dueAt: DEMO_NOW + 20 * HOUR },
+        parcel: details.parcel && { ...details.parcel, status: "DELIVERED" },
+        ourWord: {
+          giver: { kind: "LOCATION", id: LANET },
+          people: [
+            { id: COLLEAGUE, name: "Paul Gitonga" },
+            { id: id("b1000005"), name: "Ruth Wambui" },
+          ],
+          writtenAt: DEMO_NOW - 5 * HOUR,
+          objectUntil: DEMO_NOW + 19 * HOUR,
+          said: "by_calling",
+          saidAt: DEMO_NOW - HOUR,
+          isUndone: false,
+          answer: null,
+          mayStillChange: true,
+        },
+        notes: [
+          {
+            ...{ kind: "said", text: "Was at work the whole day.", byName: "Paul Gitonga" },
+            ...{ toName: null, at: DEMO_NOW - HOUR },
+          },
+        ],
+      };
+    case "handedOver":
+      return {
+        ...details,
+        notes: [
+          {
+            ...{ kind: "handed_over", text: "Lanet calls back at noon. Ask what is on the shelf." },
+            ...{ byName: "Paul Gitonga", toName: "Mercy Njoki", at: DEMO_NOW - 40 * MINUTE },
+          },
+        ],
+      };
+    case "numberObjected":
+      return {
+        ...{ ...details, kind: "number_change_objected", status: "open", reviewerId: null },
+        ...{ records: [], deviceId: null, device: null, dueAt: DEMO_NOW + 3 * HOUR },
       };
     case "sellerDenies":
       return {
@@ -401,6 +474,14 @@ const acts: Partial<Record<OneState, readonly DemoAct[]>> = {
   riderNumbers: [{ press: "calls.show" }, { press: "calls.parcels.show" }],
   riderFound: [{ press: "calls.show" }],
   leftParcels: [{ press: "calls.parcels.show" }],
+  answerMissing: [{ write: NOTE }, { press: "problem.decide.next" }],
+  recordUnchanged: [
+    { choose: "problem.answer.our_mistake" },
+    { write: NOTE },
+    { press: "problem.decide.next" },
+    { press: "problem.note.confirm" },
+  ],
+  handOverAsk: [{ press: "handOn.give" }],
   gapAsk: closing,
   gapYoung: [...closing, { press: "problem.gap.confirm" }],
 };
@@ -423,6 +504,7 @@ function onePort(state: OneState): ProblemsPort {
       decidedFirst: "exception_resolved",
       holderMoved: "holder_moved_on",
       gapYoung: "gap_too_young",
+      recordUnchanged: "record_unchanged",
     });
     now = { ...moved, ...next };
   };
@@ -450,13 +532,27 @@ function onePort(state: OneState): ProblemsPort {
         ],
         hasMore: false,
       }),
+    colleagues: () =>
+      Promise.resolve([
+        { id: ME, name: "Mercy Njoki", tasks: 4 },
+        { id: COLLEAGUE, name: "Paul Gitonga", tasks: 2 },
+        { id: id("b1000005"), name: "Ruth Wambui", tasks: 0 },
+      ]),
+    handOver: ({ to }) => decide({ status: "in_review", reviewerId: to }),
+    putDown: () => decide({ status: "open", reviewerId: null }),
     take: () => decide({ status: "in_review", reviewerId: ME }),
     passUp: () => decide({ status: "escalated" }),
     settle: ({ ruling, reason }) =>
-      decide({ status: "resolved", settled: { ruling, reason, by: ME, at: DEMO_NOW } }),
+      decide({
+        status: "resolved",
+        settled: { ruling, reason, by: ME, byName: null, at: DEMO_NOW },
+      }),
     askSecond: () => decide({ second: { id: id("00000009"), isApproved: false } }),
     closeGap: ({ reason }) =>
-      decide({ status: "resolved", settled: { ruling: "noted", reason, by: ME, at: DEMO_NOW } }),
+      decide({
+        status: "resolved",
+        settled: { ruling: "noted", reason, by: ME, byName: null, at: DEMO_NOW },
+      }),
   };
 }
 
