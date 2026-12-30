@@ -6095,8 +6095,7 @@ export interface SentItem {
    * @format date-time
    */
   at: string;
-  /** Kind */
-  kind: string;
+  kind: Kind;
 }
 
 /** SentLink */

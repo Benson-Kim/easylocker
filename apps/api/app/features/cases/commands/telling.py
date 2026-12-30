@@ -10,18 +10,22 @@ from app.features.cases.domain.case import (
     ProvedBy,
     Told,
 )
-from app.features.cases.domain.picture import NotAPictureError, picture_from
+from app.features.cases.domain.picture import NotAPictureError, Why, picture_from
 from app.features.cases.ports import Cases, Photos, RulesInForce, Surroundings
 from app.shared.errors import Conflict, NotFound, ValidationFailed
 from app.shared.ports import AuditRecord, AuditTrail, Subject
 from app.shared.reference import reference_for
 from app.shared.request_context import RequestContext
 
-NOT_TAKEN = {
-    "kind": "This is no photo that we can show. Send a JPEG, PNG or WebP.",
-    "large": "This photo is too large.",
-    "broken": "This photo did not arrive whole.",
-}
+
+def not_taken(why: Why) -> ValidationFailed:
+    if why == "large":
+        return ValidationFailed("This photo is too large.", code="photo_large")
+    if why == "broken":
+        return ValidationFailed("This photo did not arrive whole.", code="photo_broken")
+    return ValidationFailed(
+        "This is no photo that we can show. Send a JPEG, PNG or WebP.", code="photo_kind"
+    )
 
 
 def belongs_to_them(case: Case, corrected_at: datetime | None) -> bool:
@@ -52,7 +56,7 @@ class Telling:
         try:
             picture = picture_from(sent)
         except NotAPictureError as found:
-            raise ValidationFailed(NOT_TAKEN[found.why], code=f"photo_{found.why}") from None
+            raise not_taken(found.why) from None
         photo_id = uuid4()
         self._photos.keep(photo_id, parcel_id, visit_id, picture)
         return photo_id

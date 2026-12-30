@@ -46,6 +46,7 @@ from app.features.buyers.wiring import (
     way_in_throttle,
 )
 from app.features.cases.queries import CaseQueries
+from app.features.messages.wiring import Kind
 from app.shared.access import Permission
 from app.shared.http.access import by_an_opened_parcel, open_to_everyone, requires
 from app.shared.http.client_address import CurrentAddress
@@ -281,7 +282,7 @@ class PaymentView(ReadView):
 
 
 class SentItem(BaseModel):
-    kind: str
+    kind: Kind
     at: datetime
 
 
@@ -895,7 +896,7 @@ def what_we_sent(reads: AnonymousReads, opened: Readable, partners: Partners) ->
 
     def load(session: Any) -> dict[str, Any]:
         sent = buyer_queries(session, partners, now).sent(parcel_id)
-        return {"items": [SentItem(kind=item.kind, at=item.at) for item in sent]}
+        return {"items": [SentItem(kind=Kind(item.kind), at=item.at) for item in sent]}
 
     return reads.run(load, view=SentView)
 
