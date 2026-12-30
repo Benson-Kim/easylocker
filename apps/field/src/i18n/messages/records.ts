@@ -192,6 +192,7 @@ export const records = {
   "kind.CODE_REJECTED": m("A code did not match", "Msimbo haukulingana"),
   "kind.PAYMENT_CLAIMED": m("The buyer said they paid", "Mnunuzi alisema amelipa"),
   "kind.MANUAL": m("From paper", "Kutoka karatasi"),
+  "kind.ON_DUTY": m("Change of duty", "Mabadiliko ya zamu"),
   "kind.PUT_BACK": m("Given back after the hand-over", "Kilirudishwa baada ya kukabidhiwa"),
   "kind.OTHER": m("Another record", "Rekodi nyingine"),
   "why.NOT_HOLDER": m(

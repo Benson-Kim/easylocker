@@ -4,6 +4,7 @@ import * as closing from "../src/screens/shop/closing";
 import * as counter from "../src/screens/shop/counter";
 import * as out from "../src/screens/shop/handOut";
 import * as people from "../src/screens/shop/people";
+import * as pin from "../src/screens/shop/pin";
 import { RidersToday } from "../src/screens/shop/riders";
 import * as paper from "../src/screens/paper";
 import * as hand from "../src/screens/handOff";
@@ -144,6 +145,27 @@ const who = {
   onWatch: no,
   onBack: null,
 };
+
+const typing = {
+  name: ROSE.name,
+  state: { kind: "TYPING" },
+  nowMs: () => NOW,
+  onPin: async () => undefined,
+  onForgot: no,
+  onGoOn: no,
+  onBack: no,
+} as const;
+
+const none = {
+  name: ROSE.name,
+  why: "NONE_YET",
+  isOnline: true,
+  keeper: null,
+  onCode: no,
+  onKeeper: no,
+  onGoOn: no,
+  onBack: no,
+} as const;
 const hold = {
   parcelId: "p-peter",
   why: "NO_CODE",
@@ -225,6 +247,21 @@ export const shopStates: Readonly<Record<string, ShopState>> = {
   "duty-offline": s("S2-PlaceStates", () => <people.WhoIsHere {...who} isOnline={false} />, true),
   "duty-not-here": s("S2-PlaceStates", () => <people.WhoIsHere {...who} refused="NOT_HERE" />),
   "duty-cannot-tell": s("new", () => <people.WhoIsHere {...who} refused="NO_NETWORK" />, true),
+  "pin-type": s("new", () => <pin.TypePin {...typing} />),
+  "pin-wrong": s("new", () => <pin.TypePin {...typing} state={{ kind: "WRONG", triesLeft: 2 }} />),
+  "pin-wait": s("new", () => (
+    <pin.TypePin {...typing} state={{ kind: "WAIT", untilMs: NOW + 95_000 }} />
+  )),
+  "pin-keeper": s("new", () => (
+    <pin.TypePin {...typing} name={MARY.name} clearsFor={ROSE.name} onForgot={null} />
+  )),
+  "pin-make": s("new", () => (
+    <pin.MakePin name={ROSE.name} onMade={async () => undefined} onLater={no} />
+  )),
+  "pin-none": s("new", () => <pin.NoPin {...none} />),
+  "pin-forgot": s("new", () => (
+    <pin.NoPin {...none} why="FORGOT" keeper={MARY.name} isOnline={false} />
+  )),
   "duty-leave": s("new", () => <people.LeavePhone name={MARY.name} onLeave={no} onBack={no} />),
   pa2: s("PA2-Home", () => <counter.ShopToday {...today} />),
   "pa2-attention": s("PA2-Attention", () => (

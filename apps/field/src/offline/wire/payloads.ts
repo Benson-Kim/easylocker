@@ -87,6 +87,8 @@ const REFUSALS = ["NOT_ORDERED", "DAMAGED", "CHANGED_MIND"] as const;
 /** A server that names it reads a hash in place of the exact position, which then lies beside. */
 export const SIGNS_HASH: NewerForm = "position_hash";
 
+export const SAYS_WHO_SERVES: NewerForm = "ON_DUTY";
+
 /** What the app says. The log takes the position apart from it before it signs. */
 export interface Payloads {
   COLLECT: Movement;
@@ -122,6 +124,12 @@ export interface Payloads {
   CODE_REJECTED: {
     readonly reason: Exclude<VerifyOutcome, "ACCEPTED">;
     readonly grant_id: string | null;
+  };
+  /** Who stands at the counter from here on. Null while nobody does. Only for a server that reads
+   * `SAYS_WHO_SERVES`. */
+  ON_DUTY: {
+    readonly person_id: string | null;
+    readonly checked_by: "PIN" | "SIGN_IN" | null;
   };
   HEARTBEAT: {
     readonly battery_pct: number;
@@ -207,6 +215,15 @@ const saysWhyLeft: Check = (payload) => {
   return (reason === "LEFT_EARLY") === (visit.left_because !== null);
 };
 
+const isOnDuty = hasExactly({
+  person_id: orNull(isText),
+  checked_by: orNull(isOneOf("PIN", "SIGN_IN")),
+});
+const nobodyIsChecked: Check = (payload) => {
+  const { person_id, checked_by } = payload as Payloads["ON_DUTY"];
+  return person_id !== null || checked_by === null;
+};
+
 const CHECKS: Readonly<Record<FieldEventKind, Check>> = {
   COLLECT: isMovement,
   TRANSFER: isMovement,
@@ -229,6 +246,7 @@ const CHECKS: Readonly<Record<FieldEventKind, Check>> = {
     reason: isOneOf("WRONG_CODE", "ALREADY_USED", "LOCKED", "NOT_YET_VALID", "EXPIRED"),
     grant_id: orNull(isText),
   }),
+  ON_DUTY: (payload) => isOnDuty(payload) && nobodyIsChecked(payload),
   HEARTBEAT: hasExactly({
     battery_pct: isWhole(0, 100),
     mains: isFlag,

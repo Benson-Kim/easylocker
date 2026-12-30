@@ -151,6 +151,7 @@ test("the demo is a shop for whoever signs in with one of its numbers", async ()
   await app.see("If the number ending 402");
   await app.type(SIGN_IN_CODE);
   await app.press("Check");
+  await app.press("Not now");
   await app.see("Rose Akinyi on duty");
   await app.press("Scan");
   await app.press(/Show the sample codes/);

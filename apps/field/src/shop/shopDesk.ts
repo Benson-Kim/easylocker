@@ -11,12 +11,13 @@ import { type Place, type PlaceState, readPlace, worksAt } from "../server/place
 import type { Person, Session } from "../server/session";
 import { type Answer, answered } from "../work/answer";
 import { type Book, type Custody, isBack } from "../work/parcelBook";
-import { REFUSED_AT_THE_DOOR } from "../offline/wire/payloads";
+import { REFUSED_AT_THE_DOOR, SAYS_WHO_SERVES } from "../offline/wire/payloads";
 import { inEarlierWords, REFUSED_AS } from "../work/refusals";
 import type { Leaving, NotWanted, ParcelDetail, ShopPort } from "../work/shopPorts";
 import { isFullCountDue, isSameDay, type ShelfToday } from "./closing";
 import { type Hold, type HoldReason, Holds } from "./holds";
-import { actorOf, type Duty, mustAskWho, People, rememberActor } from "./people";
+import { actorOf, type CheckedBy, type Duty, mustAskWho, People, rememberActor } from "./people";
+import type { Pins } from "./pins";
 import { EVIDENCE, NO_SHELF, type OnShelf, OUT, shelfChoices, Shelves } from "./shelves";
 
 /** A parcel as the people at the counter need it: its number, its shelf, and what to know. */
@@ -102,6 +103,7 @@ export interface ShopDeskOptions extends DeskOptions {
   readonly place: Place;
   readonly session: Session;
   readonly api: ApiClient;
+  readonly pins: Pins;
 }
 
 /** One shop's phone. The shop holds the parcels, and each record remembers whose press made it. */
@@ -128,24 +130,78 @@ export class ShopDesk extends WorkDesk<ShopView> {
     return mustAskWho(this.view.duty, this.shop.clock.nowMs());
   }
 
-  async serve(person: Person): Promise<void> {
+  get pins(): Pins {
+    return this.shop.pins;
+  }
+
+  /** One person alone has nobody to be told apart from. */
+  get asksForPins(): boolean {
+    return this.view.people.length > 1;
+  }
+
+  /** To somebody without a number, once a day, and only while one can be made. */
+  async offersPin(person: Person): Promise<boolean> {
+    const now = this.shop.clock.nowMs();
+    if (!this.shop.phone.isOnline() || (await this.people.isPinOffered(person.id, now))) {
+      return false;
+    }
+    await this.people.pinOffered(person.id, now);
+    return true;
+  }
+
+  /** Who can clear somebody's forgotten number here, without network. */
+  async clearerFor(person: Person): Promise<Person | null> {
+    const keeper = await this.people.keeper();
+    if (keeper === null || keeper.id === person.id) return null;
+    return (await this.pins.has(keeper.id)) ? keeper : null;
+  }
+
+  async serve(person: Person, checkedBy: CheckedBy = null): Promise<void> {
     await this.shop.session.become(person);
     const now = this.shop.clock.nowMs();
     const { duty } = this.view;
     const isSame =
       duty?.kind === "SERVING" && duty.person.id === person.id && isSameDay(duty.sinceMs, now);
     const sinceMs = isSame ? duty.sinceMs : now;
-    await this.people.setDuty({ kind: "SERVING", person, sinceMs, lastActMs: now });
+    await this.people.setDuty({ kind: "SERVING", person, sinceMs, lastActMs: now, checkedBy });
+    await this.refresh();
+    await this.tellDuty();
+  }
+
+  /**
+   * One record for each change, in front of whatever this person records. It is made late when the
+   * server said only later that it reads it, and a phone that cannot write it goes on working.
+   */
+  private async tellDuty(): Promise<void> {
+    const { duty } = this.view;
+    if (duty?.kind !== "SERVING" || duty.isTold) return;
+    if (!(await this.core.serverReads(SAYS_WHO_SERVES))) return;
+    const { person, checkedBy = null } = duty;
+    await super.record({
+      kind: "ON_DUTY",
+      payload: { person_id: person.id, checked_by: checkedBy },
+      idempotencyKey: this.newKey(),
+    });
+    await this.people.setDuty({ ...duty, isTold: true });
     await this.refresh();
   }
 
+  private async tellNobody(): Promise<void> {
+    const { duty } = this.view;
+    if (duty?.kind !== "SERVING" || !duty.isTold) return;
+    const payload = { person_id: null, checked_by: null };
+    await super.record({ kind: "ON_DUTY", payload, idempotencyKey: this.newKey() });
+  }
+
   async watch(): Promise<void> {
+    await this.tellNobody();
     const now = this.shop.clock.nowMs();
     await this.people.setDuty({ kind: "WATCHING", sinceMs: now, lastActMs: now });
     await this.refresh();
   }
 
   async nobody(): Promise<void> {
+    await this.tellNobody();
     await this.people.setDuty(null);
     await this.refresh();
   }
@@ -161,7 +217,7 @@ export class ShopDesk extends WorkDesk<ShopView> {
       return "NOT_HERE";
     }
     await this.people.know(person);
-    await this.serve(person);
+    await this.serve(person, "SIGN_IN");
     return "WELCOME";
   }
 
@@ -171,6 +227,7 @@ export class ShopDesk extends WorkDesk<ShopView> {
     if (person === null) return;
     await this.shop.session.signOut(this.newKey());
     await this.people.forget(person.id);
+    await this.pins.forget(person.id);
     await this.nobody();
   }
 
@@ -208,6 +265,7 @@ export class ShopDesk extends WorkDesk<ShopView> {
   private async sign(key: string): Promise<void> {
     const person = this.actor;
     if (person === null) throw new Error("nobody is on duty");
+    await this.tellDuty();
     await rememberActor(this.shop.records, { key, personId: person.id, name: person.name });
     this.touch();
   }

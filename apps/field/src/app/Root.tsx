@@ -19,6 +19,7 @@ import { pairPhone } from "../server/pairPhone";
 import type { Place } from "../server/places";
 import { type Person, Session } from "../server/session";
 import { ChoosePlace } from "../shop/flows/ChoosePlace";
+import { Pins } from "../shop/pins";
 import { ShopDesk } from "../shop/shopDesk";
 import { ShopWork } from "../shop/ShopWork";
 import { startNotice } from "../startNotice";
@@ -64,7 +65,7 @@ type Gate =
 /** Decides what the phone can do now, and lets the rider or the shop in. */
 export function Root(props: { readonly environment: Environment }) {
   const { environment } = props;
-  const { keys, phone, clock, address } = environment;
+  const { keys, phone, clock, random, address } = environment;
   const [preferences, setPreferences] = useState<Preferences>(FIRST_PREFERENCES);
   const [gate, setGate] = useState<Gate>({ at: "STARTING" });
   const services = useMemo(
@@ -90,6 +91,7 @@ export function Root(props: { readonly environment: Environment }) {
           place,
           session: services.session,
           api: services.api,
+          pins: new Pins(keys, random, clock),
         });
         const read = await records.read<NoticeRead>("app_state", "notice");
         return setGate({ at: "SHOP", desk, records, read });

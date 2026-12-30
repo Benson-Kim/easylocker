@@ -88,6 +88,7 @@ test("each record keeps whose press it was, and the server is never told a name"
   const app = onScreen(world);
   await app.press("Mary Akoth on duty");
   await app.press(/^Rose Akinyi/);
+  await app.press("Go on without it");
   await app.see("Rose Akinyi on duty");
   await handedOver(app);
   const [event] = await made(world);
@@ -106,6 +107,7 @@ test("after half an hour without a touch the app asks who is there, also between
   world.phone.comeToFront();
   await app.see("It may be in another hand now");
   await app.press(/^Rose Akinyi/);
+  await app.press("Go on without it");
   await app.see("Peter");
   await app.see(/Does Peter have the parcel|Now give it to Peter/);
   await app.see("Rose Akinyi on duty");
@@ -137,6 +139,7 @@ test("who only looks can read everything and record nothing until a name is chos
   await app.press("Hand it to the customer");
   await app.see("Choose your name first");
   await app.press(/^Mary Akoth/);
+  await app.press("Go on without it");
   await app.see("Fetch it from the shelf");
 });
 

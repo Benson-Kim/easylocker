@@ -1,5 +1,10 @@
 import type { Person } from "../server/session";
+import type { Payloads } from "../offline/wire/payloads";
 import type { AppRecords } from "../work/appRecords";
+
+type OnDuty = Payloads["ON_DUTY"];
+
+export type CheckedBy = OnDuty["checked_by"];
 
 /** Who stands at the counter. Watching lets someone look and call, and record nothing. */
 export type Duty =
@@ -8,6 +13,10 @@ export type Duty =
       readonly person: Person;
       readonly sinceMs: number;
       readonly lastActMs: number;
+      /** How they showed who they are. It is no proof: a number can be told to others. */
+      readonly checkedBy?: CheckedBy;
+      /** A record of this phone says so. */
+      readonly isTold?: boolean;
     }
   | { readonly kind: "WATCHING"; readonly sinceMs: number; readonly lastActMs: number };
 
@@ -16,6 +25,8 @@ export const QUIET_MS = 30 * 60_000;
 
 const PEOPLE = "people";
 const DUTY = "duty";
+const KEEPER = "keeper";
+const PIN_OFFERED = "pin_offered";
 const NAIROBI_MS = 3 * 3_600_000;
 const dayOf = (ms: number) => Math.floor((ms + NAIROBI_MS) / 86_400_000);
 
@@ -44,7 +55,31 @@ export class People {
 
   async know(person: Person): Promise<void> {
     const others = (await this.all()).filter(({ id }) => id !== person.id);
+    await this.keepKeeper((await this.all()).at(-1) ?? person);
     await this.records.write("app_state", PEOPLE, { people: [person, ...others] });
+  }
+
+  /** Once a day is enough: whoever does not want a number is not asked at every change. */
+  async isPinOffered(personId: string, nowMs: number): Promise<boolean> {
+    const offered = await this.records.read<Record<string, number>>("app_state", PIN_OFFERED);
+    return offered !== null && dayOf(offered[personId] ?? 0) === dayOf(nowMs);
+  }
+
+  async pinOffered(personId: string, nowMs: number): Promise<void> {
+    const offered = await this.records.read<Record<string, number>>("app_state", PIN_OFFERED);
+    await this.records.write("app_state", PIN_OFFERED, { ...offered, [personId]: nowMs });
+  }
+
+  /** Whoever signed in on it first set this phone up. */
+  async keeper(): Promise<Person | null> {
+    const people = await this.all();
+    const kept = await this.records.read<{ readonly id: string }>("app_state", KEEPER);
+    return people.find(({ id }) => id === kept?.id) ?? people.at(-1) ?? null;
+  }
+
+  private async keepKeeper(person: Person): Promise<void> {
+    const kept = await this.records.read<{ readonly id: string }>("app_state", KEEPER);
+    if (kept === null) await this.records.write("app_state", KEEPER, { id: person.id });
   }
 
   async forget(personId: string): Promise<void> {

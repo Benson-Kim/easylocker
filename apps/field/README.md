@@ -277,11 +277,22 @@ A server sets aside for good what it cannot read. So its answer to every batch l
 | `ATTEMPT_FAILED.visit`    | The whole stop: arrival, wait, calls, why the rider left early. Also a silent seller                                                                                                     | The reason alone. Leaving early stays on this phone                      |
 | `RECIPIENT_REFUSED.visit` | A refusal is one, with the visit and whether the rider met the buyer or heard it on the phone. A buyer who gives no reason is recorded as that                                           | The refusal without a visit from a shop, and a failed visit from a rider |
 | `HANDOVER.id_seen`        | Where the staff were asked who collects: `RECIPIENT`, `NAMED` with the moment the buyer named them, or `OTHER`, and whether they saw an ID. Never a name, nor anything else about the ID | The hand-over without it. The buyer is not told who came                 |
+| `ON_DUTY`                 | Who serves at a shop's counter from here on, and whether a number or a sign-in showed it. Never the number                                                                               | Nothing. The name stays on this phone                                    |
 | `position_hash`           | Every record signs a hash of the exact position. The position and its salt go beside the records in the batch, and leave the phone's store once the server has them                      | The exact position inside the record                                     |
 
 A rider reads their own visits from `GET /visits` and what is asked at a door from `GET /visit-terms`. The last answers stay on the phone. A server without these addresses is said to be one, and the usual numbers in `src/work/visits.ts` are asked. A word that a later server uses is shown as a question for a person, never as a no.
 
 `src/realServer.test.tsx` runs this app, screens and all, against a server that really runs. It is left out of the tests unless `FIELD_REAL_SERVER` names one and `FIELD_REAL_STEPS` names who moves its clock and plays the hub. `make app-and-server` starts both, runs it and stops them, also on GitHub.
+
+## Who serves at the counter
+
+A shop's phone is shared. Each person taps their name, and where there are several each can have a number of four digits (`src/shop/pins.ts`).
+
+- It says who most likely pressed and no more, because such a number is easily told or seen. The server keeps it as `PIN`, `SIGN_IN` or nothing, and it is never the only thing that is held against somebody.
+- It never keeps a customer waiting: "Go on without it" is on every page of it, also during a wait.
+- It is kept as a slow salted hash in the phone's key store, and is not sent. After five wrong tries the wait is 30 seconds, then 2 minutes, then 10. It outlives a restart.
+- Forgotten: a code by SMS to their own phone, or the person who set up this phone types theirs, which needs no network.
+- One person alone is never asked. The app asks nobody for an M-PESA PIN and says so.
 
 ## Fetching codes
 

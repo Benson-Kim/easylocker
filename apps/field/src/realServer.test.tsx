@@ -507,6 +507,7 @@ test(
     expect(await textAbout(parcel, /collected parcel/)).toMatch(/Mary Wanjiku .+ as you allowed/);
     const { rows } = await step<{ rows: readonly (readonly string[])[] }>("events");
     expect(JSON.stringify(rows)).not.toMatch(new RegExp(`Wanjiku|${code}`));
+    expect(rows).toContainEqual(expect.arrayContaining(["ON_DUTY", "applied"]));
     expect(await setAside()).toEqual([]);
   },
 );

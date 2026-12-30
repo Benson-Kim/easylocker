@@ -50,6 +50,7 @@ const kindWords: Readonly<Record<Exclude<FieldEventKind, "HEARTBEAT">, PlainKey>
   PAYMENT_CLAIMED: "kind.PAYMENT_CLAIMED",
   MANUAL: "kind.MANUAL",
   PUT_BACK: "kind.PUT_BACK",
+  ON_DUTY: "kind.ON_DUTY",
   TAKE_CUSTODY: "kind.OTHER",
 };
 const kindOf = ({ event }: RecordLine): PlainKey =>

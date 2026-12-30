@@ -89,9 +89,15 @@ test("one more person signs in on the shop's phone and serves under their own na
   await app.press("Mary Akoth on duty");
   await app.press("Someone else");
   await signIn(app);
+  await app.see("Jane Wambui, choose 4 digits that only you know");
+  await app.type("6284");
+  await app.press("Next");
+  await app.type("6284");
+  await app.press("Keep this number");
   await app.see("Jane Wambui on duty");
   await app.press("Jane Wambui on duty");
   await app.press(/^Mary Akoth/);
+  await app.press("Go on without it");
   await app.see("Mary Akoth on duty");
 });
 

@@ -8,13 +8,14 @@ import { SignInFlow } from "../app/SignInFlow";
 import { useOnline } from "../app/useWork";
 import { RoleContext, useText } from "../i18n/translate";
 import { type WhyAsk, WhoIsHere } from "../screens/shop/people";
-import type { Session } from "../server/session";
+import type { Person, Session } from "../server/session";
 import { SHOP_TABS, type ShopTab } from "../ui/field";
 import { initialsOf } from "../ui/parts";
 import type { ShellState } from "../ui/shell";
 import { ShopBattery, ShopPage } from "./flows/Pages";
 import { isSameDay } from "./closing";
 import { makesRecords, type ShopRoute } from "./route";
+import { PinFlow, type PinStep, pinStepFor } from "./flows/Pin";
 import type { ShopDesk } from "./shopDesk";
 import { useCounter, useShop } from "./useShop";
 
@@ -94,6 +95,7 @@ function OnDuty(props: {
   const isOnline = useOnline();
   const [mustAsk, setMustAsk] = useState(() => desk.mustAskWho());
   const [isNew, setNew] = useState(false);
+  const [pin, setPin] = useState<{ readonly person: Person; readonly step: PinStep } | null>(null);
   const [refused, setRefused] = useState<"NOT_HERE" | "NO_NETWORK" | null>(null);
   const look = useCallback(() => setMustAsk(desk.mustAskWho()), [desk]);
   useEffect(() => {
@@ -108,7 +110,8 @@ function OnDuty(props: {
 
   const isChosen = route.name === "duty";
   const isNeeded = makesRecords(route) && duty?.kind !== "SERVING";
-  if (route.name === "help" || !(isRead && (mustAsk || isChosen || isNeeded))) {
+  const isAsking = isRead && (mustAsk || isChosen || isNeeded || pin !== null);
+  if (route.name === "help" || !isAsking) {
     return (
       <View
         style={{ flex: 1 }}
@@ -123,18 +126,41 @@ function OnDuty(props: {
   }
   const goOn = () => {
     setRefused(null);
+    setPin(null);
     if (isChosen) go.back();
   };
+  /** After a sign-in. The number is asked for only where more than one person serves. */
+  const welcome = async (): Promise<Person | null> => {
+    const answer = await desk.welcome();
+    if (answer !== "WELCOME") setRefused(answer);
+    const { duty: now } = desk.getView();
+    return answer === "WELCOME" && now?.kind === "SERVING" ? now.person : null;
+  };
+  if (pin !== null) {
+    return (
+      <PinFlow
+        key={`${pin.person.id} ${pin.step.at}`}
+        person={pin.person}
+        start={pin.step}
+        session={props.session}
+        random={props.environment.random}
+        onSignedIn={welcome}
+        onDone={goOn}
+        onBack={() => setPin(null)}
+      />
+    );
+  }
   if (isNew) {
     return (
       <SignInFlow
         session={props.session}
         random={props.environment.random}
         onDone={async () => {
-          const answer = await desk.welcome();
+          const person = await welcome();
           setNew(false);
-          if (answer === "WELCOME") return goOn();
-          setRefused(answer);
+          if (person === null) return;
+          if (!desk.asksForPins || (await desk.pins.has(person.id))) return goOn();
+          setPin({ person, step: { at: "MAKE", maker: person, isServing: true } });
         }}
         onLeave={() => setNew(false)}
       />
@@ -157,6 +183,8 @@ function OnDuty(props: {
       isOnline={isOnline}
       refused={refused}
       onPick={async (person) => {
+        const step = await pinStepFor(desk, person);
+        if (step !== null) return setPin({ person, step });
         await desk.serve(person);
         goOn();
       }}
