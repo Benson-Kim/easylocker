@@ -1,0 +1,8 @@
+-r base.in
+pytest
+httpx2
+ruff
+mypy
+import-linter
+pip-tools
+cryptography

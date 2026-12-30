@@ -1,0 +1,8 @@
+.search {
+  min-width: 0;
+}
+
+.find {
+  display: flex;
+  gap: var(--el-space-xs);
+}
