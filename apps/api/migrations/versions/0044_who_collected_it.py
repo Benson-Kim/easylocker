@@ -25,7 +25,7 @@ KINDS = (
     "'refused_by_buyer', 'do_not_send', 'sign_in_code', 'password_changed', "
     "'email_not_accepted', 'till_changed', 'phone_on_hold', 'terms_will_change', "
     "'emergency_admin', 'many_parcels', 'new_approver', "
-    "'way_in_searched', 'many_phone_checks'"
+    "'way_in_searched', 'many_phone_checks', 'made_answerable'"
 )
 BEFORE = "'other_collector'"
 KINDS_NOW = KINDS.replace(BEFORE, f"{BEFORE}, 'taken_by_another'")

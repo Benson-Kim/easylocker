@@ -34,6 +34,7 @@ from app.features.parcels.consumers import parcel_consumers
 from app.features.parcels.domain.parcel import Parcel
 from app.features.parcels.domain.values import ConfirmedPhone
 from app.main import create_app
+from app.partners.own_parcels import is_own_parcel
 from app.shared.consumers import Consumers, Message, Work
 from app.shared.keys import KeyRing
 from app.shared.outbox import OutboxRow
@@ -240,7 +241,7 @@ def inbox() -> Inbox:
 @pytest.fixture
 def tools() -> AccessGrantTools:
     keys = GrantKeys(KeyRing.parse(TEST_KEYS["grant_code_keys"]))
-    return AccessGrantTools(keys, CountingCodes(), everybody_stays)
+    return AccessGrantTools(keys, CountingCodes(), everybody_stays, is_own_parcel)
 
 
 def signed_in_as_anyone(token: Secret | None) -> Actor:

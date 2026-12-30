@@ -5,9 +5,11 @@ from uuid import UUID
 from app.features.custody.commands.alerts import Alerts
 from app.features.custody.commands.applier import Applier, KnownDevices
 from app.features.custody.commands.movements import Movements
+from app.features.custody.commands.objecting import require_third_person
 from app.features.custody.domain.chain import ChainLink
 from app.features.custody.domain.exception import (
     CODE_WAS_RIGHT,
+    SELLER_DID_NOT_ASK,
     CustodyException,
     ExceptionKind,
     Ruling,
@@ -17,7 +19,9 @@ from app.features.custody.domain.outcome import EventOutcome
 from app.features.custody.domain.payloads import CustodyReport, read_payload
 from app.features.custody.policy import CustodyPolicy
 from app.features.custody.ports import (
+    Answering,
     Chain,
+    Corrections,
     EventLog,
     Exceptions,
     LockedParcel,
@@ -31,6 +35,7 @@ from app.features.devices.commands import DeviceLogs
 from app.shared.errors import Conflict, Forbidden, NotFound, StaleVersion, Unauthenticated
 from app.shared.ports import AuditRecord, AuditTrail, Subject
 from app.shared.request_context import RequestContext
+from app.shared.uninvolved import Uninvolved
 from easylocker_rules import Decision
 
 
@@ -105,6 +110,9 @@ class SupportCommands:
         two_people: TwoPeople,
         audit: AuditTrail,
         policy: CustodyPolicy,
+        uninvolved: Uninvolved,
+        answering: Answering,
+        corrections: Corrections,
         denials: RefusalDenials,
     ) -> None:
         self._denials = denials
@@ -122,6 +130,9 @@ class SupportCommands:
         self._two_people = two_people
         self._audit = audit
         self._policy = policy
+        self._uninvolved = uninvolved
+        self._answering = answering
+        self._corrections = corrections
 
     def permit_closing_gaps(self) -> None:
         self._policy.review_device_events(self._context.actor)
@@ -206,7 +217,7 @@ class SupportCommands:
                     found.parcel_id, stays, stays, found.device_event_ids, person, now
                 )
             )
-        for event_id in found.device_event_ids:
+        for event_id in () if found.is_objection else found.device_event_ids:
             outcome = self._outcomes.of(event_id)
             if outcome.state.value in ("conflict", "quarantined"):
                 self._outcomes.save(outcome.settled())
@@ -264,11 +275,23 @@ class SupportCommands:
             self._require_uninvolved(found, person)
 
     def _require_uninvolved(self, found: CustodyException, person: UUID) -> None:
+        if found.parcel_id is not None:
+            self._uninvolved.require(Subject("parcel", found.parcel_id), person)
+        if found.is_objection:
+            require_third_person(person, self._had_a_part(found))
         if found.device_id is None:
             return
         device = self._known_devices(found.device_id)
         if person in (device.owner.user_id, device.registered_by):
             raise Forbidden("Someone else has to decide about this.", code="own_device")
+
+    def _had_a_part(self, found: CustodyException) -> list[UUID | None]:
+        if found.detail == SELLER_DID_NOT_ASK:
+            return [found.person_id]
+        [correction_id] = found.device_event_ids
+        correction = self._corrections.lock(correction_id)
+        wrote = [correction.written_by, correction.applied_by] if correction else []
+        return [*wrote, *self._answering.agreed_to(correction_id)]
 
     def _locked(self, exception_id: UUID, version: int) -> CustodyException:
         self.permit_resolving()

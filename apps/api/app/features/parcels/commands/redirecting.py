@@ -12,7 +12,9 @@ from app.features.parcels.domain.quote import LegPlan
 from app.features.parcels.domain.values import Destination
 from app.features.parcels.policy import ParcelPolicy
 from app.features.parcels.ports import Arrivals, Locations, ParcelRepository
+from app.shared.ports import Subject
 from app.shared.request_context import RequestContext
+from app.shared.uninvolved import Uninvolved
 
 
 @dataclass(frozen=True)
@@ -35,6 +37,7 @@ class CollectHereHandler:
         locations: Locations,
         arrivals: Arrivals,
         journal: ParcelJournal,
+        uninvolved: Uninvolved,
     ) -> None:
         self._context = context
         self._policy = policy
@@ -42,6 +45,7 @@ class CollectHereHandler:
         self._locations = locations
         self._arrivals = arrivals
         self._journal = journal
+        self._uninvolved = uninvolved
 
     def permit(self, parcel_id: UUID) -> None:
         if not self._parcels.is_owned(self._policy.redirect(self._context.actor), parcel_id):
@@ -50,6 +54,7 @@ class CollectHereHandler:
     def handle(self, command: CollectHere) -> Parcel:
         scope, now = self._policy.redirect(self._context.actor), self._context.now()
         parcel = load_at_version(self._parcels, scope, command.parcel_id, command.version)
+        self._uninvolved.require(Subject("parcel", command.parcel_id), self._context.actor.id)
         record = parcel.record
         held_by = record.holder
         card = self._locations.cards([held_by.id]).get(held_by.id)

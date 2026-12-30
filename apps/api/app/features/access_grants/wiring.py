@@ -1,6 +1,7 @@
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
+from functools import partial
 from typing import Any
 from uuid import UUID
 
@@ -53,7 +54,8 @@ from app.shared.limits import RateLimiter
 from app.shared.pagination import Page, PageRequest
 from app.shared.ports import AuditRecord, Subject
 from app.shared.request_context import Actor
-from app.shared.standing import StillHold, nobody_known
+from app.shared.standing import IsOwn, StillHold, everybodys_own, nobody_known
+from app.shared.uninvolved import Uninvolved
 from app.shared.uow import Transactions, UnitOfWork
 
 __all__ = ["AccessGrantTools", "GrantKeys", "PlatformSigner", "SupplyPartners"]
@@ -71,6 +73,7 @@ class AccessGrantTools:
     keys: GrantKeys
     codes: CodeGenerator = field(default_factory=RandomCodes)
     still_hold: StillHold = nobody_known
+    is_own: IsOwn = everybodys_own
 
 
 @dataclass(frozen=True)
@@ -135,6 +138,7 @@ def sending(uow: UnitOfWork, tools: AccessGrantTools, limiter: RateLimiter) -> S
         SendingThrottle(limiter),
         _rules(uow),
         ApprovedByTwo(approvals_in_use(uow, tools.still_hold)),
+        Uninvolved(partial(tools.is_own, uow.session)),
     )
 
 

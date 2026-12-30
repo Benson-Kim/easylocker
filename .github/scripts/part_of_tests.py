@@ -9,7 +9,7 @@ import json
 import re
 from collections import Counter
 from collections.abc import Mapping
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from statistics import fmean
 
 import pytest
@@ -20,10 +20,9 @@ PART = re.compile(r"([1-9]\d*)/([1-9]\d*)")
 def deal(tests: Mapping[str, int], seconds_each: Mapping[str, float], parts: int) -> dict[str, int]:
     """Gives every file a part, the longest first and always to the part with the least to do.
 
-    A file without a known time counts as an average one.
+    A file without a known time counts as an average one of its folder.
     """
-    average = fmean(seconds_each.values()) if seconds_each else 1.0
-    work = {file: count * seconds_each.get(file, average) for file, count in tests.items()}
+    work = {file: count * _seconds(file, seconds_each) for file, count in tests.items()}
     load = [0.0] * parts
     given = {}
     for file in sorted(work, key=lambda file: (-work[file], file)):
@@ -31,6 +30,15 @@ def deal(tests: Mapping[str, int], seconds_each: Mapping[str, float], parts: int
         load[least] += work[file]
         given[file] = least + 1
     return given
+
+
+def _seconds(file: str, seconds_each: Mapping[str, float]) -> float:
+    if file in seconds_each:
+        return seconds_each[file]
+    folder = PurePosixPath(file).parent
+    beside = [each for one, each in seconds_each.items() if PurePosixPath(one).parent == folder]
+    known = beside or list(seconds_each.values())
+    return fmean(known) if known else 1.0
 
 
 def file_of(nodeid: str) -> str:

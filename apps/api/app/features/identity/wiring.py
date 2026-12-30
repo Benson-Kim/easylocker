@@ -356,6 +356,12 @@ def tell_phone_on_hold(uow: UnitOfWork, user_id: UUID) -> None:
     uow.outbox.enqueue(NOTICE_DUE, payload, subject=Subject("user", user_id))
 
 
+def tell_made_answerable(uow: UnitOfWork, people: Collection[UUID]) -> None:
+    for person_id in people:
+        payload = {"notice": Notice.MADE_ANSWERABLE.value}
+        uow.outbox.enqueue(NOTICE_DUE, payload, subject=Subject("user", person_id))
+
+
 def named_person_of(uow: UnitOfWork, user_id: UUID) -> NamedPerson | None:
     """Only for somebody who looks for a person that fell silent."""
     return SqlEmergencyContacts(uow.session).of(user_id)

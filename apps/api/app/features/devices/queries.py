@@ -20,6 +20,7 @@ __all__ = [
     "DeviceQueries",
     "DeviceSignatures",
     "KnownDevices",
+    "has_a_phone_in_use",
     "last_heard_of",
     "place_last_heard_of",
 ]
@@ -91,6 +92,13 @@ class DeviceSignatures:
         if row is None or not to_key(row).verifies(request_message(purpose, body), signature):
             return None
         return Actor.device(row.id, row.organisation_id)
+
+
+def has_a_phone_in_use(session: Session, user_id: UUID) -> bool:
+    theirs = DeviceRow.user_id == user_id
+    in_use = DeviceRow.status == DeviceStatus.ACTIVE.value
+    statement = select(DeviceRow.id).where(theirs, in_use).limit(1)
+    return session.scalar(within(statement, DeviceRow, theirs)) is not None
 
 
 def last_heard_of(session: Session, user_id: UUID) -> datetime | None:

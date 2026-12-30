@@ -48,6 +48,7 @@ from app.features.parcels.wiring import (
     parcel_queries,
     request_return,
     secure_place,
+    seller_did_not_ask,
     show_contact,
     show_parcel,
     show_parcels,
@@ -57,6 +58,7 @@ from app.shared.http.access import requires
 from app.shared.http.dependencies import CurrentKernel, Paging, RequestModel
 from app.shared.http.looks import COUNTED_NUMBER, COUNTED_PARCEL, CountedNames
 from app.shared.http.reads import SignedInReads
+from app.shared.http.views import ReadView
 from app.shared.http.writes import Latest, SignedInWrites, Writes
 from app.shared.ports import Subject
 from app.shared.uow import UnitOfWork
@@ -373,6 +375,31 @@ def ask_for_return(
         permit=lambda uow: request_return(uow, partners).permit(parcel_id),
         view=ParcelStanding,
         latest=_latest(writes, partners, parcel_id),
+    )
+
+
+class NotAsked(ReadView):
+    parcel_id: UUID
+
+
+@router.post(
+    "/{parcel_id}/return/not-asked",
+    response_model=NotAsked,
+    dependencies=[requires(Permission.PARCELS_RETURN)],
+)
+def say_that_nobody_asked(parcel_id: UUID, writes: SignedInWrites, partners: Partners) -> Any:
+    """For the seller of a parcel that our staff sent back with `SELLER_ASKED`. Somebody else of
+    support looks at it. Refused with `nobody_said_so` when that is not what was written, and with
+    `already_said` the second time."""
+
+    def work(uow: UnitOfWork) -> Any:
+        seller_did_not_ask(uow, partners).handle(parcel_id)
+        return {"parcel_id": parcel_id}
+
+    return writes.run(
+        work,
+        permit=lambda uow: seller_did_not_ask(uow, partners).permit(parcel_id),
+        view=NotAsked,
     )
 
 

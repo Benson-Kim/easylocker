@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any, TypeVar
 from uuid import UUID
 
-from sqlalchemy import Select, and_, func, or_, select
+from sqlalchemy import ColumnElement, Select, and_, func, or_, select
 from sqlalchemy.orm import Session as Database
 
 from app.features.identity.domain.membership import MemberStatus
@@ -23,6 +23,7 @@ from app.features.identity.ports import Organisations, TaxIds, Tokens
 from app.features.identity.queries.invitations import Invitations
 from app.features.identity.tables import (
     DocumentRow,
+    EmergencyContactRow,
     MemberRow,
     OrganisationDecisionRow,
     OrganisationRow,
@@ -403,6 +404,53 @@ def staff_hold(database: Database, people: Collection[UUID], permission: Permiss
     )
     held: int | None = database.scalar(within(within(statement, MemberRow, here), UserRow, here))
     return held == len(set(people))
+
+
+def sellers_and_numbers_of(
+    database: Database, people: Collection[UUID]
+) -> tuple[frozenset[UUID], frozenset[str]]:
+    """The sellers they work or worked for, and every number we know them by, also the one of
+    whoever they asked us to call for them."""
+    member, theirs = MemberRow, MemberRow.user_id.in_(people)
+    memberships = database.execute(
+        within(
+            select(member.organisation_id, member.organisation_kind, member.invited_phone),
+            member,
+            theirs,
+        )
+    ).all()
+    own = UserRow.id.in_(people)
+    numbers = set(database.scalars(within(select(UserRow.phone), UserRow, own)))
+    contact = EmergencyContactRow
+    asked = contact.user_id.in_(people)
+    numbers |= set(database.scalars(within(select(contact.phone), contact, asked)))
+    numbers |= {phone for _, _, phone in memberships}
+    sellers = {
+        organisation_id
+        for organisation_id, kind, _ in memberships
+        if kind == OrganisationKind.SELLER.value
+    }
+    return frozenset(sellers), frozenset(number for number in numbers if number)
+
+
+def staff_of_place(database: Database, organisations: Collection[UUID]) -> list[UUID]:
+    """Everybody who works at the shops of these hosts."""
+    return _at_a_place(database, MemberRow.user_id, MemberRow.organisation_id.in_(organisations))
+
+
+def works_at_places_of(database: Database, person_id: UUID) -> list[UUID]:
+    """The hosts whose shops this person works at."""
+    return _at_a_place(database, MemberRow.organisation_id, MemberRow.user_id == person_id)
+
+
+def _at_a_place(database: Database, wanted: Any, whose: ColumnElement[bool]) -> list[UUID]:
+    works_there = and_(
+        whose,
+        MemberRow.status == MemberStatus.ACTIVE.value,
+        RoleRow.key == Role.POINT_STAFF.value,
+    )
+    statement = select(wanted).distinct().join(RoleRow, RoleRow.id == MemberRow.role_id)
+    return list(database.scalars(within(statement.where(works_there), MemberRow, whose)))
 
 
 def staff_names(database: Database, people: Collection[UUID]) -> Mapping[UUID, str]:

@@ -12,6 +12,7 @@ from app.features.parcels.domain.facts import (
     RefusalFinding,
     RefusalReason,
     ReturnReason,
+    StaffReason,
 )
 from app.features.parcels.domain.legs import LegClosure, LegFailure, LegStatus
 from app.features.parcels.domain.quote import Service
@@ -271,6 +272,7 @@ class ParcelExpired(ParcelEvent):
 class ReturnPlanned(ParcelEvent):
     leg_id: str
     reason: ReturnReason | Literal["DISPUTE_DECIDED", "COLLECTED_AFTER_CANCEL"]
+    staff_reason: StaffReason | None = None
 
 
 @dataclass(frozen=True, kw_only=True)

@@ -136,7 +136,12 @@ Three kinds are about a person (`person_id`):
 
 There are no planned routes yet. Until there are, a rider is expected to hand on what they took last within `riders.expected_hand_off_hours` (6). Two clocks start there. A rider who still has parcels `riders.call_after_minutes` (45) later, and whose phones were not heard of since, is called: somebody may be hurt or robbed, and that does not wait for the parcels. If nobody took the task up within `riders.call_within_minutes` (15), it is escalated. Support reads whom to call, in this order: the rider, the person they named for this and nothing else, the carrier, the public emergency number. Who read the numbers is written down. The parcels become tasks of their own `watch.late_hours` (4) after the expected hand-off, also when the rider is well.
 
-A custody correction moves `WRITTEN → APPLIED`, once, with the approval of a second person.
+A custody correction moves `WRITTEN → APPLIED`, once, with the approval of a second person, and only while the parcel did not change hands since it was written.
+
+Two tasks of the kind `unconfirmed` name no event of a device. They say that somebody denies what our staff wrote down, end with a note, and only by a person who had no part in it:
+
+- `HOLDER_OBJECTS`: a rider or a shop never had the parcel that a correction put down to them.
+- `SELLER_DID_NOT_ASK`: our staff sent a parcel back because its seller asked, and nobody of the seller did.
 
 ## 5. Job
 
