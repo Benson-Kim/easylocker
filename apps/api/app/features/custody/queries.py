@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session, aliased
 
 from app.features.custody.domain.exception import ExceptionKind, ExceptionStatus
 from app.features.custody.domain.outcome import UNKNOWN_PARCEL, AppliedState, Became, WhyNotDone
+from app.features.custody.domain.payloads import ON_DUTY
 from app.features.custody.domain.positions import KeptPosition, was_signed, without_position
 from app.features.custody.policy import CustodyPolicy
 from app.features.custody.ports import HolderNames, NamedHolder
@@ -52,6 +53,14 @@ class ExceptionFilter:
 
 
 @dataclass(frozen=True)
+class OnDuty:
+    """Who the shop's phone said was serving, and how they had shown that. No proof of either."""
+
+    person_id: UUID
+    checked_by: str | None
+
+
+@dataclass(frozen=True)
 class ReportedEvent:
     """An event behind an exception. facts is what the device said, without any code."""
 
@@ -66,6 +75,7 @@ class ReportedEvent:
     received_at: datetime
     facts: Mapping[str, Any] | None
     position_is_gone: bool = False
+    on_duty: OnDuty | None = None
 
 
 @dataclass(frozen=True)
@@ -187,9 +197,31 @@ class ExceptionQueries:
                 sent.received_at,
                 _facts(sent.payload, kept.get(sent.id)),
                 sent.payload is not None and was_signed(sent.payload) and sent.id not in kept,
+                self._on_duty_at(sent.device_id, sent.sequence),
             )
             for sent, became in rows
         ]
+
+    def _on_duty_at(self, device_id: UUID, sequence: int) -> OnDuty | None:
+        """The order of the phone's own log says who had it, whatever its clock said."""
+        event, outcome = DeviceEventRow, DeviceEventOutcomeRow
+        statement = (
+            select(event.payload)
+            .join(outcome, outcome.device_event_id == event.id)
+            .where(
+                event.device_id == device_id,
+                event.sequence < sequence,
+                event.kind == ON_DUTY,
+                outcome.applied_state == AppliedState.APPLIED.value,
+            )
+            .order_by(event.sequence.desc())
+            .limit(1)
+        )
+        scoped = within(within(statement, event, EVERYWHERE), outcome, EVERYWHERE)
+        said = self._session.scalar(scoped)
+        if said is None or said["person_id"] is None:
+            return None
+        return OnDuty(UUID(said["person_id"]), said["checked_by"])
 
     def _strays(self, exception: CustodyExceptionRow) -> list[ReportedEvent]:
         statement = select(StrayEventRow).where(StrayEventRow.id == exception.stray_event_id)

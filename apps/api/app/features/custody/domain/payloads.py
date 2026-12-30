@@ -195,6 +195,7 @@ ATTEMPT_FAILED = "ATTEMPT_FAILED"
 """A rider could not hand the parcel over at the door, and says why."""
 
 RECIPIENT_REFUSED = "RECIPIENT_REFUSED"
+ON_DUTY = "ON_DUTY"
 """The recipient saw the parcel, before they gave their code, and does not want it."""
 
 HEARD_BY_THE_HOLDER = frozenset({PAYMENT_CLAIMED, ATTEMPT_FAILED, RECIPIENT_REFUSED})
@@ -255,6 +256,10 @@ OBSERVATION_FIELDS: Mapping[str, Fields] = MappingProxyType(
             "booted": _flag,
             "open_compartment_ids": _list_of(_id),
         },
+        ON_DUTY: {
+            "person_id": _maybe(_id),
+            "checked_by": _maybe(_among("PIN", "SIGN_IN")),
+        },
         "OPEN_FAILED": {
             "compartment_id": _id,
             "reason": _among("LOCK_DID_NOT_MOVE", "DOOR_NOT_SEEN_OPEN", "POWER_LOST"),
@@ -288,6 +293,7 @@ NewerForm = Literal[
     "RECIPIENT_REFUSED",
     "RECIPIENT_REFUSED.visit",
     "position_hash",
+    "ON_DUTY",
 ]
 ACCEPTS: tuple[NewerForm, ...] = get_args(NewerForm)
 """What a device may send although an earlier release of this server would set it aside. A device
@@ -398,6 +404,8 @@ def read_payload(
     if not any(_record(form)(payload) for form in known):
         return None
     if kind in (ATTEMPT_FAILED, RECIPIENT_REFUSED) and not _says_why_left(payload):
+        return None
+    if kind == ON_DUTY and payload["person_id"] is None and payload["checked_by"]:
         return None
     return Observation(kind, payload)
 

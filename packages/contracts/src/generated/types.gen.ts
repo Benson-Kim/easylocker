@@ -925,6 +925,7 @@ export interface BatchAnswer {
     | "RECIPIENT_REFUSED"
     | "RECIPIENT_REFUSED.visit"
     | "position_hash"
+    | "ON_DUTY"
   )[];
   /**
    * Acknowledged Through
@@ -3715,6 +3716,24 @@ export interface OldDeviceModel {
   reason: "KEY_LOST";
 }
 
+/**
+ * OnDutyView
+ * What the phone said. A number of four digits can be told to others, so it is no proof, and
+ * never the only thing that is held against somebody.
+ */
+export interface OnDutyView {
+  /**
+   * Checked By
+   * Null when they went on without showing who they are.
+   */
+  checked_by: "PIN" | "SIGN_IN" | null;
+  /**
+   * Person Id
+   * @format uuid
+   */
+  person_id: string;
+}
+
 /** OnlyDigits */
 export interface OnlyDigits {
   /**
@@ -5215,6 +5234,8 @@ export interface ReportedEventView {
    * The device's clock, which may be wrong.
    */
   occurred_at: string | null;
+  /** Who was serving when a shop's phone made it. Null when it did not say. */
+  on_duty: OnDutyView | null;
   /**
    * Position Is Gone
    * The device said where it was, and the exact position is deleted by now or never came.

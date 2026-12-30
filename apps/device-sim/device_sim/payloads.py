@@ -210,6 +210,11 @@ class Heartbeat(Payload):
     open_compartment_ids: tuple[Text, ...] = ()
 
 
+class OnDuty(Payload):
+    person_id: Text | None
+    checked_by: Literal["PIN", "SIGN_IN"] | None
+
+
 class OpenFailed(Payload):
     """Not named by the custody document: a door was told to open and no opening was seen."""
 
@@ -245,6 +250,7 @@ OBSERVATION_PAYLOADS: Mapping[str, type[Payload]] = MappingProxyType(
         "CONTENTS_UNKNOWN": ContentsUnknown,
         "TAMPER": Tamper,
         "HEARTBEAT": Heartbeat,
+        "ON_DUTY": OnDuty,
         "OPEN_FAILED": OpenFailed,
     }
 )

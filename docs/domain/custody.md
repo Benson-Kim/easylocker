@@ -148,6 +148,10 @@ Resolution writes a new `CORRECTIVE` event signed by the resolver's session, nam
 
 A used revoked code inside its offline cap is **not** a conflict. It applies normally and is also logged as a known-risk event (H46, C32).
 
+### Who was serving
+
+A shop's phone writes `ON_DUTY` into its log when somebody takes over the counter: the person's id, and `PIN`, `SIGN_IN` or nothing for how they showed who they are. Support reads the last one before an event beside that event. It moves nothing and proves nothing.
+
 ### What the device hears afterwards
 
 The answer to a batch is only the first word about it. An event can wait and be settled later, the other side can confirm it, a person can decide about it, and a parcel can move on by someone else's record. So a device asks again with `POST /device-outcomes`: what changed since the `through_ms` of its last answer, in pages of 100, in the order of its log.

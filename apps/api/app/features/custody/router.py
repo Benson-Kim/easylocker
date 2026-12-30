@@ -405,6 +405,18 @@ class ExceptionItem(BaseModel):
     created_at: datetime
 
 
+class OnDutyView(BaseModel):
+    """What the phone said. A number of four digits can be told to others, so it is no proof, and
+    never the only thing that is held against somebody."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    person_id: UUID
+    checked_by: Literal["PIN", "SIGN_IN"] | None = Field(
+        description="Null when they went on without showing who they are."
+    )
+
+
 class ReportedEventView(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -419,6 +431,9 @@ class ReportedEventView(BaseModel):
     received_at: datetime
     facts: dict[str, Any] | None = Field(
         description="What the device said. `position` is there for as long as it is kept."
+    )
+    on_duty: OnDutyView | None = Field(
+        description="Who was serving when a shop's phone made it. Null when it did not say."
     )
     position_is_gone: bool = Field(
         description="The device said where it was, and the exact position is deleted by now or"

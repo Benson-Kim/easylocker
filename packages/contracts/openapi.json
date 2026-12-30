@@ -969,7 +969,8 @@
                 "HANDOVER.id_seen",
                 "RECIPIENT_REFUSED",
                 "RECIPIENT_REFUSED.visit",
-                "position_hash"
+                "position_hash",
+                "ON_DUTY"
               ],
               "type": "string"
             },
@@ -7785,6 +7786,38 @@
         "title": "OldDeviceModel",
         "type": "object"
       },
+      "OnDutyView": {
+        "description": "What the phone said. A number of four digits can be told to others, so it is no proof, and\nnever the only thing that is held against somebody.",
+        "properties": {
+          "checked_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "PIN",
+                  "SIGN_IN"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when they went on without showing who they are.",
+            "title": "Checked By"
+          },
+          "person_id": {
+            "format": "uuid",
+            "title": "Person Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id",
+          "checked_by"
+        ],
+        "title": "OnDutyView",
+        "type": "object"
+      },
       "OnlyDigits": {
         "additionalProperties": false,
         "properties": {
@@ -11355,6 +11388,17 @@
             "description": "The device's clock, which may be wrong.",
             "title": "Occurred At"
           },
+          "on_duty": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OnDutyView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who was serving when a shop's phone made it. Null when it did not say."
+          },
           "position_is_gone": {
             "description": "The device said where it was, and the exact position is deleted by now or never came.",
             "title": "Position Is Gone",
@@ -11403,6 +11447,7 @@
           "occurred_at",
           "received_at",
           "facts",
+          "on_duty",
           "position_is_gone"
         ],
         "title": "ReportedEventView",
