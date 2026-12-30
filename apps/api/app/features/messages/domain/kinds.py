@@ -53,6 +53,7 @@ class Kind(str, Enum):
     EMERGENCY_ADMIN = "emergency_admin"
     MANY_PARCELS = "many_parcels"
     NEW_APPROVER = "new_approver"
+    MADE_ANSWERABLE = "made_answerable"
 
 
 class Wish(str, Enum):

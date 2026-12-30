@@ -26,6 +26,7 @@ from app.features.parcels.commands.dispatching import DispatchHandler
 from app.features.parcels.commands.journal import ParcelJournal
 from app.features.parcels.commands.more_time import MoreTime
 from app.features.parcels.commands.new_sellers import NewSellerLimits
+from app.features.parcels.commands.not_asked import SellerDidNotAsk
 from app.features.parcels.commands.outages import (
     PlaceOutages,
     WaitingThere,
@@ -50,6 +51,7 @@ from app.features.parcels.ports import (
     LimitChanges,
     Locations,
     MoreTimeRules,
+    Objections,
     Outages,
     Parties,
     PaymentStandings,
@@ -79,6 +81,7 @@ from app.features.parcels.queries import (
     RecipientQueries,
     SellerLimitQueries,
     overdue_for_collection,
+    planned_return,
     refused_since,
     waiting_at,
 )
@@ -87,6 +90,8 @@ from app.shared.clock import Clock
 from app.shared.jobs import Job, job_context
 from app.shared.limits import RateLimiter
 from app.shared.pagination import Page, PageRequest
+from app.shared.standing import IsOwn
+from app.shared.uninvolved import Uninvolved
 from app.shared.uow import Transactions, UnitOfWork
 
 COUNTRY = "KE"
@@ -116,6 +121,8 @@ class ParcelPartners:
     arrivals: Callable[[UnitOfWork], Arrivals]
     outages: Callable[[Session], Outages]
     more_time: Callable[[UnitOfWork], MoreTimeRules]
+    is_own: IsOwn
+    objections: Callable[[UnitOfWork], Objections]
 
 
 def _tracking_numbers() -> TrackingNumbers:
@@ -244,6 +251,7 @@ def cancel_parcel(uow: UnitOfWork, partners: ParcelPartners) -> CancelParcelHand
         parcels(uow),
         partners.payment_standings(uow.session),
         journal(uow),
+        Uninvolved(partial(partners.is_own, uow.session)),
     )
 
 
@@ -256,7 +264,19 @@ def request_return(uow: UnitOfWork, partners: ParcelPartners) -> RequestReturnHa
         partners.return_legs(uow.session, uow.context.now()),
         partners.payment_standings(uow.session),
         journal(uow),
+        Uninvolved(partial(partners.is_own, uow.session)),
         visits=partners.visit_rules(uow.session, uow.context.now()).visits(),
+    )
+
+
+def seller_did_not_ask(uow: UnitOfWork, partners: ParcelPartners) -> SellerDidNotAsk:
+    return SellerDidNotAsk(
+        uow.context,
+        ParcelPolicy(),
+        parcels(uow),
+        partial(planned_return, uow.session),
+        partners.objections(uow),
+        uow.audit,
     )
 
 
@@ -268,12 +288,18 @@ def collect_here(uow: UnitOfWork, partners: ParcelPartners) -> CollectHereHandle
         partners.locations(uow.session, uow.context.now()),
         partners.arrivals(uow),
         journal(uow),
+        Uninvolved(partial(partners.is_own, uow.session)),
     )
 
 
 def dispatch(uow: UnitOfWork, partners: ParcelPartners) -> DispatchHandler:
     return DispatchHandler(
-        uow.context, ParcelPolicy(), parcels(uow), partners.riders(uow.session), journal(uow)
+        uow.context,
+        ParcelPolicy(),
+        parcels(uow),
+        partners.riders(uow.session),
+        journal(uow),
+        Uninvolved(partial(partners.is_own, uow.session)),
     )
 
 

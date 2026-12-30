@@ -67,6 +67,9 @@ class LockedParcel(Protocol):
     @property
     def holder(self) -> Holder: ...
 
+    @property
+    def booked_at(self) -> datetime: ...
+
     def for_rule(self) -> RuleParcel: ...
 
     def leg_kind(self, leg_id: str | None) -> LegKind | None: ...
@@ -171,6 +174,22 @@ class HolderNames(Protocol):
 class KnownHolders(Protocol):
     def exists(self, holder: Holder) -> bool:
         """Whether there is such a rider or location. The parcel knows its own two people."""
+
+    def has_a_phone(self, holder: Holder) -> bool:
+        """False for a rider without a work phone in use, who can neither show nor record
+        anything."""
+
+
+class Answering(Protocol):
+    """Who stands for a rider or a place, and who had a part in saying that they have a parcel."""
+
+    def of(self, holder: Holder) -> Collection[UUID]: ...
+
+    def tell(self, holder: Holder) -> None:
+        """Once the transaction commits."""
+
+    def agreed_to(self, correction_id: UUID) -> Collection[UUID]:
+        """Who asked for the approval of this correction, and who gave it."""
 
 
 class Watched(Protocol):
@@ -277,6 +296,13 @@ class Outcomes(Protocol):
 class Chain(Protocol):
     def add(self, link: ChainLink) -> None: ...
 
+    def moved_since(self, parcel_id: UUID, moment: datetime) -> bool:
+        """Whether a hand-off of this parcel was written down after that moment."""
+
+    def last_certain(self, parcel_id: UUID, *, but_the_last: bool) -> datetime | None:
+        """When it last changed hands by a record that both sides stand for and whose clock is
+        trusted. but_the_last leaves out the newest hand-off, which may be the one in question."""
+
     def log_access(self, record: AccessRecord) -> None: ...
 
 
@@ -310,6 +336,9 @@ class Corrections(Protocol):
     def add(self, correction: Correction) -> None: ...
 
     def lock(self, correction_id: UUID) -> Correction | None: ...
+
+    def last_made(self, parcel_id: UUID) -> Correction | None:
+        """The newest one that changed who has this parcel."""
 
     def save(self, correction: Correction, expected_version: int) -> None: ...
 

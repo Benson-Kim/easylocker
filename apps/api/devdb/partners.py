@@ -6,6 +6,7 @@ from app.features.custody.wiring import CustodyPartners
 from app.features.parcels.fakes import FakePartners
 from app.features.parcels.wiring import ParcelPartners
 from app.partners import PARCEL_FACTS, PARCEL_PARTNERS
+from app.partners.answering import PeopleWhoAnswer, holders_spoken_for
 from app.partners.custody import ParcelsForCustody
 from app.partners.organisations import (
     ApprovedDecisions,
@@ -14,6 +15,7 @@ from app.partners.organisations import (
     RegisteredSellers,
     RidersAndPlaces,
 )
+from app.partners.own_parcels import is_own_parcel
 from app.partners.places import FaultsOfPlaces
 from app.partners.watching import WatchedParcels, WatchedRiders
 
@@ -42,6 +44,8 @@ def stand_ins(fakes: FakePartners) -> ParcelPartners:
         arrivals=_always(fakes.arrivals),
         outages=PARCEL_PARTNERS.outages,
         more_time=PARCEL_PARTNERS.more_time,
+        is_own=is_own_parcel,
+        objections=PARCEL_PARTNERS.objections,
     )
 
 
@@ -59,4 +63,7 @@ def custody_stand_ins(fakes: FakeCustodyPartners) -> CustodyPartners:
         names=NamesOfHolders,
         watched=WatchedParcels,
         people=WatchedRiders,
+        is_own=is_own_parcel,
+        answering=PeopleWhoAnswer,
+        spoken_for=holders_spoken_for,
     )

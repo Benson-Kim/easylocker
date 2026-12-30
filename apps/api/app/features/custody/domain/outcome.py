@@ -17,6 +17,7 @@ ServerFlag = (
         "VISIT_NOT_COUNTED",
         "REFUSAL_NOT_COUNTED",
         "AFTER_CANCEL",
+        "AS_CORRECTED",
     ]
 )
 UNKNOWN_PARCEL = "UNKNOWN_PARCEL"

@@ -1690,6 +1690,11 @@
             "title": "Recipient Agrees",
             "type": "boolean"
           },
+          "taker_has_no_device": {
+            "description": "A warning: this rider has no work phone in use now, so they can neither show a code nor record what they do with the parcel.",
+            "title": "Taker Has No Device",
+            "type": "boolean"
+          },
           "to_id": {
             "format": "uuid",
             "title": "To Id",
@@ -1725,7 +1730,8 @@
           "created_at",
           "applied_at",
           "applied_by",
-          "holders"
+          "holders",
+          "taker_has_no_device"
         ],
         "title": "CorrectionView",
         "type": "object"
@@ -4243,7 +4249,8 @@
           "terms_will_change",
           "emergency_admin",
           "many_parcels",
-          "new_approver"
+          "new_approver",
+          "made_answerable"
         ],
         "title": "Kind",
         "type": "string"
@@ -5321,6 +5328,12 @@
       "NewCorrection": {
         "additionalProperties": false,
         "properties": {
+          "corrects_last_handoff": {
+            "default": false,
+            "description": "Send true when the newest hand-off on record is itself wrong. Only then may `happened_at` be before it.",
+            "title": "Corrects Last Handoff",
+            "type": "boolean"
+          },
           "evidence": {
             "description": "What you saw or heard, and from whom. No codes.",
             "maxLength": 1000,
@@ -6041,6 +6054,26 @@
         "title": "NextTermsItem",
         "type": "object"
       },
+      "NotAsked": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "parcel_id"
+        ],
+        "title": "NotAsked",
+        "type": "object"
+      },
       "NotOffered": {
         "enum": [
           "no_rate",
@@ -6051,6 +6084,30 @@
         ],
         "title": "NotOffered",
         "type": "string"
+      },
+      "ObjectionView": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "correction_id": {
+            "format": "uuid",
+            "title": "Correction Id",
+            "type": "string"
+          },
+          "objection": {
+            "$ref": "#/components/schemas/ExceptionStatus"
+          }
+        },
+        "required": [
+          "as_of",
+          "correction_id",
+          "objection"
+        ],
+        "title": "ObjectionView",
+        "type": "object"
       },
       "OccupancyView": {
         "properties": {
@@ -6996,6 +7053,40 @@
             ],
             "title": "Refused Goods Version"
           },
+          "return_asked_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "SELLER",
+                  "OUR_STAFF"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who asked for the way back. Empty when nobody did, as after a refusal.",
+            "title": "Return Asked By"
+          },
+          "return_staff_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "SELLER_ASKED",
+                  "SELLER_NOT_REACHED",
+                  "PLACE_CLOSES",
+                  "NOT_DELIVERABLE"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why our own staff sent it back. After `SELLER_ASKED` a seller who did not ask says so with `POST /parcels/{parcel_id}/return/not-asked`.",
+            "title": "Return Staff Reason"
+          },
           "returned_at": {
             "anyOf": [
               {
@@ -7112,7 +7203,9 @@
           "handoffs",
           "has_earlier_handoffs",
           "can_cancel",
-          "can_request_return"
+          "can_request_return",
+          "return_asked_by",
+          "return_staff_reason"
         ],
         "title": "ParcelView",
         "type": "object"
@@ -8925,6 +9018,95 @@
           "rules"
         ],
         "title": "PublishedRateCardView",
+        "type": "object"
+      },
+      "PutDownPage": {
+        "properties": {
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PutDownView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "as_of",
+          "items",
+          "next_cursor"
+        ],
+        "title": "PutDownPage",
+        "type": "object"
+      },
+      "PutDownView": {
+        "description": "`objection` is empty while nobody said that this is wrong. `resolved` means that somebody\nwho had no part in it has looked at it.",
+        "properties": {
+          "applied_at": {
+            "format": "date-time",
+            "title": "Applied At",
+            "type": "string"
+          },
+          "happened_at": {
+            "format": "date-time",
+            "title": "Happened At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "objection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExceptionStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "parcel_id": {
+            "format": "uuid",
+            "title": "Parcel Id",
+            "type": "string"
+          },
+          "to_id": {
+            "format": "uuid",
+            "title": "To Id",
+            "type": "string"
+          },
+          "to_kind": {
+            "title": "To Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "parcel_id",
+          "to_kind",
+          "to_id",
+          "happened_at",
+          "applied_at",
+          "objection"
+        ],
+        "title": "PutDownView",
         "type": "object"
       },
       "QuoteView": {
@@ -13849,6 +14031,113 @@
         ]
       }
     },
+    "/account/corrections": {
+      "get": {
+        "description": "For a rider, or somebody who works at a shop: the parcels that our staff wrote down as\ntheirs, newest first.",
+        "operationId": "read_what_was_put_down_to_me_account_corrections_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PutDownPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Read What Was Put Down To Me",
+        "tags": [
+          "custody"
+        ]
+      }
+    },
     "/account/emergency-contact": {
       "get": {
         "operationId": "read_emergency_contact_account_emergency_contact_get",
@@ -15757,6 +16046,106 @@
           }
         ],
         "summary": "Apply Correction",
+        "tags": [
+          "custody"
+        ]
+      }
+    },
+    "/custody-corrections/{correction_id}/objection": {
+      "post": {
+        "description": "For whoever is written down as having the parcel. Somebody who had no part in the\ncorrection looks at it, and until then nobody is charged for the parcel. Refused with\n`already_said` the second time.",
+        "operationId": "say_it_was_never_with_me_custody_corrections__correction_id__objection_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "correction_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Correction Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Say It Was Never With Me",
         "tags": [
           "custody"
         ]
@@ -22412,6 +22801,106 @@
           }
         ],
         "summary": "Ask For Return",
+        "tags": [
+          "parcels"
+        ]
+      }
+    },
+    "/parcels/{parcel_id}/return/not-asked": {
+      "post": {
+        "description": "For the seller of a parcel that our staff sent back with `SELLER_ASKED`. Somebody else of\nsupport looks at it. Refused with `nobody_said_so` when that is not what was written, and with\n`already_said` the second time.",
+        "operationId": "say_that_nobody_asked_parcels__parcel_id__return_not_asked_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "parcel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Parcel Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+            "in": "header",
+            "name": "x-expected-organisation",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.",
+              "title": "X-Expected-Organisation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotAsked"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The body is over 262144 bytes."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Default Response"
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ],
+        "summary": "Say That Nobody Asked",
         "tags": [
           "parcels"
         ]

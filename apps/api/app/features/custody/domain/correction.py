@@ -98,19 +98,26 @@ class Correction:
             occurred_at_ms=int(self.happened_at.timestamp() * 1000),
         )
 
-    def apply(self, expected_version: int, holder: Holder, by: UUID, now: datetime) -> None:
+    def apply(
+        self, expected_version: int, holder: Holder, by: UUID, now: datetime, *, moved_on: bool
+    ) -> None:
+        """moved_on: it changed hands after this was written, even if it came back."""
         if self.version != expected_version:
             raise StaleVersion
         if self.applied_at is not None:
             raise Conflict("This correction was already made.", code="already_corrected")
-        if holder != self.from_holder:
+        if moved_on or holder != self.from_holder:
             raise Conflict(
-                "The parcel is with someone else now. Look again, and write a new correction.",
+                "The parcel changed hands after this was written. Look again, and write a new one.",
                 code="holder_moved_on",
             )
         self.applied_at, self.applied_by = now, by
         self.version += 1
         self.updated_at = now
+
+    def agrees_with(self, report: CustodyEvent) -> bool:
+        """The same two sides. A person gives the time as well as they can, so that may differ."""
+        return (report.from_holder, report.to_holder) == (self.from_holder, self.to_holder)
 
     def snapshot(self) -> dict[str, Any]:
         """What was typed stays on the record."""

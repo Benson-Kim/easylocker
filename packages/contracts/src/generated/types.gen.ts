@@ -295,7 +295,8 @@ export type Kind =
   | "terms_will_change"
   | "emergency_admin"
   | "many_parcels"
-  | "new_approver";
+  | "new_approver"
+  | "made_answerable";
 
 /**
  * KeyProtection
@@ -1251,6 +1252,11 @@ export interface CorrectionView {
   parcel_id: string;
   /** Recipient Agrees */
   recipient_agrees: boolean;
+  /**
+   * Taker Has No Device
+   * A warning: this rider has no work phone in use now, so they can neither show a code nor record what they do with the parcel.
+   */
+  taker_has_no_device: boolean;
   /**
    * To Id
    * @format uuid
@@ -2541,6 +2547,12 @@ export interface NewCollectionAddress {
 /** NewCorrection */
 export interface NewCorrection {
   /**
+   * Corrects Last Handoff
+   * Send true when the newest hand-off on record is itself wrong. Only then may `happened_at` be before it.
+   * @default false
+   */
+  corrects_last_handoff?: boolean;
+  /**
    * Evidence
    * What you saw or heard, and from whom. No codes.
    * @minLength 3
@@ -2877,6 +2889,35 @@ export interface NextTermsItem {
    * @format uuid
    */
   proposed_by: string;
+}
+
+/** NotAsked */
+export interface NotAsked {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+}
+
+/** ObjectionView */
+export interface ObjectionView {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /**
+   * Correction Id
+   * @format uuid
+   */
+  correction_id: string;
+  objection: ExceptionStatus;
 }
 
 /** OccupancyView */
@@ -3287,6 +3328,21 @@ export interface ParcelView {
   refused_at: string | null;
   /** Refused Goods Version */
   refused_goods_version: number | null;
+  /**
+   * Return Asked By
+   * Who asked for the way back. Empty when nobody did, as after a refusal.
+   */
+  return_asked_by: "SELLER" | "OUR_STAFF" | null;
+  /**
+   * Return Staff Reason
+   * Why our own staff sent it back. After `SELLER_ASKED` a seller who did not ask says so with `POST /parcels/{parcel_id}/return/not-asked`.
+   */
+  return_staff_reason:
+    | "SELLER_ASKED"
+    | "SELLER_NOT_REACHED"
+    | "PLACE_CLOSES"
+    | "NOT_DELIVERABLE"
+    | null;
   /** Returned At */
   returned_at: string | null;
   /**
@@ -3986,6 +4042,55 @@ export interface PublishedRateCardView {
   organisation_id: string;
   /** Rules */
   rules: RuleItem[];
+}
+
+/** PutDownPage */
+export interface PutDownPage {
+  /**
+   * As Of
+   * @format date-time
+   */
+  as_of: string;
+  /** Items */
+  items: PutDownView[];
+  /** Next Cursor */
+  next_cursor: string | null;
+}
+
+/**
+ * PutDownView
+ * `objection` is empty while nobody said that this is wrong. `resolved` means that somebody
+ * who had no part in it has looked at it.
+ */
+export interface PutDownView {
+  /**
+   * Applied At
+   * @format date-time
+   */
+  applied_at: string;
+  /**
+   * Happened At
+   * @format date-time
+   */
+  happened_at: string;
+  /**
+   * Id
+   * @format uuid
+   */
+  id: string;
+  objection: ExceptionStatus | null;
+  /**
+   * Parcel Id
+   * @format uuid
+   */
+  parcel_id: string;
+  /**
+   * To Id
+   * @format uuid
+   */
+  to_id: string;
+  /** To Kind */
+  to_kind: string;
 }
 
 /** QuoteView */
@@ -6059,6 +6164,38 @@ export namespace AccessGrants {
 
 export namespace Account {
   /**
+   * @description For a rider, or somebody who works at a shop: the parcels that our staff wrote down as theirs, newest first.
+   * @tags custody
+   * @name ReadWhatWasPutDownToMeAccountCorrectionsGet
+   * @summary Read What Was Put Down To Me
+   * @request GET:/account/corrections
+   * @secure
+   */
+  export namespace ReadWhatWasPutDownToMeAccountCorrectionsGet {
+    export type RequestParams = {};
+    export type RequestQuery = {
+      /**
+       * Limit
+       * @min 1
+       * @max 100
+       * @default 25
+       */
+      limit?: number;
+      /** Cursor */
+      cursor?: string | null;
+    };
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = PutDownPage;
+  }
+
+  /**
    * No description
    * @tags account
    * @name ReadEmergencyContactAccountEmergencyContactGet
@@ -6639,6 +6776,41 @@ export namespace CustodyCorrections {
       "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = CorrectionView;
+  }
+
+  /**
+   * @description For whoever is written down as having the parcel. Somebody who had no part in the correction looks at it, and until then nobody is charged for the parcel. Refused with `already_said` the second time.
+   * @tags custody
+   * @name SayItWasNeverWithMeCustodyCorrectionsCorrectionIdObjectionPost
+   * @summary Say It Was Never With Me
+   * @request POST:/custody-corrections/{correction_id}/objection
+   * @secure
+   */
+  export namespace SayItWasNeverWithMeCustodyCorrectionsCorrectionIdObjectionPost {
+    export type RequestParams = {
+      /**
+       * Correction Id
+       * @format uuid
+       */
+      correctionId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = ObjectionView;
   }
 }
 
@@ -8732,6 +8904,41 @@ export namespace Parcels {
       "x-expected-organisation"?: string | null;
     };
     export type ResponseBody = ParcelStanding;
+  }
+
+  /**
+   * @description For the seller of a parcel that our staff sent back with `SELLER_ASKED`. Somebody else of support looks at it. Refused with `nobody_said_so` when that is not what was written, and with `already_said` the second time.
+   * @tags parcels
+   * @name SayThatNobodyAskedParcelsParcelIdReturnNotAskedPost
+   * @summary Say That Nobody Asked
+   * @request POST:/parcels/{parcel_id}/return/not-asked
+   * @secure
+   */
+  export namespace SayThatNobodyAskedParcelsParcelIdReturnNotAskedPost {
+    export type RequestParams = {
+      /**
+       * Parcel Id
+       * @format uuid
+       */
+      parcelId: string;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = never;
+    export type RequestHeaders = {
+      /**
+       * Idempotency-Key
+       * @minLength 16
+       * @maxLength 128
+       * @pattern ^[A-Za-z0-9_-]+$
+       */
+      "idempotency-key": string;
+      /**
+       * X-Expected-Organisation
+       * The organisation your page shows. When the person works for another one by now, the request is refused with `organisation_changed`. A write leaves no trace then, so the same idempotency key works after switching back. Send it with every request. It is not looked at where people see or change their own account, or choose an organisation.
+       */
+      "x-expected-organisation"?: string | null;
+    };
+    export type ResponseBody = NotAsked;
   }
 
   /**

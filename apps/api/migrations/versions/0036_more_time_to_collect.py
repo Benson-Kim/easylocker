@@ -20,7 +20,7 @@ KINDS = (
     " 'late_to_buyers', 'payment_asked', 'payment_reminder', 'money_to_pay_back', 'place_lost',"
     " 'refused_by_buyer', 'sign_in_code', 'password_changed', 'email_not_accepted',"
     " 'till_changed', 'phone_on_hold', 'terms_will_change', 'emergency_admin', 'many_parcels',"
-    " 'new_approver'"
+    " 'new_approver', 'made_answerable'"
 )
 NEW_KIND = "'more_time'"
 
