@@ -1,0 +1,4 @@
+packaging
+pip-audit
+pre-commit
+pyyaml

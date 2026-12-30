@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Locker unit bench</title>
+<meta name="claude:search" content="An interactive bench model of one 20-door parcel locker unit, seen from the engineering side. You type codes on the locker keypad, pay by M-Pesa on a mock phone before a door opens, open and close doors, and cut power or the network to see what the controller, lock boards, battery and uplink do. A steel cabinet sits in the middle with platform controls on the left and live wiring, bus, uplink and grant-store panels on the right. Also called a locker simulator or hardware-in-the-loop mock-up.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a test bench. Controls left, the cabinet in the middle, instruments right. */
+:root{
+  --bg:#e9edf0; --panel:#f8fafb; --line:#c9d2d9; --ink:#17232c; --muted:#5b6b77;
+  --accent:#0b6e8f; --accent-ink:#ffffff;
+  --ok:#1f8a4c; --warn:#b26a00; --crit:#c0392b;
+  --steel:#2c3942; --steel-hi:#3d4d58; --steel-lo:#1d272e; --door:#46586400;
+  --font-display:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --font-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#10171c; --panel:#18222a; --line:#2c3a45; --ink:#e4ebf0; --muted:#93a4b0;
+    --accent:#4fb6d6; --accent-ink:#06222c;
+    --ok:#4cc27f; --warn:#e0a13a; --crit:#f0705f;
+    --steel:#26323a; --steel-hi:#35444e; --steel-lo:#141c21;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#10171c; --panel:#18222a; --line:#2c3a45; --ink:#e4ebf0; --muted:#93a4b0;
+  --accent:#4fb6d6; --accent-ink:#06222c;
+  --ok:#4cc27f; --warn:#e0a13a; --crit:#f0705f;
+  --steel:#26323a; --steel-hi:#35444e; --steel-lo:#141c21;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--font-body)}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font:600 22px/1.1 var(--font-display);margin:0;letter-spacing:.01em;text-wrap:balance}
+h2{font:600 12px/1.2 var(--font-body);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 8px}
+.mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.wrap{max-width:1500px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
+header p{margin:2px 0 0;color:var(--muted);max-width:65ch}
+.pills{display:flex;flex-wrap:wrap;gap:6px}
+.pill{font:500 12px/1 var(--font-mono);padding:6px 9px;border-radius:999px;border:1px solid var(--line);background:var(--panel);display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
+.pill i{width:8px;height:8px;border-radius:50%;background:var(--muted);display:inline-block}
+.pill.ok i{background:var(--ok)} .pill.warn i{background:var(--warn)} .pill.crit i{background:var(--crit)}
+.pill.crit{border-color:var(--crit)} .pill.warn{border-color:var(--warn)}
+main{display:grid;grid-template-columns:minmax(290px,350px) minmax(430px,1fr) minmax(340px,460px);gap:14px;align-items:start}
+@media (max-width:1180px){main{grid-template-columns:minmax(290px,350px) 1fr} .instruments{grid-column:1/-1}}
+@media (max-width:760px){main{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;min-width:0}
+.stack{display:flex;flex-direction:column;gap:14px;min-width:0}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.btn{border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:6px 10px}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+.btn.danger{border-color:var(--crit);color:var(--crit)}
+.btn[aria-pressed="true"]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.switch{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 8px;padding:6px 0;border-top:1px solid var(--line)}
+.switch:first-of-type{border-top:0}
+.switch small{display:block;color:var(--muted)}
+.seg{display:inline-flex;flex:0 0 auto;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{white-space:nowrap;border:0;background:var(--bg);padding:5px 9px;border-left:1px solid var(--line)}
+.seg button:first-child{border-left:0}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--panel)}
+ol.try{margin:0;padding-left:18px;color:var(--muted)} ol.try li{margin:3px 0} ol.try b{color:var(--ink);font-weight:500}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th,td{text-align:left;padding:4px 6px;border-top:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--muted);border-top:0;font-size:11.5px;text-transform:uppercase;letter-spacing:.05em}
+.scroll{overflow-x:auto}
+.tag{font:500 11px/1 var(--font-mono);padding:3px 6px;border-radius:4px;border:1px solid var(--line);white-space:nowrap}
+.tag.ok{color:var(--ok);border-color:var(--ok)} .tag.warn{color:var(--warn);border-color:var(--warn)} .tag.crit{color:var(--crit);border-color:var(--crit)}
+.code{font:600 13px/1.2 var(--font-mono);letter-spacing:.06em}
+.muted{color:var(--muted)}
+
+/* Cabinet */
+.cabinet-card{padding:14px}
+.cabinet{background:linear-gradient(180deg,var(--steel-hi),var(--steel));border-radius:10px;padding:12px 12px 16px;border:2px solid var(--steel-lo);box-shadow:inset 0 0 0 1px #ffffff14;color:#dfe8ee}
+.cab-top{display:flex;justify-content:space-between;align-items:center;font:600 11px/1 var(--font-mono);letter-spacing:.1em;color:#9fb1bd;padding:0 2px 10px}
+.cab-top .leds{display:flex;gap:10px}
+.led{display:inline-flex;align-items:center;gap:5px}
+.led i{width:8px;height:8px;border-radius:50%;background:#56656f}
+.led.on i{background:#57d68d;box-shadow:0 0 6px #57d68d} .led.amber i{background:#f0b44c;box-shadow:0 0 6px #f0b44c} .led.red i{background:#f0705f;box-shadow:0 0 6px #f0705f}
+.cols{display:grid;grid-template-columns:1fr 1.25fr 1fr 1fr;gap:8px;height:470px}
+.col{display:flex;flex-direction:column;gap:6px;min-width:0}
+.door{position:relative;border:1px solid var(--steel-lo);background:#33434d;border-radius:4px;color:#cfdbe3;padding:4px 6px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;min-height:0;overflow:hidden;font:500 11px/1.1 var(--font-mono)}
+.door.S{flex:1} .door.M{flex:1.6} .door.L{flex:2.7}
+.door .n{font-size:13px;font-weight:600;color:#fff}
+.door .lk{position:absolute;right:6px;top:6px;width:7px;height:7px;border-radius:50%;background:#6b7c87}
+.door.sel{outline:2px solid #7fd0ea;outline-offset:1px}
+.door.reserved{background:#3a4d5a}
+.door.has::after{content:"";position:absolute;right:20px;top:5px;width:24px;height:9px;border-radius:2px;background:#c79a4a}
+.door.open{background:#10171c;border-style:dashed;border-color:#7fd0ea;color:#9fd9ee}
+.door.open .lk{background:#57d68d;box-shadow:0 0 6px #57d68d}
+.door.oos{background:repeating-linear-gradient(45deg,#3b2a2a,#3b2a2a 6px,#2f3a42 6px,#2f3a42 12px);color:#f3b1a8}
+.door.oos .lk{background:#f0705f}
+.door .acts{display:flex;gap:4px;flex-wrap:wrap}
+.door .acts span{border:1px solid #7fd0ea;border-radius:3px;padding:2px 4px;font-size:10px;color:#cfeef8;background:#16303a}
+.console{flex:0 0 auto;background:#1a242b;border:1px solid var(--steel-lo);border-radius:6px;padding:8px;display:flex;flex-direction:column;gap:8px}
+.lcd{background:#0c1a14;color:#8ff0b8;border-radius:4px;padding:8px;min-height:64px;font:500 12px/1.35 var(--font-mono);border:1px solid #06100c;white-space:pre-wrap}
+.lcd.off{background:#0a0e10;color:#0a0e10}
+.lcd.dim{color:#3f7a5b}
+.lcd .entry{display:block;margin-top:4px;font-size:16px;letter-spacing:.3em;color:#fff}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.keys button{background:#2b3a44;border:1px solid #111a1f;border-radius:4px;color:#eaf2f6;padding:7px 0;font:600 14px/1 var(--font-mono)}
+.keys button:active{background:#3c4f5b}
+.keys .k-ok{background:#1f6e46} .keys .k-clr{background:#6e3a2b}
+.plinth{margin-top:10px;display:flex;justify-content:space-between;font:500 11px/1 var(--font-mono);color:#9fb1bd}
+.legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;color:var(--muted);font-size:12px}
+.legend span{display:inline-flex;gap:5px;align-items:center}
+.legend i{width:14px;height:10px;border-radius:2px;display:inline-block;border:1px solid var(--line)}
+
+/* Instruments */
+.tabs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px}
+.tabs button{border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:5px 9px}
+.tabs button[aria-selected="true"]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.log{font:400 11.5px/1.5 var(--font-mono);height:380px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px;white-space:pre-wrap;word-break:break-word}
+.log .tx{color:var(--accent)} .log .rx{color:var(--ok)} .log .w{color:var(--warn)} .log .e{color:var(--crit)} .log .t{color:var(--muted)}
+.blocks{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.blk{border:1px solid var(--line);border-radius:6px;padding:8px;background:var(--bg);min-width:0}
+.blk b{display:block;font:600 12px/1.2 var(--font-body)}
+.blk span{display:block;font:400 11.5px/1.4 var(--font-mono);color:var(--muted)}
+.blk.hot{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 25%,transparent)}
+.blk.down{border-color:var(--crit)} .blk.wide{grid-column:1/-1}
+.meter{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin:6px 0 2px}
+.meter i{display:block;height:100%;background:var(--ok)}
+.meter.warn i{background:var(--warn)} .meter.crit i{background:var(--crit)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:12.5px}
+.kv dt{color:var(--muted)} .kv dd{margin:0;font-family:var(--font-mono)}
+.note{color:var(--muted);font-size:12.5px;margin:8px 0 0}
+ul.plain{margin:0;padding-left:18px} ul.plain li{margin:4px 0}
+.phone{background:#0f1a20;color:#e8f1f5;border-radius:14px;padding:10px;border:2px solid #2c3942;font-size:12.5px}
+.phone .who{font:500 11px/1 var(--font-mono);color:#9fb1bd;display:flex;justify-content:space-between}
+.sms{background:#1f2f38;border-radius:8px;padding:6px 8px;margin-top:6px}
+.stk{background:#f4f7f8;color:#10171c;border-radius:8px;padding:8px;margin-top:6px}
+.stk b{display:block;margin-bottom:6px}
+.stk .row button{border:1px solid #9aa8b1;background:#fff;color:#10171c;border-radius:5px;padding:4px 8px}
+.stk .row button.go{background:#1f8a4c;border-color:#1f8a4c;color:#fff;font-weight:600}
+@media (prefers-reduced-motion:no-preference){.door,.blk{transition:background .15s,border-color .15s,box-shadow .2s}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Locker unit bench: EL-20, twenty doors</h1>
+      <p>One locker cabinet with its controller, lock boards, power and uplink. Type codes on the keypad, open and close doors, then break things and watch what the hardware does.</p>
+    </div>
+    <div class="pills" id="pills" aria-live="polite"></div>
+  </header>
+
+  <main>
+    <section class="stack" aria-label="Bench controls">
+      <div class="card">
+        <h2>Platform (stand-in)</h2>
+        <div class="row" style="margin-bottom:8px">
+          <span class="muted">Send a parcel:</span>
+          <button class="btn primary" data-act="send" data-size="S">Small</button>
+          <button class="btn primary" data-act="send" data-size="M">Medium</button>
+          <button class="btn primary" data-act="send" data-size="L">Large</button>
+        </div>
+        <div class="switch" style="border-top:0;padding-top:0"><div>Due at pickup<small>Collected by M-Pesa before the door opens</small></div>
+          <div class="seg"><button data-set="due" data-v="0">Nothing</button><button data-set="due" data-v="1500">KES 1,500</button></div></div>
+        <div class="scroll" id="parcels"></div>
+        <p class="note" id="platform-note"></p>
+      </div>
+
+      <div class="card">
+        <h2>Recipient's phone</h2>
+        <div class="phone" id="phone"></div>
+      </div>
+
+      <div class="card">
+        <h2>Faults and conditions</h2>
+        <div class="switch"><div>Uplink<small>4G modem to platform</small></div>
+          <div class="seg"><button data-set="link" data-v="1">On</button><button data-set="link" data-v="0">Cut</button></div></div>
+        <div class="switch"><div>Mains power<small>Battery takes over when cut</small></div>
+          <div class="seg"><button data-set="mains" data-v="1">On</button><button data-set="mains" data-v="0">Cut</button></div></div>
+        <div class="switch"><div>Code checking<small>Where a typed code is verified</small></div>
+          <div class="seg"><button data-set="mode" data-v="local">On device</button><button data-set="mode" data-v="server">Server only</button></div></div>
+        <div class="switch"><div>Occupancy sensor<small>Detects a parcel inside each door</small></div>
+          <div class="seg"><button data-set="occ" data-v="1">Fitted</button><button data-set="occ" data-v="0">None</button></div></div>
+        <div class="switch"><div>Clock speed<small>Simulated time per real second</small></div>
+          <div class="seg"><button data-set="speed" data-v="1">1 s</button><button data-set="speed" data-v="60">1 min</button><button data-set="speed" data-v="600">10 min</button></div></div>
+        <div class="switch"><div>M-Pesa callback<small>Result message to the platform</small></div>
+          <div class="seg"><button data-set="cb" data-v="ok">Arrives</button><button data-set="cb" data-v="late">Late</button><button data-set="cb" data-v="lost">Lost</button></div></div>
+        <div class="switch"><div>M-Pesa balance<small>On the recipient's phone</small></div>
+          <div class="seg"><button data-set="funds" data-v="1">Enough</button><button data-set="funds" data-v="0">Too low</button></div></div>
+        <div class="row" style="margin-top:8px">
+          <button class="btn danger" data-act="tamper">Trip tamper switch</button>
+          <button class="btn" data-act="drain">Drain battery to 12%</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Things to try</h2>
+        <ol class="try">
+          <li><b>Normal run.</b> Send a small parcel, type the courier code, put the parcel in, close the door. Then type the pickup code.</li>
+          <li><b>Network cut.</b> Place a parcel, cut the uplink, collect it. Switch code checking to "Server only" and try again.</li>
+          <li><b>Jammed lock.</b> Select a reserved door, jam its lock in the Door tab, then type the code.</li>
+          <li><b>Power cut.</b> Cut mains, set the clock to 10 min, and watch the battery, the screen and the heartbeat.</li>
+          <li><b>Guessing codes.</b> Type five wrong codes.</li>
+          <li><b>Pay to open.</b> Set "Due at pickup" to KES 1,500, send and place a parcel, type the pickup code, then answer the prompt on the phone. Try cancel, a wrong PIN, a lost callback, and cutting the uplink first.</li>
+          <li><b>No sensor.</b> Set occupancy to "None", open a door for pickup and close it without taking the parcel.</li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="card cabinet-card" aria-label="Locker cabinet">
+      <div class="cabinet">
+        <div class="cab-top"><span>EASYLOCKER · EL-20 · UNIT 0001</span>
+          <span class="leds"><span class="led" id="led-pwr"><i></i>PWR</span><span class="led" id="led-net"><i></i>NET</span><span class="led" id="led-alm"><i></i>ALM</span></span></div>
+        <div class="cols" id="cols"></div>
+        <div class="plinth"><span>BOARD A: DOORS 01–10</span><span>RS-485 · 12 V DC</span><span>BOARD B: DOORS 11–20</span></div>
+      </div>
+      <div class="legend">
+        <span><i style="background:#33434d"></i>Closed, free</span>
+        <span><i style="background:#3a4d5a"></i>Reserved</span>
+        <span><i style="background:#c79a4a"></i>Parcel inside (bar)</span>
+        <span><i style="background:#10171c;border-style:dashed"></i>Open</span>
+        <span><i style="background:#3b2a2a"></i>Out of service</span>
+        <span>Click a door to inspect it. Open doors show their own actions.</span>
+      </div>
+    </section>
+
+    <section class="card instruments" aria-label="Instruments">
+      <div class="tabs" role="tablist" id="tabs">
+        <button role="tab" data-tab="wiring">Wiring and power</button>
+        <button role="tab" data-tab="bus">Lock bus</button>
+        <button role="tab" data-tab="uplink">Uplink</button>
+        <button role="tab" data-tab="pay">Payment</button>
+        <button role="tab" data-tab="grants">Code store</button>
+        <button role="tab" data-tab="door">Door</button>
+        <button role="tab" data-tab="notes">Assumptions</button>
+      </div>
+      <div id="tabbody"></div>
+    </section>
+  </main>
+</div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const pad = (n, w = 2) => String(n).padStart(w, "0");
+const hex = bytes => Array.from(bytes, b => pad(b.toString(16), 2)).join(" ").toUpperCase();
+
+const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+function sha256(msg) {
+  const h = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  const len = msg.length, total = ((len + 9 + 63) >> 6) << 6;
+  const m = new Uint8Array(total); m.set(msg); m[len] = 0x80;
+  const dv = new DataView(m.buffer); dv.setUint32(total - 4, len * 8); dv.setUint32(total - 8, Math.floor(len / 0x20000000));
+  const w = new Uint32Array(64), rotr = (x, n) => (x >>> n) | (x << (32 - n));
+  for (let o = 0; o < total; o += 64) {
+    for (let i = 0; i < 16; i++) w[i] = dv.getUint32(o + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const s0 = rotr(w[i-15],7) ^ rotr(w[i-15],18) ^ (w[i-15] >>> 3), s1 = rotr(w[i-2],17) ^ rotr(w[i-2],19) ^ (w[i-2] >>> 10);
+      w[i] = (w[i-16] + s0 + w[i-7] + s1) >>> 0;
+    }
+    let [a,b,c,d,e,f,g,hh] = h;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (hh + (rotr(e,6) ^ rotr(e,11) ^ rotr(e,25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) >>> 0;
+      const t2 = ((rotr(a,2) ^ rotr(a,13) ^ rotr(a,22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+      hh = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    [a,b,c,d,e,f,g,hh].forEach((v, i) => h[i] = (h[i] + v) >>> 0);
+  }
+  const out = new Uint8Array(32); h.forEach((v, i) => new DataView(out.buffer).setUint32(i * 4, v)); return out;
+}
+function hmac(key, text) {
+  const k = new Uint8Array(64); k.set(key);
+  const msg = new TextEncoder().encode(text);
+  const inner = new Uint8Array(64 + msg.length), outer = new Uint8Array(96);
+  for (let i = 0; i < 64; i++) { inner[i] = k[i] ^ 0x36; outer[i] = k[i] ^ 0x5c; }
+  inner.set(msg, 64); outer.set(sha256(inner), 64);
+  return hex(sha256(outer).slice(0, 8)).replace(/ /g, "").toLowerCase();
+}
+
+const LAYOUT = [["S","S","S","S","S","S","S","S"], ["M","M","console","M"], ["M","M","L","L"], ["L","M","M","S","S"]];
+const RANK = { S: 1, M: 2, L: 3 };
+const CAPACITY_WH = 240, CHARGE_W = 20, MIN = 60000;
+const LIMITS = { tries: 5, lockoutMs: 60000, doorOpenAlarmMs: 60000, graceMs: 120000, placeTtlMs: 8 * 3600000, pickupTtlMs: 48 * 3600000, screenSleepMs: 30000 };
+
+const S = {
+  t: 8 * 3600000, speed: 1, mains: true, link: true, mode: "local", occ: true,
+  wh: CAPACITY_WH, powered: true, booting: false, tamper: false,
+  doors: [], grants: [], parcels: [], outbox: [], seq: 0, nextAwb: 4101, nextGrant: 1,
+  key: crypto.getRandomValues(new Uint8Array(16)),
+  entry: "", fails: 0, lockUntil: 0, lcd: "", lcdUntil: 0, lastKey: 0, nextBeat: 0, lastBeat: null,
+  logs: { bus: [], up: [], ctl: [], pay: [] }, due: 0, cb: "ok", funds: true, pay: null, phone: [], nextPay: 1, tab: "wiring", sel: 1, hot: {}, loadW: 0, alarm: false,
+};
+(function buildDoors() {
+  let n = 0;
+  LAYOUT.forEach((col, ci) => col.forEach(size => {
+    if (size === "console") return;
+    n++;
+    S.doors.push({ n, size, col: ci, board: n <= 10 ? 1 : 2, ch: n <= 10 ? n : n - 10, open: false, sensed: false, parcel: false, believed: null, reserved: null, session: null, oos: false, jam: false, sensorFault: false, cycles: 0, openSince: 0, alarmed: false });
+  }));
+})();
+
+const clock = () => { const d = Math.floor(S.t / 86400000), r = S.t % 86400000; return `D${d + 1} ${pad(Math.floor(r / 3600000))}:${pad(Math.floor(r / 60000) % 60)}:${pad(Math.floor(r / 1000) % 60)}`; };
+const online = () => S.powered && !S.booting && S.link;
+const battPct = () => Math.round(100 * S.wh / CAPACITY_WH);
+const lowPower = () => !S.mains && battPct() < 15;
+const door = n => S.doors.find(d => d.n === n);
+const grant = id => S.grants.find(g => g.id === id);
+
+function log(kind, cls, text) {
+  const list = S.logs[kind]; list.push({ t: clock(), cls, text }); if (list.length > 250) list.shift();
+  S.hot[kind] = Date.now();
+}
+const ctl = (text, cls = "") => log("ctl", cls, text);
+const payLog = (text, cls = "") => log("pay", cls, text);
+const fmt = n => Number(n).toLocaleString("en-KE");
+const RESULT = { 0: "success", 1: "insufficient balance", 1032: "cancelled by user", 1037: "no response, timed out", 2001: "wrong PIN" };
+const TIMING = { promptMs: 60000, pollMs: 90000, sessionMs: 120000, lateMs: 150000 };
+const sms = text => { S.phone.push({ at: clock(), text }); if (S.phone.length > 3) S.phone.shift(); };
+
+function frame(addr, cmd, ch, extra = []) {
+  const body = [0x02, addr, cmd, ch, ...extra, 0x03];
+  return [...body, body.reduce((a, b) => a + b, 0) & 0xff];
+}
+function busUnlock(d) { log("bus", "tx", `TX ${hex(frame(d.board, 0x31, d.ch))}   unlock board ${d.board} ch ${pad(d.ch)} (door ${pad(d.n)}), 600 ms pulse`); }
+function busStatus(d, sensedOpen) {
+  log("bus", "tx", `TX ${hex(frame(d.board, 0x30, d.ch))}   status? board ${d.board} ch ${pad(d.ch)}`);
+  log("bus", "rx", `RX ${hex(frame(d.board, 0x35, d.ch, [sensedOpen ? 0x01 : 0x00]))}   door ${pad(d.n)} sensor = ${sensedOpen ? "OPEN" : "CLOSED"}`);
+}
+
+function emit(type, data = {}) {
+  if (!S.powered) return;
+  const msg = { seq: ++S.seq, at: clock(), type, ...data };
+  if (online()) { log("up", "tx", `↑ ${JSON.stringify(msg)}`); platformHandle(msg); }
+  else { S.outbox.push(msg); log("up", "w", `⏸ queued (no uplink) ${JSON.stringify(msg)}`); }
+}
+function flush() {
+  if (!online() || !S.outbox.length) return;
+  ctl(`Uplink restored. Sending ${S.outbox.length} stored event(s) in sequence order.`);
+  S.outbox.splice(0).forEach(msg => { log("up", "tx", `↑ late ${JSON.stringify(msg)}`); platformHandle(msg); });
+  S.grants.forEach(g => { if (g.paid && !g.paidDev) { g.paidDev = true; log("up", "rx", `↓ {"cmd":"PaymentConfirmed","grant":"${g.id}","receipt":"${g.receipt}"}`); ctl(`Payment for ${g.awb} now known to the device.`); } });
+  if (S.mode === "local") S.grants.forEach(g => { if (!g.synced) { g.synced = true; log("up", "rx", `↓ {"cmd":"ProvisionGrant","grant":"${g.id}","door":${g.door},"purpose":"${g.purpose}"}`); } });
+}
+function platformHandle(msg) {
+  const p = S.parcels.find(x => x.awb === msg.awb);
+  if (!p) return;
+  if (msg.type === "ParcelPlaced") { p.status = "In locker"; p.sms = true; sms(`EasyLocker: parcel ${p.awb} is in locker EL-20, door ${pad(p.door)}. Code ${p.pickup}.${p.due ? ` KES ${fmt(p.due)} is payable by M-PESA at the locker.` : ""} We never ask you to send money to a phone number.`); }
+  if (msg.type === "ParcelCollected") p.status = "Collected";
+  if (msg.type === "PlacementMoved") p.door = msg.to;
+  if (msg.type === "PlacementFailed") p.status = "No space";
+  if (msg.type === "OpenAttemptFailed") p.status = p.status === "In locker" ? "Stuck: door fault" : p.status;
+  if (msg.type === "OpenOutcomeUnknown") p.status = "Needs review";
+}
+
+function freeDoor(size, except) {
+  return S.doors.filter(d => d !== except && !d.oos && !d.open && !d.believed && !d.reserved && RANK[d.size] >= RANK[size]).sort((a, b) => RANK[a.size] - RANK[b.size] || a.n - b.n)[0];
+}
+function newCode() {
+  for (;;) { const c = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0"); if (!S.grants.some(g => g.code === c && g.state !== "consumed")) return c; }
+}
+function sendParcel(size) {
+  const note = $("platform-note");
+  if (!online()) { note.textContent = "The platform cannot reach this locker, so it cannot reserve a door. In a real network this parcel would go to another locker."; return; }
+  const d = freeDoor(size);
+  if (!d) { note.textContent = `No free ${size} or larger door. The platform would redirect this parcel.`; return; }
+  note.textContent = "";
+  const awb = "EL" + S.nextAwb++;
+  d.reserved = awb;
+  const mk = (purpose, ttl, state) => {
+    const code = newCode();
+    const g = { id: "G" + pad(S.nextGrant++, 3), awb, door: d.n, purpose, code, mac: hmac(S.key, code), exp: S.t + ttl, state, tries: 0, synced: S.mode === "local", graceUntil: 0, due: purpose === "pickup" ? S.due : 0, paid: false, paidDev: false, receipt: "" };
+    S.grants.push(g);
+    log("up", "rx", `↓ {"cmd":"${S.mode === "local" ? "ProvisionGrant" : "ReserveCompartment"}","grant":"${g.id}","door":${d.n},"purpose":"${purpose}"${S.mode === "local" ? `,"mac":"${g.mac}"` : ""}}`);
+    return g;
+  };
+  const place = mk("place", LIMITS.placeTtlMs, "active"), pickup = mk("pickup", LIMITS.placeTtlMs + LIMITS.pickupTtlMs, "pending");
+  S.parcels.unshift({ awb, size, door: d.n, status: "Reserved", courier: place.code, pickup: pickup.code, sms: false, due: S.due, paid: false, receipt: "" });
+  ctl(`Door ${pad(d.n)} reserved for ${awb}. ${S.mode === "local" ? "Both codes stored on the device as keyed hashes." : "No codes stored on the device; every check goes to the server."}`);
+  S.sel = d.n;
+}
+
+function show(text, ms = 6000) { S.lcd = text; S.lcdUntil = S.t + ms * Math.max(1, S.speed / 4); }
+function keyPress(k) {
+  if (!S.powered || S.booting) return;
+  S.lastKey = S.t;
+  if (S.t < S.lockUntil) { show(`Keypad locked.\nTry again in ${Math.ceil((S.lockUntil - S.t) / 1000)} s.`); return; }
+  if (k === "C") { S.entry = ""; return; }
+  if (k === "OK") { const code = S.entry; S.entry = ""; if (code.length) checkCode(code); return; }
+  if (S.entry.length < 6) S.entry += k;
+}
+function checkCode(code) {
+  if (S.mode === "server") {
+    if (!online()) { show("No connection.\nPlease try again later."); ctl("Code entered but the server is unreachable. Server-only checking cannot open any door.", "e"); return; }
+    log("up", "tx", `↑ {"cmd":"ValidateCode","mac":"${hmac(S.key, code)}"}`);
+  }
+  const mac = hmac(S.key, code);
+  const usable = g => g.mac === mac && (S.mode === "server" || g.synced);
+  const g = S.grants.find(x => usable(x) && (x.state === "active" || (x.state === "opened" && S.t < x.graceUntil)));
+  const known = S.grants.find(usable);
+  if (!g || S.t > g.exp) {
+    S.fails++;
+    const why = !known ? "no matching code" : known.state === "pending" ? "parcel not placed yet" : known.state === "consumed" ? "code already used" : S.t > known.exp ? "code expired" : "not usable";
+    ctl(`Code rejected (${why}). Consecutive failures: ${S.fails}/${LIMITS.tries}.`, "w");
+    if (known) known.tries++;
+    if (S.fails >= LIMITS.tries) {
+      S.lockUntil = S.t + LIMITS.lockoutMs; S.fails = 0;
+      show("Too many wrong codes.\nKeypad locked for 60 s."); ctl("Keypad locked for 60 s after 5 wrong codes.", "e"); emit("CodeLockout", { tries: LIMITS.tries });
+    } else show(known && known.state === "consumed" ? "This code was already used." : known && known.state === "pending" ? "Parcel has not arrived yet." : "Code not recognised.");
+    return;
+  }
+  S.fails = 0;
+  if (g.purpose === "pickup" && g.due && !(S.mode === "server" ? g.paid : g.paidDev)) { requestPayment(g); return; }
+  ctl(`Code accepted ${S.mode === "local" ? "on the device" : "by the server"}: grant ${g.id}, ${g.purpose}, door ${pad(g.door)}.`);
+  openDoor(door(g.door), g, 1);
+}
+function requestPayment(g) {
+  if (S.pay && !S.pay.done) { show(S.pay.g === g ? "Payment in progress.\nCheck your phone." : "Locker busy with another\npayment. Please wait."); return; }
+  if (!online()) { show("Payment needs a connection.\nPlease try again later.", 10000); ctl(`Pickup of ${g.awb} needs KES ${fmt(g.due)} but the uplink is down. No payment, so no open.`, "e"); return; }
+  const id = "ws_CO_" + pad(S.nextPay++, 4);
+  S.pay = { id, g, state: "prompt", deadline: S.t + TIMING.promptMs, pollAt: S.t + TIMING.pollMs, sessionEnd: S.t + TIMING.sessionMs, deliverAt: Infinity, result: null, done: false, via: "", ended: false, dup: false };
+  ctl(`Code accepted for ${g.awb}, but KES ${fmt(g.due)} is due. Door stays shut until the platform confirms payment.`);
+  log("up", "tx", `↑ {"cmd":"RequestPayment","grant":"${g.id}","amount":${g.due}}`);
+  payLog(`Platform → M-Pesa: STK push, KES ${fmt(g.due)}, phone ending 482, request ${id}`, "tx");
+  payLog("M-Pesa → phone: PIN prompt shown, expires in 60 s", "rx");
+  show(`Pay KES ${fmt(g.due)} by M-PESA.\nCheck the phone ending 482.`, TIMING.sessionMs);
+  S.tab = "pay";
+}
+function answerPrompt(kind) {
+  if (!S.pay || S.pay.state !== "prompt") return;
+  resolvePayment(kind === "pay" ? (S.funds ? 0 : 1) : kind === "wrong" ? 2001 : 1032);
+}
+function resolvePayment(code) {
+  const P = S.pay; P.state = "resolved"; P.result = code;
+  payLog(`M-Pesa: result ${code} (${RESULT[code]})`, code ? "w" : "");
+  P.deliverAt = S.cb === "ok" ? S.t + 2000 : S.cb === "late" ? S.t + TIMING.lateMs : Infinity;
+  if (S.cb !== "ok") payLog(S.cb === "late" ? "Callback delayed by 150 s." : "Callback lost on the way to the platform.", "w");
+}
+function deliverPayment(via) {
+  const P = S.pay, g = P.g, p = S.parcels.find(x => x.awb === g.awb), code = P.result;
+  P.done = true; P.via = via;
+  payLog(`M-Pesa → platform (${via}): result ${code} for ${P.id}`, "rx");
+  if (code !== 0) { if (!P.ended) show(`Payment not completed:\n${RESULT[code]}.\nEnter your code to retry.`, 10000); payLog("Nothing charged. Door stays shut.", "w"); return; }
+  g.receipt = "T" + Array.from(crypto.getRandomValues(new Uint8Array(9)), b => "ABCDEFGHJKLMNPQRSTUVWXYZ0123456789"[b % 34]).join("");
+  g.paid = true; p.paid = true; p.receipt = g.receipt;
+  payLog(`Applied once, keyed on ${P.id}. Receipt ${g.receipt}.`);
+  sms(`${g.receipt} Confirmed. KES ${fmt(g.due)}.00 paid to EASYLOCKER for ${g.awb}.`);
+  if (online()) { g.paidDev = true; log("up", "rx", `↓ {"cmd":"PaymentConfirmed","grant":"${g.id}","receipt":"${g.receipt}"}`); }
+  else payLog("Locker unreachable. The paid entitlement will reach it when the uplink returns.", "w");
+  if (g.paidDev && S.powered && !P.ended) { ctl(`Payment confirmed by the platform for ${g.awb}. Opening door ${pad(g.door)}.`); openDoor(door(g.door), g, 1); }
+  else { sms("EasyLocker: payment received. Enter your code at the locker to open the door. You will not be charged again."); if (S.powered && !P.ended) show("Payment received.\nEnter your code to open."); }
+}
+function tickPayment() {
+  const P = S.pay; if (!P) return;
+  if (P.done) { if (P.via === "status query" && !P.dup && S.t >= P.deliverAt) { P.dup = true; payLog(`Late callback for ${P.id} ignored: already applied.`, "w"); } return; }
+  if (P.state === "prompt" && S.t > P.deadline) resolvePayment(1037);
+  if (P.state === "resolved" && S.t >= P.deliverAt) deliverPayment("callback");
+  else if (P.state === "resolved" && S.t >= P.pollAt) { payLog(`No callback after 90 s. Platform → M-Pesa: status query for ${P.id}`, "tx"); deliverPayment("status query"); }
+  if (!P.done && !P.ended && S.t > P.sessionEnd) { P.ended = true; if (S.powered) show("Session ended.\nEnter your code to continue."); ctl("Payment session at the locker ended without a result.", "w"); }
+}
+function openDoor(d, g, attempt) {
+  S.sel = d.n; show(`Opening door ${pad(d.n)} …`); busUnlock(d); S.pulse = Date.now();
+  setTimeout(() => {
+    if (!S.powered) return;
+    if (d.jam) {
+      busStatus(d, false);
+      if (attempt < 2) { ctl(`Door ${pad(d.n)} did not open. Retrying once after 1 s.`, "w"); setTimeout(() => openDoor(d, g, 2), 1000); render(); return; }
+      d.oos = true; ctl(`Door ${pad(d.n)} failed twice: LOCK_MALFUNCTION. Taken out of service.`, "e");
+      emit("OpenAttemptFailed", { door: d.n, awb: g.awb, reason: "LOCK_MALFUNCTION", attempts: 2 });
+      if (g.purpose === "place") relocate(d, g); else show(`Door ${pad(d.n)} fault.\nSupport notified. Ref ${g.awb}.`, 12000);
+      render(); return;
+    }
+    d.open = true; d.cycles++; d.openSince = S.t; d.alarmed = false; d.session = g.id;
+    if (d.sensorFault) {
+      busStatus(d, false);
+      ctl(`Unlock pulse sent to door ${pad(d.n)} but the sensor still reads CLOSED. Outcome unknown.`, "e");
+      emit("OpenOutcomeUnknown", { door: d.n, awb: g.awb, reason: "DOOR_SENSOR_FAILURE" });
+      show(`Door ${pad(d.n)}: if it did not open,\ncall support. Ref ${g.awb}.`, 12000);
+    } else {
+      d.sensed = true; busStatus(d, true); g.state = "opened"; g.graceUntil = S.t + LIMITS.graceMs;
+      emit("DoorChanged", { door: d.n, open: true, grant: g.id });
+      show(g.purpose === "place" ? `Door ${pad(d.n)} open.\nPlace the parcel, close the door.` : `Door ${pad(d.n)} open.\nTake your parcel, close the door.`, 12000);
+    }
+    render();
+  }, 450);
+}
+function relocate(from, g) {
+  const p = S.parcels.find(x => x.awb === g.awb), to = freeDoor(p.size, from);
+  from.reserved = null;
+  if (!to) { g.state = "revoked"; S.grants.filter(x => x.awb === g.awb).forEach(x => x.state = "revoked"); show("No free compartment.\nReturn parcel to depot.", 12000); emit("PlacementFailed", { awb: g.awb, reason: "NO_CAPACITY" }); return; }
+  to.reserved = g.awb; S.grants.filter(x => x.awb === g.awb).forEach(x => x.door = to.n);
+  ctl(`Placement moved from door ${pad(from.n)} to door ${pad(to.n)} by the controller.`);
+  emit("PlacementMoved", { awb: g.awb, from: from.n, to: to.n });
+  setTimeout(() => openDoor(to, g, 1), 600);
+}
+function closeDoor(d) {
+  if (!d.open) return;
+  d.open = false;
+  if (!S.powered) return;
+  if (d.sensorFault) { ctl(`Door ${pad(d.n)} closed by hand; the faulty sensor reported nothing.`, "w"); d.session = null; return; }
+  d.sensed = false; busStatus(d, false); emit("DoorChanged", { door: d.n, open: false });
+  const g = grant(d.session); d.session = null; d.alarmed = false;
+  if (!g) return;
+  if (g.purpose === "service") { g.state = "consumed"; return; }
+  if (g.purpose === "place") {
+    if (S.occ && !d.parcel) { g.state = "active"; show("No parcel detected.\nEnter the code to try again."); ctl(`Door ${pad(d.n)} closed empty. Placement not confirmed; code stays valid.`, "w"); emit("PlacementNotDetected", { door: d.n, awb: g.awb }); return; }
+    g.state = "consumed"; d.believed = g.awb; d.reserved = null;
+    const pk = S.grants.find(x => x.awb === g.awb && x.purpose === "pickup"); if (pk) pk.state = "active";
+    emit("ParcelPlaced", { door: d.n, awb: g.awb, evidence: S.occ ? "door+occupancy" : "door only" });
+    show("Thank you. Parcel stored.");
+    if (!S.occ && !d.parcel) ctl(`No occupancy sensor: door ${pad(d.n)} is recorded as holding ${g.awb}, but it is empty.`, "e");
+  } else {
+    if (S.occ && d.parcel) { g.state = "opened"; g.graceUntil = S.t + LIMITS.graceMs; show("Parcel still inside.\nEnter your code to reopen."); emit("CollectionNotDetected", { door: d.n, awb: g.awb }); return; }
+    g.state = "consumed"; d.believed = null;
+    emit("ParcelCollected", { door: d.n, awb: g.awb, evidence: S.occ ? "door+occupancy" : "door only" });
+    show("Thank you. Goodbye.");
+    if (!S.occ && d.parcel) ctl(`No occupancy sensor: door ${pad(d.n)} is recorded as empty, but the parcel is still inside.`, "e");
+  }
+}
+function serviceOpen(d) {
+  if (!S.powered || d.open) return;
+  const g = { id: "SVC" + pad(S.nextGrant++, 3), awb: d.believed || d.reserved || "-", door: d.n, purpose: "service", code: "", mac: "", exp: S.t + MIN, state: "active", tries: 0, synced: true, graceUntil: 0 };
+  S.grants.push(g); ctl(`Service open of door ${pad(d.n)} from the bench.`, "w"); emit("ServiceOpen", { door: d.n, reason: "bench test" });
+  busUnlock(d);
+  if (d.jam) { busStatus(d, false); ctl(`Door ${pad(d.n)} is jammed and did not open.`, "e"); return; }
+  d.open = true; d.cycles++; d.openSince = S.t; d.session = g.id; d.sensed = !d.sensorFault; busStatus(d, d.sensed);
+}
+
+function shutdown() {
+  S.powered = false; S.entry = ""; S.lcd = "";
+  log("ctl", "e", "Battery empty. Controller off. Locks stay shut (fail-secure). Stored events are kept in flash.");
+}
+function boot() {
+  S.powered = true; S.booting = true; ctl("Power restored. Controller booting.");
+  setTimeout(() => {
+    S.booting = false; ctl("Boot complete. Polling every door to rebuild state.");
+    S.doors.forEach(d => { d.sensed = d.sensorFault ? false : d.open; });
+    [1, 2].forEach(b => log("bus", "tx", `TX ${hex(frame(b, 0x33, 0x00))}   status all, board ${b}`));
+    [1, 2].forEach(b => { const open = S.doors.filter(d => d.board === b && d.sensed).map(d => pad(d.n)); log("bus", "rx", `RX ${hex(frame(b, 0x36, 0x00, [open.length]))}   board ${b}: ${open.length ? "open " + open.join(",") : "all closed"}`); });
+    emit("DeviceBooted", { doorsOpen: S.doors.filter(d => d.sensed).length, batt: battPct() }); flush(); S.nextBeat = S.t; render();
+  }, 1800);
+}
+function setCondition(name, v) {
+  if (name === "link") { S.link = v === "1"; ctl(S.link ? "Modem registered on the network." : "Modem lost the network.", S.link ? "" : "w"); if (S.link) flush(); }
+  if (name === "mains") { S.mains = v === "1"; if (S.powered) { ctl(S.mains ? "Mains present. Charging battery." : "Mains lost. Running on battery.", S.mains ? "" : "w"); emit("PowerSourceChanged", { mains: S.mains, batt: battPct() }); } }
+  if (name === "mode") {
+    S.mode = v;
+    if (v === "local" && online()) S.grants.forEach(g => g.synced = true);
+    if (v === "server") S.grants.forEach(g => g.synced = false);
+    ctl(v === "local" ? "Code checking on the device: hashed codes are held locally." : "Code checking on the server: the device holds no codes.");
+  }
+  if (name === "occ") { S.occ = v === "1"; ctl(S.occ ? "Occupancy sensors fitted." : "Occupancy sensors removed. The controller can only infer contents from door events.", S.occ ? "" : "w"); }
+  if (name === "speed") S.speed = Number(v);
+  if (name === "due") S.due = Number(v);
+  if (name === "cb") S.cb = v;
+  if (name === "funds") S.funds = v === "1";
+}
+
+function tick(realMs) {
+  const dt = realMs * S.speed; S.t += dt;
+  const screenOn = S.powered && !S.booting && (S.t - S.lastKey < LIMITS.screenSleepMs || S.t < S.lcdUntil);
+  S.screenOn = screenOn;
+  const pulsing = Date.now() - (S.pulse || 0) < 600;
+  S.loadW = S.powered ? 2.5 + 1.0 + (S.link ? (lowPower() ? 0.6 : 1.5) : 0.3) + (screenOn ? (lowPower() ? 1.5 : 5) : 0.4) + (pulsing ? 12 : 0) : 0;
+  const hours = dt / 3600000;
+  S.wh = Math.max(0, Math.min(CAPACITY_WH, S.wh + (S.mains ? CHARGE_W : 0) * hours - (S.mains ? 0 : S.loadW) * hours));
+  if (S.powered && !S.mains && S.wh <= 0) shutdown();
+  if (!S.powered && S.mains) boot();
+  if (S.powered && !S.booting) {
+    if (S.t >= S.nextBeat) {
+      S.nextBeat = S.t + (lowPower() ? 15 : 5) * MIN; S.lastBeat = clock();
+      emit("Heartbeat", { mains: S.mains, batt: battPct(), rssi: S.link ? -79 : null, doorsOpen: S.doors.filter(d => d.sensed).length, stored: S.outbox.length });
+    }
+    S.doors.forEach(d => {
+      if (d.sensed && !d.alarmed && S.t - d.openSince > LIMITS.doorOpenAlarmMs) { d.alarmed = true; ctl(`Door ${pad(d.n)} has been open for over 60 s. Beeper on.`, "w"); emit("DoorLeftOpen", { door: d.n, seconds: Math.round((S.t - d.openSince) / 1000) }); }
+    });
+    S.grants.forEach(g => { if ((g.state === "active" || g.state === "pending") && S.t > g.exp) { g.state = "expired"; ctl(`Grant ${g.id} expired on the device clock.`, "w"); } });
+  }
+  tickPayment();
+  S.alarm = S.tamper || S.doors.some(d => d.alarmed);
+}
+
+function renderPills() {
+  const b = battPct(), runH = S.loadW ? S.wh / S.loadW : 0;
+  const p = (cls, text) => `<span class="pill ${cls}"><i></i>${text}</span>`;
+  $("pills").innerHTML = [
+    p("", clock()),
+    p(!S.powered ? "crit" : S.booting ? "warn" : lowPower() ? "warn" : "ok", !S.powered ? "CONTROLLER OFF" : S.booting ? "BOOTING" : lowPower() ? "LOW-POWER MODE" : "RUNNING"),
+    p(S.mains ? "ok" : b < 15 ? "crit" : "warn", S.mains ? `MAINS · BATT ${b}%` : `BATTERY ${b}% · ${runH >= 1 ? runH.toFixed(1) + " h" : Math.round(runH * 60) + " min"} LEFT`),
+    p(online() ? "ok" : "crit", online() ? "UPLINK OK" : S.link ? "UPLINK DOWN (NO POWER)" : "UPLINK CUT"),
+    p(S.outbox.length ? "warn" : "", `STORED EVENTS ${S.outbox.length}`),
+    S.alarm ? p("crit", S.tamper ? "TAMPER" : "DOOR OPEN ALARM") : "",
+  ].join("");
+  $("led-pwr").className = "led " + (!S.powered ? "" : S.mains ? "on" : "amber");
+  $("led-net").className = "led " + (online() ? "on" : S.powered ? "red" : "");
+  $("led-alm").className = "led " + (S.alarm && S.powered ? "red" : "");
+}
+function lcdText() {
+  if (!S.powered) return ["", "off"];
+  if (S.booting) return ["EasyLocker EL-20\nStarting …", ""];
+  const idle = S.t >= S.lcdUntil;
+  const base = idle ? "Enter your code,\nthen press OK." : S.lcd;
+  const entry = S.entry ? `<span class="entry">${"•".repeat(S.entry.length)}</span>` : "";
+  return [esc(base) + entry, S.screenOn ? (lowPower() ? "dim" : "") : "dim"];
+}
+function renderCabinet() {
+  const [text, cls] = lcdText();
+  let i = 0;
+  $("cols").innerHTML = LAYOUT.map(col => `<div class="col">${col.map(size => {
+    if (size === "console") return `<div class="console"><div class="lcd ${cls}" aria-live="polite">${text}</div><div class="keys">${["1","2","3","4","5","6","7","8","9","C","0","OK"].map(k => `<button data-key="${k}" class="${k === "OK" ? "k-ok" : k === "C" ? "k-clr" : ""}" aria-label="Key ${k}">${k}</button>`).join("")}</div></div>`;
+    const d = S.doors[i++];
+    const cls2 = ["door", d.size, d.open ? "open" : "", d.oos ? "oos" : "", d.reserved && !d.open ? "reserved" : "", d.parcel && !d.open ? "has" : "", S.sel === d.n ? "sel" : ""].join(" ");
+    const acts = d.open ? `<span class="acts"><span data-door-act="${d.parcel ? "take" : "put"}" data-n="${d.n}">${d.parcel ? "Take parcel" : "Put parcel"}</span><span data-door-act="close" data-n="${d.n}">Close</span></span>` : `<span>${d.oos ? "FAULT" : d.reserved ? "RSV" : d.size}</span>`;
+    return `<button class="${cls2}" data-door="${d.n}" aria-label="Door ${d.n}, size ${d.size}, ${d.open ? "open" : "closed"}${d.parcel ? ", parcel inside" : ""}"><span class="n">${pad(d.n)}${d.open && d.parcel ? " ▪" : ""}</span><i class="lk"></i>${acts}</button>`;
+  }).join("")}</div>`).join("");
+}
+function renderPlatform() {
+  $("parcels").innerHTML = S.parcels.length ? `<table><tr><th>Parcel</th><th>Door</th><th>Courier</th><th>Pickup</th><th>Status</th></tr>${S.parcels.slice(0, 8).map(p =>
+    `<tr><td class="mono">${p.awb} ${p.size}</td><td class="mono">${pad(p.door)}</td><td class="code">${p.courier}</td><td>${p.sms ? `<span class="code">${p.pickup}</span>` : `<span class="muted">not sent</span>`}</td><td><span class="tag ${p.status === "Collected" ? "ok" : /Stuck|No space|review/.test(p.status) ? "crit" : ""}">${p.status}</span>${p.due ? `<br><small class="${p.paid ? "" : "muted"}">${p.paid ? "paid " + p.receipt : "KES " + fmt(p.due) + " due"}</small>` : ""}</td></tr>`).join("")}</table>` : `<p class="muted" style="margin:0">No parcels yet. Send one to get a courier code.</p>`;
+  document.querySelectorAll("[data-set]").forEach(b => { const cur = { link: S.link ? "1" : "0", mains: S.mains ? "1" : "0", mode: S.mode, occ: S.occ ? "1" : "0", speed: String(S.speed), due: String(S.due), cb: S.cb, funds: S.funds ? "1" : "0" }[b.dataset.set]; b.setAttribute("aria-pressed", String(cur === b.dataset.v)); });
+}
+function renderPhone() {
+  const P = S.pay, prompting = P && P.state === "prompt";
+  const html = `<div class="who"><span>07•• ••• 482</span><span>${S.funds ? "M-PESA balance OK" : "M-PESA balance low"}</span></div>` +
+    (S.phone.map(m => `<div class="sms">${esc(m.text)}</div>`).join("") || `<div class="sms" style="color:#9fb1bd">No messages yet.</div>`) +
+    (prompting ? `<div class="stk"><b>M-PESA: pay KES ${fmt(P.g.due)} to EASYLOCKER for ${P.g.awb}? Enter your PIN.</b><div class="row"><button class="go" data-pay="pay">Enter PIN</button><button data-pay="wrong">Wrong PIN</button><button data-pay="cancel">Cancel</button></div><small>Leave it alone to let the prompt time out.</small></div>` : "");
+  if ($("phone").dataset.html !== html) { $("phone").dataset.html = html; $("phone").innerHTML = html; }
+}
+const logHtml = kind => `<div class="log" id="log-${kind}">${S.logs[kind].map(l => `<span class="t">${l.t}</span> <span class="${l.cls}">${esc(l.text)}</span>`).join("\n") || '<span class="t">Nothing yet.</span>'}</div>`;
+function renderTab() {
+  document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === S.tab)));
+  const now = Date.now(), hot = k => now - (S.hot[k] || 0) < 700 ? "hot" : "";
+  const b = battPct(), body = $("tabbody");
+  if (S.tab === "wiring") {
+    const boards = [1, 2].map(n => { const ds = S.doors.filter(d => d.board === n); return `<div class="blk ${S.powered ? hot("bus") : "down"}"><b>Lock board ${n === 1 ? "A" : "B"} (addr ${pad(n)})</b><span>${ds.length} channels · ${ds.filter(d => d.sensed).length} open · ${ds.filter(d => d.oos).length} faulted</span><span>solenoid lock + reed sensor per door</span></div>`; }).join("");
+    body.innerHTML = `<div class="blocks">
+      <div class="blk ${S.mains ? "" : "down"}"><b>Mains supply</b><span>${S.mains ? "230 V present" : "ABSENT"}</span><span>→ 12 V DC, charger ${S.mains ? CHARGE_W + " W" : "idle"}</span></div>
+      <div class="blk ${b < 15 && !S.mains ? "down" : ""}"><b>Battery 12 V 20 Ah</b><div class="meter ${b < 15 ? "crit" : b < 40 ? "warn" : ""}"><i style="width:${b}%"></i></div><span>${S.wh.toFixed(0)} / ${CAPACITY_WH} Wh · load ${S.loadW.toFixed(1)} W</span></div>
+      <div class="blk wide ${S.powered ? hot("ctl") : "down"}"><b>Controller (embedded Linux)</b><span>${!S.powered ? "OFF" : S.booting ? "BOOTING" : lowPower() ? "LOW-POWER: screen dimmed, heartbeat every 15 min" : "RUN: heartbeat every 5 min"}</span><span>event seq ${S.seq} · stored ${S.outbox.length} · code check: ${S.mode === "local" ? "on device" : "server only"}</span></div>
+      <div class="blk ${online() ? hot("up") : "down"}"><b>4G modem</b><span>${online() ? "registered · RSSI −79 dBm" : S.powered ? "no network" : "off"}</span><span>last heartbeat ${S.lastBeat || "none"}</span></div>
+      <div class="blk ${S.powered ? "" : "down"}"><b>Screen and keypad</b><span>${!S.powered ? "off" : S.screenOn ? "screen on" : "screen asleep"}</span><span>${S.t < S.lockUntil ? "keypad LOCKED" : "keypad ready"} · wrong codes ${S.fails}/${LIMITS.tries}</span></div>
+      <div class="blk wide ${S.powered ? hot("bus") : "down"}"><b>RS-485 bus, 9600 8N1</b><span>${S.logs.bus.length ? esc(S.logs.bus[S.logs.bus.length - 1].text) : "idle"}</span></div>
+      ${boards}
+      <div class="blk wide ${S.tamper ? "down" : ""}"><b>Service compartment tamper switch</b><span>${S.tamper ? "OPEN: alarm raised" : "closed"}</span></div>
+    </div><p class="note">Boxes flash when they carry traffic. Red outline means that part is down.</p>`;
+  } else if (S.tab === "bus") {
+    body.innerHTML = logHtml("bus") + `<p class="note">Frames are <span class="mono">02 addr cmd ch [data] 03 sum</span>. Commands: 31 unlock, 30 status, 33 status-all; replies 35 and 36. This frame format is made up for the bench; a real lock board has its own.</p>`;
+  } else if (S.tab === "uplink") {
+    body.innerHTML = logHtml("up") + `<p class="note">↑ device to platform, ↓ platform to device, ⏸ stored on the device until the uplink returns. Every event carries a sequence number so the platform can spot gaps.</p>`;
+  } else if (S.tab === "pay") {
+    const P = S.pay;
+    const state = !P ? "No payment in progress." : P.done ? `Last request ${P.id}: ${RESULT[P.result]} (via ${P.via}).` : P.state === "prompt" ? `Request ${P.id}: waiting for PIN, ${Math.max(0, Math.ceil((P.deadline - S.t) / 1000))} s left on the prompt.` : `Request ${P.id}: M-Pesa has a result, platform has not heard yet. Status query in ${Math.max(0, Math.ceil((P.pollAt - S.t) / 1000))} s.`;
+    body.innerHTML = `<p style="margin:0 0 8px">${state}</p>${logHtml("pay")}
+      <ul class="plain note"><li>The door opens only when the platform has a confirmed result from M-Pesa. Nothing shown on a phone screen opens it.</li>
+      <li>A paid parcel is never charged twice: the receipt is stored against the code, so retyping the code opens the door.</li>
+      <li>Payment needs the uplink. Once paid, the device knows, and pickup works even if the uplink then drops.</li>
+      <li>The 60 s prompt, 90 s status query and result codes follow third-party guides to the M-Pesa API and are not yet confirmed against Safaricom's own documentation.</li></ul>`;
+  } else if (S.tab === "grants") {
+    const dev = S.grants.filter(g => g.synced && g.purpose !== "service");
+    body.innerHTML = `<div class="scroll"><table><tr><th>Grant</th><th>Door</th><th>For</th><th>Keyed hash</th><th>Tries</th><th>State</th></tr>${dev.map(g =>
+      `<tr><td class="mono">${g.id}</td><td class="mono">${pad(g.door)}</td><td>${g.purpose}${g.due ? `<br><small>${g.paidDev ? "paid" : "KES " + fmt(g.due) + " due"}</small>` : ""}</td><td class="mono">${g.mac}</td><td class="mono">${g.tries}</td><td><span class="tag ${g.state === "active" ? "ok" : g.state === "expired" || g.state === "revoked" ? "crit" : ""}">${g.state}</span></td></tr>`).join("") || `<tr><td colspan="6" class="muted">${S.mode === "server" ? "Empty by design: in server-only mode the device stores no codes." : "No grants on the device yet."}</td></tr>`}</table></div>
+      <p class="note">What the device holds: HMAC-SHA-256 of each code under a device key, first 8 bytes shown. The code itself is never stored here. Device key: <span class="mono">•••• ${hex(S.key.slice(14))}</span>. A typed code is hashed the same way and looked up.</p>
+      <h2 style="margin-top:14px">Controller log</h2>${logHtml("ctl")}`;
+  } else if (S.tab === "door") {
+    const d = door(S.sel), mismatch = !!d.believed !== d.parcel;
+    body.innerHTML = `<h2>Door ${pad(d.n)}</h2><dl class="kv">
+      <dt>Size</dt><dd>${d.size}</dd><dt>Wiring</dt><dd>board ${d.board === 1 ? "A" : "B"}, channel ${pad(d.ch)}</dd>
+      <dt>Physically</dt><dd>${d.open ? "open" : "closed"}, ${d.parcel ? "parcel inside" : "empty"}</dd>
+      <dt>Controller believes</dt><dd>${d.sensed ? "open" : "closed"}, ${d.believed ? "holds " + d.believed : d.reserved ? "reserved for " + d.reserved : "empty"}</dd>
+      <dt>Agreement</dt><dd>${mismatch || d.open !== d.sensed ? '<span class="tag crit">MISMATCH</span>' : '<span class="tag ok">matches</span>'}</dd>
+      <dt>Lock cycles</dt><dd>${d.cycles}</dd><dt>Service state</dt><dd>${d.oos ? "out of service" : "in service"}</dd></dl>
+      <div class="row" style="margin-top:10px">
+        <button class="btn" data-fault="jam" aria-pressed="${d.jam}">Jam lock</button>
+        <button class="btn" data-fault="sensorFault" aria-pressed="${d.sensorFault}">Fail door sensor</button>
+        <button class="btn" data-fault="service">Service open</button>
+        <button class="btn" data-fault="clear">Return to service</button>
+      </div>
+      <p class="note">"Physically" is the truth on the bench. "Controller believes" is what the software can know from its sensors. Faults and missing sensors pull the two apart.</p>
+      <h2 style="margin-top:14px">Controller log</h2>${logHtml("ctl")}`;
+  } else {
+    body.innerHTML = `<h2>What this bench models</h2><ul class="plain">
+      <li>One cabinet: 20 doors (10 small, 7 medium, 3 large) on two lock boards over one serial bus.</li>
+      <li>A controller that checks codes, pulses locks, reads door sensors, and reports events with sequence numbers.</li>
+      <li>Two ways to check a code: on the device against stored keyed hashes, or on the server only.</li>
+      <li>Power: mains with a battery behind it, a low-power mode under 15%, and shutdown at empty with locks held shut.</li>
+      <li>Payment before opening: an M-Pesa prompt on the recipient's phone, with cancel, wrong PIN, low balance, timeout, and a late or lost callback.</li>
+      <li>Faults: uplink loss, power loss, jammed lock, failed door sensor, door left open, tamper, wrong codes.</li></ul>
+      <h2 style="margin-top:14px">Design assumptions, not measurements</h2><ul class="plain">
+      <li>Loads: controller 2.5 W, boards 1 W, modem 1.5 W (0.6 W low-power, 0.3 W unregistered), screen 5 W (0.4 W asleep), lock pulse 12 W for 0.6 s.</li>
+      <li>Battery 240 Wh, charger 20 W. No ageing, temperature or converter losses.</li>
+      <li>Limits: 5 wrong codes then a 60 s keypad lock; door-open alarm after 60 s; 2 minutes to reopen with the same code; courier code valid 8 h; pickup code 48 h after that.</li>
+      <li>The bus frame format and the event names are placeholders until a lock board and vendor are chosen.</li>
+      <li>The platform here is a stand-in. It shows codes in the clear so you can type them.</li></ul>
+      <h2 style="margin-top:14px">Not modelled yet</h2><ul class="plain">
+      <li>Refunding a payment whose door was never opened, and paying collected money out to the sender.</li>
+      <li>M-Pesa charges, cameras, heating or cooling, solar input.</li>
+      <li>Clock drift on the device and revoking a code while the device is offline.</li>
+      <li>A recipient's pickup code cannot be sent until the platform hears about placement, so a parcel placed during an outage waits for the uplink.</li></ul>`;
+  }
+  ["bus", "up", "ctl", "pay"].forEach(k => { const el = $("log-" + k); if (el) el.scrollTop = el.scrollHeight; });
+}
+function render() { renderPills(); renderCabinet(); renderPlatform(); renderPhone(); renderTab(); }
+
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-key],[data-door-act],[data-door],[data-act],[data-set],[data-tab],[data-fault],[data-pay]");
+  if (!t) return;
+  if (t.dataset.key) keyPress(t.dataset.key);
+  else if (t.dataset.pay) answerPrompt(t.dataset.pay);
+  else if (t.dataset.doorAct) {
+    const d = door(Number(t.dataset.n)); S.sel = d.n;
+    if (t.dataset.doorAct === "close") closeDoor(d); else d.parcel = t.dataset.doorAct === "put";
+  }
+  else if (t.dataset.door) { S.sel = Number(t.dataset.door); S.tab = "door"; }
+  else if (t.dataset.act === "send") sendParcel(t.dataset.size);
+  else if (t.dataset.act === "tamper") { S.tamper = !S.tamper; if (S.powered) { ctl(S.tamper ? "Tamper switch opened." : "Tamper switch closed.", S.tamper ? "e" : ""); emit("TamperAlarm", { active: S.tamper }); } }
+  else if (t.dataset.act === "drain") { S.wh = CAPACITY_WH * 0.12; }
+  else if (t.dataset.set) setCondition(t.dataset.set, t.dataset.v);
+  else if (t.dataset.tab) S.tab = t.dataset.tab;
+  else if (t.dataset.fault) {
+    const d = door(S.sel), f = t.dataset.fault;
+    if (f === "service") serviceOpen(d);
+    else if (f === "clear") { d.jam = false; d.sensorFault = false; d.oos = false; d.sensed = d.open; ctl(`Door ${pad(d.n)} returned to service.`); }
+    else { d[f] = !d[f]; }
+  }
+  render();
+});
+document.addEventListener("keydown", e => {
+  if (e.target.closest("input,select,textarea")) return;
+  if (/^[0-9]$/.test(e.key)) { keyPress(e.key); render(); }
+  else if (e.key === "Enter" && S.entry) { e.preventDefault(); keyPress("OK"); render(); }
+  else if (e.key === "Backspace" && S.entry) { S.entry = S.entry.slice(0, -1); render(); }
+});
+
+ctl("Controller started. 20 doors polled, all closed.");
+S.lastKey = S.t;
+let last = Date.now(), lastHeavy = 0;
+setInterval(() => {
+  const now = Date.now(); tick(now - last); last = now;
+  renderPills();
+  const [text, cls] = lcdText(), lcd = document.querySelector(".lcd");
+  if (lcd && (lcd.innerHTML !== text || lcd.className !== "lcd " + cls)) { lcd.innerHTML = text; lcd.className = "lcd " + cls; }
+  if (now - lastHeavy > 1000 && !document.activeElement?.closest?.(".log")) { lastHeavy = now; renderPlatform(); renderPhone(); if (S.tab === "wiring" || S.tab === "pay") renderTab(); }
+}, 250);
+render();
+</script>
+</body>
+</html>

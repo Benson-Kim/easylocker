@@ -1,0 +1,76 @@
+import type { callsEn } from "./calls.en";
+
+/** Drafts. Awaiting a fluent reviewer. */
+export const callsSw: Record<keyof typeof callsEn, string> = {
+  "calls.first": "Wapigie hawa kwanza",
+  "calls.first.body": "Wako pia kwenye orodha hapa chini.",
+  "calls.by": "Piga simu kabla ya {when}",
+  "calls.late": "Simu ilipaswa kupigwa kabla ya {when}",
+  "calls.more": "Kuna wengine zaidi.",
+  "calls.unread":
+    "Hatukuweza kusoma ni simu zipi haziwezi kusubiri. Hii haimaanishi kwamba hakuna.",
+  "calls.about.person": "Mtu",
+  "calls.due": "Amua kabla ya {when}",
+  "calls.whom": "Nani wa kupigia, kwa mpangilio huu",
+  "calls.show": "Onyesha nambari",
+  "calls.why": "Endelea kwa anayefuata hadi mtu awe na habari za mwendeshaji.",
+  "calls.willBeRecorded": "Kuzionyesha kunarekodiwa kwa jina lako.",
+  "calls.recorded": "Imerekodiwa: umeangalia nambari hizi.",
+  "calls.failed": "Hatukuweza kupata nambari. Bonyeza tena kujaribu.",
+  "calls.gone": "Mwendeshaji amepatikana, au mwenzako amelimaliza hili. Sasisha ukurasa.",
+  "calls.who.RIDER": "Mwendeshaji",
+  "calls.who.NAMED_PERSON": "Mtu waliyemtaja",
+  "calls.who.CARRIER": "Wanayemfanyia kazi",
+  "calls.who.EMERGENCY": "Huduma za dharura",
+  "calls.noNumber": "Hakuna nambari kwenye rekodi. Endelea kwa anayefuata.",
+  "calls.parcels": "Walicho nacho kwa rekodi yetu",
+  "calls.parcels.show": "Orodhesha vifurushi vyao",
+  "calls.parcels.count": "Kila kifurushi kwenye orodha kinahesabiwa kama ulichofungua.",
+  "calls.parcels.none": "Hakuna kwa rekodi yetu.",
+  "calls.parcels.more": "Kuna zaidi ya hivi.",
+  "problem.objection.holder.title": "Wanasema hawakuwahi kuwa na kifurushi hiki",
+  "problem.objection.holder.question": "Nani yuko sahihi?",
+  "problem.objection.holder.help":
+    "Wafanyakazi wetu wawili waliandika kwamba mtu huyu au duka hili lina kifurushi. Wao wanasema hawakuwahi kuwa nacho. Hakuna anayewatoza pesa kwa ajili yake hadi uangalie.",
+  "problem.objection.seller.title": "Muuzaji anasema hakuomba hiki kirudishwe",
+  "problem.objection.seller.question": "Kwa nini kilirudishwa?",
+  "problem.objection.seller.help":
+    "Mfanyakazi wetu mmoja alikirudisha kifurushi na kuandika kwamba muuzaji aliomba. Muuzaji anasema hakuna mtu wake aliyeomba.",
+  "problem.objection.recipient.title": "Mpokeaji anasema hakupata kifurushi hiki kamwe",
+  "problem.objection.recipient.question": "Je, anacho au hana?",
+  "problem.objection.recipient.help":
+    "Wafanyakazi wetu waliandika kuwa mpokeaji ana kifurushi. Hakuna msimbo wala kifaa kinachothibitisha hilo. Anasema hakukipata kamwe.",
+  "problem.kind.message_not_delivered.title": "Ujumbe kuhusu kifurushi haukumfikia mtu yeyote",
+  "problem.kind.message_not_delivered.question": "Je, wanajua wanachopaswa kujua?",
+  "problem.kind.message_not_delivered.help":
+    "Wapigie na uwaambie. Kama wafanyakazi wetu waliandika kuwa wana kifurushi, uliza kama ni kweli. Usimsomee mtu yeyote msimbo.",
+  "problem.kind.number_change_asked.title": "Nambari nyingine imeombwa",
+  "problem.kind.number_change_asked.question": "Je, nambari mpya ni ya mpokeaji kweli?",
+  "problem.kind.number_change_asked.help":
+    "Aliye na nambari ndiye anayepata kifurushi. Jua kwa nini liliombwa. Bado hakuna ukurasa wa kuikubali. Hili linaisha lenyewe mtu akilishughulikia.",
+  "problem.kind.number_change_objected.title": "Mtu anasema nambari mpya si sahihi",
+  "problem.kind.number_change_objected.question": "Mpokeaji halisi ni nani?",
+  "problem.kind.number_change_objected.help":
+    "Hakuna msimbo unaofungua kifurushi hadi hili liamuliwe. Mtu ambaye hakuhusika na badiliko anaangalia pande zote mbili.",
+  "problem.kind.given_to_earlier_number.title": "Kimetolewa kwa msimbo wa nambari ya awali",
+  "problem.kind.given_to_earlier_number.question": "Nani ana kifurushi sasa?",
+  "problem.kind.given_to_earlier_number.help":
+    "Nambari ilipokuwa ikibadilishwa, duka lisilo na mtandao lilimpa kifurushi aliyekuwa na nambari ya awali. Pigia duka, kisha nambari zote mbili.",
+  "problems.whose": "Ya nani",
+  "problems.whose.anyone": "Ya wote",
+  "problems.whose.me": "Yangu",
+  "problems.whose.nobody": "Haina mtu",
+  "problems.counted": "{view} ({count})",
+  "problems.dueFirst": "Linalopaswa kuamuliwa kwanza liko juu.",
+  "problems.uncounted": "Hatukuweza kuyahesabu. Orodha yenyewe ni sahihi.",
+  "problems.none.mine": "Hakuna lako hapa. Angalia yasiyo na mtu.",
+  "problems.overdue.one": "{count} lilipaswa kuwa limeamuliwa.",
+  "problems.overdue.other": "{count} yalipaswa kuwa yameamuliwa.",
+  "problem.colleague.named": "{name} anaangalia hili",
+  "problem.objection.part": "Ulihusika na hili, kwa hiyo mtu mwingine lazima aliangalie.",
+  "problem.unlike.to": "Marekebisho yanamtaja mwingine kuwa ndiye aliyekipokea",
+  "problem.unlike.from": "Marekebisho yanasema mwingine ndiye aliyekuwa nacho",
+  "problem.unlike.body":
+    "Wafanyakazi wetu wawili waliandika aliye na kifurushi hiki kabla rekodi hii haijafika. Hazikubaliani. Uliza pande zote mbili kabla hujaamua ipi inahesabika.",
+  "calls.parcels.failed": "Hatukuweza kupata orodha. Bonyeza tena kujaribu.",
+};
