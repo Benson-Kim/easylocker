@@ -62,6 +62,12 @@ def test_the_parts_take_about_as_long_and_a_new_file_counts_as_an_average_one() 
     assert deal({"a": 1, "b": 1}, {}, 2) == {"a": 1, "b": 2}
 
 
+def test_a_new_file_takes_as_long_as_those_beside_it() -> None:
+    known = {"slow/a.py": 3.0, "slow/b.py": 3.0, "quick/c.py": 0.1}
+    given = deal({"slow/new.py": 2, "quick/c.py": 10, "quick/new.py": 10}, known, 2)
+    assert given == {"slow/new.py": 1, "quick/c.py": 2, "quick/new.py": 2}
+
+
 def test_every_test_runs_in_one_part(run_part, tmp_path: Path) -> None:
     done = [run_part(f"{number}/2", f"{number}.json") for number in (1, 2)]
     assert [run.returncode for run in done] == [0, 0]
