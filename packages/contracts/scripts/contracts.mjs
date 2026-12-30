@@ -17,11 +17,10 @@ const PYTHON = join(REPOSITORY, ".venv/bin/python");
 
 async function generate(apiFolder, target) {
   const document = join(target, DOCUMENT);
-  execFileSync(
-    PYTHON,
-    ["-m", "app.export_openapi", resolve(document)],
-    { cwd: apiFolder, stdio: ["ignore", "inherit", "inherit"] },
-  );
+  execFileSync(PYTHON, ["-m", "app.export_openapi", resolve(document)], {
+    cwd: apiFolder,
+    stdio: ["ignore", "inherit", "inherit"],
+  });
   const answers = [];
   const questions = [];
   const { files } = await generateApi({
