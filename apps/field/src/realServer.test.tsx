@@ -373,10 +373,14 @@ test(
 );
 
 /** A shop's phone that nobody has used, with one parcel on its way to its counter. */
-async function newShop() {
+async function newShop(more: object = {}) {
   const shopPhone = await newPhone();
   const { world, environment } = shopPhone;
-  const { phone, place } = await step<{ phone: string; place: string }>("shop");
+  const { phone, place, colleague } = await step<{
+    phone: string;
+    place: string;
+    colleague?: string;
+  }>("shop", more);
   const app = await signIn(shopPhone, phone);
   await app.press("Yes, this is our shop");
   await app.press("Use this phone");
@@ -418,8 +422,106 @@ async function newShop() {
     await app.press("Hand it to the customer");
     return app;
   };
-  return { ...shopPhone, coming, takeIn, serve };
+  return { ...shopPhone, coming, takeIn, serve, place, colleague };
 }
+
+interface Seen {
+  readonly on_duty: { readonly person_id: string; readonly checked_by: string | null } | null;
+}
+
+test(
+  "two people change over with a number, and support reads how each showed who they are",
+  { timeout: 110_000 },
+  async () => {
+    const shop = await newShop({ colleague: "Rose Akinyi" });
+    const { world, device, environment, takeIn, place, colleague, sameTime } = shop;
+    const { parcel, core } = await takeIn();
+    await core.sync();
+
+    /** A record from a clock that is ahead, because a person has to look at that one. */
+    const makes = async () => {
+      device.clock.now += 60 * MINUTE;
+      const { start } = await servicesFor(environment, environment.address).start();
+      if (start.state !== "READY") throw new Error(start.state);
+      const key = crypto.randomUUID();
+      await start.core.record({
+        kind: "TRANSFER",
+        idempotencyKey: key,
+        payload: {
+          ...NO_CIRCUMSTANCES,
+          parcel_id: parcel,
+          leg_id: null,
+          from_holder: { kind: "LOCATION", id: place },
+          to_holder: { kind: "RIDER", id: crypto.randomUUID() },
+          handover_id: key,
+          grant_id: null,
+        },
+      });
+      await sameTime();
+      expect((await start.core.sync()).outcome).toBe("IN_SYNC");
+    };
+    const change = async (steps: (app: ReturnType<typeof onScreen>) => Promise<unknown>) => {
+      const app = onScreen(world, environment);
+      await app.press(/on duty$/);
+      await steps(app);
+      await app.settle();
+      cleanup();
+      await makes();
+    };
+
+    await change(async (app) => {
+      await app.press("Someone else");
+      await app.write("Your phone number", colleague ?? "");
+      await app.press("Send me a code");
+      await app.see("may use this app");
+      await app.type((await step<{ code: string }>("code")).code);
+      await app.press("Check");
+      await app.see("choose 4 digits that only you know");
+      for (const label of ["Next", "Keep this number"]) {
+        await app.type("6284");
+        await app.press(label);
+      }
+      await app.see("Rose Akinyi on duty");
+    });
+    await change(async (app) => {
+      await app.press(/^Duka la Kona owner/);
+      await app.press("Go on without it");
+      await app.see("Duka la Kona owner on duty");
+    });
+    await change(async (app) => {
+      await app.press(/^Rose Akinyi/);
+      await app.type("1357");
+      await app.press("Check");
+      await app.see("That is not it");
+      await app.type("6284");
+      await app.press("Check");
+      await app.see("Rose Akinyi on duty");
+    });
+
+    const { items } = await step<{ items: readonly { id: string; created_at: string }[] }>(
+      "cases",
+      { parcel },
+    );
+    const read = await Promise.all(
+      items.map(({ id }) =>
+        as<{ events: readonly (Seen & { sequence: number })[] }>(
+          "support",
+          "GET",
+          `/custody-exceptions/${id}`,
+        ),
+      ),
+    );
+    const seenThen = read
+      .flatMap(({ events }) => events)
+      .sort((a, b) => a.sequence - b.sequence)
+      .map(({ on_duty }) => on_duty);
+    expect(seenThen.map((one) => one?.checked_by)).toEqual(["SIGN_IN", null, "PIN"]);
+    expect(seenThen[0]?.person_id).toBe(seenThen[2]?.person_id);
+    expect(seenThen[1]?.person_id).not.toBe(seenThen[0]?.person_id);
+    const { rows } = await step<{ rows: readonly (readonly string[])[] }>("events");
+    expect(JSON.stringify(rows)).not.toMatch(/6284|1357/);
+  },
+);
 
 /** The buyer's browser, on their own page. */
 const onPage = <Answer,>(parcel: string, method: "GET" | "POST", path: string, send?: object) =>

@@ -187,18 +187,22 @@ class Stage:
         self.trip.road.assign(body["parcel"], Holding(self._known_rider()))
         return {}
 
-    def _phone_of_a_shop(self, _: Body) -> dict[str, Any]:
-        """Nobody can register a shop that is host to a place through HTTP yet."""
+    def _phone_of_a_shop(self, body: Body) -> dict[str, Any]:
+        """Nobody can register a shop that is host to a place through HTTP yet. `colleague` is the
+        name of somebody else who serves there."""
         self.trip.sign_staff_in()
         market = self.trip.market
         keeper = market.seller("Duka la Kona")
+        name = body.get("colleague")
+        second = market.service.join(keeper, "seller_staff", name=name) if name else None
         with self._database.cluster.connect_admin(self._database.name) as connection:
             connection.execute(MAKE_POINT_HOST, (UUID(keeper.organisation_id),))
         place = market.place(
             area=WESTLANDS, name="Duka la Kona", host_organisation_id=keeper.organisation_id
         )
         self.trip.point, self._shop = place, (keeper, place)
-        return {"phone": keeper.phone, "place": place}
+        about = {"phone": keeper.phone, "place": place}
+        return about | {"colleague": second.phone} if second else about
 
     def _parcel_for_the_shop(self, body: Body) -> dict[str, Any]:
         """`pay` is what the buyer still has to pay the seller."""
