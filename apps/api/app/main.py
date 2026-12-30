@@ -1,0 +1,127 @@
+import logging
+from collections.abc import AsyncIterator, Sequence
+from contextlib import asynccontextmanager
+
+from fastapi import APIRouter, FastAPI
+
+from app.consumers import CONSUMERS
+from app.features.access_grants.router import router as access_grants_router
+from app.features.access_grants.wiring import AccessGrantTools, GrantKeys
+from app.features.approvals.router import router as approvals_router
+from app.features.capacity.router import router as capacity_router
+from app.features.custody.router import router as custody_router
+from app.features.custody.wiring import CustodyPartners
+from app.features.devices.router import router as devices_router
+from app.features.devices.wiring import build_registry
+from app.features.identity.router import router as identity_router
+from app.features.identity.wiring import build_identity
+from app.features.locations.router import ROUTERS as LOCATION_ROUTERS
+from app.features.parcels.router import ROUTERS as PARCEL_ROUTERS
+from app.features.parcels.wiring import ParcelPartners
+from app.features.pay_on_delivery.router import router as pay_on_delivery_router
+from app.features.pay_on_delivery.wiring import TillPartners
+from app.features.pricing.router import router as pricing_router
+from app.features.settings.router import router as settings_router
+from app.partners import CUSTODY_PARTNERS, PARCEL_PARTNERS, TILL_PARTNERS
+from app.shared.clock import Clock, SystemClock
+from app.shared.consumers import Consumers
+from app.shared.engine import build_engine, build_sessions
+from app.shared.http.errors import ErrorBody, install_error_handlers
+from app.shared.http.health import router as health_router
+from app.shared.http.kernel import Authenticate, Kernel
+from app.shared.http.middleware import MAX_BODY_BYTES, BodyLimit, RequestEnvelope
+from app.shared.http.writes import refuse_unstorable_views
+from app.shared.limits import RateLimiter
+from app.shared.logs import configure_logging, log_event
+from app.shared.rate_limits import build_rate_limiter
+from app.shared.settings import Settings, get_settings
+from app.shared.uow import Transactions
+
+logger = logging.getLogger(__name__)
+
+FEATURE_ROUTERS: Sequence[APIRouter] = (
+    identity_router,
+    settings_router,
+    *LOCATION_ROUTERS,
+    capacity_router,
+    pricing_router,
+    *PARCEL_ROUTERS,
+    pay_on_delivery_router,
+    devices_router,
+    custody_router,
+    access_grants_router,
+    approvals_router,
+)
+
+
+def create_app(
+    settings: Settings | None = None,
+    clock: Clock | None = None,
+    *,
+    routers: Sequence[APIRouter] = FEATURE_ROUTERS,
+    consumers: Consumers = CONSUMERS,
+    partners: ParcelPartners | None = None,
+    custody: CustodyPartners | None = None,
+    tills: TillPartners = TILL_PARTNERS,
+    authenticate: Authenticate | None = None,
+    rate_limiter: RateLimiter | None = None,
+) -> FastAPI:
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        configure_logging()
+        active = settings or get_settings()
+        engine = build_engine(str(active.database_url))
+        time = clock or SystemClock()
+        transactions = Transactions(build_sessions(engine), consumers)
+        limiter = rate_limiter or build_rate_limiter(active, time)
+        identity = build_identity(active, limiter)
+        app.state.identity = identity
+        app.state.devices = build_registry(active)
+        app.state.rate_limiter = limiter
+        app.state.kernel = Kernel(
+            settings=active,
+            engine=engine,
+            transactions=transactions,
+            clock=time,
+            hasher=active.request_hasher,
+            authenticate=authenticate or identity.authenticator(transactions, time),
+        )
+        app.state.access_grant_tools = AccessGrantTools(GrantKeys(active.grant_code_key_ring))
+        app.state.parcel_partners = partners or PARCEL_PARTNERS
+        app.state.custody_partners = custody or CUSTODY_PARTNERS
+        app.state.till_partners = tills
+        if active.in_development:
+            _publish_documentation(app)
+        log_event(logger, logging.INFO, "app.started", environment=active.environment)
+        yield
+        engine.dispose()
+
+    app = FastAPI(
+        title="EasyLocker API",
+        lifespan=lifespan,
+        openapi_url=None,
+        docs_url=None,
+        redoc_url=None,
+        responses={
+            413: {"model": ErrorBody, "description": f"The body is over {MAX_BODY_BYTES} bytes."},
+            422: {"model": ErrorBody},
+            "default": {"model": ErrorBody},
+        },
+    )
+    app.add_middleware(BodyLimit)
+    app.add_middleware(RequestEnvelope)
+    install_error_handlers(app)
+    for router in (health_router, *routers):
+        refuse_unstorable_views(router.routes)
+        app.include_router(router)
+    return app
+
+
+def _publish_documentation(app: FastAPI) -> None:
+    if app.openapi_url is None:
+        app.openapi_url = "/openapi.json"
+        app.docs_url = "/docs"
+        app.setup()
+
+
+app = create_app()

@@ -1,0 +1,284 @@
+import logging
+from collections.abc import Sequence
+from datetime import datetime, timedelta
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import ColumnElement, and_, or_, select, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.features.parcels.queries import parcels_going_on, select_paid_on_delivery
+from app.features.parcels.wiring import hold_parcel
+from app.features.pay_on_delivery.domain.record import (
+    AnswerTimes,
+    CodRecord,
+    CodStatus,
+    ConfirmedBy,
+    WaiveReason,
+)
+from app.features.pay_on_delivery.domain.till import SellerTill
+from app.features.pay_on_delivery.ports import (
+    PaidParcel,
+    RecipientUpdate,
+    SellerReminder,
+    UnrecordedPayment,
+)
+from app.features.pay_on_delivery.tables import CodRecordRow, SellerProfileRow
+from app.features.settings.queries import (
+    PAY_ON_DELIVERY_REMIND_SELLER_MINUTES,
+    PAY_ON_DELIVERY_SUPPORT_AFTER_HOURS,
+    PAY_ON_DELIVERY_WAIT_OR_LEAVE_MINUTES,
+    SqlSettingValues,
+)
+from app.shared.errors import StaleVersion
+from app.shared.logs import log_event
+from app.shared.money import Money
+from app.shared.scope import Scope
+from app.shared.tenancy import within
+from app.shared.uow import UnitOfWork
+from app.shared.versioning import update_versioned
+
+logger = logging.getLogger(__name__)
+EVERYONE = Scope.all_organisations()
+
+
+class SqlCodRecords:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def is_owned(self, scope: Scope, parcel_id: UUID) -> bool:
+        found = select(CodRecordRow.id).where(CodRecordRow.parcel_id == parcel_id)
+        return self._session.scalar(within(found, CodRecordRow, scope)) is not None
+
+    def find(self, parcel_id: UUID) -> CodRecord | None:
+        found = select(CodRecordRow).where(CodRecordRow.parcel_id == parcel_id)
+        row = self._session.scalars(within(found, CodRecordRow, EVERYONE)).one_or_none()
+        return _to_record(row) if row else None
+
+    def lock(self, scope: Scope, parcel_id: UUID) -> CodRecord | None:
+        found = select(CodRecordRow).where(CodRecordRow.parcel_id == parcel_id)
+        row = self._session.scalars(
+            within(found, CodRecordRow, scope)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        ).one_or_none()
+        return _to_record(row) if row else None
+
+    def due(self, times: AnswerTimes, now: datetime, limit: int) -> Sequence[UUID]:
+        row = CodRecordRow
+        waits = [
+            (row.seller_reminded_at, times.remind_seller),
+            (row.recipient_told_at, times.tell_recipient),
+            (row.with_support_since, times.give_to_support),
+        ]
+        statement = (
+            select(row.parcel_id)
+            .where(
+                row.status == CodStatus.CLAIMED_PAID.value,
+                or_(
+                    *(and_(done.is_(None), row.claimed_at <= now - after) for done, after in waits)
+                ),
+                row.parcel_id.in_(parcels_going_on()),
+            )
+            .order_by(row.claimed_at)
+            .limit(limit)
+        )
+        return self._session.scalars(within(statement, row, EVERYONE)).all()
+
+    def add(self, record: CodRecord) -> None:
+        self._session.add(
+            CodRecordRow(
+                id=record.id,
+                organisation_id=record.seller_id,
+                parcel_id=record.parcel_id,
+                expected=record.expected.amount,
+                currency=record.expected.currency,
+                payee_till=record.payee_till,
+                version=record.version,
+                created_at=record.created_at,
+                **_changing(record),
+            )
+        )
+        self._session.flush()
+
+    def save(self, record: CodRecord, expected_version: int) -> None:
+        update_versioned(
+            self._session,
+            CodRecordRow,
+            record.id,
+            reach=Scope.organisation(record.seller_id),
+            expected_version=expected_version,
+            new_version=record.version,
+            values=_changing(record),
+        )
+
+    def save_steps(self, record: CodRecord) -> None:
+        steps = {
+            "seller_reminded_at": record.seller_reminded_at,
+            "recipient_told_at": record.recipient_told_at,
+            "with_support_since": record.with_support_since,
+        }
+        self._session.execute(
+            within(update(CodRecordRow), CodRecordRow, CodRecordRow.id == record.id)
+            .values(**steps)
+            .execution_options(synchronize_session=False)
+        )
+
+    def missing(self, booked_since: datetime, limit: int) -> Sequence[UnrecordedPayment]:
+        def is_recorded(parcel_id: ColumnElement[UUID]) -> ColumnElement[bool]:
+            same = select(CodRecordRow.id).where(CodRecordRow.parcel_id == parcel_id)
+            return within(same, CodRecordRow, EVERYONE).exists()
+
+        found = select_paid_on_delivery(booked_since, unless=is_recorded).limit(limit)
+        return [
+            UnrecordedPayment(parcel_id, seller_id, Money(amount, currency))
+            for parcel_id, seller_id, amount, currency in self._session.execute(found)
+        ]
+
+
+def _changing(record: CodRecord) -> dict[str, Any]:
+    kind, reason = record.confirmed_by_kind, record.waive_reason
+    return {
+        "status": record.status.value,
+        "claimed_at": record.claimed_at,
+        "claim_event_id": record.claim_event_id,
+        "seller_reminded_at": record.seller_reminded_at,
+        "recipient_told_at": record.recipient_told_at,
+        "with_support_since": record.with_support_since,
+        "confirmed_at": record.confirmed_at,
+        "confirmed_by_kind": kind.value if kind else None,
+        "confirmed_by_id": record.confirmed_by,
+        "disputed_at": record.disputed_at,
+        "disputed_by_id": record.disputed_by,
+        "waived_at": record.waived_at,
+        "waived_by_id": record.waived_by,
+        "waive_reason": reason.value if reason else None,
+        "waive_note": record.waive_note,
+        "updated_at": record.updated_at,
+    }
+
+
+def _to_record(row: CodRecordRow) -> CodRecord:
+    return CodRecord(
+        id=row.id,
+        parcel_id=row.parcel_id,
+        seller_id=row.organisation_id,
+        expected=Money(row.expected, row.currency),
+        payee_till=row.payee_till,
+        status=CodStatus(row.status),
+        version=row.version,
+        created_at=row.created_at,
+        updated_at=row.updated_at,
+        claimed_at=row.claimed_at,
+        claim_event_id=row.claim_event_id,
+        seller_reminded_at=row.seller_reminded_at,
+        recipient_told_at=row.recipient_told_at,
+        with_support_since=row.with_support_since,
+        confirmed_at=row.confirmed_at,
+        confirmed_by_kind=ConfirmedBy(row.confirmed_by_kind) if row.confirmed_by_kind else None,
+        confirmed_by=row.confirmed_by_id,
+        disputed_at=row.disputed_at,
+        disputed_by=row.disputed_by_id,
+        waived_at=row.waived_at,
+        waived_by=row.waived_by_id,
+        waive_reason=WaiveReason(row.waive_reason) if row.waive_reason else None,
+        waive_note=row.waive_note,
+    )
+
+
+class SqlTills:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def of(self, seller_id: UUID) -> SellerTill | None:
+        own = within(select(SellerProfileRow), SellerProfileRow, Scope.organisation(seller_id))
+        row = self._session.scalars(
+            own.with_for_update().execution_options(populate_existing=True)
+        ).one_or_none()
+        if row is None:
+            return None
+        return SellerTill(
+            row.id,
+            row.organisation_id,
+            row.default_till,
+            row.version,
+            row.created_at,
+            row.updated_at,
+        )
+
+    def add(self, till: SellerTill) -> None:
+        row = SellerProfileRow(
+            id=till.id,
+            organisation_id=till.seller_id,
+            default_till=till.number,
+            version=till.version,
+            created_at=till.created_at,
+            updated_at=till.updated_at,
+        )
+        try:
+            with self._session.begin_nested():
+                self._session.add(row)
+        except IntegrityError:
+            raise StaleVersion from None
+
+    def save(self, till: SellerTill, expected_version: int) -> None:
+        update_versioned(
+            self._session,
+            SellerProfileRow,
+            till.id,
+            reach=Scope.organisation(till.seller_id),
+            expected_version=expected_version,
+            new_version=till.version,
+            values={"default_till": till.number, "updated_at": till.updated_at},
+        )
+
+
+class LockedParcels:
+    def __init__(self, uow: UnitOfWork) -> None:
+        self._uow = uow
+
+    def lock(self, parcel_id: UUID) -> PaidParcel | None:
+        return hold_parcel(self._uow, parcel_id)
+
+
+class TimesFromSettings:
+    def __init__(self, values: SqlSettingValues) -> None:
+        self._values = values
+
+    def at(self, moment: datetime) -> AnswerTimes:
+        value = self._values.value
+        return AnswerTimes(
+            remind_seller=timedelta(minutes=value(PAY_ON_DELIVERY_REMIND_SELLER_MINUTES, moment)),
+            tell_recipient=timedelta(minutes=value(PAY_ON_DELIVERY_WAIT_OR_LEAVE_MINUTES, moment)),
+            give_to_support=timedelta(hours=value(PAY_ON_DELIVERY_SUPPORT_AFTER_HOURS, moment)),
+        )
+
+
+class LoggedPaymentNotices:
+    """For development. The log says who would have been told, by id, and never a phone, a till
+    or an amount."""
+
+    def remind_seller(
+        self, notice: SellerReminder, *, message_id: UUID, timeout: timedelta
+    ) -> None:
+        log_event(
+            logger,
+            logging.INFO,
+            "payment_notice.seller_reminded",
+            message_id=str(message_id),
+            seller_id=str(notice.seller_id),
+            parcel_id=str(notice.parcel_id),
+        )
+
+    def update_recipient(
+        self, notice: RecipientUpdate, *, message_id: UUID, timeout: timedelta
+    ) -> None:
+        log_event(
+            logger,
+            logging.INFO,
+            "payment_notice.recipient_updated",
+            message_id=str(message_id),
+            parcel_id=str(notice.parcel_id),
+            status=notice.status.value,
+        )

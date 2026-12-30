@@ -1,0 +1,464 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+import { afterEach, describe, expect, test, vi } from "vitest";
+
+import { GET, POST } from "../../app/my-parcel/[[...page]]/route";
+import { areRecipientPagesOpen } from "../../lib/recipientAccess";
+import { statusEntry } from "../../lib/status/registry";
+import { addressOf, pageAt, RECIPIENT_PATH, stepIn } from "./address";
+import { shopAt } from "./hours";
+import { messagesEn, type RecipientKey } from "./messages.en";
+import { messagesSw } from "./messages.sw";
+import { notBuiltPort } from "./notBuilt";
+import { LARGEST_PHOTO_BYTES } from "./photos";
+import { type Parcel, RecipientFailure, type RecipientPort, type SellerPayment } from "./port";
+import { respond } from "./respond";
+import { parcelLooks } from "./statusTag";
+import { PAGE_IDS, type PageId } from "./view";
+import { wordsIn } from "./words";
+
+const at = (time: string) => Date.parse(`${time}:00+03:00`);
+const NOW = at("2025-12-31T14:06");
+const NUMBER = "4821709344156";
+
+const parcel = (more: Partial<Parcel> = {}): Parcel => ({
+  asOf: NOW,
+  number: NUMBER,
+  seller: "Njeri Fabrics",
+  contents: "2 dresses",
+  status: "AT_POINT",
+  destination: {
+    kind: "shop",
+    shop: { name: "Mama Njeri Shop", area: "Section 9, Thika", landmark: null },
+    days: [],
+  },
+  toPay: null,
+  expectedOn: null,
+  isLate: false,
+  collectBy: at("2026-01-02T18:00"),
+  acceptedAt: null,
+  question: null,
+  riderName: null,
+  missed: null,
+  shopSilentSince: null,
+  hasReport: false,
+  history: [],
+  ...more,
+});
+
+const payment: SellerPayment = {
+  asOf: NOW,
+  seller: "Njeri Fabrics",
+  at: "shop",
+  amount: { minor: 150_000, currency: "KES" },
+  till: "999999",
+  tillName: null,
+  status: "EXPECTED",
+  claim: null,
+  answeredAt: null,
+};
+
+const offer = {
+  kind: "offer",
+  shop: "Mama Njeri Shop",
+  lastDay: at("2026-01-02T18:00"),
+  newLastDay: at("2026-01-05T18:00"),
+} as const;
+
+const as = (standing: "nobody" | "link" | "reader" | "owner", more: Partial<RecipientPort> = {}) =>
+  ({ ...notBuiltPort, standing: () => Promise.resolve(standing), ...more }) as RecipientPort;
+
+const ours = { "sec-fetch-site": "same-origin", host: "example.test" };
+
+interface Sent {
+  port?: RecipientPort;
+  step?: string;
+  fields?: Record<string, string | File>;
+  headers?: Record<string, string>;
+}
+
+async function open(page: PageId, { port = notBuiltPort, step = "", fields, headers }: Sent = {}) {
+  const url = `https://example.test${addressOf(RECIPIENT_PATH, page)}${step}`;
+  let request = new Request(url, { headers: headers ?? {} });
+  if (fields) {
+    const hasFile = Object.values(fields).some((value) => value instanceof File);
+    const body = new FormData();
+    for (const [name, value] of Object.entries(fields)) body.append(name, value);
+    const sent = hasFile ? body : new URLSearchParams(fields as Record<string, string>);
+    const bytes = await new Response(sent).arrayBuffer();
+    const type = new Response(sent).headers.get("content-type") ?? "";
+    const boundary = new TextDecoder("latin1").decode(bytes.slice(0, 80)).split("\r\n")[0] ?? "";
+    request = new Request(url, {
+      method: "POST",
+      body: bytes,
+      headers: {
+        "content-type": hasFile ? `multipart/form-data; boundary=${boundary.slice(2)}` : type,
+        "content-length": String(bytes.byteLength),
+        ...(headers ?? ours),
+      },
+    });
+  }
+  const answer = await respond(request, page, {
+    port,
+    now: NOW,
+    href: (to, more) => addressOf(RECIPIENT_PATH, to, more),
+    newKey: () => "new-key",
+  });
+  return { answer, html: await answer.text() };
+}
+
+const words = (html: string) =>
+  html
+    .replace(/<(style|script)[\s\S]*?<\/\1>/g, "")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ");
+
+const LOOKING = { do: "find", number: "4821 7093 44156", digits: "0000" };
+
+afterEach(() => vi.unstubAllEnvs());
+
+describe("the public address", () => {
+  const visit = (method: "GET" | "POST", page: string[] = []) =>
+    (method === "GET" ? GET : POST)(
+      new Request(`https://example.test/my-parcel/${page.join("/")}`, { method }),
+      { params: Promise.resolve({ page }) },
+    );
+
+  test("is closed, in every environment, until a deployment opens it", async () => {
+    expect(areRecipientPagesOpen({})).toBe(false);
+    expect(areRecipientPagesOpen({ NODE_ENV: "development" })).toBe(false);
+    expect(areRecipientPagesOpen({ RECIPIENT_PAGES: "true" })).toBe(false);
+    vi.stubEnv("RECIPIENT_PAGES", undefined);
+    for (const method of ["GET", "POST"] as const) {
+      const answer = await visit(method);
+      expect(answer.status).toBe(404);
+      expect(await answer.text()).toBe("Not found");
+    }
+  });
+
+  test("opened before the server can answer, it says so and shows no parcel", async () => {
+    vi.stubEnv("RECIPIENT_PAGES", "on");
+    expect((await visit("GET")).status).toBe(200);
+    expect((await visit("GET", ["nowhere"])).status).toBe(404);
+    expect((await visit("GET", ["parcel"])).headers.get("location")).toBe("/my-parcel");
+    const { html } = await open("find", { fields: LOOKING });
+    expect(words(html)).toContain("This page does not work yet");
+  });
+
+  test("every page has one address, and an address holds nothing it was not asked for", () => {
+    for (const page of PAGE_IDS) {
+      const segments = addressOf("/x", page).split("/").slice(2);
+      expect(pageAt(segments)).toBe(page);
+    }
+    expect(stepIn(new URLSearchParams("step=<b>&shop=../x&about=NOPE&number=1"))).toEqual({});
+  });
+});
+
+describe("finding a parcel", () => {
+  test("a wrong pair is answered in one way, whatever was wrong with it", async () => {
+    const findParcel = vi
+      .fn<RecipientPort["findParcel"]>()
+      .mockResolvedValue({ kind: "noMatch", triesLeft: 4 });
+    const port = as("nobody", { findParcel });
+    const one = await open("find", { port, fields: LOOKING });
+    const other = await open("find", { port, fields: { ...LOOKING, number: "4821709690215" } });
+    expect(one.answer.status).toBe(other.answer.status);
+    expect(words(one.html)).toBe(words(other.html));
+    expect(words(one.html)).toContain("We could not match these. Check the SMS.");
+  });
+
+  test("a mistyped number is caught before it costs a try", async () => {
+    const findParcel = vi.fn<RecipientPort["findParcel"]>();
+    const { html } = await open("find", {
+      port: as("nobody", { findParcel }),
+      fields: { ...LOOKING, number: "4821 7903 44156" },
+    });
+    expect(words(html)).toContain("One of these digits is not right");
+    expect(html).toMatch(/<input[^>]*id="number"[^>]*autofocus/i);
+    expect(html).toContain("<title>Problem: ");
+    expect(findParcel).not.toHaveBeenCalled();
+  });
+
+  test("too many tries closes the form and says until when", async () => {
+    const port = as("nobody", {
+      findParcel: () => Promise.resolve({ kind: "locked", until: at("2025-12-31T14:35") }),
+    });
+    const { answer, html } = await open("find", { port, fields: LOOKING });
+    expect(answer.status).toBe(429);
+    expect(words(html)).toContain("You can try again at 14:35");
+    expect(html).not.toContain("<form");
+  });
+
+  test("what was typed never gets into an address", async () => {
+    const port = as("nobody", { findParcel: () => Promise.resolve({ kind: "matched" }) });
+    const { answer } = await open("find", { port, fields: LOOKING });
+    expect(answer.status).toBe(303);
+    expect(answer.headers.get("location")).toBe("/my-parcel/parcel");
+  });
+});
+
+describe("before someone has shown whose parcel it is", () => {
+  const load = vi.fn<RecipientPort["parcel"]>(() => Promise.resolve(parcel()));
+
+  test("a link on another phone shows that a parcel exists, and nothing else", async () => {
+    const port = as("link", {
+      parcel: load,
+      glimpse: () => Promise.resolve({ asOf: NOW, progress: "waiting" }),
+    });
+    for (const page of PAGE_IDS.filter((id) => id !== "find" && id !== "realSms")) {
+      const { html } = await open(page, { port });
+      expect(words(html), page).toContain("A parcel is waiting to be collected");
+      expect(words(html), page).not.toMatch(/Njeri|dress|Thika|44156|KES/);
+    }
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  test("a phone that only opened the link sees no till and changes nothing", async () => {
+    const askForTime = vi.fn<RecipientPort["askForTime"]>();
+    const sellerPayment = vi.fn<RecipientPort["sellerPayment"]>(() => Promise.resolve(payment));
+    const port = as("reader", { askForTime, sellerPayment, moreTime: async () => offer });
+    const till = await open("payment", { port });
+    expect(words(till.html)).toContain("First, show us it is you");
+    expect(till.html).not.toContain(payment.till);
+    const time = await open("time", { port, fields: { do: "ask", key: "k" } });
+    expect(words(time.html)).toContain("First, show us it is you");
+    expect(askForTime).not.toHaveBeenCalled();
+    expect(sellerPayment).not.toHaveBeenCalled();
+  });
+
+  test("a browser with nothing is sent to look for the parcel", async () => {
+    const { answer } = await open("payment", { fields: { do: "ask", key: "k" } });
+    expect(answer.headers.get("location")).toBe("/my-parcel");
+  });
+});
+
+describe("a write", () => {
+  const asked = { do: "ask", key: "the-key" };
+  const writing = (askForTime: RecipientPort["askForTime"]) =>
+    as("owner", { askForTime, moreTime: async () => offer });
+
+  test("carries the key of the page, and leads back to the page", async () => {
+    const askForTime = vi.fn<RecipientPort["askForTime"]>().mockResolvedValue();
+    const { answer } = await open("time", { port: writing(askForTime), fields: asked });
+    expect(askForTime).toHaveBeenCalledWith("the-key");
+    expect(answer.headers.get("location")).toBe("/my-parcel/more-time");
+  });
+
+  test.each(["failed", "noAnswer"] as const)(
+    "that %s is sent again with the same key",
+    async (kind) => {
+      const port = writing(() => Promise.reject(new RecipientFailure(kind, "K7QM4XHD")));
+      const { answer, html } = await open("time", { port, fields: asked });
+      expect(answer.status).toBe(503);
+      expect(html).toContain('name="key" value="the-key"');
+      expect(words(html)).toContain("K7QM 4XHD");
+      expect(words(html).includes("We do not know yet if this was saved")).toBe(
+        kind === "noAnswer",
+      );
+    },
+  );
+
+  test.each([
+    ["another site", { "sec-fetch-site": "cross-site" }],
+    ["a sister site", { "sec-fetch-site": "same-site" }],
+    ["nowhere", {}],
+    ["a hidden origin", { origin: "null", host: "example.test" }],
+    ["another origin", { origin: "https://example.test.evil.test", host: "example.test" }],
+  ])("from %s is refused", async (_, headers) => {
+    const askForTime = vi.fn<RecipientPort["askForTime"]>();
+    const { answer } = await open("time", { port: writing(askForTime), fields: asked, headers });
+    expect(answer.status).toBe(403);
+    expect(askForTime).not.toHaveBeenCalled();
+  });
+
+  test("from an older browser counts when its origin is ours", async () => {
+    const askForTime = vi.fn<RecipientPort["askForTime"]>().mockResolvedValue();
+    const headers = { origin: "https://example.test", host: "example.test" };
+    await open("time", { port: writing(askForTime), fields: asked, headers });
+    expect(askForTime).toHaveBeenCalledOnce();
+  });
+
+  test("that is too large is not read", async () => {
+    const { answer } = await open("someone", {
+      port: as("owner"),
+      fields: { do: "allow", name: "x".repeat(20_000) },
+    });
+    expect(answer.status).toBe(413);
+  });
+});
+
+describe("a report", () => {
+  const fields = { do: "send", key: "k", kind: "DAMAGED", words: "It is wet." };
+  const reporting = async () => ({
+    seller: "Njeri Fabrics",
+    handedOver: null,
+    open: null,
+    daysSinceCollected: null,
+  });
+
+  test("with a photo that is too large keeps the words and is not sent", async () => {
+    const sendReport = vi.fn<RecipientPort["sendReport"]>();
+    const bytes = new Uint8Array(LARGEST_PHOTO_BYTES + 1);
+    const photos = new File([bytes], "bag.jpg", { type: "image/jpeg" });
+    const { html } = await open("report", {
+      port: as("owner", { reporting, sendReport }),
+      fields: { ...fields, photos },
+    });
+    expect(words(html)).toContain("bag.jpg was not added");
+    expect(html).toContain("It is wet.</textarea>");
+    expect(sendReport).not.toHaveBeenCalled();
+  });
+
+  test("goes out with its photo", async () => {
+    const sendReport = vi.fn<RecipientPort["sendReport"]>().mockResolvedValue();
+    const photos = new File(["x"], "bag.jpg", { type: "image/jpeg" });
+    await open("report", {
+      port: as("owner", { reporting, sendReport }),
+      fields: { ...fields, photos },
+    });
+    const [report] = sendReport.mock.calls[0] ?? [];
+    expect(report).toMatchObject({ kind: "DAMAGED", words: "It is wet." });
+    expect(report?.photos.map(({ name }) => name)).toEqual(["bag.jpg"]);
+  });
+});
+
+describe("the tracking page", () => {
+  const show = async (more: Partial<Parcel>) =>
+    (await open("parcel", { port: as("owner", { parcel: () => Promise.resolve(parcel(more)) }) }))
+      .html;
+
+  test("text from the server is text, never markup", async () => {
+    const html = await show({ seller: '<img src=x onerror="alert(1)">', contents: "**bold**" });
+    expect(html).not.toContain("<img");
+    expect(html).toContain("&lt;img");
+    expect(html).toContain("**bold**");
+  });
+
+  test("nobody is said to have ignored a call unless a call is on record", async () => {
+    const missed = { at: NOW, reason: "NO_ANSWER" } as const;
+    const way = { status: "IN_TRANSIT", collectBy: null } as const;
+    const proven = await show({ ...way, missed: { ...missed, hasCallRecord: true } });
+    const claimed = await show({ ...way, missed: { ...missed, hasCallRecord: false } });
+    expect(words(proven)).toContain("Nobody answered our calls");
+    expect(words(claimed)).not.toContain("Nobody answered our calls");
+    expect(words(claimed)).toContain("The rider says nobody answered");
+  });
+
+  test("a status it does not know is unknown", async () => {
+    const html = await show({ status: "TELEPORTED" as Parcel["status"], destination: null });
+    expect(words(html)).toContain("We are checking where your parcel is");
+  });
+
+  test("the last day is a day in Kenya, not where the server is", async () => {
+    const collectBy = at("2025-12-31T23:30");
+    expect(words(await show({ collectBy }))).toContain("Today is the last day");
+    expect(words(await show({ collectBy: at("2026-01-01T00:30") }))).not.toContain("last day");
+  });
+});
+
+describe("a picture of the rider", () => {
+  test.each([
+    ["data:image/png;base64,AAAA", true],
+    ["https://example.test/rider.png", false],
+    ["data:image/svg+xml;base64,AAAA", false],
+  ])("%s is shown: %s", async (photo, isShown) => {
+    const { html } = await open("rider", {
+      port: as("owner", {
+        riderVisit: async () => ({
+          kind: "coming",
+          asOf: NOW,
+          number: NUMBER,
+          seller: "Kamau Phones",
+          rider: {
+            name: "Brian",
+            photo,
+            vehicle: "MOTORCYCLE",
+            carrier: "Mwendo Carriers",
+            lastArea: "Eldoret",
+            lastSeenAt: NOW,
+            phone: "0700 000 055",
+          },
+          address: { area: "Kapsoya", near: "Blue gate" },
+          toPay: null,
+          riderBefore: null,
+          spot: null,
+        }),
+      }),
+    });
+    expect(html.includes("<img")).toBe(isShown);
+  });
+});
+
+describe("every answer", () => {
+  test("is kept by no cache and listed by no search engine", async () => {
+    const drawn = await open("find");
+    const sent = await open("payment");
+    for (const { answer } of [drawn, sent]) {
+      expect(answer.headers.get("cache-control")).toBe("private, no-store");
+      expect(answer.headers.get("x-robots-tag")).toContain("noindex");
+    }
+  });
+
+  test("changes language without a script, and keeps the step", async () => {
+    const { answer } = await open("realSms", { step: "?step=not-listed&language=sw" });
+    expect(answer.headers.get("location")).toBe("/my-parcel/is-this-sms-real?step=not-listed");
+    expect(answer.headers.get("set-cookie")).toContain("language=sw");
+    const { html } = await open("find", { headers: { cookie: "language=sw" } });
+    expect(html).toContain('<html lang="sw">');
+  });
+});
+
+describe("the words", () => {
+  const keys = Object.keys(messagesEn) as RecipientKey[];
+  const marks = (text: string) => (text.match(/\{\w+\}|\*\*/g) ?? []).sort();
+
+  test("both languages put the same things in the same messages", () => {
+    for (const key of keys) expect(marks(messagesSw[key]), key).toEqual(marks(messagesEn[key]));
+  });
+
+  test("no page asks for money in our name or names this person as a recipient", () => {
+    const all = [...Object.values(messagesEn), ...Object.values(messagesSw)];
+    expect(all.filter((text) => /https?:|recipient|\bbuyer\b|mpokeaji/i.test(text))).toEqual([]);
+  });
+
+  test("times are said as people say them", () => {
+    const [en, sw] = [wordsIn("en"), wordsIn("sw")];
+    const evening = at("2026-01-02T18:00");
+    expect(en.moment(evening)).toBe("Friday 2 January, 18:00");
+    expect(sw.moment(evening)).toBe("Ijumaa 2 Januari, 18:00\u00a0jioni");
+    expect(en.hour("08:00")).toBe("8:00");
+    expect(["04:59", "05:00", "12:00", "16:00", "20:00"].map((time) => sw.hour(time))).toEqual([
+      "4:59\u00a0usiku",
+      "5:00\u00a0asubuhi",
+      "12:00\u00a0mchana",
+      "16:00\u00a0jioni",
+      "20:00\u00a0usiku",
+    ]);
+  });
+});
+
+test("a shop is open from the minute it opens until the minute it closes", () => {
+  const hours = { opens: "08:00", closes: "19:00" };
+  const days = [{ date: "2025-12-31", hours, isHoliday: false }];
+  const isOpen = (time: string) => shopAt(days, at(`2025-12-31T${time}`)).isOpen;
+  expect([isOpen("07:59"), isOpen("08:00"), isOpen("18:59"), isOpen("19:00")]).toEqual([
+    false,
+    true,
+    true,
+    false,
+  ]);
+});
+
+test("a status looks the same here as in the rest of the product", () => {
+  for (const [status, { tone }] of Object.entries(parcelLooks)) {
+    expect(statusEntry("parcel", status).tone, status).toBe(tone);
+  }
+});
+
+test("no script and no font is fetched, and no page stores anything in the browser", () => {
+  const read = (file: string) =>
+    readFileSync(fileURLToPath(new URL(`./${file}`, import.meta.url)), "utf8");
+  expect(read("Document.tsx")).not.toMatch(/src=|rel="(?:stylesheet|preload)"/);
+  expect(read("enhance.ts")).not.toMatch(/localStorage|sessionStorage|indexedDB|cookie|fetch\(/);
+});

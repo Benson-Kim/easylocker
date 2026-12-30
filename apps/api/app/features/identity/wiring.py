@@ -1,0 +1,197 @@
+from dataclasses import dataclass
+from uuid import UUID
+
+from sqlalchemy.orm import Session as Database
+
+from app.features.identity.adapters.authentication import SessionAuthenticator
+from app.features.identity.adapters.documents import SqlDecisionLog, SqlDocuments
+from app.features.identity.adapters.lookups import SqlSignInLookups
+from app.features.identity.adapters.repositories import (
+    SqlLoginCodes,
+    SqlMemberships,
+    SqlOrganisations,
+    SqlSessions,
+    SqlUsers,
+)
+from app.features.identity.adapters.secrets import (
+    Argon2Passwords,
+    EncryptedTaxIds,
+    KeyedCodes,
+    RandomOrganisationCodes,
+    RandomTokens,
+)
+from app.features.identity.adapters.sign_in_log import LoggedRefusals
+from app.features.identity.commands.account import AccountCommands
+from app.features.identity.commands.codes import CodeCommands
+from app.features.identity.commands.documents import DocumentCommands
+from app.features.identity.commands.first_admin import FirstAdminCommands
+from app.features.identity.commands.members import MemberCommands
+from app.features.identity.commands.organisations import OrganisationCommands
+from app.features.identity.commands.review import SellerReviews
+from app.features.identity.commands.sign_in import PasswordCheck, SignInCommands
+from app.features.identity.commands.throttle import Quota, SignInThrottle
+from app.features.identity.domain.notices import Notice
+from app.features.identity.domain.roles import ADMINISTRATORS, OrganisationKind
+from app.features.identity.events import NOTICE_DUE
+from app.features.identity.policy import IdentityPolicy
+from app.features.identity.ports import Codes, DocumentStore, Passwords, TaxIds, Tokens
+from app.features.identity.queries import IdentityQueries
+from app.shared.clock import Clock
+from app.shared.limits import RateLimiter
+from app.shared.ports import Subject
+from app.shared.secret import Secret
+from app.shared.settings import Settings
+from app.shared.uow import Transactions, UnitOfWork
+
+
+@dataclass(frozen=True)
+class Identity:
+    """The feature's long-lived tools, built once when the application starts."""
+
+    passwords: Passwords
+    tokens: Tokens
+    codes: Codes
+    tax_ids: TaxIds
+    limiter: RateLimiter
+    policy: IdentityPolicy
+
+    @property
+    def quota(self) -> Quota:
+        return Quota(self.limiter)
+
+    def throttle(self, transactions: Transactions, clock: Clock) -> SignInThrottle:
+        return SignInThrottle(self.quota, SqlSignInLookups(transactions, clock))
+
+    def password_check(self, transactions: Transactions, clock: Clock) -> PasswordCheck:
+        return PasswordCheck(SqlSignInLookups(transactions, clock), self.passwords)
+
+    def authenticator(self, transactions: Transactions, clock: Clock) -> SessionAuthenticator:
+        return SessionAuthenticator(transactions, clock, self.tokens)
+
+    def sign_in(self, uow: UnitOfWork) -> SignInCommands:
+        return SignInCommands(
+            uow.context,
+            SqlUsers(uow.session),
+            SqlSessions(uow.session),
+            SqlLoginCodes(uow.session),
+            SqlMemberships(uow.session),
+            self.passwords,
+            self.tokens,
+            self.codes,
+            uow.audit,
+            uow.outbox,
+            self.quota,
+            LoggedRefusals(),
+        )
+
+    def account(self, uow: UnitOfWork) -> AccountCommands:
+        return AccountCommands(
+            uow.context,
+            SqlUsers(uow.session),
+            SqlSessions(uow.session),
+            SqlMemberships(uow.session),
+            self.passwords,
+            self.tokens,
+            uow.audit,
+            uow.outbox,
+            self.policy,
+        )
+
+    def organisations(self, uow: UnitOfWork) -> OrganisationCommands:
+        return OrganisationCommands(
+            uow.context,
+            SqlOrganisations(uow.session),
+            SqlMemberships(uow.session),
+            self.tax_ids,
+            RandomOrganisationCodes(),
+            uow.audit,
+            self.policy,
+            self.quota,
+        )
+
+    def seller_reviews(self, uow: UnitOfWork) -> SellerReviews:
+        return SellerReviews(
+            uow.context,
+            SqlOrganisations(uow.session),
+            SqlMemberships(uow.session),
+            SqlDocuments(uow.session),
+            SqlDecisionLog(uow.session),
+            uow.audit,
+            self.policy,
+        )
+
+    def documents(self, uow: UnitOfWork, store: DocumentStore) -> DocumentCommands:
+        return DocumentCommands(
+            uow.context,
+            SqlOrganisations(uow.session),
+            SqlDocuments(uow.session),
+            store,
+            uow.audit,
+            self.policy,
+        )
+
+    def first_admin(self, uow: UnitOfWork) -> FirstAdminCommands:
+        return FirstAdminCommands(
+            uow.context,
+            SqlUsers(uow.session),
+            SqlOrganisations(uow.session),
+            SqlMemberships(uow.session),
+            self.passwords,
+            RandomOrganisationCodes(),
+            uow.audit,
+        )
+
+    def members(self, uow: UnitOfWork) -> MemberCommands:
+        return MemberCommands(
+            uow.context,
+            SqlUsers(uow.session),
+            SqlOrganisations(uow.session),
+            SqlMemberships(uow.session),
+            uow.audit,
+            self.policy,
+            self.quota,
+        )
+
+    def queries(self, database: Database) -> IdentityQueries:
+        return IdentityQueries(
+            database, SqlOrganisations(database), self.tax_ids, self.tokens, self.policy
+        )
+
+
+def build_identity(settings: Settings, limiter: RateLimiter) -> Identity:
+    ring = settings.login_code_key_ring
+    return Identity(
+        passwords=Argon2Passwords(),
+        tokens=RandomTokens(),
+        codes=KeyedCodes(ring),
+        tax_ids=EncryptedTaxIds(settings.tax_id_key_ring, settings.tax_id_index_secret),
+        limiter=limiter,
+        policy=IdentityPolicy(),
+    )
+
+
+def code_commands(uow: UnitOfWork, codes: Codes) -> CodeCommands:
+    return CodeCommands(
+        uow.context, SqlUsers(uow.session), SqlLoginCodes(uow.session), codes, uow.audit
+    )
+
+
+def signed_in_recently(uow: UnitOfWork, token: Secret) -> bool:
+    """For a change that a stolen or forgotten sign-in must not be enough for."""
+    session = SqlSessions(uow.session).by_token_locked(RandomTokens().hash(token))
+    return session is not None and session.is_fresh(uow.context.now())
+
+
+def tell_till_changed(uow: UnitOfWork, seller_id: UUID) -> int:
+    """Every administrator of the seller, whoever made the change."""
+    role = ADMINISTRATORS[OrganisationKind.SELLER]
+    people = SqlMemberships(uow.session).active_holders(seller_id, role)
+    for user_id in people:
+        payload = {"notice": Notice.TILL_CHANGED.value}
+        uow.outbox.enqueue(NOTICE_DUE, payload, subject=Subject("user", user_id))
+    return len(people)
+
+
+def phone_of(uow: UnitOfWork, user_id: UUID) -> Secret | None:
+    user = SqlUsers(uow.session).by_id_locked(user_id)
+    return Secret(user.phone) if user and user.phone else None
