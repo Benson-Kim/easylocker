@@ -13258,8 +13258,7 @@
             "type": "string"
           },
           "kind": {
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/Kind"
           }
         },
         "required": [
