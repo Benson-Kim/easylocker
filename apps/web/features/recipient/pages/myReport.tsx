@@ -99,7 +99,13 @@ function Said({ title, words }: { title: string; words: string }) {
 }
 
 const newest = (entries: readonly ReportEntry[], kind: EntryKind) =>
-  entries.find((entry) => entry.kind === kind)?.words ?? "";
+  entries.find((entry) => entry.kind === kind) ?? null;
+
+/** What stands at the top of the page already. */
+function saidAbove({ status, entries }: MyReport): ReportEntry | null {
+  if (status === "WAITING_FOR_YOU") return newest(entries, "question");
+  return status === "ANSWERED" ? newest(entries, "answer") : null;
+}
 
 /** What it waits for, and until when. */
 function Waiting({ report, view }: { report: MyReport; view: View }) {
@@ -123,7 +129,7 @@ function Waiting({ report, view }: { report: MyReport; view: View }) {
     case "WAITING_FOR_YOU":
       return (
         <>
-          <Said title={t("mine.question")} words={newest(entries, "question")} />
+          <Said title={t("mine.question")} words={newest(entries, "question")?.words ?? ""} />
           {waitsUntil === null ? null : (
             <p>{t("mine.silent", { when: words.moment(waitsUntil) })}</p>
           )}
@@ -132,7 +138,7 @@ function Waiting({ report, view }: { report: MyReport; view: View }) {
     case "ANSWERED":
       return (
         <>
-          <Said title={t("mine.answered")} words={newest(entries, "answer")} />
+          <Said title={t("mine.answered")} words={newest(entries, "answer")?.words ?? ""} />
           <Ask view={view}>
             <Actions>
               <Press action="settle" look="main">
@@ -197,6 +203,7 @@ function shown(report: MyReport, view: View): Shown {
   const { words, step, href } = view;
   const { t } = words;
   const { status, entries, photosGoneAt } = report;
+  const above = saidAbove(report);
   const isWithUs = status === "OPEN" || status === "IN_PROGRESS";
   const isAsked = status === "WAITING_FOR_YOU";
   return {
@@ -224,7 +231,7 @@ function shown(report: MyReport, view: View): Shown {
             report.trouble === null ? null : [t("mine.payment"), t(`report.pay.${report.trouble}`)],
           ]}
         />
-        <Entries entries={entries} view={view} />
+        <Entries entries={entries.filter((entry) => entry !== above)} view={view} />
         {photosGoneAt === null ? null : (
           <p>{t("mine.photosGone", { when: words.moment(photosGoneAt) })}</p>
         )}

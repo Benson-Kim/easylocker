@@ -1091,6 +1091,7 @@ export const messagesEn = {
   "report.pay.wrongTill.body":
     "Call Safaricom now on 100 or 234 with the M-Pesa message ready. Only they can ask that business to send it back.",
   "report.share": "{seller} may see what I write and my photos",
+  "report.share.nothing": "Without this they hear nothing of your report.",
   "report.share.note": "Without this they only hear what kind of problem it is.",
   "report.sent": "We have your report",
   "report.number": "Report number",

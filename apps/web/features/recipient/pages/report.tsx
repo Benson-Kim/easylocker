@@ -35,6 +35,8 @@ const AFTER: readonly ReportKind[] = [
   "OTHER",
 ];
 const BEFORE: readonly ReportKind[] = ["CANNOT_COLLECT", "NOT_ORDERED", "PAYMENT", "OTHER"];
+/** The seller hears nothing of these unless the buyer wants it. */
+const NOT_FOR_THE_SELLER: readonly ReportKind[] = ["CANNOT_COLLECT", "OTHER"];
 const WITHOUT_NOTE: readonly ReportKind[] = ["PAYMENT", "OTHER"];
 
 const MPESA_NUMBER = /^[A-Z0-9]{10}$/;
@@ -89,13 +91,13 @@ async function sendPayment({ port, form, key, view }: Asked): Promise<Outcome> {
     return wrong("mpesa", t("report.pay.mpesa.wrong"));
   }
   await port.sendReport({ ...NOTHING_MORE, kind: "PAYMENT", trouble, mpesaNumber }, key);
-  return TO_SENT;
+  return { go: "report", step: { step: "sent", about: "PAYMENT" } };
 }
 
 async function notMine({ port, key }: Asked): Promise<Outcome> {
   const nothing = { trouble: null, mpesaNumber: null } as const;
   await port.sendReport({ ...NOTHING_MORE, ...nothing, kind: "NOT_RECEIVED" }, key);
-  return TO_SENT;
+  return { go: "report", step: { step: "sent", about: "NOT_RECEIVED" } };
 }
 
 function sent({ open, seller, handedOver }: Reporting, view: View): Shown | null {
@@ -103,6 +105,7 @@ function sent({ open, seller, handedOver }: Reporting, view: View): Shown | null
   const { t } = words;
   if (!open || open.number === null) return null;
   const { number, at, readBy, isSellerTold } = open;
+  const hasGoods = handedOver !== null && view.step.about === undefined;
   return {
     title: t("report.sent"),
     mark: <Done />,
@@ -122,7 +125,7 @@ function sent({ open, seller, handedOver }: Reporting, view: View): Shown | null
             ]}
           />
         </Box>
-        {handedOver ? <p>{t("report.keep")}</p> : null}
+        {hasGoods ? <p>{t("report.keep")}</p> : null}
         <p>{t("report.noPromise", { seller })}</p>
         <Go to={href("myReport")} look="main">
           {t("parcel.seeReport")}
@@ -258,7 +261,12 @@ function tellMore(kind: ReportKind, { seller }: Reporting, view: View): Shown {
             />
             <span>
               {t("report.share", { seller })}
-              <span className="quiet"> {t("report.share.note")}</span>
+              <span className="quiet">
+                {" "}
+                {t(
+                  NOT_FOR_THE_SELLER.includes(kind) ? "report.share.nothing" : "report.share.note",
+                )}
+              </span>
             </span>
           </label>
           <Press action="send" look="main">

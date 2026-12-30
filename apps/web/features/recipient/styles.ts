@@ -33,6 +33,7 @@ main,.col{display:flex;flex-direction:column;gap:var(--el-space-md)}
 .foot b{text-decoration:underline}
 .foot svg,.note svg{width:var(--el-measure-icon-notice);height:var(--el-measure-icon-notice)}
 .quiet,dt{color:var(--el-color-text-secondary)}
+.typed{white-space:pre-line;overflow-wrap:anywhere}
 .links{margin-top:auto;padding-top:var(--el-space-xs);display:flex;flex-wrap:wrap;gap:0 var(--el-space-lg)}
 .link{min-height:var(--el-size-touch);display:inline-flex;align-items:center;align-self:flex-start;gap:var(--el-measure-tag-gap)}
 .link svg,.tag svg,.asof svg{width:var(--el-measure-icon-small);height:var(--el-measure-icon-small)}

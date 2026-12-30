@@ -1103,6 +1103,7 @@ export const messagesSw: Readonly<Record<RecipientKey, string>> = {
   "report.pay.wrongTill.body":
     "Piga simu Safaricom sasa kwa 100 au 234 ukiwa na ujumbe wa M-Pesa. Ni wao tu wanaoweza kuiomba biashara hiyo irudishe pesa.",
   "report.share": "{seller} anaweza kuona ninachoandika na picha zangu",
+  "report.share.nothing": "Bila hivyo hasikii chochote kuhusu ripoti yako.",
   "report.share.note": "Bila hivyo anasikia tu ni tatizo la aina gani.",
   "report.sent": "Tumepokea ripoti yako",
   "report.number": "Nambari ya ripoti",
