@@ -1,0 +1,61 @@
+.page,
+.card,
+.stack {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.page {
+  gap: var(--el-shell-page-gap);
+}
+
+.page:focus {
+  outline: none;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--el-measure-aside-width)), 1fr));
+  align-items: start;
+  gap: var(--el-space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  gap: var(--el-space-xs);
+  padding: var(--el-space-sm) var(--el-space-md);
+  border: var(--el-measure-edge) solid var(--el-color-divider);
+  border-radius: var(--el-radius-card);
+  background: var(--el-color-surface);
+  overflow-wrap: anywhere;
+}
+
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--el-space-xs);
+}
+
+.name {
+  font-size: var(--el-font-body-size);
+  line-height: var(--el-font-body-line);
+}
+
+.quiet {
+  color: var(--el-color-text-secondary);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--el-space-xs);
+}
+
+.stack {
+  gap: var(--el-space-xs);
+}

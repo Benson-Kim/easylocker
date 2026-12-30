@@ -1,0 +1,50 @@
+.list,
+.invitation,
+.words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.list {
+  gap: var(--el-space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.invitation {
+  gap: var(--el-space-xs);
+  text-align: start;
+}
+
+.invitation:not(:last-child) {
+  padding-bottom: var(--el-space-sm);
+  border-bottom: var(--el-measure-edge) solid var(--el-color-divider);
+}
+
+.words {
+  overflow-wrap: anywhere;
+}
+
+.strong {
+  font-weight: var(--el-font-bold);
+}
+
+.quiet {
+  color: var(--el-color-text-secondary);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--el-space-xs);
+}
+
+.news:empty {
+  display: none;
+}
+
+.news:focus {
+  outline: none;
+}

@@ -1,0 +1,23 @@
+.box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--el-space-sm);
+  padding: var(--el-space-xs) var(--el-space-xs) var(--el-space-xs) var(--el-space-md);
+  border: var(--el-measure-edge) solid var(--el-color-divider);
+  border-radius: var(--el-radius-card);
+  background: var(--el-color-surface);
+  text-align: left;
+}
+
+.quiet {
+  color: var(--el-color-text-secondary);
+}
+
+.code {
+  overflow-wrap: anywhere;
+  font-size: var(--el-font-lead-size);
+  line-height: var(--el-font-lead-line);
+  font-weight: var(--el-font-bold);
+  letter-spacing: var(--el-font-code-spacing);
+}

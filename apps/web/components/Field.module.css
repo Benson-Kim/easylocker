@@ -1,0 +1,19 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--el-space-xs);
+  min-width: 0;
+}
+
+.label {
+  font-weight: var(--el-font-bold);
+}
+
+.hint {
+  color: var(--el-color-text-secondary);
+}
+
+/* Takes no room, and stays there for screen readers. */
+.said:empty {
+  position: absolute;
+}

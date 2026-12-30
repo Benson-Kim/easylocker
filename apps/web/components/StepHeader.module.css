@@ -1,0 +1,42 @@
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--el-space-xs);
+}
+
+.back {
+  align-self: flex-start;
+  padding-inline: 0;
+  font-weight: var(--el-font-regular);
+}
+
+.position {
+  color: var(--el-color-text-secondary);
+}
+
+.bar {
+  display: flex;
+  gap: var(--el-space-xxs);
+}
+
+.done,
+.open {
+  flex: 1 1 0;
+  height: var(--el-space-xxs);
+  border-radius: var(--el-space-xxs);
+  background: var(--el-color-divider);
+}
+
+.done {
+  background: var(--el-color-ink);
+}
+
+.title {
+  font-size: var(--el-shell-title-size);
+  line-height: var(--el-shell-title-line);
+  font-weight: var(--el-font-bold);
+}
+
+.title:focus {
+  outline: none;
+}

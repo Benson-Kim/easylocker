@@ -1,0 +1,46 @@
+{
+  "name": "@easylocker/field",
+  "private": true,
+  "version": "0.0.0",
+  "main": "index.ts",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo start --android",
+    "types": "tsc --noEmit -p tsconfig.json",
+    "preview": "vite --config preview/vite.config.mts",
+    "preview:build": "vite build --config preview/vite.config.mts"
+  },
+  "dependencies": {
+    "@easylocker/contracts": "file:../../packages/contracts",
+    "@easylocker/rules": "file:../../packages/rules",
+    "@noble/curves": "2.5.2",
+    "@noble/hashes": "2.5.1",
+    "expo": "58.1.5",
+    "expo-audio": "58.0.12",
+    "expo-battery": "58.0.4",
+    "expo-camera": "58.0.15",
+    "expo-crypto": "58.0.9",
+    "expo-file-system": "58.0.18",
+    "expo-font": "58.0.12",
+    "expo-location": "58.0.24",
+    "expo-network": "58.0.6",
+    "expo-screen-capture": "58.0.6",
+    "expo-secure-store": "58.0.4",
+    "expo-sqlite": "58.0.20",
+    "expo-task-manager": "58.0.17",
+    "qr": "0.7.2",
+    "react": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-safe-area-context": "5.11.1",
+    "react-native-svg": "15.16.0"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "happy-dom": "21.0.4",
+    "playwright-core": "1.66.1",
+    "react-dom": "19.3.0",
+    "react-native-web": "0.21.4",
+    "vite": "8.4.6"
+  }
+}
